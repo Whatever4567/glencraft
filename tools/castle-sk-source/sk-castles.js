@@ -66,7 +66,7 @@
     const DW = id('ALDERLOG', 0) || id('LOG', 8), DW2 = id('ROTLOG', 138), FLR = id('ALDERLOG', 0) || id('PLANKS', 10);
     const PLOG = id('ROTLOG', 138), PLF = id('YEWLEAVES', 0) || id('PINELEAVES', 146), PLF2 = id('PINELEAVES', 146);
     const room = (typeof H === 'number' ? H - 3 : 125) - K.gy;
-    const P = 6;                                                       // hill plateau the castle stands on
+    const P = 9;                                                       // hill plateau the castle stands on
     const s = Math.max(0.6, Math.min(1, (room - P) / 46)), Y = v => Math.round(v * s);
     // dark grey rubble only: no pale deepslate / cobble speckles
     const st = (x, y, z) => { const v = hh(x, y, z); return v < 0.42 ? DCB : v < 0.7 ? EC : v < 0.88 ? DBK : v < 0.96 ? BAS : BK; };
@@ -81,10 +81,9 @@
       return Math.round(P - 1 - Math.floor(d / 1.6) * 1);  };     // ~1 block down every 1.6 out: stepped treads
     for (let x = FX0 - 13; x <= FX1 + 11; x++) for (let z = FZ0 - 11; z <= FZ1 + 14; z++) { const t = hill(x, z); if (t < 0) continue;
       for (let y = 0; y <= t; y++) B(x, y, z, rock(x, y, z));
-      const tread = hill(x + 1, z) === t && hill(x - 1, z) === t && hill(x, z + 1) === t && hill(x, z - 1) === t;   // flat part of a step
-      if (tread || t === P - 1) { const v = hh(x, 5, z, 9); if (v < 0.62) B(x, t, z, v < 0.12 ? HE : GRS); } }
+      const v = hh(x, 5, z, 9); if (v < 0.6) B(x, t, z, v < 0.16 ? HE : GRS); }        // grass and heather tufts over the treads, rock showing through
     // scattered heather in the grass round the foot of the hill (flush tufts, not raised blocks)
-    for (let x = FX0 - 20; x <= FX1 + 16; x++) for (let z = FZ0 - 16; z <= FZ1 + 22; z++) { if (hill(x, z) >= 0) continue; const v = hh(x, 6, z, 4); if (v < 0.09 && G(x, -1, z) === GRS) B(x, -1, z, HE); }
+    for (let x = FX0 - 20; x <= FX1 + 16; x++) for (let z = FZ0 - 16; z <= FZ1 + 22; z++) { if (hill(x, z) >= 0) continue; const v = hh(x, 6, z, 4); if (v < 0.14 && G(x, -1, z) === GRS) B(x, -1, z, HE); }
     const b0 = P;                                                      // castle floor
 
     /* ---- 2) keep (tower house) right behind the gatehouse: x -9..9, z -13..1 ---- */
@@ -154,10 +153,10 @@
     try { K.chest(-6, b0 + 1, -10, 2, [[IT.IRONINGOT, 6], [IT.DIAMOND, 3]]); } catch (_) {}
 
     /* ---- 5) cobble path climbing the terraces to the gate, bending down to the left ---- */
-    for (let z = GZ1 + 2; z <= GZ1 + 18; z++) { const off = z <= GZ1 + 6 ? 0 : -Math.round((z - GZ1 - 6) * 0.6), w = z <= GZ1 + 6 ? 2 : 1;
+    for (let z = GZ1 + 2; z <= GZ1 + 24; z++) { const off = z <= GZ1 + 6 ? 0 : -Math.round((z - GZ1 - 6) * 0.6), w = z <= GZ1 + 6 ? 2 : 1;
       for (let x = off - w; x <= off + w; x++) { let t = -1; for (let y = P + 1; y >= -2; y--) { const b = G(x, y, z); if (b && b !== GRS && b !== HE) { t = y; break; } if (b === GRS || b === HE) { t = y; break; } }
         const ty = Math.min(t, P - 1 - Math.floor((z - GZ1 - 1) / 2)); if (ty < -1) continue;
-        for (let y = -1; y <= ty; y++) B(x, y, z, y === ty ? (hh(x, 2, z, 8) < 0.5 ? DCB : BAS) : rock(x, y, z)); for (let y = ty + 1; y <= P + 2; y++) B(x, y, z, 0); } }
+        for (let y = -1; y <= ty; y++) B(x, y, z, y === ty ? (hh(x, 2, z, 8) < 0.55 ? id('COBBLE', 12) : id('GRAVEL', 202)) : rock(x, y, z)); for (let y = ty + 1; y <= P + 2; y++) B(x, y, z, 0); } }
     // a wee lochan below the hill to the front left
     for (let a = -7; a <= 7; a++) for (let q = -4; q <= 4; q++) { if (a * a / 49 + q * q / 16 > 1) continue; const x = -22 + a, z = 26 + q; for (let y = 0; y <= 4; y++) B(x, y, z, 0); B(x, -1, z, WA); B(x, -2, z, WA); B(x, -3, z, DCB); }
 
