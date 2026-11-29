@@ -1,5 +1,15 @@
 # Credits
 
+## v1.2.177 texture polish, phase 2 (GLX-TEX1472)
+All CC0 (public domain); credited with thanks. Details: tools/tex-polish-source/SOURCES.md.
+- Ore stone (coal, iron, copper, diamond): **rock_surface** by Amal Kumar, Poly Haven, https://polyhaven.com/a/rock_surface.
+- Red sandstone grain: **sandstone_cracks** by Rob Tuytel, Poly Haven, https://polyhaven.com/a/sandstone_cracks.
+- White stone: **rock_05** by Rob Tuytel, Poly Haven, https://polyhaven.com/a/rock_05.
+- Roof tiles: **roof_tiles** by Stephan Seeliger, Poly Haven, https://polyhaven.com/a/roof_tiles.
+- Tarmac: **concrete_floor_01** by Rob Tuytel, Poly Haven, https://polyhaven.com/a/concrete_floor_01.
+- Paving slab: **concrete_floor_02** by Rob Tuytel, Poly Haven, https://polyhaven.com/a/concrete_floor_02.
+- Moss: **Moss002** by ambientCG, https://ambientcg.com/view?id=Moss002.
+
 ## v1.2.174 rain realism (GLX-RAIN1480)
 
 All new rain visuals are procedural (canvas-drawn ripple rings and shaders written for Glencraft). No third-party drop, splash, puddle or sky textures were added. The earlier puddle shape mask remains **Ground050** by ambientCG (Lennart Demes), CC0 1.0, already credited under v1.2.163.
