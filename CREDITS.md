@@ -10,7 +10,7 @@ All CC0 (public domain); credited with thanks. Details: tools/tex-polish-source/
 - Paving slab: **concrete_floor_02** by Rob Tuytel, Poly Haven, https://polyhaven.com/a/concrete_floor_02.
 - Moss: **Moss002** by ambientCG, https://ambientcg.com/view?id=Moss002.
 
-## v1.2.174 rain realism (GLX-RAIN1480)
+## v1.2.179 rain realism (GLX-RAIN1480)
 
 All new rain visuals are procedural (canvas-drawn ripple rings and shaders written for Glencraft). No third-party drop, splash, puddle or sky textures were added. The earlier puddle shape mask remains **Ground050** by ambientCG (Lennart Demes), CC0 1.0, already credited under v1.2.163.
 
