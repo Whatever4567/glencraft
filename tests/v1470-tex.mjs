@@ -57,8 +57,8 @@ for (const f of new Set(Object.values(FILE))) {
 ok(total < 2.2 * 1048576, 'new assets total ' + Math.round(total / 1024) + ' KB (< 2.2 MB)');
 ok(fs.existsSync(new URL('tools/tex-polish-source/make_tex1470.py', root)) && fs.existsSync(new URL('tools/tex-polish-source/SOURCES.md', root)), 'generator + CC0 source list in tools/tex-polish-source');
 // 6) version + patch note (no food words)
-ok(html.includes("const GAME_VERSION = '1.2.171';"), 'GAME_VERSION 1.2.171');
-ok(JSON.parse(fs.readFileSync(new URL('version.json', root), 'utf8')).v === '1.2.171', 'version.json 1.2.171');
+ok(/const GAME_VERSION = '1\.2\.(17[1-9]|1[89]\d)';/.test(html), 'GAME_VERSION 1.2.171 or later');
+ok(/^1\.2\.(17[1-9]|1[89]\d)$/.test(JSON.parse(fs.readFileSync(new URL('version.json', root), 'utf8')).v), 'version.json 1.2.171 or later');
 const note = /\{"v":"v1\.2\.171"[^\n]*\n/.exec(html);
 ok(!!note, 'patch note entry v1.2.171');
 ok(note && !/\b(food|eat|eats|bread|cake|crust|meat|cookie|pie|apple|soup|haggis|neep|tattie|porridge|cheese|sugar|candy|chocolate|biscuit|toast|butter|cream|honey|salt|pepper|spice|sauce|recipe|flavou?r|tasty|delicious|bake|baked|cook)\b/i.test(note[0]), 'patch note has no food words');
