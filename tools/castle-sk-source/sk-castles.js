@@ -60,18 +60,46 @@
   }
   function designClan(K) { U.ran.clan = (U.ran.clan || 0) + 1;
     const k = kit(K), {B, G, hh, box, disc, rtower, crenC, cone} = k;
+    const MAT = () => { try { return !WIN.__noClanMat; } catch (_) { return true; } };
     const SL = id('SLATE', 152), BAR = id('RAILING', 163);
     const DBK = id('DSBRICK', 228), DCB = id('DSCOBBLE', 249), BK = id('BLACKSTONE', 248), EC = id('ECHOSLATE', 128), BAS = id('BASALT', 0) || DCB;
-    const GRS = id('GRASS', 1), DRT = id('DIRT', 2), HE = id('HEATHER', 4), WA = id('WATER', 8);
+    const GRS = id('GRASS', 1), DRT = id('DIRT', 2), HE = id('HEATHER', 4), WA = id('WATER', 8), TG = id('TALLGRASS', 15);
+    const CC = id('CLANCOBBLE', 0), CD = id('CLANCOBBLEDAMP', 0), DK = id('DARKSTONE', 405), CT = id('CLANTARTAN', 0);
     const DW = id('ALDERLOG', 0) || id('LOG', 8), DW2 = id('ROTLOG', 138), FLR = id('ALDERLOG', 0) || id('PLANKS', 10);
     const PLOG = id('ROTLOG', 138), PLF = id('YEWLEAVES', 0) || id('PINELEAVES', 146), PLF2 = id('PINELEAVES', 146);
     const room = (typeof H === 'number' ? H - 3 : 125) - K.gy;
     const P = 9;                                                       // hill plateau the castle stands on
     const s = Math.max(0.6, Math.min(1, (room - P) / 46)), Y = v => Math.round(v * s);
     // dark grey rubble only: no pale deepslate / cobble speckles
-    const st = (x, y, z) => { const v = hh(x, y, z); return v < 0.42 ? DCB : v < 0.7 ? EC : v < 0.88 ? DBK : v < 0.96 ? BAS : BK; };
-    const rock = (x, y, z) => { const v = hh(x, y, z, 2); return v < 0.45 ? DCB : v < 0.75 ? BAS : v < 0.92 ? EC : BK; };
-    const roof = (x, y, z) => { const v = hh(x, y, z, 3); return v < 0.6 ? SL : v < 0.88 ? EC : BK; };
+    const st0 = (x, y, z) => { const v = hh(x, y, z); return v < 0.42 ? DCB : v < 0.7 ? EC : v < 0.88 ? DBK : v < 0.96 ? BAS : BK; };
+    const rock0 = (x, y, z) => { const v = hh(x, y, z, 2); return v < 0.45 ? DCB : v < 0.75 ? BAS : v < 0.92 ? EC : BK; };
+    /* GLX-CLANMAT1461: darker, more varied cobble with damp moss near the foot; echo-slate (cyan veins) dropped from the walls.
+       Old st0/rock0 stay and are used when the flag is off or the new blocks have not been installed. */
+    const st = (x, y, z) => {
+      if (!MAT() || !CC || WIN.__noClanMatStone) return st0(x, y, z);
+      const v = hh(x, y, z), low = (y <= P + 3);
+      if (low && v < 0.38) return CD || CC;
+      if (v < 0.36) return CC;
+      if (v < 0.62) return DK || CC;
+      if (v < 0.82) return DBK;
+      if (v < 0.93) return (low ? (CD || CC) : CC);
+      return BK;
+    };
+    const rock = (x, y, z) => {
+      if (!MAT() || !CC || WIN.__noClanMatStone) return rock0(x, y, z);
+      const v = hh(x, y, z, 2);
+      if (y <= 3 && v < 0.5) return CD || CC;
+      if (v < 0.4) return CC;
+      if (v < 0.7) return DK || CC;
+      if (v < 0.88) return CD || BK;
+      return BK;
+    };
+    const roof0 = (x, y, z) => { const v = hh(x, y, z, 3); return v < 0.6 ? SL : v < 0.88 ? EC : BK; };
+    const roof = (x, y, z) => {
+      if (!MAT() || WIN.__noClanMatStone) return roof0(x, y, z);
+      const v = hh(x, y, z, 3);
+      return v < 0.62 ? SL : v < 0.9 ? (DK || BK) : BK;   // slate and dark stone, no cyan-veined echo slate
+    };
     const win = (x, y, z) => B(x, y, z, BK);                           // dark window slot (not a see-through hole)
 
     /* ---- 1) rocky hillside: plateau over the footprint, stepped stone terraces falling away, grass + heather on the treads ---- */
@@ -81,9 +109,15 @@
       return Math.round(P - 1 - Math.floor(d / 1.6) * 1);  };     // ~1 block down every 1.6 out: stepped treads
     for (let x = FX0 - 13; x <= FX1 + 11; x++) for (let z = FZ0 - 11; z <= FZ1 + 14; z++) { const t = hill(x, z); if (t < 0) continue;
       for (let y = 0; y <= t; y++) B(x, y, z, rock(x, y, z));
-      const v = hh(x, 5, z, 9); if (v < 0.6) B(x, t, z, v < 0.16 ? HE : GRS); }        // grass and heather tufts over the treads, rock showing through
-    // scattered heather in the grass round the foot of the hill (flush tufts, not raised blocks)
-    for (let x = FX0 - 20; x <= FX1 + 16; x++) for (let z = FZ0 - 16; z <= FZ1 + 22; z++) { if (hill(x, z) >= 0) continue; const v = hh(x, 6, z, 4); if (v < 0.14 && G(x, -1, z) === GRS) B(x, -1, z, HE); }
+      const v = hh(x, 5, z, 9);
+      if (MAT() && !WIN.__noClanMatHeather) {
+        if (v < 0.62) { B(x, t, z, GRS); if (v < 0.3 && !G(x, t + 1, z)) B(x, t + 1, z, TG); }   // grass treads + bushy heather sprigs on top
+      } else if (v < 0.6) B(x, t, z, v < 0.16 ? HE : GRS); }        // grass and heather tufts over the treads, rock showing through
+    // scattered heather in the grass round the foot of the hill
+    for (let x = FX0 - 20; x <= FX1 + 16; x++) for (let z = FZ0 - 16; z <= FZ1 + 22; z++) { if (hill(x, z) >= 0) continue; const v = hh(x, 6, z, 4);
+      if (MAT() && !WIN.__noClanMatHeather) { if (v < 0.16 && G(x, -1, z) === GRS && !G(x, 0, z)) B(x, 0, z, TG); }
+      else if (v < 0.14 && G(x, -1, z) === GRS) B(x, -1, z, HE); }
+    try { U.plot = {cx: K.cx, cz: K.cz, x0: K.cx + FX0 - 20, x1: K.cx + FX1 + 16, z0: K.cz + FZ0 - 16, z1: K.cz + FZ1 + 22}; if (WIN.__clanMat1461 && __clanMat1461.setPlot) __clanMat1461.setPlot(U.plot); } catch (_) {}
     const b0 = P;                                                      // castle floor
 
     /* ---- 2) keep (tower house) right behind the gatehouse: x -9..9, z -13..1 ---- */
@@ -125,9 +159,29 @@
     for (let x = -3; x <= 3; x++) for (let y = 0; y <= 8; y++) if (arch(x, y)) { if ((x + 3) % 2 === 0 || y % 3 === 0) B(x, b0 + y, GZ1, DW2); B(x, b0 + y, GZ1 - 1, DW); }
     // tartan banners: crimson + red sett, green and black lines, gold heading bar
     const RB = id('HELLBRICK', 235), RC = id('RTILE', 221), LF = id('LEAVES', 9), BKK = id('DARKSTONE', 248), GD = id('WOOLYELLOW', 72);
-    const banner = (x0, ytop, z, L) => { for (let x = x0; x <= x0 + 1; x++) for (let y = ytop - L + 1; y <= ytop; y++) { const r = ytop - y;   // tartan
+    const banner0 = (x0, ytop, z, L) => { for (let x = x0; x <= x0 + 1; x++) for (let y = ytop - L + 1; y <= ytop; y++) { const r = ytop - y;   // tartan (old hell-brick / roof-tile mix, kept)
       if (r === L - 1 && x === x0 + 1) continue;
       B(x, y, z, r === 0 ? GD : (r % 4 === 2) ? (x === x0 ? BKK : LF) : (r % 4 === 0 && x === x0 + 1) ? LF : ((r + x) & 1 ? RB : RC)); } };
+    /* GLX-CLANMAT1461: one tartan cloth (red and green sett with dark lines) on every banner face; dark bar at the head and foot.
+       The old banner0 path stays for the off switch. */
+    const wr = () => id('WOOLRED', 256), wg = () => id('WOOLGREEN', 257);
+    const banner = (x0, ytop, z, L) => {
+      if (!MAT() || WIN.__noClanMatTartan) return banner0(x0, ytop, z, L);
+      if (CT) {
+        for (let x = x0; x <= x0 + 1; x++) for (let y = ytop - L + 1; y <= ytop; y++) {
+          const r = ytop - y; if (r === L - 1 && x === x0 + 1) continue;
+          B(x, y, z, (r === 0 || r === L - 1) ? (BKK || DK || BK) : CT);
+        }
+        return;
+      }
+      /* fallback if the tartan block did not install: red / green / black wool, never hell brick or roof tiles */
+      const A = wr() || id('BRICK', 78), G2 = wg() || id('LEAVES', 9), K2 = BKK || BK;
+      for (let x = x0; x <= x0 + 1; x++) for (let y = ytop - L + 1; y <= ytop; y++) {
+        const r = ytop - y, i = x - x0; if (r === L - 1 && i === 1) continue;
+        const t = (i * 3 + r * 2) % 6;
+        B(x, y, z, r === 0 || r === L - 1 ? K2 : (t === 0 || t === 3 ? K2 : (t <= 2 ? A : G2)));
+      }
+    };
     banner(-6, b0 + Y(12), GZ1 + 1, Y(9)); banner(5, b0 + Y(12), GZ1 + 1, Y(9));
     try { K.lamp(-4, b0 + 1, GZ1 + 2, -1, {}); K.lamp(4, b0 + 1, GZ1 + 2, -1, {}); } catch (_) {}
     try { K.door(0, b0 + 1, KZ1, 2); } catch (_) { B(0, b0 + 1, KZ1, 0); B(0, b0 + 2, KZ1, 0); }
