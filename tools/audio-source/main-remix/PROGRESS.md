@@ -1,0 +1,11 @@
+# Remix redo progress (started 08:35)
+- Env: /workspace/pwenv-remix (torch cpu, demucs, librosa, pyrubberband, pedalboard); originals decoded to src/*.wav
+- inventory: inv.py -> inventory.json/inv.txt
+- 08:50 demucs running (run_demucs.sh), hpss.py started; lib/remixlib.py written; plan: auto-arranger w/ per-mix sources; synthetic stems mostly 'other' so HPSS harm/perc layers added
+- 09:00 profiles done (55). first test mix: highland_mist via run_mix.py
+- 09:20 arranger v1 done; run_all_mixes.sh (all 11) started -> out/. Next: QA (qa_mix.py), distinctness (distinct.py), similarity, caves
+- caves: lib/caves.py + run_cave.py (paulstretch+grain+orig emerge); cave_blue done -17 LUFS spectrum matches ref; others running -> run_caves.log
+- 09:23 caves all 5 done; riser off-by-one fixed; rerunning glen_dawn, under_the_glen -> run_fix.log (FIXDONE)
+- 09:30 all 11 mixes + 5 caves rendered. Next distinct.py / similarity.py / qa
+- 09:40 added lead_semis (old_pine -3, skye +2, stone +2, cairn +2, ember_sea -2) to spread keys; re-rendering those 5 -> run_rr2.log (RR2DONE); v1 copies in out_v1_keysame/
+- 09:50 disk full (125G, others use it); freed cache+npy, killed demucs (not needed further). rerun skye/stone/cairn/ember_sea -> run_rr3.log

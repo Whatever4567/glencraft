@@ -1,6 +1,6 @@
 # Credits
 
-## v1.2.166 texture polish, phase 1 (GLX-TEX1470)
+## v1.2.169 texture polish, phase 1 (GLX-TEX1470)
 
 All source scans are **CC0 1.0** (public domain); credit is given anyway. Each was graded into the block's existing in-game colours, made to tile and saved as 1024 px WebP in `assets/tex/*-1470.webp`. Details and the generator: `tools/tex-polish-source/`.
 - Stone brick grain: **rock_surface** by Amal Kumar, Poly Haven, https://polyhaven.com/a/rock_surface. The brick layout and colours are Glencraft's own (GLX-C121 painter).
@@ -673,3 +673,7 @@ Empty and block hands take a relaxed curl or a cup instead of a splayed open han
 ## v1.2.49 giant pop star (originally v1.2.51)
 - The rare giant pop-star mob's look and dance are original low-poly Glencraft art, modelled after the user's own AI-generated TikTok (used with their permission). No third-party meshes or textures.
 - `assets/sfx/popstar_song.mp3` and `assets/sfx/popstar_song.ogg`: the song from that same TikTok, extracted with ffmpeg, trimmed of the TikTok outro sting, the end-screen / office epilogue after the rooftop dance, and looped over 12 bars at the measured 93.75 BPM. Song vocals that are part of the track are kept; no separate voiceover track could be isolated in the dance section. Footstep thuds and the near-field camera shake are procedural Web Audio, not from the video.
+
+## Glencraft Main Soundtrack (`music/main/*.ogg`, v1.2.167)
+Eleven long songs (11.7-12 minutes each) and five beatless cave / Nether pieces (9-10 minutes), DJ-style remixes built from the **audio already in the game**: the menu theme and its sources, the Classic tracks, the 36 Album tracks, the hardcore sides and the cave / mood pieces (`music/*.mp3`, `music/album/`, `assets/music/`). Nothing third-party. Song 1 (`01_glencraft_theme.ogg`) is the extended mix of the title-screen theme (`music/menu_theme.*`).
+Built by `tools/audio-source/main-remix/` with open-source tools: **librosa** (ISC) for analysis, **Rubber Band** via ffmpeg (GPL/commercial, used offline only) for time-stretch and pitch, **Demucs htdemucs** (MIT) for stem tests, **pyloudnorm** (MIT) for loudness, **pedalboard** (GPL-3, offline mastering). Each mix uses 2-5 source tracks as lead and supports with harmonic matching, long cross-fades, filter sweeps, risers, gain riding, multiband compression and a true-peak limiter. Cave pieces: paulstretch-style extreme stretch, granular clouds and long reverb of the original cave music. Mastered to about -13 to -17 LUFS (caves -17), -1 dBTP, encoded as Opus 96 kbps in OGG. The earlier composed set (VSCO-2 CE CC0 + FluidR3 MIT) is kept in `tools/audio-source/main-ost/`.
