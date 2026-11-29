@@ -45,122 +45,127 @@
     K.B(cx, top + 1, cz, wood); K.B(cx + 1, top + 2, cz, wood); K.B(cx - 1, top + 2, cz + 1, wood);
   }
 
-  /* ======================= CLAN (cfbc0ee4) ======================= */
+  /* ======================= CLAN / Clansman (cfbc0ee4 + Frankie's refs), pass 2 =======================
+     Layout seen from the front (local +z): a tall square gatehouse with the arch, the tower-house keep right behind it
+     with spires spread across it, a long crenellated wall running off to the right to a round crenellated corner tower,
+     a low wall stepping down to the left, all on a rocky stepped hillside with a cobble path climbing to the gate. */
+  function pineCone(K, x, z, y0, n, LOGB, LEAF, LEAF2) {
+    for (let y = 0; y < n - 1; y++) K.B(x, y0 + y, z, LOGB);
+    const base = Math.max(3, Math.round(n * 0.28));
+    for (let y = base; y <= n; y++) { const t = (n - y) / (n - base); let r = t * 2.6; if (((y - base) % 3) === 2) r -= 0.9;   // tiers: wide, wide, pulled in
+      const R = Math.max(0, Math.round(r));
+      for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) { if (!a && !b && y < n - 1) continue; if (Math.abs(a) + Math.abs(b) > R + (R >= 2 ? 0.5 : 0)) continue;
+        if (K.G(x + a, y0 + y, z + b) === 0) K.B(x + a, y0 + y, z + b, h3(x + a, y0 + y, z + b) < 0.7 ? LEAF : LEAF2); } }
+    K.B(x, y0 + n, z, LEAF); K.B(x, y0 + n + 1, z, LEAF);
+  }
   function designClan(K) { U.ran.clan = (U.ran.clan || 0) + 1;
-    const k = kit(K), {B, G, hh, box, disc, rtower, sbox, crenR, crenC, cone} = k;
-    const ST = id('STONEBRICK', 28), CB = id('COBBLE', 12), SN = id('STONE', 3), MB = id('MOSSYBRICK', 29), GV = id('GRAVEL', 202), WS = id('WSTONE', 156);
-    const SL = id('SLATE', 152), DS = id('DEEPSLATE', 133), BAR = id('RAILING', 163), PL = id('ROTPLANKS', 141) , PLK = id('PLANKS', 10);
+    const k = kit(K), {B, G, hh, box, disc, rtower, crenC, cone} = k;
+    const SL = id('SLATE', 152), BAR = id('RAILING', 163);
+    const DBK = id('DSBRICK', 228), DCB = id('DSCOBBLE', 249), BK = id('BLACKSTONE', 248), EC = id('ECHOSLATE', 128), BAS = id('BASALT', 0) || DCB;
+    const GRS = id('GRASS', 1), DRT = id('DIRT', 2), HE = id('HEATHER', 4), WA = id('WATER', 8);
+    const DW = id('ALDERLOG', 0) || id('LOG', 8), DW2 = id('ROTLOG', 138), FLR = id('ALDERLOG', 0) || id('PLANKS', 10);
+    const PLOG = id('ROTLOG', 138), PLF = id('YEWLEAVES', 0) || id('PINELEAVES', 146), PLF2 = id('PINELEAVES', 146);
     const room = (typeof H === 'number' ? H - 3 : 125) - K.gy;
-    const s = Math.max(0.6, Math.min(1, room / 47)), Y = v => Math.round(v * s);
-    // rough rubble stone: cobble + stone brick + stone, a little moss
-    const DBK = id('DSBRICK', 228), DCB = id('DSCOBBLE', 249), BK = id('BLACKSTONE', 248), EC = id('ECHOSLATE', 128);
-    const st = (x, y, z) => { const v = hh(x, y, z); return v < 0.4 ? DCB : v < 0.65 ? EC : v < 0.8 ? DBK : v < 0.92 ? DS : v < 0.95 ? BK : v < 0.98 ? CB : MB; };   // dark grey cobble like Frankie's refs, not beige
-    const roof = (x, y, z) => { const v = hh(x, y, z, 3); return v < 0.55 ? SL : v < 0.85 ? EC : BK; };
-    const P = 3;                        // stone plinth the castle sits on
-    // plinth / rocky terraces: irregular edge, stepped down to the ground
-    for (let x = -20; x <= 20; x++) for (let z = -17; z <= 19; z++) {
-      const ex = Math.max(Math.abs(x) - 18, z - 14, -z - 15), n = hh(x, 0, z, 7);
-      let top = ex <= 0 ? P - 1 : ex <= 2 ? P - 2 - (n < 0.4 ? 1 : 0) : ex <= 4 && n < 0.5 ? 0 : -9;
-      for (let y = 0; y <= top; y++) B(x, y, z, n < 0.15 ? MB : (y === top && n < 0.55 ? CB : st(x, y, z)));
-    }
-    // front stair from the path up to the gate
-    for (let z = 14; z <= 19; z++) { const t = P - 1 - Math.max(0, Math.floor((z - 14) / 2)); for (let x = -3; x <= 3; x++) { for (let y = 0; y <= t; y++) B(x, y, z, CB); for (let y = t + 1; y <= P + 1; y++) B(x, y, z, 0); } }
-    const b0 = P;                       // castle base level
-    // ---- curtain wall: x -17..17, z -14..10, 2 thick, corbelled parapet with merlons ----
-    const CW = Y(11);
-    for (let x = -17; x <= 17; x++) for (let z = -14; z <= 10; z++) { const d = Math.min(17 - Math.abs(x), z + 14, 10 - z); if (d > 1) continue;
-      for (let y = b0; y <= b0 + CW; y++) B(x, y, z, st(x, y, z)); }
-    // corbel band (one out) + merlons on the outer line
-    for (let x = -18; x <= 18; x++) for (let z = -15; z <= 11; z++) { const out = Math.abs(x) === 18 || z === -15 || z === 11; if (!out) continue;
-      B(x, b0 + CW, z, st(x, b0 + CW, z)); B(x, b0 + CW + 1, z, st(x, b0 + CW + 1, z)); if (((x + z) & 1) === 0) B(x, b0 + CW + 2, z, st(x, b0 + CW + 2, z)); }
-    // arrow slits along the curtain
-    for (let x = -15; x <= 15; x += 5) for (const z of [10, 11]) { B(x, b0 + 5, z, 0); B(x, b0 + 6, z, 0); }
-    // ---- end towers on the curtain: right round tower (no roof, crenellated), left one too ----
-    for (const [tx, tz, R, h] of [[17, 9, 3.6, Y(16)], [-17, 9, 3.2, Y(14)], [17, -13, 3, Y(14)], [-17, -13, 3, Y(14)]]) {
-      rtower(tx, tz, R, b0, b0 + h, st, PLK);
-      k.ring(tx, tz, R + 0.9, R - 0.3, b0 + h, st); crenC(tx, tz, R + 0.9, b0 + h + 1, st);
-      for (const [a, q] of [[R | 0, 0], [0, R | 0], [-(R | 0), 0], [0, -(R | 0)]]) { B(tx + a, b0 + 6, tz + q, 0); B(tx + a, b0 + 7, tz + q, 0); }
-    }
-    // ---- the keep (tower house) behind the gate: x -9..9, z -11..1 ----
-    const KH = Y(29), KX = 9, KZ0 = -11, KZ1 = 1;
-    sbox(-KX, KZ0, KX, KZ1, b0, b0 + KH, st, PLK);
-    // corbelled crenellated band two thirds up
-    const BY = b0 + Y(19);
-    for (let x = -KX - 1; x <= KX + 1; x++) for (let z = KZ0 - 1; z <= KZ1 + 1; z++) { const e = x === -KX - 1 || x === KX + 1 || z === KZ0 - 1 || z === KZ1 + 1; if (!e) continue;
-      B(x, BY, z, st(x, BY, z)); if (((x + z) & 1) === 0) B(x, BY + 1, z, st(x, BY + 1, z)); }
-    // windows: small dark openings in rows
-    for (let y = b0 + 4; y <= b0 + KH - 3; y += 4) for (let x = -KX + 2; x <= KX - 2; x += 3) { if (Math.abs(y - BY) < 2) continue; B(x, y, KZ1, 0); B(x, y + 1, KZ1, 0); }
-    for (let y = b0 + 4; y <= b0 + KH - 3; y += 4) for (let z = KZ0 + 2; z <= KZ1 - 2; z += 4) for (const x of [-KX, KX]) { if (Math.abs(y - BY) < 2) continue; B(x, y, z, 0); B(x, y + 1, z, 0); }
-    // steep slate roof along x with crow-stepped gables at the x ends
-    const RY = b0 + KH + 1, half = (KZ1 - KZ0) >> 1, zc = (KZ0 + KZ1) >> 1;
-    for (let L = 0; L <= half + 1; L++) { const y = RY + Math.round(L * 1.4), y2 = RY + Math.round((L + 1) * 1.4) - 1;
-      for (let x = -KX + 1; x <= KX - 1; x++) for (const z of [KZ0 + L, KZ1 - L]) for (let yy = y; yy <= Math.max(y, y2); yy++) if (Math.abs(z - zc) <= half + 1) B(x, yy, z, roof(x, yy, z));
-      // crow-stepped gable walls
-      for (const x of [-KX, KX]) for (let z = KZ0 + L; z <= KZ1 - L; z++) for (let yy = y; yy <= Math.max(y, y2) + 1; yy++) B(x, yy, z, st(x, yy, z)); }
-    const ridge = RY + Math.round((half + 1) * 1.4);
-    for (const x of [-KX, KX]) { B(x, ridge + 1, zc, st(x, ridge + 1, zc)); B(x, ridge + 2, zc, st(x, ridge + 2, zc)); }
-    // central front crow-stepped gable rising from the keep face
-    for (let L = 0; L <= 5; L++) for (let x = -5 + L; x <= 5 - L; x++) for (let yy = 0; yy <= 1; yy++) { const y = RY - 2 + L * 2 + yy; B(x, y, KZ1, st(x, y, KZ1)); for (let z = KZ1 - 1; z >= zc; z--) if (Math.abs(x) === 5 - L) B(x, y, z, roof(x, y, z)); }
-    B(0, RY + 10, KZ1, st(0, RY + 10, KZ1)); B(0, RY + 11, KZ1, st(0, RY + 11, KZ1));
-    // ---- round towers on the keep corners with tall slate cones and a finial ----
-    const spire = (tx, tz, R, y0, y1, n) => { rtower(tx, tz, R, y0, y1, st, PLK);
-      k.ring(tx, tz, R + 0.9, R - 0.3, y1 - 1, st); k.ring(tx, tz, R + 0.9, R - 0.3, y1, st);       // corbel ring
-      for (let y = y0 + 5; y <= y1 - 3; y += 5) for (const [a, q] of [[0, Math.round(R)], [Math.round(R), 0], [-Math.round(R), 0]]) B(tx + a, y, tz + q, 0);
-      const top = cone(tx, tz, R + 0.9, y1 + 1, n, roof); B(tx, top, tz, BAR); B(tx, top + 1, tz, BAR); B(tx, top + 2, tz, BAR); return top; };
-    spire(-KX, KZ1, 3.6, b0, b0 + Y(28), Y(14));
-    spire(KX, KZ1, 4.0, b0, b0 + Y(27), Y(15));
-    spire(-KX, KZ0, 3.0, b0, b0 + Y(26), Y(11));
-    spire(KX, KZ0, 3.0, b0, b0 + Y(26), Y(11));
-    // corbelled bartizans on the front face
-    for (const tx of [-4, 4]) { const y0 = BY + 2, y1 = b0 + KH + Y(3); rtower(tx, KZ1 + 1, 2.1, y0, y1, st, 0); disc(tx, KZ1 + 1, 1.2, y0 - 1, st); const top = cone(tx, KZ1 + 1, 2.6, y1 + 1, Y(9), roof); B(tx, top, KZ1 + 1, BAR); }
-    // ---- gatehouse: x -6..6, z 6..13, corbelled parapet, big round arch, portcullis, tartan banners ----
-    const GH = Y(16), GX = 6, GZ0 = 4, GZ1 = 13;
-    sbox(-GX, GZ0, GX, GZ1, b0, b0 + GH, st, PLK);
-    for (let x = -GX - 1; x <= GX + 1; x++) for (let z = GZ0; z <= GZ1 + 1; z++) { const e = Math.abs(x) === GX + 1 || z === GZ1 + 1; if (!e) continue;
-      B(x, b0 + GH, z, st(x, b0 + GH, z)); B(x, b0 + GH + 1, z, st(x, b0 + GH + 1, z)); if (((x + z) & 1) === 0) B(x, b0 + GH + 2, z, st(x, b0 + GH + 2, z)); }
-    // machicolation holes under the parapet
-    for (let x = -GX; x <= GX; x += 2) B(x, b0 + GH - 1, GZ1 + 1, 0);
-    // square corner turret on the gatehouse front left, a bit higher
-    box(-GX - 1, b0 + GH, GZ1 - 2, -GX + 2, b0 + GH + 3, GZ1 + 1, st); crenR(-GX - 1, GZ1 - 2, -GX + 2, GZ1 + 1, b0 + GH + 4, st);
-    // the arch: 5 wide, 8 high, round top, passage through to the bailey
+    const P = 6;                                                       // hill plateau the castle stands on
+    const s = Math.max(0.6, Math.min(1, (room - P) / 46)), Y = v => Math.round(v * s);
+    // dark grey rubble only: no pale deepslate / cobble speckles
+    const st = (x, y, z) => { const v = hh(x, y, z); return v < 0.42 ? DCB : v < 0.7 ? EC : v < 0.88 ? DBK : v < 0.96 ? BAS : BK; };
+    const rock = (x, y, z) => { const v = hh(x, y, z, 2); return v < 0.45 ? DCB : v < 0.75 ? BAS : v < 0.92 ? EC : BK; };
+    const roof = (x, y, z) => { const v = hh(x, y, z, 3); return v < 0.6 ? SL : v < 0.88 ? EC : BK; };
+    const win = (x, y, z) => B(x, y, z, BK);                           // dark window slot (not a see-through hole)
+
+    /* ---- 1) rocky hillside: plateau over the footprint, stepped stone terraces falling away, grass + heather on the treads ---- */
+    const FX0 = -17, FX1 = 26, FZ0 = -15, FZ1 = 9;
+    const hill = (x, z) => { const dx = Math.max(FX0 - x, 0, x - FX1), dz = Math.max(FZ0 - z, 0, z - FZ1) * (z > FZ1 ? 0.8 : 1.1);
+      const d = Math.hypot(dx, dz) + (hh(x, 0, z, 7) - 0.5) * 1.6; if (d <= 0.3) return P - 1;
+      return Math.round(P - 1 - Math.floor(d / 1.6) * 1);  };     // ~1 block down every 1.6 out: stepped treads
+    for (let x = FX0 - 13; x <= FX1 + 11; x++) for (let z = FZ0 - 11; z <= FZ1 + 14; z++) { const t = hill(x, z); if (t < 0) continue;
+      for (let y = 0; y <= t; y++) B(x, y, z, rock(x, y, z));
+      const tread = hill(x + 1, z) === t && hill(x - 1, z) === t && hill(x, z + 1) === t && hill(x, z - 1) === t;   // flat part of a step
+      if (tread || t === P - 1) { const v = hh(x, 5, z, 9); if (v < 0.62) B(x, t, z, v < 0.12 ? HE : GRS); } }
+    // scattered heather in the grass round the foot of the hill (flush tufts, not raised blocks)
+    for (let x = FX0 - 20; x <= FX1 + 16; x++) for (let z = FZ0 - 16; z <= FZ1 + 22; z++) { if (hill(x, z) >= 0) continue; const v = hh(x, 6, z, 4); if (v < 0.09 && G(x, -1, z) === GRS) B(x, -1, z, HE); }
+    const b0 = P;                                                      // castle floor
+
+    /* ---- 2) keep (tower house) right behind the gatehouse: x -9..9, z -13..1 ---- */
+    const KX0 = -9, KX1 = 9, KZ0 = -13, KZ1 = 1, KH = Y(27);
+    for (let x = KX0; x <= KX1; x++) for (let z = KZ0; z <= KZ1; z++) { const e = x === KX0 || x === KX1 || z === KZ0 || z === KZ1; for (let y = b0; y <= b0 + KH; y++) B(x, y, z, e ? st(x, y, z) : ((y - b0) % 7 === 0 ? FLR : 0)); }
+    const BY = b0 + Y(20);                                             // corbelled crenellated band
+    for (let x = KX0 - 1; x <= KX1 + 1; x++) for (let z = KZ0 - 1; z <= KZ1 + 1; z++) { if (!(x === KX0 - 1 || x === KX1 + 1 || z === KZ0 - 1 || z === KZ1 + 1)) continue; B(x, BY, z, st(x, BY, z)); if (((x + z) & 1) === 0) B(x, BY + 1, z, st(x, BY + 1, z)); }
+    for (let y = b0 + 4; y <= b0 + KH - 2; y += 5) { if (Math.abs(y - BY) < 2) continue; for (let x = KX0 + 3; x <= KX1 - 3; x += 4) { win(x, y, KZ1); win(x, y + 1, KZ1); } for (let z = KZ0 + 3; z <= KZ1 - 2; z += 4) { win(KX0, y, z); win(KX1, y, z); win(KX0, y + 1, z); win(KX1, y + 1, z); } }
+    // crenellated top of the keep
+    for (let x = KX0; x <= KX1; x++) for (let z = KZ0; z <= KZ1; z++) { if (!(x === KX0 || x === KX1 || z === KZ0 || z === KZ1)) continue; if (((x + z) & 1) === 0) B(x, b0 + KH + 1, z, st(x, b0 + KH + 1, z)); }
+    // stepped (crow-step) gable rising from the middle of the keep front, slate behind it
+    const GY = b0 + KH + 1;
+    for (let L = 0; L <= 5; L++) for (let x = -5 + L; x <= 5 - L; x++) for (let yy = 0; yy <= 1; yy++) { const y = GY + L * 2 + yy; B(x, y, KZ1, st(x, y, KZ1)); for (let z = KZ1 - 1; z >= KZ1 - 5; z--) B(x, y, z, roof(x, y, z)); }
+    B(0, GY + 12, KZ1, st(0, GY + 12, KZ1)); win(0, GY + 4, KZ1); win(0, GY + 5, KZ1);
+    // spires spread across the keep: big round towers at the front corners, a slimmer one at the back left, a turret on the roof
+    const spire = (tx, tz, R, y0, y1, n) => { k.rtower(tx, tz, R, y0, y1, st, FLR);
+      k.ring(tx, tz, R + 0.9, R - 0.3, y1 - 1, st); k.ring(tx, tz, R + 0.9, R - 0.3, y1, st);
+      for (let y = y0 + 5; y <= y1 - 3; y += 5) for (const [a, q] of [[0, Math.round(R)], [Math.round(R), 0], [-Math.round(R), 0]]) win(tx + a, y, tz + q);
+      crenC(tx, tz, R + 0.9, y1 + 1, st);
+      const top = cone(tx, tz, R + 0.5, y1 + 1, n, roof); B(tx, top, tz, BAR); B(tx, top + 1, tz, BAR); return top; };
+    spire(KX0 - 1, KZ1 - 1, 3.6, b0, b0 + Y(31), Y(13));                // front left
+    spire(KX1 + 1, KZ1 - 2, 4.0, b0, b0 + Y(34), Y(15));                // front right, the tallest
+    spire(KX0 + 1, KZ0 + 1, 3.0, b0, b0 + Y(29), Y(11));                // back left
+    spire(KX1, KZ0 + 2, 2.6, b0 + Y(20), b0 + Y(33), Y(10));            // back right, corbelled out
+    spire(3, -6, 2.2, b0 + KH - 2, b0 + KH + Y(6), Y(9));               // roof turret
+    spire(-4, -9, 2.0, b0 + KH - 2, b0 + KH + Y(4), Y(8));              // second roof turret
+
+    /* ---- 3) gatehouse in front of the keep: x -6..6, z 2..9; arch, dark wooden portcullis, banners either side ---- */
+    const GX0 = -6, GX1 = 6, GZ0 = 2, GZ1 = 9, GH = Y(16);
+    for (let x = GX0; x <= GX1; x++) for (let z = GZ0; z <= GZ1; z++) { const e = x === GX0 || x === GX1 || z === GZ0 || z === GZ1; for (let y = b0; y <= b0 + GH; y++) B(x, y, z, e ? st(x, y, z) : ((y - b0) % 7 === 0 && y > b0 ? FLR : 0)); }
+    for (let x = GX0 - 1; x <= GX1 + 1; x++) for (let z = GZ0; z <= GZ1 + 1; z++) { if (!(x === GX0 - 1 || x === GX1 + 1 || z === GZ1 + 1)) continue; B(x, b0 + GH, z, st(x, b0 + GH, z)); B(x, b0 + GH + 1, z, st(x, b0 + GH + 1, z)); if (((x + z) & 1) === 0) B(x, b0 + GH + 2, z, st(x, b0 + GH + 2, z)); }
+    // square corner turrets on the gatehouse, a little higher
+    for (const tx of [GX0 - 1, GX1 - 2]) { box(tx, b0 + GH, GZ1 - 2, tx + 3, b0 + GH + 3, GZ1 + 1, st); k.crenR(tx, GZ1 - 2, tx + 3, GZ1 + 1, b0 + GH + 4, st); }
+    for (let y = b0 + 11; y <= b0 + GH - 2; y += 4) for (const x of [-3, 3]) { win(x, y, GZ1); win(x, y + 1, GZ1); }
     const arch = (x, y) => { const ax = Math.abs(x); return ax <= 1 ? y <= 8 : ax === 2 ? y <= 7 : ax === 3 ? y <= 5 : false; };
     for (let x = -3; x <= 3; x++) for (let y = 0; y <= 8; y++) if (arch(x, y)) for (let z = GZ0 - 1; z <= GZ1 + 1; z++) B(x, b0 + y, z, 0);
-    // voussoir ring round the arch
-    for (let x = -4; x <= 4; x++) for (let y = 0; y <= 9; y++) if (!arch(x, y) && (arch(x - 1, y) || arch(x + 1, y) || arch(x, y - 1))) B(x, b0 + y, GZ1, ST);
-    // portcullis half raised (upper half bars) and dark oak doors set back inside
-    for (let x = -3; x <= 3; x++) for (let y = 1; y <= 8; y++) if (arch(x, y)) B(x, b0 + y, GZ1, ((x + 3) % 2 === 0 || y % 3 === 0) ? PL : 0);   // wooden portcullis lattice
-    for (let x = -3; x <= 3; x++) for (let y = 0; y <= 8; y++) if (arch(x, y)) B(x, b0 + y, GZ1 - 2, PLK);
-    // tall tartan banners either side of the gate and one on the right curtain
-    const TP = id('TAPESTRY', 222);
-    // block tartan: red sett with dark green and black crossing lines, a gold heading bar, ragged foot
+    for (let x = -4; x <= 4; x++) for (let y = 0; y <= 9; y++) if (!arch(x, y) && (arch(x - 1, y) || arch(x + 1, y) || arch(x, y - 1))) { B(x, b0 + y, GZ1, DBK); B(x, b0 + y, GZ1 + 1, DBK); }
+    // portcullis: dark timber lattice in the arch, solid dark wood doors just behind it
+    for (let x = -3; x <= 3; x++) for (let y = 0; y <= 8; y++) if (arch(x, y)) { if ((x + 3) % 2 === 0 || y % 3 === 0) B(x, b0 + y, GZ1, DW2); B(x, b0 + y, GZ1 - 1, DW); }
+    // tartan banners: crimson + red sett, green and black lines, gold heading bar
     const RB = id('HELLBRICK', 235), RC = id('RTILE', 221), LF = id('LEAVES', 9), BKK = id('DARKSTONE', 248), GD = id('WOOLYELLOW', 72);
-    const banner = (x0, ytop, z, L) => { for (let x = x0; x <= x0 + 1; x++) for (let y = ytop - L + 1; y <= ytop; y++) { const r = ytop - y;
+    const banner = (x0, ytop, z, L) => { for (let x = x0; x <= x0 + 1; x++) for (let y = ytop - L + 1; y <= ytop; y++) { const r = ytop - y;   // tartan
       if (r === L - 1 && x === x0 + 1) continue;
       B(x, y, z, r === 0 ? GD : (r % 4 === 2) ? (x === x0 ? BKK : LF) : (r % 4 === 0 && x === x0 + 1) ? LF : ((r + x) & 1 ? RB : RC)); } };
     banner(-6, b0 + Y(12), GZ1 + 1, Y(9)); banner(5, b0 + Y(12), GZ1 + 1, Y(9));
-    banner(11, b0 + Y(9), 11, Y(7)); banner(-13, b0 + Y(9), 11, Y(7));
-    // lanterns either side of the gate
     try { K.lamp(-4, b0 + 1, GZ1 + 2, -1, {}); K.lamp(4, b0 + 1, GZ1 + 2, -1, {}); } catch (_) {}
-    // courtyard: gravel + cobble
-    for (let x = -15; x <= 15; x++) for (let z = 2; z <= 8; z++) if (G(x, b0, z) === 0) B(x, b0 - 1, z, hh(x, 1, z) < 0.5 ? GV : CB);
-    try { K.chest(-6, b0 + 1, -9, 2, [[IT.IRONINGOT, 6], [IT.BREAD, 6], [IT.DIAMOND, 3]]); } catch (_) {}
     try { K.door(0, b0 + 1, KZ1, 2); } catch (_) { B(0, b0 + 1, KZ1, 0); B(0, b0 + 2, KZ1, 0); }
-    // ---- grounds: heather on the terraces and banks, Scots pines behind and to the right, the wee loch on the far side ----
-    const HE = id('HEATHER', 4), GRS = id('GRASS', 1), FRN = id('FERN', 4), TG = id('TALLGRASS', 4);
-    for (let x = -21; x <= 21; x++) for (let z = -21; z <= 21; z++) { const d = Math.hypot(x, z); if (d > 21.5) continue;
-      if (Math.abs(x) <= 3 && z > 12) continue;
-      let ty = -99; for (let y = P + 1; y >= -1; y--) { const b = G(x, y, z); if (b && b !== HE) { ty = y; break; } }
-      if (ty < -1 || G(x, ty + 1, z)) continue;
-      const v = hh(x, 9, z, 2); if (ty > P - 1) continue;
-      if (hh(x, 4, z, 5) < 0.45 && G(x, ty, z) !== HE) B(x, ty, z, GRS);          // grass over part of the rock terraces
-      if (v < 0.2) B(x, ty + 1, z, HE); else if (v < 0.3) B(x, ty + 1, z, FRN); else if (v < 0.42) B(x, ty + 1, z, TG); }
-    // cobble path from the stair out across the hillside, and a wee lochan to the front right
-    for (let z = 20; z <= 34; z++) { const w = z < 26 ? 2 : 1, sx = Math.round(Math.sin(z * 0.35) * 1.5); for (let x = -w + sx; x <= w + sx; x++) { let ty = -1; for (let y = P + 1; y >= -3; y--) if (G(x, y, z)) { ty = y; break; } if (ty < -2) continue; B(x, ty, z, hh(x, 2, z, 8) < 0.6 ? CB : GV); B(x, ty + 1, z, 0); } }
-    const WA = id('WATER', 8); for (let a = -6; a <= 6; a++) for (let q = -4; q <= 4; q++) { if (a * a / 36 + q * q / 16 > 1) continue; const x = 27 + a, z = 22 + q; for (let y = -2; y <= 3; y++) B(x, y, z, y <= -1 ? WA : 0); B(x, -3, z, GV); }
-    const wz = (x, z) => { try { return K.wp(x, 0, z)[2] - K.cz; } catch (_) { return z; } };
-    const pines = [[-19, -4], [-20, 5], [19, -2], [20, -9], [12, -19], [-11, -19], [3, -20], [-6, -20], [20, 14], [-20, 14], [-24, -12], [-25, 0], [-23, 10], [24, -14], [25, 2], [23, 9], [-16, -23], [16, -23], [-2, -25], [8, -24], [-26, 18], [26, 18]];
-    for (let i = 0; i < pines.length; i++) { const [x, z] = pines[i]; let ty = -1; for (let y = P + 2; y >= -2; y--) if (G(x, y, z)) { ty = y; break; } if (G(x, ty + 1, z)) continue; pineTall(K, x, z, ty + 1, Y(15) + ((hh(x, 1, z) * 7) | 0)); }
-    return {top: ridge + 2};
+
+    /* ---- 4) long crenellated wall to the right, to a round corner tower; back wall closes the bailey ---- */
+    const CW = Y(11), wall = (x0, z0, x1, z1, h, outZ) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0));
+      for (let i = 0; i <= n; i++) { const x = Math.round(x0 + (x1 - x0) * i / n), z = Math.round(z0 + (z1 - z0) * i / n);
+        for (let t = 0; t <= 1; t++) { const xx = x1 === x0 ? x + t : x, zz = x1 === x0 ? z : z - t; for (let y = b0; y <= b0 + h; y++) B(xx, y, zz, st(xx, y, zz)); }
+        const ox = x1 === x0 ? x + (outZ || 0) : x, oz = x1 === x0 ? z : z + (outZ || 1);
+        B(ox, b0 + h, oz, st(ox, b0 + h, oz)); if ((i & 1) === 0) { B(ox, b0 + h + 1, oz, st(ox, b0 + h + 1, oz)); B(x1 === x0 ? x - 1 : x, b0 + h + 1, x1 === x0 ? z : z - 2, st(x, b0 + h + 1, z)); } } };
+    wall(GX1 + 1, 6, 22, 6, CW, 1);
+    for (let x = 10; x <= 20; x += 5) { win(x, b0 + 5, 7); win(x, b0 + 6, 7); }
+    banner(13, b0 + Y(10), 8, Y(8));
+    const RTX = 24, RTZ = 6, RTR = 4.3, RTH = Y(15);
+    k.rtower(RTX, RTZ, RTR, b0 - 2, b0 + RTH, st, FLR); k.ring(RTX, RTZ, RTR + 0.9, RTR - 0.3, b0 + RTH, st); crenC(RTX, RTZ, RTR + 0.9, b0 + RTH + 1, st);
+    for (let y = b0 + 4; y <= b0 + RTH - 3; y += 5) { win(RTX, y, RTZ + 4); win(RTX + 4, y, RTZ); win(RTX - 3, y, RTZ + 3); }
+    wall(24, 2, 24, -12, Y(9), 1); wall(10, -13, 23, -13, Y(9), -1);
+    // low wall stepping down the hill to the left, with a small round turret
+    for (let x = -15; x <= GX0 - 1; x++) { const h = Y(8) - Math.max(0, Math.floor((GX0 - 1 - x) / 4)); for (let z = 5; z <= 6; z++) for (let y = b0; y <= b0 + h; y++) B(x, y, z, st(x, y, z)); if ((x & 1) === 0) B(x, b0 + h + 1, 6, st(x, b0 + h + 1, 6)); }
+    k.rtower(-16, 5, 2.6, b0 - 3, b0 + Y(10), st, 0); crenC(-16, 5, 3.4, b0 + Y(10) + 1, st); k.ring(-16, 5, 3.4, 2.3, b0 + Y(10), st);
+    // bailey floor
+    for (let x = GX1 + 1; x <= 23; x++) for (let z = -12; z <= 5; z++) if (!G(x, b0, z)) B(x, b0 - 1, z, hh(x, 1, z) < 0.6 ? GRS : DCB);
+    try { K.chest(-6, b0 + 1, -10, 2, [[IT.IRONINGOT, 6], [IT.DIAMOND, 3]]); } catch (_) {}
+
+    /* ---- 5) cobble path climbing the terraces to the gate, bending down to the left ---- */
+    for (let z = GZ1 + 2; z <= GZ1 + 18; z++) { const off = z <= GZ1 + 6 ? 0 : -Math.round((z - GZ1 - 6) * 0.6), w = z <= GZ1 + 6 ? 2 : 1;
+      for (let x = off - w; x <= off + w; x++) { let t = -1; for (let y = P + 1; y >= -2; y--) { const b = G(x, y, z); if (b && b !== GRS && b !== HE) { t = y; break; } if (b === GRS || b === HE) { t = y; break; } }
+        const ty = Math.min(t, P - 1 - Math.floor((z - GZ1 - 1) / 2)); if (ty < -1) continue;
+        for (let y = -1; y <= ty; y++) B(x, y, z, y === ty ? (hh(x, 2, z, 8) < 0.5 ? DCB : BAS) : rock(x, y, z)); for (let y = ty + 1; y <= P + 2; y++) B(x, y, z, 0); } }
+    // a wee lochan below the hill to the front left
+    for (let a = -7; a <= 7; a++) for (let q = -4; q <= 4; q++) { if (a * a / 49 + q * q / 16 > 1) continue; const x = -22 + a, z = 26 + q; for (let y = 0; y <= 4; y++) B(x, y, z, 0); B(x, -1, z, WA); B(x, -2, z, WA); B(x, -3, z, DCB); }
+
+    /* ---- 6) dark Scots pines: behind the castle and down both flanks, narrow tiered cones on dark trunks ---- */
+    const pines = [[-22, -6], [-24, 3], [-20, 12], [-27, -14], [-14, -22], [-5, -23], [4, -24], [14, -22], [22, -20], [31, -12], [33, 0], [32, 12], [-30, 8], [-32, -4], [27, 18], [-12, -27], [9, -29], [20, -27], [-26, 18], [36, 6], [-18, -18], [30, -22]];
+    for (let i = 0; i < pines.length; i++) { const [x, z] = pines[i]; let ty = -2; for (let y = P + 2; y >= -2; y--) if (G(x, y, z)) { ty = y; break; } if (G(x, ty + 1, z)) continue;
+      pineCone(K, x, z, ty + 1, Y(17) + ((hh(x, 1, z) * 8) | 0), PLOG, PLF, PLF2); }
+    return {top: b0 + Y(34) + Y(15) + 2};
   }
 
   /* ======================= SKELETON + BLACK (f0620aeb / 107cdd76: same ruin, two palettes) ======================= */
