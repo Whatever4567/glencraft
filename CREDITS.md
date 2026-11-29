@@ -1,6 +1,6 @@
 # Credits
 
-## v1.2.159 rain, puddles and Highland mist
+## v1.2.161 rain, puddles and Highland mist
 
 - Puddle shape mask: **Ground050** by ambientCG (Lennart Demes), https://ambientcg.com/a/Ground050, **CC0 1.0** (https://docs.ambientcg.com/license/). The 1K displacement and roughness maps were blurred, packed into one 256x256 JPEG (red = height, green = roughness) and inlined as base64; puddles fill the low parts of the height map.
 - Rain streaks, splash rings, droplet sprays, puddle ripples and Highland mist banks are procedural shaders written for Glencraft (no third-party code or textures).

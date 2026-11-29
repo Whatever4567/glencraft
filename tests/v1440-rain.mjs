@@ -9,7 +9,7 @@ const credits = fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8');
 let n = 0;
 const ok = (c, l) => { assert.ok(c, l); console.log('ok ' + (++n) + ' ' + l); };
 ok(html.includes("const GAME_VERSION = '" + ver.v + "';"), 'GAME_VERSION matches version.json');
-ok(ver.v >= '1.2.159', 'version is 1.2.159+');
+ok(ver.v >= '1.2.161', 'version is 1.2.161+');
 const a = html.indexOf('/* ===================== GLX-RAIN1440'), b = html.indexOf('/* ===================== GLX-C167');
 ok(a > 0 && b > a, 'GLX-RAIN1440 block is inlined');
 const blk = html.slice(a, b);
@@ -27,4 +27,7 @@ ok(/Ground050/.test(credits) && /CC0/.test(credits), 'Ground050 credited as CC0'
 const m = html.match(new RegExp('"v":"v' + ver.v.replace(/\./g, '\\.') + '","d":"[^"]+","notes":(\\[[^\\]]+\\])'));
 ok(m && /rain/i.test(m[1]) && /puddle/i.test(m[1]), 'patch notes lead with the rain');
 ok(m && !/\b(food|hungry|eat|eaten|meal|dinner|lunch|breakfast|haggis|tatties|neeps|bread|cake|pie|apple|cheese|meat|soup|cookie|snack|tasty|delicious|recipe)\b/i.test(m[1]), 'no food words in the notes');
+ok(blk.includes('!snowy && !window.__noRain1440') && html.includes('window.__snowWx = () => precip()'), 'new rain stays off when snow is falling (__snowWx), old snow code kept');
+ok(html.includes('/* GLX-WX1222') && html.includes('U.rb = g; U.tb = t;') && html.includes('g.connect(U.tb)'), 'thunder plays on its own bus so rain audio is not cut by lightning or thunder (GLX-WX1222)');
+ok(html.includes("__c68().wlock === 'clear'") && html.includes('U.clearLock'), 'Clear weather still calms the desert sandstorm');
 console.log('PASS ' + n + '/' + n);
