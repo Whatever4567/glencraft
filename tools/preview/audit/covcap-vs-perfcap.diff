@@ -1,0 +1,19 @@
+68a69
+> if (process.env.COV) await page.coverage.startJSCoverage({resetOnNavigation: false});
+287c288
+< for (const k of (setup.castles || [])) if (k[0] !== 'black' && want('castle-' + k[0])) await frame('castle-' + k[0], k[1], k[2], 75, 14, 0, 20000);
+---
+> for (const k of (setup.castles || [])) if (k[0] !== 'black' && (want('castle-' + k[0]) || want('castles'))) await frame('castle-' + k[0], k[1], k[2], 75, 14, 0, 20000);
+290a292,303
+> 
+> if (process.env.SCEN) { const r = await page.evaluate(readFileSync(process.env.SCEN, 'utf8')); console.log('SCEN', JSON.stringify(r)); writeFileSync(join(outDir, outPrefix + '-scen.json'), JSON.stringify(r)); }
+> if (process.env.TEXDUMP) { const t = await page.evaluate(() => window.__texLog); writeFileSync(join(outDir, outPrefix + '-tex.json'), JSON.stringify(t)); console.log('TEXDUMP', Object.keys((t && t.a) || {}).length); }
+> if (process.env.COV) { const cov = await page.coverage.stopJSCoverage(); const sum = [];
+>   for (const e of cov) { const src = e.source || ''; const n = src.length; if (!n) continue;
+>     const ev = []; for (const f of e.functions) for (const r of f.ranges) ev.push(r); ev.sort((a, b) => a.startOffset - b.startOffset || b.endOffset - a.endOffset);
+>     // innermost-wins: paint counts in order of nesting (outer first since sorted by start asc, end desc)
+>     const cnt = new Uint8Array(n); for (const r of ev) cnt.fill(r.count > 0 ? 1 : 0, r.startOffset, Math.min(n, r.endOffset));
+>     let used = 0; for (let i = 0; i < n; i++) used += cnt[i];
+>     const dead = []; for (const f of e.functions) { if (!f.isBlockCoverage && f.ranges[0].count === 0 || f.isBlockCoverage && f.ranges[0].count === 0) { const r = f.ranges[0]; if (r.endOffset - r.startOffset > 2000) dead.push([f.functionName, r.startOffset, r.endOffset - r.startOffset, src.slice(r.startOffset, r.startOffset + 60).replace(/\s+/g, ' ')]); } }
+>     sum.push({url: e.url.slice(-40), bytes: n, used, head: src.slice(0, 90).replace(/\s+/g, ' '), bigUnused: dead.sort((a, b) => b[2] - a[2]).slice(0, 25)}); }
+>   writeFileSync(join(outDir, outPrefix + '-cov.json'), JSON.stringify(sum)); console.log('COV', sum.length, sum.reduce((a, b) => a + b.used, 0), sum.reduce((a, b) => a + b.bytes, 0)); }
