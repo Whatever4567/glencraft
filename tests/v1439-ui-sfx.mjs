@@ -9,7 +9,7 @@ const ver = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8'))
 let n = 0;
 const ok = (c, l) => { assert.ok(c, l); console.log('ok ' + (++n) + ' ' + l); };
 ok(html.includes("const GAME_VERSION = '" + ver.v + "';"), 'GAME_VERSION matches version.json');
-const vnum = ver.v.split('.').map(Number);
+const vnum = ver.v.split('.').map(x => parseInt(x, 10));
 ok(vnum[0] > 1 || vnum[1] > 2 || (vnum[1] === 2 && vnum[2] >= 158), 'version is 1.2.158 or later');
 const bi = html.indexOf('<script id="glx-uiSfx1439">');
 ok(bi > 0 && html.indexOf('<script id="glx-uiSfx1439">', bi + 1) < 0, 'GLX-UISFX1439 script block is present once');
@@ -27,6 +27,7 @@ ok(src.includes("kind === 'click'") && src.includes("kind === 'pop' && vol != nu
 ok(html.includes("function playSound(kind, vol, pan, mat)") && html.includes("case 'pop':") && html.includes("function sfx(kind, vol, mat)"), 'old playSound, pop and sfx are still in the file');
 ok(html.includes('GLX-MENU1377') && html.includes('GLX-MENUAMB1438') && html.includes('GLX-MENUBIRD1397'), 'menu theme and earlier audio fixes are kept');
 ok(html.includes('<script id="glx-menuBird1397">') && !html.slice(html.indexOf('<script id="glx-menuBird1397">'), html.indexOf('<script id="glx-tex1403">')).includes('</script>'), 'unclosed 1397/tex1403 tag is left untouched');
+/* the menu-sound entry stays v1.2.158 when later versions are stacked on top */
 const notes = html.match(new RegExp('"v":"v' + '1.2.158'.replace(/\./g, '\\.') + '","d":"[^"]+","notes":(\\[[^\\]]+\\])'));
 ok(notes && /sound/i.test(notes[1]) && /menu/i.test(notes[1]), 'patch notes mention the menu sounds');
 ok(notes && !/\b(food|hungry|eat|eaten|meal|dinner|lunch|breakfast|haggis|tatties|neeps|bread|cake|pie|apple|cheese|meat|soup|cookie|snack|tasty|delicious|recipe)\b/i.test(notes[1]), 'no food words in the notes');

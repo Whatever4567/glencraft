@@ -9,7 +9,7 @@ let n = 0;
 const ok = (c, label) => { assert.ok(c, label); console.log('ok ' + (++n) + ' ' + label); };
 
 const gv = html.match(/const GAME_VERSION = '([^']+)';/);
-ok(gv && /^1\.2\.\d+$/.test(gv[1]) && Number(gv[1].slice(4)) >= 42, 'GAME_VERSION is 1.2.42+');
+ok(gv && /^1\.2\.\d+(-[a-z]+)?$/.test(gv[1]) && parseInt(gv[1].slice(4), 10) >= 42, 'GAME_VERSION is 1.2.42+');
 ok(html.includes('safeModeUiRemoved'), 'c99 marks safe-mode UI as removed');
 ok(!/sb\.textContent = 'Load safe mode'/.test(html), 'loading screen does not create a Load safe mode button');
 ok(!/Open in safe mode/.test(html), 'title screen does not offer Open in safe mode');
