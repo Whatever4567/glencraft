@@ -34,3 +34,18 @@ GLX-C107 ore painter draws on).
 Not polished on purpose: stone_bricks (GLX-BRICK1459 and the castle work own it), all wood, grass and grass_side, all
 leaves (must stay solid and opaque), glass (its frame and see-through look are its identity), dirt (it must match the soil
 on the grass block's sides, GLX-TEX1393).
+
+# GLX-TEX1497 sources (Grook, all CC0)
+
+Built by `make_tex1497.py SRC REF OUT` (REF = the current in-game maps as PNG for colour and layout, plus `orebase-1472.webp`
+and the game's obsidian map). Layouts (book rows, pickets, bars, marker symbols, ore cluster places) follow the live maps.
+
+| Block key(s) | Output | Grain source | Licence |
+|---|---|---|---|
+| bookshelf | bookshelf-1497.webp | [Poly Haven oak_veneer_01](https://polyhaven.com/a/oak_veneer_01), [medieval_wood](https://polyhaven.com/a/medieval_wood), [brown_leather](https://polyhaven.com/a/brown_leather), [fabric_leather_02](https://polyhaven.com/a/fabric_leather_02) | CC0 |
+| ench_top, ench_side | ench_top-1497.webp, ench_side-1497.webp | [Poly Haven velour_velvet](https://polyhaven.com/a/velour_velvet) + the game's obsidian map | CC0 |
+| silver_ore, lazurite_ore | silver_ore-1497.webp, lazurite_ore-1497.webp | stone: orebase-1472.webp (Visualz, rock_surface); lapis grain [granite_wall](https://polyhaven.com/a/granite_wall) | CC0 |
+| fence | fence-1497.webp | [Poly Haven oak_veneer_01](https://polyhaven.com/a/oak_veneer_01) | CC0 |
+| railing | railing-1497.webp | [Poly Haven rusty_metal_02](https://polyhaven.com/a/rusty_metal_02), [rust_coarse_01](https://polyhaven.com/a/rust_coarse_01) | CC0 |
+| keep_red, keep_orange, keep_green | keep_*-1497.webp | [Poly Haven painted_metal_shutter](https://polyhaven.com/a/painted_metal_shutter), rusty_metal_02, rust_coarse_01 | CC0 |
+| fern, reeds, cobweb | fern/reeds/cobweb-1497.webp | drawn in code; leaf/velvet grain from brown_leather / fabric_leather_02 | CC0 |
