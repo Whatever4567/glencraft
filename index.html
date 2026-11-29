@@ -13894,7 +13894,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.182';
+const GAME_VERSION = '1.2.183';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65224,6 +65224,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v":"v1.2.183","d":"2026-11-29","notes":["Walking and running look real: one stride rhythm now drives the legs, arms, hips and the first-person head bob, with a proper run cycle, and each planted foot stays on the spot instead of skating. Footstep sounds keep their timing. Off switch: window.__noAniGait = 1.","Swimming is a smooth breaststroke in third person (arms sweep together, frog kick, breath at the top of the stroke) instead of the frozen mid-air pose, and the first-person swim arms are smoothed. Off switch: window.__noAniSwim = 1.","Landings settle with a soft spring instead of a one-frame snap, in first person (view dip) and third person (knees and hips). Holding a gun leaves the gun, arms and body exactly as before. Off switch: window.__noAniSpring = 1."]},
 {"v":"v1.2.182","d":"2026-11-29","notes":["Steadier play on phones and TVs that have not picked a quality preset: the game now draws a steady 30 frames a second on an even beat (every second screen refresh) instead of a 60 that keeps dropping frames, and draws the picture at a slightly lower sharpness (1.25 instead of 1.5) so each frame is less work. Textures and models are not changed, and touch, buttons and the controller still respond on every drawn frame.","New lag overlay for checking smoothness: add ?lagdebug to the game link, or tap the version number on the title screen 5 times. It shows frames per second, frame times, draw calls, loaded chunks, memory, quality, view distance and which of the game's 52 lag fixes are on, with buttons to switch the 30 fps mode and the lighter display off."]},
 {"v":"v1.2.181","d":"2026-11-29","notes":["On a New or Reset world the land grows breakable grass you can cut, taller two-block grass, wildflowers and regional trees again. That plant grass is the only grass layer: the old 3D overlay that sat on every grass block stays off, so you see the turf and the plants themselves."]},
 {"v":"v1.2.180","d":"2026-11-29","notes":["Smoother on phones: the player model no longer makes thousands of throwaway objects every second while it animates, and the hidden third-person body is no longer posed while you play in first person. Nothing looks different; it just leaves more room for a steady frame rate. Off switch for testing: window.__noAniPool = 1."]},
@@ -113970,6 +113971,356 @@ try {
     if (document.body) H.show(); else WIN.addEventListener('DOMContentLoaded', () => H.show());
   }
   try { console.info('GLX-LAGHUB1469: ' + REG.length + ' lag fixes indexed; smooth30 ' + (S.active ? 'on' : 'off') + ', lite display ' + (D.active ? 'on' : 'off') + '. ?lagdebug for the overlay.'); } catch (_) {}
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-ani-gait">
+/* GLX-ANIGAIT (v1.2.183, Animations step 2): one stride clock for first and third person, a real run
+   cycle, and feet that stay planted.
+   Before: the third-person legs stepped on a timer (2.2 + 1.55 x speed rad/s, ~1.5 m a step) while the
+   kilt-safe hip limit only allows ~0.8 m between the feet, so the planted foot skated ~0.7 m every step;
+   the first-person head bob dipped every 1.2 m and the look-down legs swung on yet another rhythm.
+   Now one distance-driven gait phase (advanced from the same `moved` distance the camera already uses)
+   drives: the third-person legs, knees, arm swing, torso twist and pelvis bounce (walk below ~2 m/s with
+   both feet down part of the time, a jog/run with a flight phase above it, so the stance stays inside
+   the kilt limit), the first-person view bob (lowest point at mid-stance), the first-person hand bob (walkPhase; with a
+   gun in hand the gun keeps its own bob, untouched) and the legs you see when you look down. During each stance the foot is pinned to the spot
+   where it landed with a two-bone leg IK (thigh + shin, knee keeps its own bend direction, thigh stays
+   inside the kilt limit, soft blend in and out). Footstep sounds are untouched (they keep their own 1.6 m
+   timer). It writes the same legacy controls __tpa writes (so pose() still owns the bones) and only adds
+   the leg IK after pose; jumps, landings, swimming, flying, riding and the gun/arm grips are left to the
+   existing code. Allocation-free. window.__noAniGait = 1 (at any time) turns it off. Stats: window.__aniGait. */
+(function aniGait(W) {
+  'use strict';
+  const U = W.__aniGait = {on: 0, err: null, ver: 'anigait-1', ph: 0, beta: 0.6, cad: 0, w: 0, pins: 0, clamped: 0, released: 0, ik: 0};
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String((e && e.stack) || e).slice(0, 240); };
+  const T = W.THREE; if (!T) return;
+  const PI = Math.PI, TAU = PI * 2, LIM = 0.50;      // pose() clamps the thigh at 0.52 rad while the kilt is on
+  const clamp = (x, a, b) => x < a ? a : x > b ? b : x, sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  // scratch (allocation-free per frame)
+  const v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3(), v4 = new T.Vector3(), v5 = new T.Vector3(), v6 = new T.Vector3(), v7 = new T.Vector3();
+  const q1 = new T.Quaternion(), q2 = new T.Quaternion(), q3 = new T.Quaternion(), DOWN = new T.Vector3(0, -1, 0);
+  const G = {ph: 0, sp: 0, f: 1, s: 0, beta: 0.6, run: 0, w: 0, frame: 0, lastT: 0, legs: null,
+    feet: [{pin: false, wq: new T.Quaternion(), tgt: new T.Vector3(), k: 0, pend: false, u: 0}, {pin: false, wq: new T.Quaternion(), tgt: new T.Vector3(), k: 0, pend: false, u: 0}]};
+  const off = () => !!W.__noAniGait;
+  const grounded = () => { try { return !!(P.onGround && !swimming && !(typeof flying !== 'undefined' && flying && MODE && MODE.fly) && !(W.swimDeep) && !(typeof dead !== 'undefined' && dead)); } catch (_) { return false; } };
+  // ---- the clock: once per game frame, from the same distance the camera bob uses ----
+  function clock(dt, moved) {
+    if (off()) { U.on = 0; return; }
+    U.on = 1; dt = dt > 0 ? Math.min(0.1, dt) : 0; if (!dt) return;
+    let hd = 0; try { if (G.px !== undefined) hd = Math.hypot(P.x - G.px, P.z - G.pz); G.px = P.x; G.pz = P.z; } catch (_) {}
+    let sp = Math.max(moved || 0, hd) / dt; if (sp > 15) sp = 0;   // horizontal speed this frame (m/s); teleports ignored
+    G.sp += (Math.min(sp, 12) - G.sp) * Math.min(1, dt * 10);
+    const run = sst(1.6, 3.4, G.sp); G.run = run;
+    // duty factor: walk 0.60 -> jog 0.30 -> sprint 0.25 ; cadence: natural curve, raised if the stance would overrun the kilt-safe reach
+    const beta = 0.60 - 0.30 * run - 0.05 * sst(4.6, 5.8, G.sp); G.beta = beta;
+    const DMAX = 0.74, cnat = 1.7 + 0.32 * G.sp, cad = Math.max(cnat, G.sp * beta * 2 / DMAX);   // steps per second
+    U.cad = +cad.toFixed(2); U.beta = +beta.toFixed(3);
+    const g = grounded() && G.sp > 0.15;
+    if (g) G.ph += PI * cad * dt * Math.min(1, G.sp / 0.6);
+    G.w += ((g ? sst(0.25, 0.9, G.sp) : 0) - G.w) * Math.min(1, dt * 8);
+    U.ph = +G.ph.toFixed(3); U.w = +G.w.toFixed(2);
+    // first-person bob and gun bob follow the same clock (lowest at mid-stance). bobAmp / bobMv / landDip keep their own easing.
+    // Guns keep their own bob untouched: with a gun in hand the gait clock follows the camera bob instead of driving it.
+    let gun = false; try { gun = typeof GUN !== 'undefined' && !!GUN[selId]; } catch (_) {} U.gun = gun ? 1 : 0;
+    try { if (G.w > 0.01 && !gun) { bobPhase = G.ph - PI * beta; walkPhase = bobPhase; } else G.ph = bobPhase + PI * beta; } catch (_) {}
+    // contacts: leg i's stride phase u in [0,1); stance is [0, beta)
+    for (let i = 0; i < 2; i++) { const F = G.feet[i], u = (((G.ph + (i ? PI : 0)) / TAU) % 1 + 1) % 1; if (u < F.u && G.w > 0.2 && G.f > 0.3 && Math.abs(G.s) < 0.7) { F.pend = true; } F.u = u; if (u >= beta || G.w <= 0.2) { if (F.pin) U.released++; F.pin = false; F.pend = false; } }
+    // direction in the model frame (for backpedal / strafe)
+    try { const vx = P.x - (G.lx === undefined ? P.x : G.lx), vz = P.z - (G.lz === undefined ? P.z : G.lz); G.lx = P.x; G.lz = P.z; const d = Math.hypot(vx, vz);
+      if (d > 1e-4) { const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); const f = (vx * fx + vz * fz) / d, s = (vx * -fz + vz * fx) / d; G.f += (f - G.f) * Math.min(1, dt * 8); G.s += (s - G.s) * Math.min(1, dt * 8); } } catch (_) {}
+  }
+  // leg i forwardness (rad, + = foot forward) and knee flex at stride phase u
+  function legAt(u, beta, thc, run) {
+    if (u < beta) { const a = u / beta; return [thc * (1 - 2 * a), 0.06 + (0.10 + 0.22 * run) * Math.sin(PI * a)]; }      // stance: sweep back at body speed, small cushioning flex
+    const s = (u - beta) / (1 - beta), e = s * s * (3 - 2 * s);
+    return [-thc + 2 * thc * e, (0.55 + 0.85 * run) * Math.sin(PI * Math.pow(s, 0.8))];                                // swing: knee folds, foot comes through
+  }
+  function isWorld(m) { try { return typeof worldModel !== 'undefined' && m === worldModel; } catch (_) { return false; } }
+  function shown(m) { for (let o = m; o; o = o.parent) { if (!o.visible) return false; if (o.isScene) return true; } return false; }
+  // ---- pre-pose: rewrite the leg / arm / torso controls from the shared clock ----
+  function prePose(m) {
+    const u = m.userData; if (!u || !u.legs || G.w < 0.01) return;
+    const w = G.w, fw = clamp(G.f, -1, 1), dir = fw < -0.3 ? -1 : 1, fwd = Math.abs(fw), beta = G.beta;
+    const sStance = G.sp * beta * 2 / Math.max(0.5, U.cad) ;                    // stance travel (m)
+    const L = G.legs ? G.legs.L : 0.79, thc = Math.min(LIM, Math.asin(clamp(sStance / 2 / L, 0, 0.99)));
+    const SP = W.__aniSpring, landS = (SP && SP.on && !W.__noAniSpring) ? SP.land : (W.__tpa ? +W.__tpa.land || 0 : 0);   // landing squash (spring-smoothed when GLX-ANISPRING is on)
+    let armSig = 0;
+    for (let i = 0; i < 2; i++) {
+      const uu = (((dir * G.ph + (i ? PI : 0)) / TAU) % 1 + 1) % 1, r = legAt(uu, beta, thc, G.run), leg = u.legs[i];
+      const x = -r[0] * fwd - landS * 0.35, z = -G.s * Math.sin(TAU * uu) * 0.25 + (i ? 1 : -1) * 0.03;
+      leg.rotation.x += (x - leg.rotation.x) * w; leg.rotation.z += (z - leg.rotation.z) * w;
+      const kn = leg.userData.kn; if (kn) kn.rotation.x += (r[1] + landS * 0.7 - kn.rotation.x) * w;
+      // arms swing with the same-side control leg (tpa pairing: arms[i] with legs[i]), smooth cosine over the stride
+      const wq = uu < beta ? 0.5 * uu / beta : 0.5 + 0.5 * (uu - beta) / (1 - beta), sig = Math.cos(TAU * wq);
+      if (i === 0) armSig = sig;
+      const a = u.arms && u.arms[i]; let held = false; try { held = i === 1 && typeof heldMesh3p !== 'undefined' && !!heldMesh3p; } catch (_) {}
+      if (a && !a.userData.pilotTarget && !held && !U.gun && camMode) { const amp = (0.30 + 0.35 * G.run) * fwd; const ax = -amp * sig - 0.05 * G.run; a.rotation.x += (ax - a.rotation.x) * w; }
+    }
+    if (camMode && !U.gun) {   // gun holds keep their own upper body (torso and height stay __tpa's)
+      if (u.torso) u.torso.rotation.y += (armSig * 0.07 * fwd - u.torso.rotation.y) * w;
+      // pelvis bounce: running is lowest at mid-stance and highest in flight; walking rises over the stance leg
+      const s = ((G.ph / PI) % 1 + 1) % 1, A = 0.035 * G.run - 0.018 * (1 - G.run);
+      const y = P.y - A * Math.cos(TAU * (s - beta)) - landS * 0.12;
+      m.position.y += (y - m.position.y) * w;
+    }
+  }
+  // ---- post-pose: pin the stance foot with a two-bone IK on thigh/shin ----
+  function measure(r) {
+    const th = r.bone('thigh.R'), sh = r.bone('shin.R'), ft = r.bone('foot.R'); if (!th || !sh || !ft) return null;
+    th.getWorldPosition(v1); sh.getWorldPosition(v2); ft.getWorldPosition(v3);
+    const L1 = v1.distanceTo(v2), L2 = v2.distanceTo(v3); return {L1, L2, L: L1 + L2, ankle: null};
+  }
+  function setWorldQ(b, wq) { b.parent.getWorldQuaternion(q3).invert(); b.quaternion.copy(q3.multiply(wq)); b.updateMatrixWorld(true); }
+  function rotateToward(b, from, to) { // world delta that turns direction `from` onto `to`, applied on top of the bone's posed world rotation (keeps its twist)
+    q1.setFromUnitVectors(from, to); b.getWorldQuaternion(q2); q1.multiply(q2); setWorldQ(b, q1);
+  }
+  function postPose(m) {
+    const p = m.userData.pilot; if (!p || !p.near) return;
+    const r = p.near; if (!G.legs) { G.legs = measure(r); if (!G.legs) return; }
+    if (G.legs.ankle == null) { // hip height above the model origin (the ground) minus the leg length = ankle height; measured from the rest offsets
+      const pel = r.rest && r.bone('pelvis') && r.rest[r.bone('pelvis').name], thr = r.rest && r.bone('thigh.R') && r.rest[r.bone('thigh.R').name];
+      const sc = G.legs.L / 0.792;   // world units per GLB metre (thigh 0.401 + shin 0.391)
+      G.legs.ankle = (pel && thr) ? Math.max(0.03, (pel.p.y + thr.p.y) * sc - G.legs.L) : 0.1; U.ankle = +G.legs.ankle.toFixed(3); }
+    if (G.w < 0.05) return;
+    const L1 = G.legs.L1, L2 = G.legs.L2, kilt = !(p.equipment && p.equipment[2]);
+    m.getWorldQuaternion(q2); v7.set(0, 0, 1).applyQuaternion(q2);            // model forward (knee pole fallback)
+    for (let slot = 0; slot < 2; slot++) {
+      const side = slot ? 'L' : 'R', F = G.feet[slot];               // legs[slot] drives thigh.(slot?L:R)
+      const th = r.bone('thigh.' + side), sh = r.bone('shin.' + side), ft = r.bone('foot.' + side); if (!th || !sh || !ft) continue;
+      if (F.pend) { ft.getWorldPosition(F.tgt); F.tgt.y = P.y + G.legs.ankle; ft.getWorldQuaternion(F.wq); F.pin = true; F.pend = false; F.k = 0; U.pins++; }
+      if (!F.pin) { F.k = 0; continue; }
+      const beta = G.beta, uu = F.u, kin = sst(0, 0.12, uu / beta), kout = 1 - sst(0.80, 1.0, uu / beta);
+      const k = Math.min(kin, kout) * G.w; F.k = k; if (k <= 0.001) continue;
+      th.getWorldPosition(v1); sh.getWorldPosition(v2); ft.getWorldPosition(v3);
+      v4.copy(v3).lerp(F.tgt, k);                                        // effective target
+      const d = v5.subVectors(v4, v1), dist = d.length(), reach = (L1 + L2) * 0.995;
+      if (dist > reach + 0.06) { F.pin = false; U.released++; continue; }   // out of reach (stepped off a ledge): let it go
+      const D = clamp(dist, Math.abs(L1 - L2) + 0.01, reach); d.normalize();
+      // knee pole: keep the FK knee bend direction
+      v6.subVectors(v2, v1); v6.addScaledVector(d, -v6.dot(d)); if (v6.lengthSq() < 1e-8) v6.copy(v7); v6.normalize();
+      const ca = clamp((L1 * L1 + D * D - L2 * L2) / (2 * L1 * D), -1, 1), sa = Math.sqrt(1 - ca * ca);
+      const knee = v6.multiplyScalar(L1 * sa).addScaledVector(d, L1 * ca).add(v1);   // new knee (world)
+      // kilt limit: thigh pitch from straight down, measured in the model's sagittal plane
+      v5.subVectors(knee, v1).normalize(); v4.copy(DOWN).applyQuaternion(q2);
+      const ang = Math.acos(clamp(v5.dot(v4) , -1, 1));
+      if (kilt && ang > LIM + 0.08) { U.clamped++; continue; }
+      v4.subVectors(v2, v1).normalize(); rotateToward(th, v4, v5);
+      sh.getWorldPosition(v2); ft.getWorldPosition(v3);
+      v4.subVectors(v3, v2).normalize(); v5.copy(F.tgt).lerp(v3, 1 - k).sub(v2).normalize(); rotateToward(sh, v4, v5);
+      // planted sole keeps the orientation it landed with (blended)
+      ft.getWorldQuaternion(q1); q1.slerp(F.wq, k); setWorldQ(ft, q1);
+      U.ik++;
+      // the far LOD shares the rest rig: copy the three local poses
+      for (const n of ['thigh.' + side, 'shin.' + side, 'foot.' + side]) { const a = r.bone(n), b = p.far && p.far.bone ? p.far.bone(n) : null; if (a && b) { b.quaternion.copy(a.quaternion); } }
+    }
+  }
+  function idleMeasure(m) { // standing still: learn the real ankle height above the ground from the posed foot
+    const p = m.userData.pilot; if (!p || !p.near || !G.legs || !grounded()) return; const ft = p.near.bone('foot.R'), fl = p.near.bone('foot.L'); if (!ft || !fl) return;
+    ft.getWorldPosition(v1); fl.getWorldPosition(v2); const h = Math.min(v1.y, v2.y) - P.y; if (h > 0.01 && h < 0.3) { G.legs.ankle += (h - G.legs.ankle) * 0.1; U.ankle = +G.legs.ankle.toFixed(3); }
+  }
+  function wrap(prior) {
+    const w = function (model) {
+      let mine = false;
+      try { mine = !off() && !U.gun && isWorld(model) && model.userData && model.userData.pilot && shown(model); } catch (_) {}   // gun holds: the third-person body stays exactly as before
+      if (mine) { try { prePose(model); } catch (e) { ERR('pre', e); } }
+      const r = prior.apply(this, arguments);
+      if (mine) { try { if (G.w < 0.05) { if (G.legs && G.legs.ankle != null) idleMeasure(model); else postPose(model); } else postPose(model); } catch (e) { ERR('post', e); } }
+      return r;
+    };
+    const g = function () { if (U.nest) return prior.apply(this, arguments); U.nest = 1; try { return w.apply(this, arguments); } finally { U.nest = 0; } };   // a second copy of this layer lower in the chain (another module re-wrapped on top) just passes through
+    for (const k in prior) if (!(k in g)) try { g[k] = prior[k]; } catch (_) {}   // keep other modules' markers (mdlFace, mdlHair, ...)
+    g.aniFlags = Object.assign({}, prior.aniFlags, {gait: 1}); return g;
+  }
+  function install() {
+    const P1 = W.__pilot1235; if (!P1 || typeof P1.sync !== 'function') return false;
+    if (!(P1.sync.aniFlags && P1.sync.aniFlags.gait)) P1.sync = wrap(P1.sync);
+    if (typeof updateCamFx === 'function' && !updateCamFx.aniGait) {
+      const uc = updateCamFx; updateCamFx = function (dt, moved) { const r = uc.apply(this, arguments); try { clock(dt, moved); } catch (e) { ERR('clock', e); } return r; }; updateCamFx.aniGait = 1;
+    }
+    return true;
+  }
+  try { install(); let n = 0; const iv = setInterval(() => { try { const P1 = W.__pilot1235; if (P1 && P1.sync && !(P1.sync.aniFlags && P1.sync.aniFlags.gait)) install(); } catch (e) { ERR('install', e); } if (++n > 120) clearInterval(iv); }, 500); } catch (e) { ERR('install', e); }
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-ani-swim">
+/* GLX-ANISWIM (v1.2.183, Animations step 3): third-person swimming is a real breaststroke again.
+   Before: three older third-person swim layers wrote the same arm/leg controls every frame (breaststroke,
+   front crawl, then butterfly + dolphin kick, which won), and the third-person move code (__tpa) ran after
+   them, saw "not on the ground" and pulled the body into its mid-air tuck and moved it back to standing
+   height. Now, while you swim in deep water in third person, this layer runs right before the pose and
+   drives a symmetric breaststroke from one smooth cycle: glide with arms forward, out-sweep, in-sweep with
+   high elbows and a breath (head lifts), then the hands shoot forward while the legs do a frog kick (knees
+   bend, kick out inside the kilt-safe hip limit, snap together into the glide). Treading water (no input)
+   is a slow sculling version of the same. The plank body angle and "swim up when you look up" come from the
+   existing swim code (kept), and the body is put back at the height that code chose. An arm that holds a
+   gun keeps its grip, and held items stay in the hand. First person: the existing breaststroke arms get a
+   short smoothing so the stroke no longer jerks at the start of the sweep and the recovery.
+   Allocation-free. window.__noAniSwim = 1 (at any time) turns it off. Stats: window.__aniSwim. */
+(function aniSwim(W) {
+  'use strict';
+  const gunHeld = () => { try { return typeof GUN !== 'undefined' && !!GUN[selId]; } catch (_) { return false; } };
+  const U = W.__aniSwim = {on: 0, err: null, ver: 'aniswim-1', c: 0, k: 0, m: 0, frames: 0, fp: 0};
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String((e && e.stack) || e).slice(0, 240); };
+  const TAU = Math.PI * 2, off = () => !!W.__noAniSwim;
+  const sm = t => t * t * t * (t * (t * 6 - 15) + 10);            // smootherstep (C2)
+  // periodic key poses over the cycle c in [0,1): [c, armX, armZ(out), elbow, thighX, thighZ(out), knee, breath]
+  const K = [
+    [0.00, -2.95, 0.12, -0.05, 0.02, 0.02, 0.05, 0.0],   // glide: arms forward, legs together
+    [0.18, -2.80, 0.30, -0.10, 0.00, 0.03, 0.08, 0.0],
+    [0.40, -2.35, 1.05, -0.35, 0.00, 0.05, 0.10, 0.3],   // out-sweep end: arms wide
+    [0.58, -1.25, 0.55, -1.65, -0.20, 0.12, 0.70, 1.0],  // in-sweep end: hands under the chest, high elbows, breath
+    [0.72, -2.10, 0.20, -1.05, -0.48, 0.24, 1.55, 0.6],  // recovery: hands go forward, knees drawn up and out
+    [0.86, -2.85, 0.12, -0.25, 0.08, 0.24, 0.35, 0.1],   // kick: legs extend and whip out
+    [0.95, -2.95, 0.12, -0.08, 0.04, 0.04, 0.08, 0.0]    // legs snap together into the glide
+  ];
+  const out = new Float64Array(8);
+  function sample(c) {
+    let i = K.length - 1; for (let j = 0; j < K.length; j++) if (K[j][0] <= c) i = j;
+    const a = K[i], b = K[(i + 1) % K.length], c1 = b[0] + (i + 1 >= K.length ? 1 : 0), t = sm((c - a[0]) / (c1 - a[0]));
+    for (let n = 1; n < 8; n++) out[n] = a[n] + (b[n] - a[n]) * t; return out;
+  }
+  const S = {c: 0, k: 0, m: 0, last: 0, snap: false, px: 0, py: 0, pz: 0};
+  function inWater() { try { return !!W.swimDeep && !(typeof dead !== 'undefined' && dead) && !!camMode; } catch (_) { return false; } }
+  function moving() { try { return !!(keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || (typeof touchMove !== 'undefined' && touchMove && (Math.abs(touchMove.x || 0) + Math.abs(touchMove.y || 0)) > 0.1) || (typeof tjx !== 'undefined' && Math.abs(tjx) + Math.abs(tjy) > 0.1)); } catch (_) { return false; } }
+  // remember where the swim layers put the body (before __tpa moves it)
+  function afterWorldModel() {
+    if (off() || !inWater()) { S.snap = false; return; }
+    try { const m = worldModel; if (!m) return; S.px = m.position.x; S.py = m.position.y; S.pz = m.position.z; S.snap = true; } catch (_) {}
+  }
+  function prePose(m) {
+    const now = performance.now() / 1000, dt = Math.min(0.1, Math.max(0, now - (S.last || now))); S.last = now;
+    const water = inWater(); S.k += ((water ? 1 : 0) - S.k) * Math.min(1, dt * 4); if (S.k < 0.01) { U.on = 0; return; }
+    const mv = water && moving(); S.m += ((mv ? 1 : 0) - S.m) * Math.min(1, dt * 2.5);
+    let fast = false; try { fast = !!W.__swimFast || !!sprinting; } catch (_) {}
+    S.c = (S.c + dt * (S.m > 0.5 ? (fast ? 1.05 : 0.8) : 0.45)) % 1;
+    U.on = 1; U.frames++; U.c = +S.c.toFixed(3); U.k = +S.k.toFixed(2); U.m = +S.m.toFixed(2);
+    const u = m.userData, k = S.k, amp = 0.35 + 0.65 * S.m, p = sample(S.c);
+    for (let i = 0; i < 2; i++) {
+      const sg = i ? 1 : -1, a = u.arms[i], leg = u.legs[i];
+      if (a && !a.userData.pilotTarget && !gunHeld()) {   // gun holds keep their own arms
+        let held = false; try { held = i === 1 && typeof heldMesh3p !== 'undefined' && !!heldMesh3p; } catch (_) {}
+        const tx = -1.6 + (p[1] + 1.6) * amp, tz = sg * (0.12 + (p[2] - 0.12) * amp) * (held ? 0.7 : 1);
+        a.rotation.x += (tx - a.rotation.x) * k; a.rotation.y += (0 - a.rotation.y) * k; a.rotation.z += (tz - a.rotation.z) * k;
+        const el = a.userData.el; if (el) { el.rotation.x += (p[3] * amp - el.rotation.x) * k; el.rotation.y *= 1 - k; el.rotation.z *= 1 - k; }
+      }
+      if (leg) { leg.rotation.x += (p[4] * amp - leg.rotation.x) * k; leg.rotation.z += (sg * p[5] * amp - leg.rotation.z) * k; const kn = leg.userData.kn; if (kn) kn.rotation.x += (p[6] * amp - kn.rotation.x) * k; }
+    }
+    if (u.torso) { u.torso.rotation.x *= 1 - k; u.torso.rotation.y *= 1 - k; }
+    if (u.head) { const hx = -0.65 - 0.3 * p[7] * S.m; u.head.rotation.x += (hx - u.head.rotation.x) * k; }
+    if (S.snap) { m.position.x += (S.px - m.position.x) * k; m.position.y += (S.py - m.position.y) * k; m.position.z += (S.pz - m.position.z) * k; }
+  }
+  // first person: smooth the old breaststroke arms (velocity kinks at 35% / 75% of their cycle)
+  let fpG = null; const fpF = [];
+  function fpSmooth(dt) {
+    if (off()) return;
+    try {
+      if (!fpG) { for (const c of camera.children) if (c.isGroup && c.children.length === 2 && c.children.every(q => q.userData && (q.userData.s === 1 || q.userData.s === -1))) { fpG = c; break; } if (!fpG) return;
+        for (const a of fpG.children) fpF.push({a, p: a.position.clone(), r: a.rotation.clone(), init: false}); }
+      if (!fpG.visible) { for (const f of fpF) f.init = false; return; }
+      const kk = 1 - Math.exp(-(dt > 0 ? Math.min(0.1, dt) : 0.016) / 0.07); U.fp++;
+      for (const f of fpF) { const a = f.a; if (!f.init) { f.p.copy(a.position); f.r.copy(a.rotation); f.init = true; continue; }
+        f.p.x += (a.position.x - f.p.x) * kk; f.p.y += (a.position.y - f.p.y) * kk; f.p.z += (a.position.z - f.p.z) * kk;
+        f.r.x += (a.rotation.x - f.r.x) * kk; f.r.y += (a.rotation.y - f.r.y) * kk; f.r.z += (a.rotation.z - f.r.z) * kk;
+        a.position.copy(f.p); a.rotation.set(f.r.x, f.r.y, f.r.z); }
+    } catch (e) { ERR('fp', e); }
+  }
+  function isWorld(m) { try { return typeof worldModel !== 'undefined' && m === worldModel; } catch (_) { return false; } }
+  function wrap(prior) {
+    const w = function (model) {
+      if (!off() && !gunHeld() && isWorld(model) && model.userData && model.userData.pilot) { try { prePose(model); } catch (e) { ERR('pre', e); } }
+      return prior.apply(this, arguments);
+    };
+    const g = function () { if (U.nest) return prior.apply(this, arguments); U.nest = 1; try { return w.apply(this, arguments); } finally { U.nest = 0; } };   // a second copy of this layer lower in the chain (another module re-wrapped on top) just passes through
+    for (const k in prior) if (!(k in g)) try { g[k] = prior[k]; } catch (_) {}   // keep other modules' markers (mdlFace, mdlHair, ...)
+    g.aniFlags = Object.assign({}, prior.aniFlags, {swim: 1}); return g;
+  }
+  let lastT = performance.now();
+  function install() {
+    const P1 = W.__pilot1235; if (!P1 || typeof P1.sync !== 'function') return false;
+    if (!(P1.sync.aniFlags && P1.sync.aniFlags.swim)) P1.sync = wrap(P1.sync);
+    if (typeof updateWorldModel === 'function' && !updateWorldModel.aniSwim) { const uw = updateWorldModel; updateWorldModel = function () { const r = uw.apply(this, arguments); try { afterWorldModel(); } catch (e) { ERR('uwm', e); } return r; }; updateWorldModel.aniSwim = 1; }
+    if (typeof updatePlayer === 'function' && !updatePlayer.aniSwim) { const up = updatePlayer; updatePlayer = function () { const r = up.apply(this, arguments); try { const n = performance.now(); fpSmooth((n - lastT) / 1000); lastT = n; } catch (e) { ERR('up', e); } return r; }; updatePlayer.aniSwim = 1; }
+    return true;
+  }
+  try { install(); let n = 0; const iv = setInterval(() => { try { const P1 = W.__pilot1235; if (P1 && P1.sync && !(P1.sync.aniFlags && P1.sync.aniFlags.swim)) install(); } catch (e) { ERR('install', e); } if (++n > 120) clearInterval(iv); }, 500); } catch (e) { ERR('install', e); }
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-ani-spring">
+/* GLX-ANISPRING (v1.2.183, Animations step 4): landings ease in and out instead of snapping.
+   Before: on landing the first-person camera dropped by up to 28 cm in a single frame (landDip) and the
+   third-person body dropped 12 cm and bent its knees in one frame, then came back in a straight line.
+   Now both go through a small damped spring (2.5 Hz, damping 0.55, semi-implicit, frame-rate independent):
+   the dip builds over ~0.1 s, bottoms out and settles in under half a second with no bounce. First person:
+   the spring value stands in for landDip only while a frame is drawn (camera height, the landing nod in
+   Immersive movement, the look-down body), so the game's own landDip timing and physics are unchanged.
+   Third person: the landing squash (__tpa.land) is re-timed the same way and its knee / hip / torso / arm
+   / height parts are corrected by the difference; GLX-ANIGAIT reads the same value while running.
+   Guns, the first-person hands and the camera bob are not touched. Allocation-free.
+   window.__noAniSpring = 1 (at any time) turns it off. Stats: window.__aniSpring. */
+(function aniSpring(W) {
+  'use strict';
+  const gunHeld = () => { try { return typeof GUN !== 'undefined' && !!GUN[selId]; } catch (_) { return false; } };
+  const U = W.__aniSpring = {on: 0, err: null, ver: 'anispring-1', land: 0, cam: 0, raw: 0, hits: 0};
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String((e && e.stack) || e).slice(0, 240); };
+  const off = () => !!W.__noAniSpring;
+  const W0 = 2 * Math.PI * 2.5, Z = 0.55;
+  function spring(s, target, dt) { // semi-implicit Euler, sub-stepped so a slow frame stays stable
+    const n = dt > 0.02 ? Math.ceil(dt / 0.016) : 1, h = dt / n;
+    for (let i = 0; i < n; i++) { const a = -W0 * W0 * (s.y - target) - 2 * Z * W0 * s.v; s.v += a * h; s.y += s.v * h; }
+  }
+  const C = {y: 0, v: 0, last: 0}, L = {y: 0, v: 0, last: 0, raw: 0};
+  // ---- first person: wrap render(); the spring stands in for landDip while the frame is drawn ----
+  function stepCam() {
+    const now = performance.now() / 1000, dt = Math.min(0.1, Math.max(0, now - (C.last || now))); C.last = now;
+    let raw = 0; try { raw = +landDip || 0; } catch (_) { return null; }
+    if (dt > 0) spring(C, raw, dt);
+    if (raw < -0.02 && raw < (C.raw || 0) - 0.02) U.hits++;
+    C.raw = raw; U.raw = +raw.toFixed(3); U.cam = +C.y.toFixed(3);
+    return raw;
+  }
+  // ---- third person: re-time __tpa.land ----
+  function stepLand() {
+    const now = performance.now() / 1000, dt = Math.min(0.1, Math.max(0, now - (L.last || now))); L.last = now;
+    const raw = W.__tpa ? +W.__tpa.land || 0 : 0; if (dt > 0) spring(L, raw * 1.3, dt);
+    L.raw = raw; U.land = +Math.max(-0.2, L.y).toFixed(4);
+  }
+  let lastF = -1;
+  function prePose(m) {
+    let f = -2; try { f = renderer.info.render.frame; } catch (_) {}
+    if (f === lastF) return;           // __tpa can pose twice in one frame: correct the controls once
+    lastF = f;
+    stepLand();
+    const u = m.userData, d = U.land - L.raw; if (Math.abs(d) < 1e-4 || !u || !camMode) return;
+    // __tpa: legs x -= up*0.9 with up += land*0.45 ; knee += land*0.8 ; torso x += land*0.15 ; arms x -= land*0.2 ; y -= land*0.12
+    for (let i = 0; i < 2; i++) { const leg = u.legs && u.legs[i]; if (leg) { leg.rotation.x -= d * 0.405; const kn = leg.userData.kn; if (kn) kn.rotation.x += d * 0.8; }
+      const a = u.arms && u.arms[i]; if (a && !a.userData.pilotTarget && !gunHeld()) a.rotation.x -= d * 0.2; }   // gun holds keep their own arms
+    if (gunHeld()) return;   // gun holds keep their own upper body
+    if (u.torso) u.torso.rotation.x += d * 0.15;
+    m.position.y -= d * 0.12;
+  }
+  function isWorld(m) { try { return typeof worldModel !== 'undefined' && m === worldModel; } catch (_) { return false; } }
+  function wrap(prior) {
+    const w = function (model) {
+      if (!off() && !gunHeld() && isWorld(model) && model.userData && model.userData.pilot) { U.on = 1; try { prePose(model); } catch (e) { ERR('pre', e); } }
+      return prior.apply(this, arguments);
+    };
+    const g = function () { if (U.nest) return prior.apply(this, arguments); U.nest = 1; try { return w.apply(this, arguments); } finally { U.nest = 0; } };   // a second copy of this layer lower in the chain (another module re-wrapped on top) just passes through
+    for (const k in prior) if (!(k in g)) try { g[k] = prior[k]; } catch (_) {}   // keep other modules' markers (mdlFace, mdlHair, ...)
+    g.aniFlags = Object.assign({}, prior.aniFlags, {spring: 1}); return g;
+  }
+  function install() {
+    const P1 = W.__pilot1235; if (!P1 || typeof P1.sync !== 'function') return false;
+    if (!(P1.sync.aniFlags && P1.sync.aniFlags.spring)) P1.sync = wrap(P1.sync);
+    if (typeof render === 'function' && !render.aniSpring) {
+      const rd = render; render = function () {
+        if (off()) { U.on = 0; return rd.apply(this, arguments); }
+        U.on = 1; let raw = null; try { raw = stepCam(); if (raw !== null) landDip = C.y; } catch (e) { ERR('cam', e); }
+        try { return rd.apply(this, arguments); } finally { if (raw !== null) { try { landDip = raw; } catch (_) {} } }
+      }; render.aniSpring = 1;
+    }
+    return true;
+  }
+  try { install(); let n = 0; const iv = setInterval(() => { try { const P1 = W.__pilot1235; if (P1 && P1.sync && !(P1.sync.aniFlags && P1.sync.aniFlags.spring)) install(); } catch (e) { ERR('install', e); } if (++n > 120) clearInterval(iv); }, 500); } catch (e) { ERR('install', e); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </body>
