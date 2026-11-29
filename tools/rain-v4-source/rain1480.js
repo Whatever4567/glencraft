@@ -335,10 +335,16 @@
         if (R0 && R0.meshes && R0.meshes.ripples && R0.meshes.ripples.material) {
           const rm = R0.meshes.ripples.material;
           if (rm.vertexShader && rm.vertexShader.indexOf('r1480') < 0) {
-            rm.vertexShader = '/* r1480 */\n' + rm.vertexShader.replace(/(\* ?0\.\d+)/, function (m) { return m; });
-            // scale in vertex if a size term exists
-            rm.vertexShader = rm.vertexShader.replace('aRip.w', '(aRip.w * 1.45)');
+            // aRip.w is the spawn time — only scale aSz, the ring radius
+            rm.vertexShader = '/* r1480 */\n' + rm.vertexShader.replace('float r = aSz * (0.15 + 0.85 * sqrt(age));', 'float r = aSz * (0.28 + 1.15 * sqrt(age));');
             rm.needsUpdate = true;
+          }
+        }
+        if (R0 && R0.meshes && R0.meshes.sprays && R0.meshes.sprays.material) {
+          const spm = R0.meshes.sprays.material;
+          if (spm.vertexShader && spm.vertexShader.indexOf('r1480') < 0) {
+            spm.vertexShader = '/* r1480 */\n' + spm.vertexShader.replace('gl_PointSize = clamp(0.045 * uPx / max(-mv.z, 0.3), 1.5, 7.0);', 'gl_PointSize = clamp(0.08 * uPx / max(-mv.z, 0.3), 2.2, 12.0);');
+            spm.needsUpdate = true;
           }
         }
       } catch (e) { ERR(e); }
@@ -431,9 +437,12 @@
     }
 
     // ---------- 6) storm sky, thicker cool fog, slightly lower exposure (runs after the other sky wrappers) ----------
-    let stormK = 0, savedExp = null;
+    let stormK = 0, savedExp = null, stormStamp = -1;
     function applyStorm(k, flash) {
       if (WIN.__noRainSky1480 && WIN.__noRainFog1480 && WIN.__noRainGrade1480) return;
+      const stamp = (typeof performance !== 'undefined') ? (performance.now() / 16 | 0) : 0;
+      if (stamp === stormStamp) return;
+      stormStamp = stamp;
       try {
         if (!WIN.__noRainSky1480 && typeof skyUniforms !== 'undefined' && skyUniforms) {
           if (skyUniforms.top) skyUniforms.top.value.lerp(STORM_TOP, k * 0.92);
