@@ -11,7 +11,7 @@ const ver = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8'))
 let n = 0, fail = 0;
 function ok(cond, msg) { n++; if (!cond) { fail++; console.error('FAIL', msg); } else console.log('ok', msg); }
 
-ok(ver === '1.2.164', 'version.json is 1.2.164');
+ok(ver === '1.2.164' || ver === '1.2.165', 'version.json is 1.2.164 or later');
 ok(html.includes("const GAME_VERSION = '" + ver + "';"), 'GAME_VERSION matches version.json');
 
 const bi = html.indexOf('<script id="glx-terr1441">');
@@ -41,7 +41,8 @@ ok(html.includes('__bio1316') && html.includes('__islandLayout'), 'biomes and th
 const notes = html.match(/window\.PATCH_NOTES = \[\n(\{[^\n]*\})/);
 const top = notes ? notes[1] : '';
 ok(top.includes('"v' + ver + '"') || top.includes('"v":"v' + ver + '"'), 'patch notes lead with the current version');
-ok(/shorter view|3 chunks|48 blocks|Render distance/i.test(top), 'notes describe the shorter phone/TV view');
+const own = (html.match(/\{"v":"v1\.2\.164",[^\n]*\}/) || [''])[0];   // the v1.2.164 entry (later versions lead with their own notes)
+ok(/shorter view|3 chunks|48 blocks|Render distance/i.test(own), 'notes describe the shorter phone/TV view');
 ok(!/\b(food|eat|bread|cake|pie|apple|cheese|meat|soup|cookie|snack|tasty|delicious|recipe)\b/i.test(top), 'no food words in the notes');
 const n152 = html.match(/\{"v":"v1\.2\.152","d":"[^"]+","notes":(\[[^\]]+\])/);
 ok(n152 && /caves/i.test(n152[1]) && /Reset world/.test(n152[1]), '1.2.152 notes still mention caves and Reset world');
