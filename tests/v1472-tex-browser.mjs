@@ -61,7 +61,9 @@ try {
   for (const k of KEYS) ok(s.keys[k] && s.keys[k].mark === k && s.keys[k].w <= 512, 'phone: ' + k + ' polished, ' + (s.keys[k] && s.keys[k].w) + ' px');
   for (const k of ORES) ok(s.keys[k].c107 && s.keys[k].odd > 0.04 && s.keys[k].odd > ref.keys[k].odd * 0.5, 'phone: ' + k + ' keeps its ore pieces (' + s.keys[k].odd + ' vs ' + ref.keys[k].odd + ')');
   for (const k of KEYS) ok(near(s.keys[k].avg, ref.keys[k].avg, 18), 'colour family kept: ' + k + ' old ' + ref.keys[k].avg + ' new ' + s.keys[k].avg);
-  for (const k of KEEP) ok(s.keep[k] && !s.keep[k].mark && near(s.keep[k].avg, ref.keep[k].avg, 4), 'phone: ' + k + ' untouched (' + (s.keep[k] && s.keep[k].avg) + ' vs ' + (ref.keep[k] && ref.keep[k].avg) + ')');
+  /* stone_bricks flips between two existing painters' canvases about a minute in (same with TEX1472 off), so it is checked by mark + BRICK1459 */
+  for (const k of KEEP) ok(s.keep[k] && !s.keep[k].mark && (k === 'stone_bricks' || near(s.keep[k].avg, ref.keep[k].avg, 4)), 'phone: ' + k + ' untouched (' + (s.keep[k] && s.keep[k].avg) + ' vs ' + (ref.keep[k] && ref.keep[k].avg) + ')');
+  ok(s.brick && ref.brick && s.brick.on === ref.brick.on && JSON.stringify(s.brick.nu) === JSON.stringify(ref.brick.nu) && JSON.stringify(s.brick.tgt) === JSON.stringify(ref.brick.tgt), 'phone: BRICK1459 result identical with and without TEX1472 (' + (s.brick && s.brick.nu) + ' / ' + (ref.brick && ref.brick.nu) + ')');
   ok(s.leaves && ref.leaves && JSON.stringify(s.leaves) === JSON.stringify(ref.leaves), 'phone: leaves material unchanged (solid/opaque settings ' + JSON.stringify(s.leaves) + ')');
   ok(s.tp && s.tp.on === 1 && !s.tp.err, 'phone: TEX1470 still on');
   ok(s.tp2.fights === 0 && Object.values(s.tp2.painted).every(v => v <= 3), 'phone: no tug-of-war with other painters ' + JSON.stringify(s.tp2.painted));
