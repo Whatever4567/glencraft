@@ -1,4 +1,4 @@
-# Glencraft realism assets (GLX-REAL1460, v1.2.158-realism)
+# Glencraft realism assets (GLX-REAL1460, v1.2.159-realism)
 
 All source material is CC0 (public domain). No attribution is legally required; it is listed here anyway.
 

@@ -1,4 +1,4 @@
-/* ===================== GLX-REAL1460 (v1.2.158-realism): golden-hour atmosphere, stone relief, heather and pine needles.
+/* ===================== GLX-REAL1460 (v1.2.159-realism): golden-hour atmosphere, stone relief, heather and pine needles.
    Everything here is drawing only: no block, world, save or gameplay change, and no old code is removed.
    1) Atmosphere (Fancy, Realistic, Photo-real): a warm glow in the air towards the sun (forward scattering, strongest at
       sunrise and sunset), low valley mist that settles below the hills near the waterline (it drifts slowly on

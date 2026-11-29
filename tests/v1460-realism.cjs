@@ -29,6 +29,7 @@ ok(/__lminU/.test(src), 'decoration respects the minimum block light');
 const gv = html.match(/const GAME_VERSION = '([^']*)';/)[1], jv = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).v;
 ok(gv === jv, 'GAME_VERSION matches version.json (' + gv + ')');
 ok(html.includes('{"v":"v' + gv + '"'), 'patch notes entry for ' + gv);
+{ const m = html.match(new RegExp('\\{"v":"v' + gv.replace(/\./g, '\\.') + '","d":"[^"]+","notes":(\\[[^\\]]+\\])')); ok(!!m && /heather/i.test(m[1]) && !/\b(food|hungry|eat|eaten|meal|dinner|lunch|breakfast|haggis|tatties|neeps|bread|cake|pie|apple|cheese|meat|soup|cookie|snack|tasty|delicious|recipe)\b/i.test(m[1]), 'patch notes present, no food words'); }
 const adir = path.join(root, 'assets/realism');
 let tot = 0; for (const f of ['heather_clump.webp', 'pine_sprigs.webp']) { const p = path.join(adir, f); ok(fs.existsSync(p), 'asset ' + f); if (fs.existsSync(p)) tot += fs.statSync(p).size; ok(src.includes("'" + f + "'"), 'asset referenced ' + f); }
 ok(tot < 200 * 1024, 'realism assets are small (' + Math.round(tot / 1024) + ' KB)');

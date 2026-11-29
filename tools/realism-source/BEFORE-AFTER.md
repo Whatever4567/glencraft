@@ -1,8 +1,8 @@
-# GLX-REAL1460 before / after (v1.2.157 -> v1.2.158-realism)
+# GLX-REAL1460 before / after (v1.2.158 -> v1.2.159-realism)
 
 Not yet checked by eye in a browser or on the phone; these are what the code does.
 
-| Area | Before (v1.2.157) | After (v1.2.158-realism) | Tiers |
+| Area | Before (v1.2.158) | After (v1.2.159-realism) | Tiers |
 |---|---|---|---|
 | Air towards the sun | Distance haze took the sky-plate horizon colour (SKY1312) or plain fog colour; same brightness in every direction | Extra warm forward-scatter glow in the air when you look towards the sun, growing with distance; strongest at sunrise and sunset, gone at night, in storms, caves, other realms and under water | Fancy (computers/TVs), Realistic, Photo-real |
 | Valley mist | None (only distance fog) | Height mist that thickens below ~7 blocks above the waterline (up to ~12 at dusk), only at a distance, never in caves; drifts slowly on Realistic/Photo-real | Fancy (computers/TVs), Realistic, Photo-real |
