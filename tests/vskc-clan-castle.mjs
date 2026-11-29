@@ -17,10 +17,12 @@ ok(src.includes('WIN.__noClansman') && src.includes('noClansman=1'), 'new look s
 ok(/SCOPE = U\.scope = \{clan: 1, mossy: 0, black: 0\}/.test(src), 'only the Clansman castle is switched on');
 ok(src.includes('current.skc = 1') && src.includes('d.skc = 1') && src.includes('current.skc = !!d.skc'), 'new/Reset worlds only; flag saved, old saves keep their castle');
 ok(html.includes('fresh(K, (U.designs && U.designs.clan) || designClan)') && html.includes('U.B.human = function'), 'GB6 clan build goes through the design table; C151 and GB6 builders kept');
-ok(html.includes("__skc.owns('human')") && html.includes('dressHuman(c)'), 'CASTLE1437 does not re-dress the rebuilt clan castle; old dresser kept');
+ok(html.includes("__skc.owns(c[0])") && html.includes("c[0] === 'clanIre' || c[0] === 'clanEA') && WIN.__skc") && html.includes('dressHuman(c)'), 'CASTLE1437 does not re-dress the rebuilt clan castle; old dresser kept');
 ok(src.includes('tartan') && src.includes('portcullis') && src.includes('HEATHER') && src.includes('pineCone') && src.includes('WATER') && src.includes('hill('), 'tartan banners, dark wood portcullis, heather tufts, tiered pines, stepped hill and lochan');
 ok(src.includes("id('BLOSSOM', 134)") && src.includes("id('THISTLE', 16)") && !/CLANCOBBLE|CLANTARTAN|__noClanMat/.test(src), 'heather clumps use the existing purple blossom bush and thistle; no new blocks or textures');
 ok(html.includes('"v":"v1.2.165"'), 'patch note entry');
+ok(html.includes(': ((U.designs && U.designs.clan) || designClan)(K)) || {};'), 'GB6 map clan castles (Ireland, East Anglia) are built through the design table, not the old design directly');
+ok(/isClan = U\.isClan = \(kind\) => kind === 'human' \|\| kind === 'clanIre' \|\| kind === 'clanEA'/.test(src), 'all three clan castle kinds use the new design');
 const blocks = new Map();
 const T = {}; let id = 1; for (const k of ['STONEBRICK','COBBLE','STONE','MOSSYBRICK','GRAVEL','WSTONE','SLATE','DEEPSLATE','RAILING','ROTPLANKS','PLANKS','DSBRICK','DSCOBBLE','BLACKSTONE','ECHOSLATE','TAPESTRY','HELLBRICK','RTILE','LEAVES','DARKSTONE','WOOLYELLOW','HEATHER','GRASS','FERN','TALLGRASS','PINELOG','PINELEAVES','WATER','BASALT','ALDERLOG','ROTLOG','YEWLEAVES','DIRT','COBBLE']) T[k] = id++;
 const win = {}; const ctx = vm.createContext({window: win, T, H: 128, IT: {}, location: {search: ''}, Math, Set, Map, String, Object});

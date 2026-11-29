@@ -334,12 +334,13 @@
   const on = U.on = () => { try { return want() && !!(current && current.skc); } catch (_) { return false; } };
   // one castle at a time: only the clan (Clansman) castle is switched on; skeleton and black stay on their GB6 / C1437 builds
   const SCOPE = U.scope = {clan: 1, mossy: 0, black: 0};
-  U.owns = (kind) => on() && ((kind === 'human' && SCOPE.clan) || (kind === 'mossy' && SCOPE.mossy) || (kind === 'black' && SCOPE.black));
+  const isClan = U.isClan = (kind) => kind === 'human' || kind === 'clanIre' || kind === 'clanEA';   // C151 grid castle + the two GB6 map castles
+  U.owns = (kind) => on() && ((isClan(kind) && SCOPE.clan) || (kind === 'mossy' && SCOPE.mossy) || (kind === 'black' && SCOPE.black));
   U.designs = {clan: designClan, mossy: designSkeleton, black: designBlackSK};
 
   /* ---------- plug into GB6: its design table is looked up at build time ---------- */
   try { const G6 = WIN.__gb6; if (G6 && G6.designs) { const d0 = Object.assign({}, G6.designs); U.d0 = d0;
-      G6.designs.clan = function (K) { if (on() && SCOPE.clan && (K.kind === 'human')) { try { return designClan(K); } catch (e) { ERR('clan', e); } } return d0.clan.apply(this, arguments); };
+      G6.designs.clan = function (K) { if (on() && SCOPE.clan && isClan(K.kind)) { try { return designClan(K); } catch (e) { ERR('clan', e); } } return d0.clan.apply(this, arguments); };
       G6.designs.mossy = function (K) { if (on() && SCOPE.mossy) { try { return designSkeleton(K); } catch (e) { ERR('mossy', e); } } return d0.mossy.apply(this, arguments); };
       G6.designs.black = function (K, H0) { if (on() && SCOPE.black) { try { return designBlackSK(K, H0); } catch (e) { ERR('black', e); } } return d0.black.apply(this, arguments); };
       if (SCOPE.black) G6.headBlack = () => on() ? 40 : 31;

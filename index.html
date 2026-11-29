@@ -99893,7 +99893,7 @@ try {
     const S = {k, X, Z, gy, BY, base, MH, RM, CR, g0, top, M: new Map(), lava: sp.lavaN ? [-1.57, -0.5, 0.45, 2.6, 3.55] : [], design: sp.design};
     const K = mapK(S, X, Z, gy);
     OS[k] = S;   // ground() is ready for the design's K.G
-    const res = (sp.design === 'black' ? designBlack(K, H - 2 - gy) : designClan(K)) || {};
+    const res = (sp.design === 'black' ? designBlack(K, H - 2 - gy) : ((U.designs && U.designs.clan) || designClan)(K)) || {};   /* GLX-SKCASTLE: map clan castles go through the design table too */
     const TK = {B: (dx, y, dz, v) => { const x = X + dx, z = Z + dz; if (Math.abs(dx) <= RMAX && Math.abs(dz) <= RMAX && y > 0 && y < H - 1) S.M.set(((x - X + RMAX) * N + (z - Z + RMAX)) * 256 + y, v | 0); }, h: (dx, y, dz) => h3(X + dx, y, Z + dz)};
     const surf = (dx, dz) => top[(dx + RMAX) * N + dz + RMAX];
     if (sp.design === 'black') {   // dead twisted trees and skulls on posts, rooted on the mound
@@ -108915,7 +108915,7 @@ try {
       if (onGrid && !posts) continue;
       if (!castleBuilt(c[1], c[2], site)) continue;
       try {
-        if (c[0] === 'human' && WIN.__skc && __skc.owns && __skc.owns('human')) { U.skc = (U.skc || 0) + 1; }   /* GLX-SKCASTLE: the rebuilt clan castle is already dressed */
+        if ((c[0] === 'human' || c[0] === 'clanIre' || c[0] === 'clanEA') && WIN.__skc && __skc.owns && __skc.owns(c[0])) { U.skc = (U.skc || 0) + 1; }   /* GLX-SKCASTLE: the rebuilt clan castle is already dressed */
         else if (c[0] === 'human' || c[0] === 'clanIre' || c[0] === 'clanEA') dressHuman(c);
         else if (c[0] === 'mossy') dressMossy(c);
         else if (c[0] === 'black') dressBlack(c, site);
@@ -109332,12 +109332,13 @@ try {
   const on = U.on = () => { try { return want() && !!(current && current.skc); } catch (_) { return false; } };
   // one castle at a time: only the clan (Clansman) castle is switched on; skeleton and black stay on their GB6 / C1437 builds
   const SCOPE = U.scope = {clan: 1, mossy: 0, black: 0};
-  U.owns = (kind) => on() && ((kind === 'human' && SCOPE.clan) || (kind === 'mossy' && SCOPE.mossy) || (kind === 'black' && SCOPE.black));
+  const isClan = U.isClan = (kind) => kind === 'human' || kind === 'clanIre' || kind === 'clanEA';   // C151 grid castle + the two GB6 map castles
+  U.owns = (kind) => on() && ((isClan(kind) && SCOPE.clan) || (kind === 'mossy' && SCOPE.mossy) || (kind === 'black' && SCOPE.black));
   U.designs = {clan: designClan, mossy: designSkeleton, black: designBlackSK};
 
   /* ---------- plug into GB6: its design table is looked up at build time ---------- */
   try { const G6 = WIN.__gb6; if (G6 && G6.designs) { const d0 = Object.assign({}, G6.designs); U.d0 = d0;
-      G6.designs.clan = function (K) { if (on() && SCOPE.clan && (K.kind === 'human')) { try { return designClan(K); } catch (e) { ERR('clan', e); } } return d0.clan.apply(this, arguments); };
+      G6.designs.clan = function (K) { if (on() && SCOPE.clan && isClan(K.kind)) { try { return designClan(K); } catch (e) { ERR('clan', e); } } return d0.clan.apply(this, arguments); };
       G6.designs.mossy = function (K) { if (on() && SCOPE.mossy) { try { return designSkeleton(K); } catch (e) { ERR('mossy', e); } } return d0.mossy.apply(this, arguments); };
       G6.designs.black = function (K, H0) { if (on() && SCOPE.black) { try { return designBlackSK(K, H0); } catch (e) { ERR('black', e); } } return d0.black.apply(this, arguments); };
       if (SCOPE.black) G6.headBlack = () => on() ? 40 : 31;
