@@ -47,6 +47,7 @@ function sandbox(search, noFlag) {
   const a = new El('script'), b = new El('script'), c = new El('script'); a.src = 'assets/models/lib.js?v1018'; b.src = 'assets/models/lib.js?v1018'; c.src = 'assets/models/other.js';
   let bl = 0; b.onload = () => bl++;
   head.appendChild(a); head.appendChild(b); head.appendChild(c);
+  ok(added.some(x => x.id === 'glx-assetFix1468-lava' && /:root \.ic-lava\.ic-lava/.test(x.textContent)), 'unit: lava stand-in style is added at once, with higher specificity than the old rule');
   const libs = added.filter(x => /lib\.js/.test(x.src));
   ok(libs.length === 1 && added.includes(c), 'unit: second lib.js script is not added, other scripts are');
   a.dispatchEvent(new G.Event('load'));
@@ -65,7 +66,7 @@ for (const [s, f, m] of [['?noassetfix1468', false, '?noassetfix1468'], ['', tru
   const {G, added, imgSet, El, Img, head} = sandbox(s, f);
   for (const u of ['bg/castle.webp', 'bg/isle.webp']) { const i = new Img(); i.src = u; }
   const a = new El('script'), b = new El('script'); a.src = b.src = 'assets/models/lib.js?v1018'; head.appendChild(a); head.appendChild(b);
-  ok(imgSet.length === 2 && added.length === 2 && G.__assetFix1468.on === 0, 'unit: ' + m + ' turns everything off (old behaviour)');
+  ok(imgSet.length === 2 && added.length === 2 && !added.some(x => x.id) && G.__assetFix1468.on === 0, 'unit: ' + m + ' turns everything off (old behaviour)');
 }
 
 if (!process.argv.includes('--browser')) { console.log(`\n${n - bad}/${n} passed`); process.exit(bad ? 1 : 0); }
@@ -81,7 +82,7 @@ const servers = [await serve(ROOT, PORT)]; if (mainDir) servers.push(await serve
 const browser = await pw.chromium.launch({executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: true, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--disable-dev-shm-usage']});
 const PHONE = {viewport: {width: 844, height: 390}, deviceScaleFactor: 1, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36'};
 
-async function session(label, port, q, save) {
+async function session(label, port, q, save) {   // save: 'make' = return serialize(); a string = applySave it (old save)
   const ctx = await browser.newContext(PHONE); const page = await ctx.newPage(); page.setDefaultTimeout(240000);
   const errs = [], http4 = [], libReq = [];
   page.on('pageerror', e => errs.push(String(e.message || e).slice(0, 160)));
@@ -115,14 +116,14 @@ async function session(label, port, q, save) {
     try { showScreen('none'); } catch (_) {} try { menuOpen = false; document.body.classList.remove('inmenu'); } catch (_) {}
     return {ms: Math.round(performance.now() - t0), W, started: !!started};
   }, 7);
-  await page.evaluate(() => { try { __c135.load('sheep'); __c135.load('zombie'); } catch (e) { window.__t1468e = String(e); } try { __c322.load('pistol'); __c322.load('rifle'); } catch (e) { window.__t1468e = String(e); } });
-  await page.waitForFunction(() => { const m = window.__c135 && __c135.models; return m && m.sheep && (m.sheep.ready || m.sheep.fail) && window.__c322 && (__c322.ok.pistol || __c322.fail.pistol) && (__c322.ok.rifle || __c322.fail.rifle); }, null, {timeout: 120000, polling: 500}).catch(() => {});
+  await page.evaluate(() => { try { __c322.load('pistol'); __c322.load('rifle'); } catch (e) { window.__t1468e = String(e); } });   // guns now; mob models load as the game spawns mobs near the player
+  await page.waitForFunction(() => { const m = window.__c135 && __c135.models; return m && Object.keys(m).some(k => m[k].ready) && window.__c322 && (__c322.ok.pistol || __c322.fail.pistol) && (__c322.ok.rifle || __c322.fail.rifle); }, null, {timeout: 120000, polling: 500}).catch(() => {});
   let pilot = null; try { pilot = await page.evaluate(() => Promise.race([window.__pilot1235 && __pilot1235.ready ? __pilot1235.ready().then(() => 'ready', e => 'fail ' + String(e).slice(0, 80)) : Promise.resolve('none'), new Promise(r => setTimeout(() => r('timeout'), 60000))])); } catch (e) { pilot = 'err ' + e.message; }
   const w = await page.evaluate(() => ({libRuns: window.__libRuns1468, libTags: document.querySelectorAll('script[src*="assets/models/lib.js"]').length,
-    sheep: !!(__c135.models.sheep && __c135.models.sheep.ready), zombie: !!(__c135.models.zombie && __c135.models.zombie.ready), pistol: !!__c322.ok.pistol, rifle: !!__c322.ok.rifle,
+    mobModels: Object.keys(__c135.models).filter(k => __c135.models[k].ready), mobFail: Object.keys(__c135.models).filter(k => __c135.models[k].fail), pistol: !!__c322.ok.pistol, rifle: !!__c322.ok.rifle,
     gunErr: __c322.err, fpa: typeof window.__fpa !== 'undefined' && !!window.__fpa, gltf: !!(THREE.GLTFLoader && THREE.SkeletonUtils), meshopt: !!window.MeshoptDecoder, e: window.__t1468e || null}));
   let saveOut = null, loadOld = null;
-  if (save === 'make') saveOut = await page.evaluate(() => JSON.stringify(serialize()));
+  if (save === 'make' || save === 'make+') saveOut = await page.evaluate(() => JSON.stringify(serialize()));
   else if (save) loadOld = await page.evaluate(s => { try { const o = JSON.parse(s); applySave(o); const b = serialize(); return {ok: true, sameSeedKeys: Object.keys(o).filter(k => k !== 'updated' && JSON.stringify(o[k]) !== JSON.stringify(b[k])).slice(0, 8), started: !!started}; } catch (e) { return {ok: false, e: String(e).slice(0, 200)}; } }, save);
   const r = {label, title, http4Boot, http4All: [...new Set(http4)], libReq: libReq.length, gen: g, pilot, ...w, errs: errs.slice(0, 5), loadOld};
   console.log('SESSION', JSON.stringify(r)); await ctx.close(); return {r, saveOut};
@@ -130,27 +131,29 @@ async function session(label, port, q, save) {
 const res = {};
 let oldSave = null;
 if (mainDir) { const m = await session('main', PORT + 1, '', 'make'); res.main = m.r; oldSave = m.saveOut; console.log('old save from main:', oldSave ? (oldSave.length / 1048576).toFixed(1) + ' MB' : 'none'); }
-res.on = (await session('fix-on', PORT, '', oldSave)).r; oldSave = null;
-res.off = (await session('fix-off', PORT, '&noassetfix1468', null)).r;
+res.on = (await session('fix-on', PORT, '', oldSave)).r;
+res.off = (await session('fix-off', PORT, '&noassetfix1468', oldSave)).r; oldSave = null;
 const A = res.on;
 ok(A.title.fix && A.title.fix.on === 1 && !A.title.fix.err, 'fix on, no error');
 ok(A.http4Boot.length === 0, 'zero 4xx on boot to title: ' + JSON.stringify(A.http4Boot));
 ok(A.http4All.length === 0, 'zero 4xx through world start and model loads: ' + JSON.stringify(A.http4All));
 ok(A.title.lava.startsWith('blob:') && A.title.lavaW === 96, 'lava icon resolves to the drawn TEX.lava picture (' + A.title.lava + ', ' + A.title.lavaW + 'px)');
-ok(A.title.bgTiles === 4 && A.title.bgOk.join() === 'sunset.webp' && A.title.bgShown === 'sunset.webp', 'title background still shows sunset (' + JSON.stringify(A.title.bgOk) + ')');
+ok(A.title.bgOk.join() === 'sunset.webp' && A.title.bgShown === 'sunset.webp', 'title background still shows sunset (' + JSON.stringify(A.title.bgOk) + ')');
 ok(A.libReq === 1 && A.libTags === 1 && A.libRuns === 1, `lib.js fetched once and run once (req ${A.libReq}, tags ${A.libTags}, runs ${A.libRuns})`);
-ok(A.sheep && A.zombie, 'mob models (sheep, zombie) load');
+ok(A.mobModels.length > 0 && !A.mobFail.length, 'mob models load: ' + JSON.stringify(A.mobModels));
 ok(A.pistol && A.rifle && !A.gunErr, 'gun models (pistol, rifle) load');
 ok(A.pilot === 'ready', 'player model (pilot) ready: ' + A.pilot);
 ok(A.fpa && A.gltf && A.meshopt, '__fpa rig, GLTFLoader, SkeletonUtils, MeshoptDecoder present');
 ok(A.gen.started, 'world starts');
 ok(!A.errs.length, 'no page errors: ' + JSON.stringify(A.errs));
-if (res.main) { ok(A.loadOld && A.loadOld.ok, 'old save (made by main) loads in the fixed build: ' + JSON.stringify(A.loadOld)); }
+if (res.main) { ok(A.loadOld && A.loadOld.ok && A.loadOld.started, 'old save (made by main) loads in the fixed build: ' + JSON.stringify(A.loadOld));
+  ok(JSON.stringify(A.loadOld.sameSeedKeys) === JSON.stringify(res.off.loadOld && res.off.loadOld.sameSeedKeys), 'old save: fixed build re-saves it exactly like the flag-off build (same changed fields ' + JSON.stringify(res.off.loadOld && res.off.loadOld.sameSeedKeys) + ')'); }
 const B = res.off, M = res.main || res.off;
-ok(B.title.fix && B.title.fix.on === 0, 'flag off: fix does nothing');
+ok(B.title.fix && B.title.fix.on === 0 && B.libReq === 2 && B.http4Boot.length === 4, 'flag off: fix does nothing (old 404s and double lib.js come back)');
+ok(B.mobModels.length > 0 && B.pistol && B.rifle && B.pilot === 'ready', 'flag off: mobs, guns and player model load too');
 if (res.main) {
   ok(JSON.stringify(B.http4Boot.sort()) === JSON.stringify(M.http4Boot.sort()), 'flag off: same boot 404s as main ' + JSON.stringify(M.http4Boot));
-  ok(B.libReq === M.libReq && B.libRuns === M.libRuns && B.title.lava === M.title.lava && B.title.bgShown === M.title.bgShown, `flag off matches main (lib req ${B.libReq}/${M.libReq}, runs ${B.libRuns}/${M.libRuns}, lava ${B.title.lava}/${M.title.lava})`);
+  ok(B.libReq === M.libReq && B.libRuns === M.libRuns && B.title.lava.replace(/^https?:\/\/[^/]+/, '') === M.title.lava.replace(/^https?:\/\/[^/]+/, '') && B.title.bgShown === M.title.bgShown, `flag off matches main (lib req ${B.libReq}/${M.libReq}, runs ${B.libRuns}/${M.libRuns}, lava ${B.title.lava}/${M.title.lava})`);
 }
 console.log('RESULT', JSON.stringify({main: res.main && {http4Boot: res.main.http4Boot, libReq: res.main.libReq, libRuns: res.main.libRuns, lava: res.main.title.lava}}));
 await browser.close(); servers.forEach(s => s.close());

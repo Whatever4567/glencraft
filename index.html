@@ -13829,11 +13829,12 @@ html body #tradeUI .tp{background:rgba(10,18,40,.96)!important;border-color:rgba
   } catch (e) { ERR('libInit', e); }
 
   // ---- 1) lava icon from TEX.lava ----
+  // The old rule sits in a body style tag (later than head), so this one wins by specificity, not order.
+  let st = null; const css = u => ':root .ic-lava.ic-lava,:root .rec .ic.ic-lava.ic-lava{background-image:' + u + '}';
+  try { st = document.createElement('style'); st.id = 'glx-assetFix1468-lava'; st.textContent = css('linear-gradient(135deg,#ffb030,#e0520c 55%,#8a1a06)'); document.head.appendChild(st); U.lava = 1; } catch (e) { ERR('lavaCss', e); }
   const lava = () => {
     try {
-      const st = document.createElement('style'); st.id = 'glx-assetFix1468-lava';
-      const css = u => '.ic-lava,.rec .ic.ic-lava{background-image:' + u + '}';
-      st.textContent = css('linear-gradient(135deg,#ffb030,#e0520c 55%,#8a1a06)'); document.head.appendChild(st); U.lava = 1;
+      if (!st) return;
       const src = (typeof TEX !== 'undefined' && TEX && TEX.lava) || '';
       if (!src) return;
       const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.drawImage(im, 0, 0, 96, 96);
