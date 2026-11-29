@@ -13797,6 +13797,15 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const touchMode = ('ontouchstart' in window) || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
 let QUALITY = '4k';
 try { QUALITY = localStorage.getItem('glen_q') || '4k'; } catch (_) { QUALITY = '4k'; }
+// GLX-TERR1441: phones and TVs default to Phone quality when the player has not picked one.
+// Flag window.__noTerr1441 or ?noterr1441 keeps the old 4K default. Choosing 4K UHD in Settings still wins.
+try {
+  if (!window.__noTerr1441 && !/[?&]noterr1441\b/.test((typeof location !== 'undefined' && location.search) || '')) {
+    const _ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+    const _low = (typeof touchMode !== 'undefined' && touchMode) || /Android|iPhone|iPad|Mobile|SMART-TV|SmartTV|TV Safari|CrKey|AFT|BRAVIA|WebOS|webOS|Tizen|AppleTV|Cutt|Roku|HbbTV|PlayStation|Xbox/i.test(_ua);
+    if (_low && !localStorage.getItem('glen_q')) QUALITY = 'phone';
+  }
+} catch (_) {}
 const HIGH = QUALITY === '4k';
 let TEXSIZE = HIGH ? 1024 : 512;
 
@@ -13805,7 +13814,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.163';
+const GAME_VERSION = '1.2.164';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -64073,10 +64082,10 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v":"v1.2.164","d":"2026-11-29","notes":["On phones and TVs the game now starts on a shorter view (3 chunks, 48 blocks) with fog that hides the edge, so less of the land is drawn at once. Raise Render distance in Settings any time you want to see farther. On a computer nothing changes unless you lower it yourself.","Phone (smooth) is the default graphics preset on phones and TVs if you have not already picked one; 4K UHD is still there in Settings. The UK map, woods, area music, deep caves, grass, biomes, trees and castles are unchanged. Flag window.__noTerr1441."]},
 {"v":"v1.2.163","d":"2026-11-29","notes":["Heavier, more realistic rain: streaked drops that slant with gusting wind, near drops faster and brighter, far ones fainter, and a smaller drop count on phones and TVs that backs off by itself if the frame rate dips.", "Rain now splashes where it lands: rings and tiny bouncing droplets on the ground, on blocks and on castle stone, only close to you.", "Puddles: while it rains, water gathers in the low spots of the ground and grows; it dries away slowly after the rain stops. Wet ground and stone go darker with a soft sky sheen.", "Rain is quieter overall, and under a roof you still hear it, softened like rain on the roof instead of cut off.", "Highland mist: on the high ground the air turns pale and misty, thickest in rain and at dawn and dusk, with soft mist banks drifting in the hollows below you.", "No rain in caves or under cover; snow still falls as snow on the tops."]},
 {"v":"v1.2.162","d":"2026-11-29","notes":["Castle stone bricks now match the shade of the castle stone around them: the brick texture is gently retinted and its brightness and contrast eased towards the cobble and stone, so brick courses no longer stand out as a lighter, differently tinted material. The brick pattern and detail are unchanged."]},
-{"v":"v1.2.160","d":"2026-11-29","notes":["The 3D grass is back on by default, rebuilt to be much lighter on phones and TVs: fewer, broader blades close to you and no far ring, and it only rebuilds when you cross a couple of blocks. In tests it ran no slower than the old flat grass.","Grass looks more real: short broad leaves, long arching blades and seed stems with straw or purple-brown heads; greener tips that glow when the sun is behind them; drier and lusher patches across a meadow; and a few daisies, buttercups, harebells, clover and thistles growing in it.","Turn it off any time in Settings > Disable foliage."]},{"v":"v1.2.158","d":"2026-11-29","notes":["Menus now make soft sounds when you move between buttons, open a page, confirm, go back or move a slider, in a style close to the PlayStation and Xbox menus."]}, {"v":"v1.2.157","d":"2026-11-29","notes":["The main menu is quiet again: no birds, water or wind noise on the title screen, and the menu theme plays instead. Once you are in a world the nature sounds and music work as before, and going back to the menu hushes them again."]}, {"v":"v1.2.156","d":"2026-11-29","notes":["3D grass is now off by default, so the game uses the original grass tufts again to keep it smoother on phones and TVs. The 3D grass is still in the game: set window.__noGrass1435 = 0 before load to turn it back on."]}, {"v":"v1.2.155","d":"2026-11-28","notes":["Real 3D grass: grass blocks near you now grow dense clumps of curved, tapered blades in the same greens as the grass block sides, darker at the roots and lighter at the tips. They sway in the wind, bend away from your feet and fade softly into the distance. Tall grass gets taller 3D clumps up close. Settings > Disable foliage hides it too."]},{"v":"v1.2.154","d":"2026-11-27","notes":["On a new or Reset world the clan castle has taller spires, a portcullis and tartan banners, the ruin sits on a rocky crag with vines and cobwebs, the black castle has lava running down its walls, and the spawn hill has tall pines and lanterns.","A new or Reset world uses the current UK map (Britain and Ireland, with the Highland peaks and islands) and the deep cave layers under it, all the way down. Each part of the land keeps its own woods and its own music. Caves, ravines and sinkholes are still carved around you before you start walking.","The top of a grass block now uses the same green turf you already see on its sides, with no dirt patches.","Older worlds that were saved without caves still get them, without changing anything you placed."]},{"v":"v1.2.154-water","d":"2026-11-28","notes":["Water looks like real water: shallow water near the shore is clear turquoise and you can see the bottom, deep water is a darker blue.","Water is clear when you look straight down and shines like a mirror when you look across it.","The sun leaves a bright sparkle on the water that moves with the sun, and fades at night, in caves and in storms.","Soft white foam laps at the edge of the water where it meets the bank.","Shallow water has rippling light patterns on it (Fancy graphics and up).","Under water it gets darker and murkier the deeper you swim. On Realistic and Photo-real the surface above you looks bright, and like a mirror at a slant.","Nothing about water as a block has changed. Flowing water, swimming, buckets, the UK map, deep caves, woods, music, grass and your saves all work as before, a Reset world gets the same water, and it adds no extra rendering work on phones."]},
-{"v":"v1.2.154","d":"2026-11-27","notes":["On a new or Reset world the clan castle has taller spires, a portcullis and tartan banners, the ruin sits on a rocky crag with vines and cobwebs, the black castle has lava running down its walls, and the spawn hill has tall pines and lanterns.","A new or Reset world uses the current UK map (Britain and Ireland, with the Highland peaks and islands) and the deep cave layers under it, all the way down. Each part of the land keeps its own woods and its own music. Caves, ravines and sinkholes are still carved around you before you start walking.","The top of a grass block now uses the same green turf you already see on its sides, with no dirt patches.","Older worlds that were saved without caves still get them, without changing anything you placed."]},
+{"v":"v1.2.160","d":"2026-11-29","notes":["The 3D grass is back on by default, rebuilt to be much lighter on phones and TVs: fewer, broader blades close to you and no far ring, and it only rebuilds when you cross a couple of blocks. In tests it ran no slower than the old flat grass.","Grass looks more real: short broad leaves, long arching blades and seed stems with straw or purple-brown heads; greener tips that glow when the sun is behind them; drier and lusher patches across a meadow; and a few daisies, buttercups, harebells, clover and thistles growing in it.","Turn it off any time in Settings > Disable foliage."]},{"v":"v1.2.158","d":"2026-11-29","notes":["Menus now make soft sounds when you move between buttons, open a page, confirm, go back or move a slider, in a style close to the PlayStation and Xbox menus."]}, {"v":"v1.2.157","d":"2026-11-29","notes":["The main menu is quiet again: no birds, water or wind noise on the title screen, and the menu theme plays instead. Once you are in a world the nature sounds and music work as before, and going back to the menu hushes them again."]}, {"v":"v1.2.156","d":"2026-11-29","notes":["3D grass is now off by default, so the game uses the original grass tufts again to keep it smoother on phones and TVs. The 3D grass is still in the game: set window.__noGrass1435 = 0 before load to turn it back on."]}, {"v":"v1.2.155","d":"2026-11-28","notes":["Real 3D grass: grass blocks near you now grow dense clumps of curved, tapered blades in the same greens as the grass block sides, darker at the roots and lighter at the tips. They sway in the wind, bend away from your feet and fade softly into the distance. Tall grass gets taller 3D clumps up close. Settings > Disable foliage hides it too."]},{"v":"v1.2.154","d":"2026-11-27","notes":["On a new or Reset world the clan castle has taller spires, a portcullis and tartan banners, the ruin sits on a rocky crag with vines and cobwebs, the black castle has lava running down its walls, and the spawn hill has tall pines and lanterns.","A new or Reset world uses the current UK map (Britain and Ireland, with the Highland peaks and islands) and the deep cave layers under it, all the way down. Each part of the land keeps its own woods and its own music. Caves, ravines and sinkholes are still carved around you before you start walking.","The top of a grass block now uses the same green turf you already see on its sides, with no dirt patches.","Older worlds that were saved without caves still get them, without changing anything you placed."]},{"v":"v1.2.154-water","d":"2026-11-28","notes":["Water looks like real water: shallow water near the shore is clear turquoise and you can see the bottom, deep water is a darker blue.","Water is clear when you look straight down and shines like a mirror when you look across it.","The sun leaves a bright sparkle on the water that moves with the sun, and fades at night, in caves and in storms.","Soft white foam laps at the edge of the water where it meets the bank.","Shallow water has rippling light patterns on it (Fancy graphics and up).","Under water it gets darker and murkier the deeper you swim. On Realistic and Photo-real the surface above you looks bright, and like a mirror at a slant.","Nothing about water as a block has changed. Flowing water, swimming, buckets, the UK map, deep caves, woods, music, grass and your saves all work as before, a Reset world gets the same water, and it adds no extra rendering work on phones."]},{"v":"v1.2.154","d":"2026-11-27","notes":["On a new or Reset world the clan castle has taller spires, a portcullis and tartan banners, the ruin sits on a rocky crag with vines and cobwebs, the black castle has lava running down its walls, and the spawn hill has tall pines and lanterns.","A new or Reset world uses the current UK map (Britain and Ireland, with the Highland peaks and islands) and the deep cave layers under it, all the way down. Each part of the land keeps its own woods and its own music. Caves, ravines and sinkholes are still carved around you before you start walking.","The top of a grass block now uses the same green turf you already see on its sides, with no dirt patches.","Older worlds that were saved without caves still get them, without changing anything you placed."]},
 {"v":"v1.2.152","d":"2026-11-27","notes":["Caves, ravines and sinkholes are carved around you before you start walking a new world. The rest of the glen gets them as soon as the land is finished.","A new or Reset world uses the current sculpted Highlands around spawn from the start, not the older hills. The rest of the map catches up as soon as the land is finished. Older worlds that were saved without caves get them too, without changing anything you placed."]},
 {"v":"v1.2.151","d":"2026-11-27","notes":["Smoother frame rate, up to 120 fps on 90/120 Hz phones and TVs. Performance mode no longer locks the game to 30 fps; it now runs at your screen's full rate with its lighter graphics.","Less work every frame: the scope-glass and time-box checks skip work they already did, and chunk building takes a smaller share of each frame on fast screens (same building speed per second) so 120 Hz frames stay short. Caves, terrain, guns and the arm rig look and behave the same. window.__noFps1414 = 1 before load restores the old behaviour."]},
 {"v":"v1.2.150","d":"2026-11-27","notes":["Caves: see right across big caverns. Underground the game now traces what you can actually see through the open cave air and draws those chunks out to at least 144 blocks (further with a higher render distance), the ones in front of you first, always with their full cave walls. There is no fog wall and no void any more: the view reaches as far as the cave has been fully drawn, the space beyond is dark rock and never sky, and it opens out within a moment as the far chunks arrive. Chunks you cannot see underground are skipped, which keeps it smooth. Seam walls at the edge of ground that is still arriving are rebuilt once the land is there. Blocks, caves and terrain are unchanged. Flag __noCV1417."]},
@@ -109596,6 +109605,74 @@ try {
     }, 1000);
   }
   try { boot(); } catch (e) { ERR('boot', e); }
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-terr1441">
+/* GLX-TERR1441 (v1.2.164): phone/TV Low view-distance default.
+   Established voxel-engine approach (Minecraft Bedrock quality tiers, Sodium-style fog occlusion):
+   shorten render distance and pull fog in so it fully hides a chunk before it is culled, avoiding pop-in.
+   Stream radius already follows fog/view distance (c79: vf/CH+0.5). Hidden-face, cave and frustum culling stay as they are.
+   Does not touch grass (GLX-GRASS1458), cave shape, the UK map, biomes, or world saves.
+   Off switch: window.__noTerr1441 = 1 before load, or ?noterr1441. Old defaults are kept when the flag is on. */
+(function terr1441(WIN) {
+  const off = () => !!(WIN.__noTerr1441 || /[?&]noterr1441\b/.test((WIN.location && WIN.location.search) || ''));
+  const ua = (WIN.navigator && WIN.navigator.userAgent) || '';
+  const lowDev = (typeof touchMode !== 'undefined' && touchMode) ||
+    /Android|iPhone|iPad|Mobile|SMART-TV|SmartTV|TV Safari|CrKey|AFT|BRAVIA|WebOS|webOS|Tizen|AppleTV|Cutt|Roku|HbbTV|PlayStation|Xbox/i.test(ua);
+  const LOW_RD = 3; /* 48 blocks; the existing slider minimum */
+  const U = WIN.__terr1441 = {on: off() ? 0 : 1, lowDev: !!lowDev, lowRd: LOW_RD, applied: 0, migrated: 0, err: null};
+  if (off()) { U.on = 0; return; }
+
+  /* One-time: if this is a phone or TV still on the stock render distance (4 on touch, 8 otherwise)
+     and the player has not picked a graphics preset, drop to Low. A later slider change is kept. */
+  try {
+    if (lowDev && typeof SET !== 'undefined') {
+      let marked = false, pickedQ = null, savedRd = null;
+      try { marked = !!WIN.localStorage.getItem('glen_terr1441'); } catch (_) {}
+      try { pickedQ = WIN.localStorage.getItem('glen_q'); } catch (_) {}
+      try {
+        const raw = JSON.parse(WIN.localStorage.getItem('glen_set') || '{}');
+        if (raw && typeof raw.rdist === 'number') savedRd = raw.rdist;
+      } catch (_) {}
+      if (!marked && !pickedQ) {
+        const cur = (typeof SET.rdist === 'number') ? SET.rdist : savedRd;
+        if (cur == null || cur === 4 || cur === 8) {
+          SET.rdist = LOW_RD;
+          U.migrated = 1;
+          U.applied = 1;
+          try { WIN.localStorage.setItem('glen_terr1441', '1'); } catch (_) {}
+          try { if (typeof saveSet === 'function') saveSet(); } catch (_) {}
+        } else {
+          try { WIN.localStorage.setItem('glen_terr1441', '1'); } catch (_) {}
+        }
+      }
+    }
+  } catch (e) { if (!U.err) U.err = 'rd ' + String(e && e.message || e); }
+
+  /* Surface fog only: keep the c70 contract (fog hides a chunk before it is culled).
+     Never override GLX-CV1417, which must keep a faint tint and no fog wall in caves. */
+  try {
+    if (typeof updateSky === 'function') {
+      const prev = updateSky;
+      updateSky = function () {
+        const r = prev.apply(this, arguments);
+        try {
+          if (off()) return r;
+          const cv = WIN.__cv1417;
+          if (cv && typeof cv.owns === 'function' && cv.owns()) return r;
+          if (typeof DIM !== 'undefined' && DIM.cur) return r;
+          if (!(typeof W === 'number' && W > 80) || !scene || !scene.fog) return r;
+          const n = (typeof SET !== 'undefined' && typeof SET.rdist === 'number') ? SET.rdist : LOW_RD;
+          const vf = Math.max(3, Math.min(16, n)) * 16;
+          const cap = vf - 4;
+          if (scene.fog.far > cap) scene.fog.far = cap;
+          if (scene.fog.near > scene.fog.far * 0.5) scene.fog.near = scene.fog.far * 0.5;
+          if (scene.fog.near < scene.fog.far * 0.3) scene.fog.near = scene.fog.far * 0.3;
+        } catch (e) { if (!U.err) U.err = 'fog ' + String(e && e.message || e); }
+        return r;
+      };
+    }
+  } catch (e) { if (!U.err) U.err = 'wrap ' + String(e && e.message || e); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </body>
