@@ -1,4 +1,4 @@
-/* ===================== GLX-REAL1460 (v1.2.159-realism): golden-hour atmosphere, stone relief, heather and pine needles.
+/* ===================== GLX-REAL1460 (v1.2.159-realism, fixes in v1.2.161-realism): golden-hour atmosphere, stone relief, heather and pine needles.
    Everything here is drawing only: no block, world, save or gameplay change, and no old code is removed.
    1) Atmosphere (Fancy, Realistic, Photo-real): a warm glow in the air towards the sun (forward scattering, strongest at
       sunrise and sunset), low valley mist that settles below the hills near the waterline (it drifts slowly on
@@ -13,6 +13,14 @@
    4) Pine needles (Realistic and Photo-real): pine and spruce leaf blocks stay solid blocks with the same texture; their
       open sides get hanging needle sprigs (cut-out cards from the Poly Haven fir twig, CC0) so the trees read as layered
       feathery pines instead of cubes. Lit like the land, sway in the wind, fade with distance.
+   5) Shadow fill (v1.2.161, Realistic and Photo-real): block faces turned away from the sun and blocks in shadow were pitch
+      black at sunset, because the game's 30% minimum light (uLMin) only exists in the Fancy texture-array shader; Realistic
+      and Photo-real draw blocks with the standard three.js materials, which had no floor. Faces now get a soft warm/cool
+      bounce fill (cool from the sky above, warm from the ground below) and never drop under the game's minimum light
+      (__lminU, the same value Fancy uses, so caves behave exactly as on Fancy). Off: window.__noReal1460Fill.
+   6) Sky (v1.2.161): the sunset photo was stretched into a smeary cone towards the zenith with a seam. It now fades into a
+      smooth zenith colour (the photo's own average top colour) well before the top, and on WebGL2 it is sampled with
+      seam-free texture gradients, slightly softened to calm the grain. Off: window.__noReal1460Sky.
    Fast graphics and Performance mode get none of this. On phones Fancy is left exactly as it was (atmosphere starts at
    Realistic), and Realistic gets smaller decoration rings and no relief.
    Assets: assets/realism/ (about 30 KB, see assets/realism/CREDITS.md). If they fail to load, a small painted fallback
@@ -41,14 +49,30 @@
   const UC = {value: new THREE.Vector4(0, 0, 0, 38)};     /* xyz camera position, w mist floor (world y) */
   const UW = {value: new THREE.Color(0, 0, 0)};           /* warm scatter colour */
   const UM = {value: new THREE.Color(0.7, 0.7, 0.75)};    /* mist colour */
-  U.uni = {UA, US, UC, UW, UM};
+  const UF = {value: new THREE.Vector4(0, 0.3, 0, 0)};     /* x bounce fill strength, y minimum light */
+  const UK = {value: new THREE.Color(0.55, 0.65, 0.85)};  /* fill from the sky (faces looking up) */
+  const UB = {value: new THREE.Color(0.5, 0.38, 0.25)};   /* bounce from the ground (faces looking down) */
+  const FILL = REAL && !WIN.__noReal1460Fill;
+  U.uni = {UA, US, UC, UW, UM, UF, UK, UB};
 
   /* vR60D: offset from the camera that is drawing (from the real view matrix, so the first-person hand and menu
      previews, which draw with their own cameras close up, get no mist or haze); vR60P: world position for the mist height */
   const VS_DECL = 'varying vec3 vR60P; varying vec3 vR60D;\n';
   const VS_BODY = '\n#ifdef USE_INSTANCING\n  vR60P = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\n  vR60P = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif\n  vR60D = (vec4(mvPosition.xyz, 0.0) * viewMatrix).xyz;\n';
-  const FS_DECL = 'uniform vec4 uR60A; uniform vec4 uR60S; uniform vec4 uR60C; uniform vec3 uR60W; uniform vec3 uR60M; varying vec3 vR60P; varying vec3 vR60D;\n';
+  const FS_DECL = 'uniform vec4 uR60A; uniform vec4 uR60S; uniform vec4 uR60C; uniform vec3 uR60W; uniform vec3 uR60M; varying vec3 vR60P; varying vec3 vR60D;\n#ifdef R60_FILL\nuniform vec4 uR60F; uniform vec3 uR60K; uniform vec3 uR60B;\n#endif\n';
   const FS_BODY = [
+    '#ifdef R60_FILL',
+    '  {',
+    '    vec3 alb60 = diffuseColor.rgb;',
+    '#ifdef R60_NRM',
+    '    vec3 nW60 = (vec4(normal, 0.0) * viewMatrix).xyz; nW60 *= inversesqrt(max(dot(nW60, nW60), 1e-6));',
+    '    float away60 = 1.0 - clamp(dot(nW60, uR60S.xyz) * 1.6 + 0.15, 0.0, 1.0);',
+    '    vec3 fl60 = mix(uR60B, uR60K, 0.5 + 0.5 * nW60.y) * (uR60F.x * (0.35 + 0.65 * away60));',
+    '    gl_FragColor.rgb += linearToOutputTexel(vec4(alb60 * fl60, 1.0)).rgb;',
+    '#endif',
+    '    gl_FragColor.rgb = max(gl_FragColor.rgb, linearToOutputTexel(vec4(alb60 * uR60F.y, 1.0)).rgb);',
+    '  }',
+    '#endif',
     '  if (uR60A.x + uR60A.y + uR60A.w > 0.0005) {',
     '    vec3 dv60 = vR60D; float ds60 = length(dv60); vec3 vd60 = dv60 / max(ds60, 0.001);',
     '    float mu60 = max(dot(vd60, uR60S.xyz), 0.0);',
@@ -72,8 +96,12 @@
     const end = fs.lastIndexOf('}');
     if (end < 0 || fs.indexOf('void main') < 0) return false;
     sh.uniforms.uR60A = UA; sh.uniforms.uR60S = US; sh.uniforms.uR60C = UC; sh.uniforms.uR60W = UW; sh.uniforms.uR60M = UM;
+    /* shadow fill only where the lit material has a diffuse colour (Phong blocks get the directional bounce, Lambert plants the floor) */
+    const phong = fs.indexOf('#define PHONG') >= 0, lamb = vs.indexOf('#define LAMBERT') >= 0 || fs.indexOf('vIndirectFront') >= 0;   /* other patches prepend lines, so search anywhere */
+    let fdef = '';
+    if (FILL && (phong || lamb) && fs.indexOf('diffuseColor') >= 0) { fdef = '#define R60_FILL\n' + (phong ? '#define R60_NRM\n' : ''); sh.uniforms.uR60F = UF; sh.uniforms.uR60K = UK; sh.uniforms.uR60B = UB; }
     sh.vertexShader = VS_DECL + vs.replace('#include <project_vertex>', '#include <project_vertex>' + VS_BODY);
-    sh.fragmentShader = (REAL ? '#define R60_DRIFT\n' : '') + FS_DECL + fs.slice(0, end) + '\n' + FS_BODY + '\n' + fs.slice(end);
+    sh.fragmentShader = fdef + (REAL ? '#define R60_DRIFT\n' : '') + FS_DECL + fs.slice(0, end) + '\n' + FS_BODY + '\n' + fs.slice(end);
     return true;
   }
   U.inject = inject; U.FS_BODY = FS_BODY; U.VS_BODY = VS_BODY;
@@ -113,7 +141,7 @@
   }
 
   /* ---------- 2) relief from the block's own texture ---------- */
-  const BUMP = !WIN.__noReal1460Bump && (G === 'photo' || (G === 'realistic' && !PHONE));
+  const BUMP = !WIN.__noReal1460Bump && REAL && !PHONE;   /* 3 extra texture reads per pixel: never on phones */
   const bumped = new WeakSet();
   function bump() {
     if (!BUMP || typeof matCache === 'undefined' || !matCache) return;
@@ -122,7 +150,7 @@
       for (const k in matCache) {
         const m = matCache[k];
         if (!m || bumped.has(m) || skip[k] || !m.isMeshPhongMaterial || m.transparent || !m.map || m.bumpMap || m.normalMap || (m.alphaTest > 0)) continue;
-        bumped.add(m); m.bumpMap = m.map; m.bumpScale = G === 'photo' ? 0.014 : 0.011; m.needsUpdate = true; U.bump++;
+        bumped.add(m); m.bumpMap = m.map; m.bumpScale = G === 'photo' ? 0.006 : 0.0045;   /* v1.2.161: was 0.014 / 0.011, read as grain */ m.needsUpdate = true; U.bump++;
       }
     } catch (e) { ERR('bump', e); }
   }
@@ -156,7 +184,13 @@
       UC.value.w = sea - 3; US.value.w = sea + 7 + 5 * dusk;
       UA.value.y = live * (REAL ? 0.5 : 0.32) * (0.75 + 0.5 * dusk) * (0.55 + 0.45 * Math.max(day, dusk));
       if (scene.fog && scene.fog.color) { UM.value.copy(scene.fog.color).lerp(tc, 0.18 * dusk); const l = UM.value.r * 0.3 + UM.value.g * 0.59 + UM.value.b * 0.11; UM.value.lerp(tc.setRGB(l, l, l), 0.25).multiplyScalar(1.04); }
-      U.k = [+UA.value.x.toFixed(3), +UA.value.y.toFixed(3), +UA.value.w.toFixed(3)];
+      /* shadow fill: warm-cool bounce while the sky is lit, minimum light always (same value as Fancy's uLMin) */
+      let lmin = 0.3; try { if (WIN.__lminU) { const v = +__lminU.value; if (v >= 0) lmin = v; } } catch (_) {}
+      UF.value.x = (dimOn ? 0 : 1) * (1 - clamp(cave * 1.6, 0, 1)) * (0.2 + 0.12 * dusk) * Math.max(day, dusk) * (1 - 0.4 * clamp(wd, 0, 1));
+      UF.value.y = lmin;
+      UK.value.setRGB(0.5, 0.6, 0.82).lerp(tc.setRGB(0.62, 0.46, 0.62), dusk);
+      UB.value.setRGB(0.52, 0.42, 0.28).lerp(tc.setRGB(0.66, 0.38, 0.2), dusk);
+      U.k = [+UA.value.x.toFixed(3), +UA.value.y.toFixed(3), +UA.value.w.toFixed(3), +UF.value.x.toFixed(3), +UF.value.y.toFixed(3)];
     } catch (e) { ERR('frame', e); }
   }
 
@@ -351,12 +385,46 @@
     } catch (e) { ERR('fol', e); }
   }
 
+  /* ---------- 6) sky: no stretched cone or seam at the zenith ---------- */
+  const SKYFIX = !WIN.__noReal1460Sky;
+  const UZ = {value: new THREE.Color(0.36, 0.16, 0.22)};
+  const SKY_A1 = "vec3 sampUV(float u, float v){\n  return texture2D(uSky, vec2(clamp(u, 0.001, 0.999), clamp(v, 0.001, 0.999))).rgb;\n}";
+  const SKY_B1 = ["vec2 g60x = vec2(0.0), g60y = vec2(0.0);", "vec3 sampUV(float u, float v){", "#if __VERSION__ >= 300",
+    "  return textureGrad(uSky, vec2(clamp(u, 0.001, 0.999), clamp(v, 0.001, 0.999)), g60x, g60y).rgb;", "#else",
+    "  return texture2D(uSky, vec2(clamp(u, 0.001, 0.999), clamp(v, 0.001, 0.999))).rgb;", "#endif", "}"].join('\n');
+  const SKY_A2 = "  float v = 1.0 - clamp(elev / 0.78, 0.0, 1.0);";
+  const SKY_B2 = SKY_A2 + ["", "#if __VERSION__ >= 300",
+    "  { float k60 = 1.0 / max(0.15, 2.0 * uHalf); float rel2 = atan(sin(az - uSunAz + 3.14159265), cos(az - uSunAz + 3.14159265));",
+    "    vec2 a1 = vec2(rel * k60, v), a2 = vec2(rel2 * k60, v); vec2 x1 = dFdx(a1), x2 = dFdx(a2), y1 = dFdy(a1), y2 = dFdy(a2);",
+    "    g60x = (abs(x1.x) <= abs(x2.x) ? x1 : x2) * 1.35; g60y = (abs(y1.x) <= abs(y2.x) ? y1 : y2) * 1.35; }",
+    "#endif"].join('\n');
+  const SKY_A3 = "  float topF = smoothstep(0.62, 0.94, elev);\n  col = mix(col, uZenith, topF * 0.45);";
+  const SKY_B3 = "  float topF = smoothstep(0.62, 0.94, elev);\n  { float z60 = smoothstep(0.38, 0.8, elev); col = mix(col, mix(uZen60, uZenith, 0.3 + 0.2 * uDay), z60 * 0.96); }";
+  function zenAvg(img) {
+    try { const c = document.createElement('canvas'); c.width = 64; c.height = 24; const g = c.getContext('2d'); g.drawImage(img, 0, 0, 64, 24);
+      const d = g.getImageData(0, 0, 64, 5).data; let r = 0, gg = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++; }
+      if (n) { UZ.value.setRGB(r / n / 255 * 0.92, gg / n / 255 * 0.92, b / n / 255 * 0.92); U.zen = [UZ.value.r, UZ.value.g, UZ.value.b].map(v => +v.toFixed(2)); return true; } } catch (e) { ERR('zen', e); }
+    return false;
+  }
+  function skyFix() {
+    if (!SKYFIX) return;
+    try {
+      const S = WIN.__sky1312, m = S && S.plateMat; if (!m || !m.fragmentShader) return;
+      if (!U.zen && S.plateTex && S.plateTex.image && (S.plateTex.image.width || 0) > 0) zenAvg(S.plateTex.image);
+      if (m.userData.r60sky) return;
+      let f = m.fragmentShader; if (f.indexOf(SKY_A1) < 0 || f.indexOf(SKY_A2) < 0 || f.indexOf(SKY_A3) < 0) { U.sky = 'anchors missing'; m.userData.r60sky = -1; return; }
+      f = 'uniform vec3 uZen60;\n' + f.replace(SKY_A1, SKY_B1).replace(SKY_A2, SKY_B2).replace(SKY_A3, SKY_B3);
+      m.fragmentShader = f; m.uniforms.uZen60 = UZ; m.userData.r60sky = 1; m.needsUpdate = true; U.sky = 'fixed';
+    } catch (e) { ERR('sky', e); }
+  }
+  U.skyFix = skyFix; U.SKY = {A1: SKY_A1, A2: SKY_A2, A3: SKY_A3};
+
   /* ---------- hooks ---------- */
   try {
     if (typeof updateSky === 'function') { const us = updateSky; updateSky = function () { const r = us.apply(this, arguments); frame(); return r; }; }
   } catch (e) { ERR('hook', e); }
   let sweeps = 0;
-  function slow() { try { if (sweeps < 40 || sweeps % 10 === 0) { sweep(); bump(); } sweeps++; } catch (e) { ERR('slow', e); } }
+  function slow() { try { if (sweeps < 40 || sweeps % 10 === 0) { sweep(); bump(); } skyFix(); sweeps++; } catch (e) { ERR('slow', e); } }
   setTimeout(slow, 0); setInterval(slow, 1500);
   if (FOL) setInterval(folTick, 250);
   U.sweep = sweep; U.frame = frame; U.scanHeather = scanHeather; U.scanPine = scanPine;

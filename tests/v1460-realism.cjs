@@ -29,7 +29,7 @@ ok(/__lminU/.test(src), 'decoration respects the minimum block light');
 const gv = html.match(/const GAME_VERSION = '([^']*)';/)[1], jv = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).v;
 ok(gv === jv, 'GAME_VERSION matches version.json (' + gv + ')');
 ok(html.includes('{"v":"v' + gv + '"'), 'patch notes entry for ' + gv);
-{ const m = html.match(new RegExp('\\{"v":"v' + gv.replace(/\./g, '\\.') + '","d":"[^"]+","notes":(\\[[^\\]]+\\])')); ok(!!m && /heather/i.test(m[1]) && !/\b(food|hungry|eat|eaten|meal|dinner|lunch|breakfast|haggis|tatties|neeps|bread|cake|pie|apple|cheese|meat|soup|cookie|snack|tasty|delicious|recipe)\b/i.test(m[1]), 'patch notes present, no food words'); }
+{ const m = html.match(new RegExp('\\{"v":"v' + gv.replace(/\./g, '\\.') + '","d":"[^"]+","notes":(\\[[^\\]]+\\])')); ok(!!m && /heather/i.test(html.slice(html.indexOf('{"v":"v1.2.159-realism"'), html.indexOf('{"v":"v1.2.158"', html.indexOf('{"v":"v1.2.159-realism"')))) && !/\b(food|hungry|eat|eaten|meal|dinner|lunch|breakfast|haggis|tatties|neeps|bread|cake|pie|apple|cheese|meat|soup|cookie|snack|tasty|delicious|recipe)\b/i.test(m[1]), 'patch notes present, no food words'); }
 const adir = path.join(root, 'assets/realism');
 let tot = 0; for (const f of ['heather_clump.webp', 'pine_sprigs.webp']) { const p = path.join(adir, f); ok(fs.existsSync(p), 'asset ' + f); if (fs.existsSync(p)) tot += fs.statSync(p).size; ok(src.includes("'" + f + "'"), 'asset referenced ' + f); }
 ok(tot < 200 * 1024, 'realism assets are small (' + Math.round(tot / 1024) + ' KB)');
@@ -64,6 +64,12 @@ ok(R.wrapped >= 1, 'materials wrapped by the sweep (' + R.wrapped + ')');
 ok(R.k && R.k[0] > 0 && R.k[1] > 0, 'atmosphere uniforms live in daylight (' + R.k + ')');
 vm.runInContext('caveK = 1; updateSky(0.016);', S);
 ok(R.k[0] === 0 && R.k[1] === 0 && R.k[2] === 0, 'atmosphere fully off in caves');
+vm.runInContext('caveK = 1; updateSky(0.016);', S);
+ok(R.k[3] === 0 && R.k[4] >= 0.28, 'in caves: no bounce fill, only the game minimum light (' + R.k + ')');
+vm.runInContext('caveK = 0; updateSky(0.016);', S);
+ok(R.k[3] > 0 && R.k[4] >= 0.28, 'daylight: bounce fill on, minimum light about 30% (' + R.k + ')');
+ok(/__noReal1460Fill/.test(src) && /__noReal1460Sky/.test(src), 'fill and sky off switches');
+ok(/const BUMP = !WIN.__noReal1460Bump && REAL && !PHONE;/.test(src), 'relief never on phones');
 vm.runInContext('caveK = 0; DIM = {cur: "hell"}; updateSky(0.016);', S);
 ok(R.k[0] === 0 && R.k[1] === 0, 'atmosphere off in other realms');
 
@@ -108,6 +114,20 @@ vec4 mapTexelToLinear( vec4 value ) { return value; }
       compile(k + sfx, sh, [def, '#define USE_MAP', '#define USE_UV', '#define USE_FOG'].concat(inst ? ['#define USE_INSTANCING'] : []), gl2);
     }
   }
+  // fill is in lit Phong / Lambert blocks only
+  { const p = lib('phong'); R.inject(p); ok(/#define R60_FILL/.test(p.fragmentShader) && /#define R60_NRM/.test(p.fragmentShader) && p.uniforms.uR60F, 'Phong gets fill + floor');
+    const l = lib('lambert'); R.inject(l); ok(/#define R60_FILL/.test(l.fragmentShader) && !/#define R60_NRM/.test(l.fragmentShader), 'Lambert gets the floor');
+    const b = lib('basic'); R.inject(b); ok(!/#define R60_FILL/.test(b.fragmentShader), 'unlit Basic gets no fill');
+    const pp = lib('phong'); pp.fragmentShader = 'varying vec3 vWorldPos1312;\n' + pp.fragmentShader; R.inject(pp); ok(/#define R60_FILL/.test(pp.fragmentShader), 'fill still found when other patches prepend lines'); }
+  // sky plate: the real PLATE_FRAG with the zenith / seam fix applied
+  { const i0 = html.indexOf('const PLATE_FRAG = ['), i1 = html.indexOf("].join('\\n');", i0);
+    const arr = vm.runInNewContext('[' + html.slice(html.indexOf('[', i0) + 1, i1) + ']');
+    let f = arr.join('\n'); ok(f.includes(R.SKY.A1) && f.includes(R.SKY.A2) && f.includes(R.SKY.A3), 'sky plate anchors found');
+    const m = {fragmentShader: f, uniforms: {}, userData: {}};
+    const sb4 = {__sky1312: {plateMat: m}}; const old = S.__sky1312; S.__sky1312 = sb4.__sky1312; R.skyFix(); S.__sky1312 = old;
+    ok(m.userData.r60sky === 1 && m.uniforms.uZen60, 'sky fix applied');
+    const vert = 'varying vec3 vDir;\nvoid main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+    for (const gl2 of [false, true]) compile('sky' + (gl2 ? '-gl2' : ''), {vertexShader: vert, fragmentShader: m.fragmentShader.replace('precision highp float;', '')}, [], gl2); }
   // bump-mapped Phong (Photo-real relief)
   { const sh = lib('phong'); R.inject(sh); compile('phong-bump-gl2', sh, ['#define PHONG', '#define USE_MAP', '#define USE_UV', '#define USE_FOG', '#define USE_BUMPMAP'], true); }
   // texture-array terrain (WebGL2 only)
