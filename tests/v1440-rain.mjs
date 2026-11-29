@@ -24,8 +24,8 @@ ok(blk.includes('[?&]rain'), '?rain URL flag kept');
 ok(html.includes('(function c164()') || html.includes('window.__c164'), 'old C164 rain is still in the file');
 ok(!blk.includes('__noGrass1435') && !/grass1435/i.test(blk), 'rain block does not touch the 3D grass');
 ok(/Ground050/.test(credits) && /CC0/.test(credits), 'Ground050 credited as CC0');
-const m = html.match(new RegExp('"v":"v' + ver.v.replace(/\./g, '\\.') + '","d":"[^"]+","notes":(\\[[^\\]]+\\])'));
-ok(m && /rain/i.test(m[1]) && /puddle/i.test(m[1]), 'patch notes lead with the rain');
+const m = html.match(/"v":"v1\.2\.163","d":"[^"]+","notes":(\[[^\]]+\])/);   // the rain release (later versions lead with their own notes)
+ok(m && /rain/i.test(m[1]) && /puddle/i.test(m[1]), 'v1.2.163 patch notes are the rain');
 ok(m && !/\b(food|hungry|eat|eaten|meal|dinner|lunch|breakfast|haggis|tatties|neeps|bread|cake|pie|apple|cheese|meat|soup|cookie|snack|tasty|delicious|recipe)\b/i.test(m[1]), 'no food words in the notes');
 ok(blk.includes('!snowy && !window.__noRain1440') && html.includes('window.__snowWx = () => precip()'), 'new rain stays off when snow is falling (__snowWx), old snow code kept');
 ok(html.includes('/* GLX-WX1222') && html.includes('U.rb = g; U.tb = t;') && html.includes('g.connect(U.tb)'), 'thunder plays on its own bus so rain audio is not cut by lightning or thunder (GLX-WX1222)');
