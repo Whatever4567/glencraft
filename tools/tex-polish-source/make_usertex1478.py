@@ -98,8 +98,16 @@ def main():
         ('cobble-photo.jpg', 'cobblestone', 'cobblestone-1478.webp', 'full', 0.40),
         ('house-brick-photo.jpg', 'house_brick', 'house_brick-1478.webp', 'full', 0.40),
         ('blackstone-bricks-photo.jpg', 'blackstone', 'blackstone-1478.webp', 'full', 0.40),
-        ('gravel-photo.jpg', 'gravel', 'gravel-1478.webp', 'full', 0.40),
+        ('gravel-photo-v2.jpg', 'gravel', 'gravel-1478.webp', 'full', 0.40),
         ('mossy-cobble-photo.jpg', 'cobblestone', 'mossy_cobble-1478.webp', 'L', 0.30),
+        ('stone-bricks-photo.jpg', 'stone_bricks', 'stone_bricks-1478.webp', 'full', 0.40),
+        ('dirt-photo.jpg', 'dirt', 'dirt-1478.webp', 'full', 0.40),
+        ('heather-photo.jpg', 'heather', 'heather-1478.webp', 'full', 0.20),
+        ('lava-photo.jpg', 'lava', 'lava-1478.webp', 'full', 0.40),
+        ('magma-photo.jpg', 'magma', 'magma-1478.webp', 'full', 0.40),
+        ('flowstone-photo.jpg', 'flowstone', 'flowstone-1478.webp', 'full', 0.25),
+        ('hanging-moss-photo.jpg', 'hmoss', 'hmoss-1478.webp', 'full', 0.30),
+        ('hellrock-photo.jpg', 'hellrock', 'hellrock-1478.webp', 'full', 0.40),
     ]
     for src, ref, out, kind, mix in jobs:
         a = make_seamless(os.path.join(SRC, src))

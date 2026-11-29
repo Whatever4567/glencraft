@@ -1,12 +1,17 @@
 # Credits
 
-## v1.2.194 photo surfaces (GLX-USERTEX1478)
+## v1.2.195 photo surfaces (GLX-USERTEX1478)
 
 User-supplied photos by Frankie Maxwell (project owner), processed with the same wrap-around tiling and a light Lab grade toward each block's current in-game colours (see `tools/tex-polish-source/make_usertex1478.py` and `SOURCES.md`).
 
-- Moss (`moss_block`), cobblestone, house bricks, blackstone and gravel are wired in game.
-- A mossy cobblestone photo is kept as `assets/tex/mossy_cobble-1478.webp` only: the game has no mossy cobble block (references to `T.MOSSYCOBBLE` always fall back to cobble), and this pack does not add one.
-- Blackstone uses the existing Blackstone block (already a brick-coursed map). No new "blackstone bricks" block is added.
+- Wired: moss, cobblestone, house bricks, castle stone bricks, blackstone, gravel (newer photo), dirt, heather, lava, magma, flowstone, hanging moss and hellrock.
+- Castle stone bricks keep the photo's colours; GLX-BRICK1459 does not retint them while the photo is on.
+- Dirt is only the dirt block; grass sides and grass blades are unchanged.
+- Lava keeps its existing flow shader, scroll and glow; magma keeps its unlit glow.
+- A mossy cobblestone photo is kept as `assets/tex/mossy_cobble-1478.webp` only: the game has no mossy cobble block, and this pack does not add one.
+- Blackstone uses the existing Blackstone block. No new blocks are added.
+
+
 
 
 ## v1.2.177 texture polish, phase 2 (GLX-TEX1472)

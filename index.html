@@ -65224,7 +65224,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
-{"v":"v1.2.195","d":"2026-11-29","notes":["Photo surfaces for moss, cobblestone, house bricks, blackstone and gravel: Frankie Maxwell's own photos, made to tile, lightly graded toward each block's current colours, pre-sharpened, 1024 px (phones and TVs load at 512). Written into the current maps so they win over the earlier cobble, house-brick, gravel and moss maps; originals are kept. A mossy cobblestone photo is stored as an asset only — the game has no mossy cobble block to apply it to. Off: window.__noUserTex = 1, or a per-block flag (__noMossPhoto, __noPhotoCobble, __noPhotoBrick, __noPhotoBlackstone, __noPhotoGravel)."]},
+{"v":"v1.2.195","d":"2026-11-29","notes":["Photo surfaces for moss, cobblestone, house bricks, castle stone bricks, blackstone, gravel, dirt, heather, lava, magma, flowstone, hanging moss and hellrock: Frankie Maxwell's own photos, made to tile, lightly graded toward each block's current colours, pre-sharpened, 1024 px (phones and TVs load at 512). Written into the current maps so earlier painters cannot swap them back; originals are kept. Castle stone bricks keep the photo's colours (the older shade match does not retint them). Dirt is only the dirt block — grass sides and grass blades do not shift. Lava keeps its flow shader, scroll and glow; magma keeps its unlit glow. A mossy cobblestone photo is stored as an asset only — the game has no mossy cobble block. Off: window.__noUserTex = 1, or a per-block flag."]},
 {"v":"v1.2.194","d":"2026-11-29","notes":["Smoother first-person hand: the hand shape is now rounder and more natural, with softer knuckles, rounder fingertips and no flat facets along the fingers and palm edge. Same skin, nails and wet look in rain, and the hand still holds tools, the rifle and the pistol exactly as before. Off: window.__noMdlHandMesh = true."]},
 {"v":"v1.2.193","d":"2026-11-29","notes":["Bare-hand punch in first person: a quick wind-up, then a fast strike forward toward the middle of the screen at hand height with a slight overshoot and a springy settle, instead of dipping to the bottom edge. Tools, items and guns swing exactly as before. Off: window.__noAniPunch = 1."]},
 {"v":"v1.2.192","d":"2026-11-29","notes":["Switching items in first person: your hand now keeps holding the old item while it lowers, and the new one comes up at the bottom of the dip (no empty-hand flash). Off: window.__noAniSwitch = 1."]},
@@ -112515,11 +112515,16 @@ try {
 </script>
 <script id="glx-usertex1478">
 /* ===================== GLX-USERTEX1478 (v1.2.194, Visualz): Frankie Maxwell's photos
-   on moss, cobblestone, house bricks, blackstone and gravel.
+   on moss, cobblestone, house bricks, castle stone bricks, blackstone, gravel,
+   dirt, heather, lava, magma, flowstone, hanging moss and hellrock.
    Each photo is made seamless (half-period roll blend), lightly graded toward the block's
    current colours so it still reads as itself, pre-sharpened with wrap-around filtering,
    and saved at 1024 px; phones and TVs load at 512 px. Written into the block's current
-   canvas (wins over TEX1403 cobblestone, TEX1470 house_brick and gravel, TEX1472 moss_block);
+   canvas (wins over TEX1403 cobblestone and stone_bricks, TEX1470 house_brick and gravel,
+   TEX1472 moss_block, TEX1393 dirt). Written into the current image so earlier painters cannot swap it back.
+   Dirt is only the dirt block — grass_side and grass_top are never painted, so grass sides and blades do not shift.
+   Lava: the photo is written into the existing lava map. GLX-C265's flowing crust (assets/flow/lava_c.jpg),
+   emissive pulse and the map's UV scroll are left alone, on the same material. Magma keeps its unlit (MeshBasic) glow.
    a backup of what was there is kept. Originals stay in the game.
    A sixth photo (mossy cobblestone) is in assets/tex/mossy_cobble-1478.webp only: the game
    has no mossy cobble block (T.MOSSYCOBBLE is referenced in world gen but is never assigned,
@@ -112527,12 +112532,17 @@ try {
    this patch does not add a new block. Blackstone uses the existing Blackstone block
    (T.BLACKSTONE / key blackstone) — already a 4-course brick map, no separate "blackstone
    bricks" or polished-blackstone-bricks block exists, and none is added.
-   NEVER touched here: stone_bricks / GLX-BRICK1459, CLANCOBBLE, CLANCOBBLEDAMP, all wood,
+   Castle stone bricks: the photo keeps its own colours. GLX-BRICK1459 is left in place but is
+   marked already-done (__b1459 = 1) on this canvas so it does not retint the photo toward cobble+
+   stone (that retint muddies the photo). Turning the photo off restores the previous map and lets
+   BRICK1459 retint as before. NEVER touched here: CLANCOBBLE, CLANCOBBLEDAMP, all wood,
    grass and grass_side, all leaves, glass.
    Sources and grading: tools/tex-polish-source/make_usertex1478.py and SOURCES.md.
    Off (all): window.__noUserTex = 1 (or localStorage glen_usertex = 'off', or ?nousertex);
    __userTex.set(0) at runtime. Per-block: window.__noMossPhoto, __noPhotoCobble,
-   __noPhotoBrick, __noPhotoBlackstone, __noPhotoGravel (or glen_* / ?no… matching the names). ===================== */
+   __noPhotoBrick, __noPhotoStoneBrick, __noPhotoBlackstone, __noPhotoGravel, __noPhotoDirt, __noPhotoHeather,
+   __noPhotoLava, __noPhotoMagma, __noPhotoFlowstone, __noPhotoHangMoss, __noPhotoHellrock
+   (or glen_* / ?no… matching the names). ===================== */
 (function userTex1478(WIN) {
   const U = WIN.__userTex = {on: 0, err: null, loaded: 0, painted: {}, swapped: {}, restored: 0, size: 0, keys: [], fights: 0, skipped: {}};
   const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && (e.stack || e.message) || e).slice(0, 200); };
@@ -112547,8 +112557,16 @@ try {
     moss_block: ['__noMossPhoto', 'nomossphoto', 'glen_mossphoto'],
     cobblestone: ['__noPhotoCobble', 'nophotocobble', 'glen_photocobble'],
     house_brick: ['__noPhotoBrick', 'nophotobrick', 'glen_photobrick'],
+    stone_bricks: ['__noPhotoStoneBrick', 'nophotostonebrick', 'glen_photostonebrick'],
     blackstone: ['__noPhotoBlackstone', 'nophotoblackstone', 'glen_photoblackstone'],
-    gravel: ['__noPhotoGravel', 'nophotogravel', 'glen_photogravel']
+    gravel: ['__noPhotoGravel', 'nophotogravel', 'glen_photogravel'],
+    dirt: ['__noPhotoDirt', 'nophotodirt', 'glen_photodirt'],
+    heather: ['__noPhotoHeather', 'nophotoheather', 'glen_photoheather'],
+    lava: ['__noPhotoLava', 'nophotolava', 'glen_photolava'],
+    magma: ['__noPhotoMagma', 'nophotomagma', 'glen_photomagma'],
+    flowstone: ['__noPhotoFlowstone', 'nophotoflowstone', 'glen_photoflowstone'],
+    hmoss: ['__noPhotoHangMoss', 'nophotohangmoss', 'glen_photohangmoss'],
+    hellrock: ['__noPhotoHellrock', 'nophotohellrock', 'glen_photohellrock']
   };
   function keyOff(key) {
     if (offAll()) return true;
@@ -112563,9 +112581,9 @@ try {
   const LOW = !!((typeof touchMode !== 'undefined' && touchMode) || TV || /Android|iPhone|iPad|Mobile/i.test(ua));
   const CAP = LOW ? 512 : 1024;
   U.size = CAP; U.low = LOW ? 1 : 0;
-  const FILE = {moss_block: 'moss_block', cobblestone: 'cobblestone', house_brick: 'house_brick', blackstone: 'blackstone', gravel: 'gravel'};
+  const FILE = {moss_block: 'moss_block', cobblestone: 'cobblestone', house_brick: 'house_brick', stone_bricks: 'stone_bricks', blackstone: 'blackstone', gravel: 'gravel', dirt: 'dirt', heather: 'heather', lava: 'lava', magma: 'magma', flowstone: 'flowstone', hmoss: 'hmoss', hellrock: 'hellrock'};
   /* never ours, whatever is added above later (castle brick, clan cobble, wood, grass, leaves, glass) */
-  const NEVER = /^(stone_bricks|grass_top|grass_side|glass|CLANCOBBLE|CLANCOBBLEDAMP)$|^(leaves|log_|planks)/;
+  const NEVER = /^(grass_top|grass_side|glass|CLANCOBBLE|CLANCOBBLEDAMP)$|^(leaves|log_|planks)/;
   Object.keys(FILE).forEach(function (k) { if (NEVER.test(k)) delete FILE[k]; });
   U.keys = Object.keys(FILE);
   if (offAll()) { U.off = 1; return; }
@@ -112641,12 +112659,16 @@ try {
       if (cur.width !== s || cur.height !== s) { cur.width = s; cur.height = s; }
       draw(cur, src, s, s);
       cur.__tp1478 = key;
+      /* keep the photo's colours: tell GLX-BRICK1459 this canvas is already handled so it
+         does not retint stone_bricks toward cobble+stone (that retint muddies the photo). */
+      if (key === 'stone_bricks') cur.__b1459 = 1;
       SIG[key] = avg1(cur);
       U.painted[key] = (U.painted[key] || 0) + 1;
       touch(key, cur);
     } else {
       const s = CAP, c = document.createElement('canvas'); c.width = c.height = s;
       draw(c, src, s, s); c.__tp1478 = key;
+      if (key === 'stone_bricks') c.__b1459 = 1;
       SIG[key] = avg1(c);
       if (SWP[key] && SWP[key].nu) U.fights++;
       SWP[key] = {old: cur, nu: c};
@@ -112729,6 +112751,7 @@ try {
   try { boot(); } catch (e) { ERR('boot', e); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
+
 
 <script id="glx-part1461">
 /* ===================== GLX-PART1461 (v1.2.168): pool and cap burst, mist and tree-flake particles.

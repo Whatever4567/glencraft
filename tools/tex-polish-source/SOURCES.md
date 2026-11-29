@@ -38,7 +38,7 @@ on the grass block's sides, GLX-TEX1393).
 # GLX-USERTEX1478 sources (user-supplied photos)
 
 Built by `make_usertex1478.py SRC REF OUT`. These are Frankie Maxwell's own photos, not third-party CC0 scans.
-Each photo is resized to 1024, made seamless with a half-period roll blend, lightly graded (about 40% Lab mix) toward the
+Each photo is resized to 1024, made seamless with a half-period roll blend, lightly graded (about 40% Lab mix; heather 20% so the photo keeps its own flower colour) toward the
 block's current in-game map, then wrap-around unsharp-masked. Original JPEGs stay in `user-photos/`.
 
 | Block key | Output | Source photo | Notes |
@@ -46,8 +46,16 @@ block's current in-game map, then wrap-around unsharp-masked. Original JPEGs sta
 | moss_block | moss_block-1478.webp | moss-photo.jpg | Wins over TEX1472 moss. Flag `__noMossPhoto`. |
 | cobblestone | cobblestone-1478.webp | cobble-photo.jpg | Wins over TEX1403 cobble. Flag `__noPhotoCobble`. |
 | house_brick | house_brick-1478.webp | house-brick-photo.jpg | Wins over TEX1470 house bricks. Flag `__noPhotoBrick`. |
+| stone_bricks | stone_bricks-1478.webp | stone-bricks-photo.jpg | Castle stone bricks. Written into the current map (TEX1403 cannot swap it back). Photo colours kept; BRICK1459 is marked already-done so it does not retint. Flag `__noPhotoStoneBrick`. |
 | blackstone | blackstone-1478.webp | blackstone-bricks-photo.jpg | Applied to the existing Blackstone block (already brick-coursed). No new block. Flag `__noPhotoBlackstone`. |
-| gravel | gravel-1478.webp | gravel-photo.jpg | Wins over TEX1470 gravel. Flag `__noPhotoGravel`. |
+| gravel | gravel-1478.webp | gravel-photo-v2.jpg | Replaces the earlier gravel photo. Wins over TEX1470. Flag `__noPhotoGravel`. |
+| dirt | dirt-1478.webp | dirt-photo.jpg | Only the dirt block. grass_side and grass_top are not painted (TEX1393 grass blades and grass-side soil stay). Flag `__noPhotoDirt`. |
+| heather | heather-1478.webp | heather-photo.jpg | Existing heather ground block (id 4). Flag `__noPhotoHeather`. |
+| lava | lava-1478.webp | lava-photo.jpg | Written into the existing lava map. GLX-C265 flow shader, UV scroll and glow stay on the same material. Flag `__noPhotoLava`. |
+| magma | magma-1478.webp | magma-photo.jpg | Existing Magma block; keeps its unlit (MeshBasic) glow. Flag `__noPhotoMagma`. |
+| flowstone | flowstone-1478.webp | flowstone-photo.jpg | Existing Flowstone block (id 47). Flag `__noPhotoFlowstone`. |
+| hmoss | hmoss-1478.webp | hanging-moss-photo.jpg | Existing Hanging moss block (id 402, opaque solid). Flag `__noPhotoHangMoss`. |
+| hellrock | hellrock-1478.webp | hellrock-photo.jpg | Existing Hellrock block (id 206). Flag `__noPhotoHellrock`. |
 | (none — asset only) | mossy_cobble-1478.webp | mossy-cobble-photo.jpg | No mossy cobble block exists (`T.MOSSYCOBBLE` is never assigned). Flag `__noPhotoMossyCobble` is reserved and unused. |
 
-Not changed: stone_bricks (GLX-BRICK1459 and the castle work own it), CLANCOBBLE / CLANCOBBLEDAMP (not present on this tree; still guarded), all wood, grass and grass_side, all leaves, glass, dirt.
+Not changed: CLANCOBBLE / CLANCOBBLEDAMP (not present on this tree; still guarded), all wood, grass_top, grass_side, all leaves, glass. GLX-BRICK1459 stays in the tree but does not retint the castle-brick photo while it is on.
