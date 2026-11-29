@@ -13804,7 +13804,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.156';
+const GAME_VERSION = '1.2.157';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -37956,7 +37956,8 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
   /* v1.0.79: one music at a time - the desert / temple tune crossfades this out, and the Egyptian dance silences it */
   function duck() { try { if (window.__vac && __vac()) return 0; if (window.__c259 && __c259.on) return 0; const m = window.__c258 ? +__c258.mix || 0 : 0; return Math.max(0, 1 - m); } catch (_) { return 1; } }
   function tick() {
-    try { if (!AC || !ensure()) return; if (AC.state === 'suspended') return;
+    try { if (!started && window.__menuAmb1438 && __menuAmb1438.on) { U.menuHush(true); return; }   /* GLX-MENUAMB1438: no nature bed on the main menu */
+      if (!AC || !ensure()) return; if (AC.state === 'suspended') return;
       const v = want(); bus.gain.setTargetAtTime(v, AC.currentTime, (window.__c259 && __c259.on) ? 0.3 : 0.8); U.on = v > 0;
       if (!v) return;
       if (window.__uks && __uks.on && mood() !== 'hell') { if (A) { A.stop(); A = null; } return; }
@@ -37965,6 +37966,7 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
       if (!A || age > len || (A.left && A.left() < 9) || (age > 40 && moodOf(A.id) !== (md === 'magic' ? 'day' : md)) || (md === 'hell') !== (moodOf(A.id) === 'hell')) { if (A) A.stop(); const id = pick(md); A = bad.has(id) && bedOf(id) ? voice(bedOf(id)) : fileVoice(id); len = A.left ? 1e9 : 180 + Math.random() * 60; U.cur = A.id; U.n++; }
     } catch (e) { U.err = String(e && e.message || e); }
   }
+  U.menuHush = on => { if (!on) return; try { if (A) { A.stop(); A = null; } if (bus && AC) bus.gain.setTargetAtTime(0, AC.currentTime, 0.3); U.on = 0; U.menuQuiet = (U.menuQuiet || 0) + 1; } catch (e) { U.err = String(e && e.message || e); } };   /* GLX-MENUAMB1438 */
   setInterval(tick, 1000); U.tick = tick; U._rate = r => { if (A && A.el) A.el.playbackRate = r; }; U.el = () => A && A.el && {t: A.el.currentTime, d: A.el.duration, paused: A.el.paused, err: A.el.error && A.el.error.code}; U.level = () => bus && bus.gain.value;
   // the old mp3 soundtrack (piano / bells / leads) is retired everywhere; Hell plays the 'ember' remix through the same bus
   playMusic = function () { try { music.pause(); } catch (_) {} };
@@ -43067,6 +43069,7 @@ function make42(E) {
     if (L.positionX) { L.positionX.value = cp.x; L.positionY.value = cp.y; L.positionZ.value = cp.z; L.forwardX.value = d.x; L.forwardY.value = d.y; L.forwardZ.value = d.z; L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; }
     else { L.setPosition(cp.x, cp.y, cp.z); L.setOrientation(d.x, d.y, d.z, 0, 1, 0); } }
   let t5 = 0, hooked = false, roofY = 0;
+  U.menuHush = on => { try { if (A) tgt(A.out.gain, on ? 0 : 1, 0.3); } catch (_) {} };   /* GLX-MENUAMB1438: rain graph silent on the menu, back on in a world */
   const uw = updateWeather; updateWeather = function (dt) { const r = uw.apply(this, arguments);
     try { if (!hooked) hooked = hook();
       const w = WEATHER[weather.type], raining = !!(w && w.drops) && !DIM.cur && !window.__snowing && !(window.__snowWx && __snowWx());
@@ -44197,6 +44200,7 @@ function make42(E) {
   function mkSand() { const N = LOW ? 140 : 360, pos = new Float32Array(N * 3), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const m = new THREE.Points(g, new THREE.PointsMaterial({color: 0xd8b878, size: 0.12, transparent: true, opacity: 0, depthWrite: false})); m.frustumCulled = false; m.userData.__dcR = 1e9; m.userData.__dcK = 1; scene.add(m);
     for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - .5) * 30; pos[i * 3 + 1] = (Math.random() - .3) * 10; pos[i * 3 + 2] = (Math.random() - .5) * 30; } return {m, pos, g, N}; }
+  U.menuHush = on => { try { if (on && wind && wind.g) wind.g.gain.value = 0; } catch (_) {} };   /* GLX-MENUAMB1438: the storm wind frame() sets it again in a world */
   function mkWind() { try { if (!AC || AC.state !== 'running') return null; const n = AC.createBufferSource(); n.buffer = noBuf(3); n.loop = true; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 500; bp.Q.value = 0.7; const g = AC.createGain(); g.gain.value = 0; n.connect(bp); bp.connect(g); g.connect(OUT()); n.start(); return {g, bp}; } catch (e) { ERR('wind', e); return null; } }
   // ---------- UFO (tic-tac) ----------
   let ufo = null, ufoT = 20 + Math.random() * 30;
@@ -49942,6 +49946,8 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
       if (band >= 0 && (!pad || pad.i !== band)) { dropPad(); pad = mkPad(band); U.layer = LAY[band].n; } else if (band < 0 && pad) { dropPad(); U.layer = null; }
       if (pad && t > nextN) { caveFx(t + 0.05); nextN = t + R(45, 180); }
     } catch (e) { ERR('tick', e); } }
+  /* GLX-MENUAMB1438: on the title screen tick() returns early, so the wind, rain and bird bus used to stay at their last in-world level */
+  U.menuHush = on => { if (!on || !wired) return; try { const t = AC.currentTime; outBus.gain.setTargetAtTime(0, t, 0.25); wind.gain.setTargetAtTime(0, t, 0.25); rain.gain.setTargetAtTime(0, t, 0.25); caveBus.gain.setTargetAtTime(0, t, 0.25); dropPad(); U.out = 0; U.menuQuiet = (U.menuQuiet || 0) + 1; } catch (e) { ERR('menu', e); } };
   setInterval(tick, 500); U.tick = tick;
 })();
 
@@ -63700,7 +63706,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
-{"v":"v1.2.156","d":"2026-11-29","notes":["3D grass is now off by default, so the game uses the original grass tufts again to keep it smoother on phones and TVs. The 3D grass is still in the game: set window.__noGrass1435 = 0 before load to turn it back on."]}, {"v":"v1.2.155","d":"2026-11-28","notes":["Real 3D grass: grass blocks near you now grow dense clumps of curved, tapered blades in the same greens as the grass block sides, darker at the roots and lighter at the tips. They sway in the wind, bend away from your feet and fade softly into the distance. Tall grass gets taller 3D clumps up close. Settings > Disable foliage hides it too."]},{"v":"v1.2.154","d":"2026-11-27","notes":["On a new or Reset world the clan castle has taller spires, a portcullis and tartan banners, the ruin sits on a rocky crag with vines and cobwebs, the black castle has lava running down its walls, and the spawn hill has tall pines and lanterns.","A new or Reset world uses the current UK map (Britain and Ireland, with the Highland peaks and islands) and the deep cave layers under it, all the way down. Each part of the land keeps its own woods and its own music. Caves, ravines and sinkholes are still carved around you before you start walking.","The top of a grass block now uses the same green turf you already see on its sides, with no dirt patches.","Older worlds that were saved without caves still get them, without changing anything you placed."]},
+{"v":"v1.2.157","d":"2026-11-29","notes":["The main menu is quiet again: no birds, water or wind noise on the title screen, and the menu theme plays instead. Once you are in a world the nature sounds and music work as before, and going back to the menu hushes them again."]}, {"v":"v1.2.156","d":"2026-11-29","notes":["3D grass is now off by default, so the game uses the original grass tufts again to keep it smoother on phones and TVs. The 3D grass is still in the game: set window.__noGrass1435 = 0 before load to turn it back on."]}, {"v":"v1.2.155","d":"2026-11-28","notes":["Real 3D grass: grass blocks near you now grow dense clumps of curved, tapered blades in the same greens as the grass block sides, darker at the roots and lighter at the tips. They sway in the wind, bend away from your feet and fade softly into the distance. Tall grass gets taller 3D clumps up close. Settings > Disable foliage hides it too."]},{"v":"v1.2.154","d":"2026-11-27","notes":["On a new or Reset world the clan castle has taller spires, a portcullis and tartan banners, the ruin sits on a rocky crag with vines and cobwebs, the black castle has lava running down its walls, and the spawn hill has tall pines and lanterns.","A new or Reset world uses the current UK map (Britain and Ireland, with the Highland peaks and islands) and the deep cave layers under it, all the way down. Each part of the land keeps its own woods and its own music. Caves, ravines and sinkholes are still carved around you before you start walking.","The top of a grass block now uses the same green turf you already see on its sides, with no dirt patches.","Older worlds that were saved without caves still get them, without changing anything you placed."]},
 {"v":"v1.2.154-water","d":"2026-11-28","notes":["Water looks like real water: shallow water near the shore is clear turquoise and you can see the bottom, deep water is a darker blue.","Water is clear when you look straight down and shines like a mirror when you look across it.","The sun leaves a bright sparkle on the water that moves with the sun, and fades at night, in caves and in storms.","Soft white foam laps at the edge of the water where it meets the bank.","Shallow water has rippling light patterns on it (Fancy graphics and up).","Under water it gets darker and murkier the deeper you swim. On Realistic and Photo-real the surface above you looks bright, and like a mirror at a slant.","Nothing about water as a block has changed. Flowing water, swimming, buckets, the UK map, deep caves, woods, music, grass and your saves all work as before, a Reset world gets the same water, and it adds no extra rendering work on phones."]},
 {"v":"v1.2.154","d":"2026-11-27","notes":["On a new or Reset world the clan castle has taller spires, a portcullis and tartan banners, the ruin sits on a rocky crag with vines and cobwebs, the black castle has lava running down its walls, and the spawn hill has tall pines and lanterns.","A new or Reset world uses the current UK map (Britain and Ireland, with the Highland peaks and islands) and the deep cave layers under it, all the way down. Each part of the land keeps its own woods and its own music. Caves, ravines and sinkholes are still carved around you before you start walking.","The top of a grass block now uses the same green turf you already see on its sides, with no dirt patches.","Older worlds that were saved without caves still get them, without changing anything you placed."]},
 {"v":"v1.2.152","d":"2026-11-27","notes":["Caves, ravines and sinkholes are carved around you before you start walking a new world. The rest of the glen gets them as soon as the land is finished.","A new or Reset world uses the current sculpted Highlands around spawn from the start, not the older hills. The rest of the map catches up as soon as the land is finished. Older worlds that were saved without caves get them too, without changing anything you placed."]},
@@ -104858,6 +104864,39 @@ try {
   try { setInterval(() => { hook(); apply(); }, 500); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 
+</script>
+<script id="glx-menuAmb1438">
+/* GLX-MENUAMB1438 (v1.2.157): no birds, water or wind noise on the main menu; the menu theme plays instead.
+   Cause: (1) the v1.2.141 menu-birds fix (glx-menuBird1397) sits in a script tag that is never closed, so it runs into the
+   next tag, the page cannot parse it and that fix never ran. The nature bed (birds, burn, wind) from GLX-C132 therefore
+   played on the title screen, on top of the GLX-MENU1377 theme. (2) After Save and quit to title (no reload) the outdoor
+   ambience (GLX-UKS wind, rain, bird bus), the rain graph and the sandstorm wind kept their last in-world level, because
+   their tick returns early while no world is running.
+   This block hushes them whenever started is false and lets them go again when a world starts. In-world ambience, birds and
+   biome music are not changed. No old code removed. Turn off: window.__noMenuAmb1438 = 1 before load (or ?nomenuamb1438). */
+(function menuAmb1438(WIN) {
+  const U = WIN.__menuAmb1438 = {on: 1, hushed: 0, err: null, hushes: 0, restores: 0};
+  const OFF = !!(WIN.__noMenuAmb1438 || (typeof location !== 'undefined' && /[?&]nomenuamb1438\b/.test(location.search)));
+  if (OFF) { U.off = 1; U.on = 0; return; }
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && e.stack || e).slice(0, 240); };
+  const NAMES = ['__c132', '__uks', '__c216', '__c243'];
+  function each(on) {
+    for (let i = 0; i < NAMES.length; i++) { try { const o = WIN[NAMES[i]]; if (o && typeof o.menuHush === 'function') o.menuHush(on); } catch (e) { ERR(NAMES[i], e); } }
+    try { if (on && typeof rainGain !== 'undefined' && rainGain && typeof AC !== 'undefined' && AC) rainGain.gain.setTargetAtTime(0, AC.currentTime, 0.15); } catch (e) { ERR('rain', e); }
+  }
+  function tick() {
+    try {
+      if (typeof started === 'undefined') return;
+      if (!started) {
+        /* hush on arrival, then again about every 2 s in case something started late (cheap: a handful of gain ramps) */
+        const now = performance.now();
+        if (!U.hushed || now - (U.last || 0) > 2000) { U.last = now; U.hushed = 1; U.hushes++; each(true); }
+      } else if (U.hushed) { U.hushed = 0; U.restores++; each(false); }
+    } catch (e) { ERR('tick', e); }
+  }
+  setInterval(tick, 250);
+  U.tick = tick;
+})(window);
 </script>
 <script id="glx-menuBird1397">
 /* GLX-MENUBIRD1397 (t1397): stop the old nature-day bed (birds included) from
