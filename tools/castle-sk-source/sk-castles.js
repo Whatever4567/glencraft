@@ -91,11 +91,15 @@
     for (let i = 0; i < 30; i++) { const x = Math.round(FX0 - 11 + h3(K.cx + i, 31, K.cz) * (FX1 - FX0 + 21)), z = Math.round(FZ0 - 9 + h3(K.cx, 37 + i, K.cz) * (FZ1 - FZ0 + 22)); const t = hill(x, z);
       if (t < 0 || t >= P - 1 || (Math.abs(x) <= 4 && z > FZ1)) continue; const R = 1.2 + h3(i, 41, K.cz) * 1.6, Hh = 2 + ((h3(i, 43, K.cx) * 3) | 0);
       for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) for (let y = 0; y <= Hh; y++) { const rr = R * (1 - y / (Hh + 1.5)); if (a * a + b * b > rr * rr + 0.4) continue; B(x + a, t + y, z + b, rock(x + a, t + y, z + b)); } }
-    // heather clumps: bushy, with a little height (shape only; same heather block)
-    const clump = (x, y, z, n) => { B(x, y, z, HE); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (hh(x + a, y, z + b, 11) < 0.8 && G(x + a, y, z + b)) B(x + a, y, z + b, HE);
-      if (n > 0) { B(x, y + 1, z, HE); if (hh(x, y, z, 12) < 0.4) B(x + 1, y + 1, z, HE); if (hh(x, y, z, 13) < 0.25) B(x, y + 1, z + 1, HE); if (n > 1) B(x, y + 2, z, HE); } };
+    // heather clumps: the game's existing purple blossom bush block (BLOSSOM 134) sitting on the grass, with a little height,
+    // and the odd thistle (16) between them. No new blocks or textures.
+    const BL = id('BLOSSOM', 134), TH = id('THISTLE', 16);
+    const put = (x, y, z) => { if (!G(x, y, z) && G(x, y - 1, z)) B(x, y, z, BL); };
+    const clump = (x, y, z, n) => { B(x, y + 1, z, BL); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (hh(x + a, y, z + b, 11) < 0.7) put(x + a, y + 1, z + b);
+      if (n > 0) { B(x, y + 2, z, BL); if (hh(x, y, z, 12) < 0.4) put(x + 1, y + 2, z); if (hh(x, y, z, 13) < 0.25) put(x, y + 2, z + 1); if (n > 1) B(x, y + 3, z, BL); } };
     for (let x = FX0 - 20; x <= FX1 + 16; x++) for (let z = FZ0 - 16; z <= FZ1 + 22; z++) { if (Math.abs(x) <= 2 && z > FZ1) continue; const t = hill(x, z), v = hh(x, 6, z, 4);
-      if (v > 0.075) continue; const y = t >= 0 ? t : -1; if (G(x, y, z) !== GRS || G(x, y + 1, z)) continue; clump(x, y, z, v < 0.02 ? 2 : v < 0.05 ? 1 : 0); }
+      const y = t >= 0 ? t : -1; if (G(x, y, z) !== GRS || G(x, y + 1, z)) continue;
+      if (v < 0.075) clump(x, y, z, v < 0.02 ? 2 : v < 0.05 ? 1 : 0); else if (v < 0.11 && TH) B(x, y + 1, z, TH); }
     const b0 = P;                                                      // castle floor
 
     /* ---- 2) keep (tower house) right behind the gatehouse: x -9..9, z -13..1 ---- */
@@ -147,7 +151,7 @@
       if (((x + z) & 1) === 0) B(x, b0 + GH - 1, z, st(x, b0 + GH - 1, z)); B(x, b0 + GH, z, st(x, b0 + GH, z));
       if ((((x + z) % 3) + 3) % 3 !== 2) for (let y = b0 + GH + 1; y <= b0 + GH + 3; y++) B(x, y, z, st(x, y, z)); }
     // stepped buttresses on the gatehouse front corners
-    for (const bx of [GX0, GX1 - 1]) for (let y = b0 - 1; y <= b0 + Y(10); y++) { const o = y < b0 + Y(4) ? 2 : 1; for (let q = 1; q <= o; q++) { B(bx, y, GZ1 + q, st(bx, y, GZ1 + q)); B(bx + 1, y, GZ1 + q, st(bx + 1, y, GZ1 + q)); } }
+    for (const bx of [GX0, GX1]) for (let y = b0 - 1; y <= b0 + Y(10); y++) { const o = y < b0 + Y(4) ? 2 : 1; for (let q = 1; q <= o; q++) B(bx, y, GZ1 + q, st(bx, y, GZ1 + q)); }   // 1 wide so the banners stay clear
     // string course across the front between the arch and the windows
     for (let x = GX0; x <= GX1; x++) B(x, b0 + 12, GZ1 + 1, st(x, b0 + 12, GZ1 + 1));
     // square corner turrets on the gatehouse, a little higher
