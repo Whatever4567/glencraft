@@ -16,7 +16,10 @@ ok(html.includes('uCam') && html.includes("'float dC = distance(o.xz, uCam.xz);'
 ok(/gust/.test(html) && html.includes('uWind') && html.includes('push'), 'vertex-shader wind and foot push');
 ok(html.includes('g1435t') && html.includes('uG1435'), 'old tall-grass quads are hidden only inside the 3D ring');
 ok(html.includes('SET.noFoliage') && html.includes('ck < 0.85 && !nofol'), 'respects Disable foliage and hides in caves');
-const m = html.match(new RegExp('"v":"v1\\.2\\.155","d":"[^"]+","notes":(\\[[^\\]]+\\])'));
-ok(m && /3D grass|grass/i.test(m[1]), 'patch notes lead with the 3D grass');
+const notesOf = v => html.match(new RegExp('"v":"v' + v.replace(/\./g, '\\.') + '","d":"[^"]+","notes":(\\[[^\\]]+\\])'));
+const m = notesOf(ver.v);   // the current version's entry
+const g = notesOf('1.2.156');   // the release that turned the 3D grass off by default
+ok(g && /off by default/i.test(g[1]), 'patch notes for 1.2.156 say the 3D grass is off by default');
+ok(html.includes('if (WIN.__noGrass1435 === undefined) WIN.__noGrass1435 = 1;'), '3D grass is off by default (__noGrass1435 defaults to 1)');
 ok(m && !/\b(food|hungry|eat|eaten|meal|dinner|lunch|breakfast|haggis|tatties|neeps)\b/i.test(m[1]), 'no food words in the notes');
 console.log('PASS ' + n + '/' + n);

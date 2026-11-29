@@ -9,7 +9,7 @@ const credits = fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8');
 let n = 0;
 const ok = (c, l) => { assert.ok(c, l); console.log('ok ' + (++n) + ' ' + l); };
 ok(html.includes("const GAME_VERSION = '" + ver.v + "';"), 'GAME_VERSION matches version.json');
-ok(ver.v >= '1.2.156', 'version is 1.2.156+');
+ok(ver.v >= '1.2.159', 'version is 1.2.159+');
 const a = html.indexOf('/* ===================== GLX-RAIN1440'), b = html.indexOf('/* ===================== GLX-C167');
 ok(a > 0 && b > a, 'GLX-RAIN1440 block is inlined');
 const blk = html.slice(a, b);
@@ -26,5 +26,5 @@ ok(!blk.includes('__noGrass1435') && !/grass1435/i.test(blk), 'rain block does n
 ok(/Ground050/.test(credits) && /CC0/.test(credits), 'Ground050 credited as CC0');
 const m = html.match(new RegExp('"v":"v' + ver.v.replace(/\./g, '\\.') + '","d":"[^"]+","notes":(\\[[^\\]]+\\])'));
 ok(m && /rain/i.test(m[1]) && /puddle/i.test(m[1]), 'patch notes lead with the rain');
-ok(m && !/\b(food|hungry|eat|eaten|meal|dinner|lunch|breakfast|haggis|tatties|neeps)\b/i.test(m[1]), 'no food words in the notes');
+ok(m && !/\b(food|hungry|eat|eaten|meal|dinner|lunch|breakfast|haggis|tatties|neeps|bread|cake|pie|apple|cheese|meat|soup|cookie|snack|tasty|delicious|recipe)\b/i.test(m[1]), 'no food words in the notes');
 console.log('PASS ' + n + '/' + n);
