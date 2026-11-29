@@ -30,4 +30,8 @@ ok(!blk.includes('__noGrass1435') && !/grass1435/i.test(blk) && !/grass1458/i.te
 ok(html.includes('/* ===================== GLX-RAIN1440') && html.includes('(function c164()') || html.includes('window.__c164'), 'old rain blocks are still in the file');
 ok(r0blk.includes('if (window.__rainNearCap1471) nAct = Math.min') && r0blk.includes('__rainOnSplash1471'), '1440 keeps its code and gains additive hooks only');
 ok(!/copyFramebufferToTexture/.test(blk), 'no new full-screen passes');
+ok(ver.v >= '1.2.172', 'version is 1.2.172+');
+const note = html.match(/"v":"v1\.2\.172","d":"[^"]+","notes":(\[[^\]]+\])/);
+ok(note && /rain/i.test(note[1]) && /wet/i.test(note[1]) && /puddle/i.test(note[1]), 'v1.2.172 patch notes are the rain sculpt');
+ok(note && !/\b(food|hungry|eat|eaten|meal|dinner|lunch|breakfast|haggis|tatties|neeps|bread|cake|pie|apple|cheese|meat|soup|cookie|snack|tasty|delicious|recipe)\b/i.test(note[1]), 'no food words in the notes');
 console.log('PASS ' + n + '/' + n);

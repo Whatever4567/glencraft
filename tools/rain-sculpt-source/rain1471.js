@@ -1,4 +1,4 @@
-/* ===================== GLX-RAIN1471 (v1.2.171): 4K realism sculpt of the rain.
+/* ===================== GLX-RAIN1471 (v1.2.172): 4K realism sculpt of the rain.
    Procedural streak CanvasTexture (16x128, soft bright head, fading tail, blurred edges), stretched by fall speed
    and a little by camera motion, length and alpha varied per drop, tinted by the sky and fog (warm at sunset,
    cold at night, never flat grey); one instanced draw, depthWrite off, no sorting, low-alpha blending.
