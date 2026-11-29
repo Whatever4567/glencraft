@@ -34,3 +34,20 @@ GLX-C107 ore painter draws on).
 Not polished on purpose: stone_bricks (GLX-BRICK1459 and the castle work own it), all wood, grass and grass_side, all
 leaves (must stay solid and opaque), glass (its frame and see-through look are its identity), dirt (it must match the soil
 on the grass block's sides, GLX-TEX1393).
+
+# GLX-USERTEX1478 sources (user-supplied photos)
+
+Built by `make_usertex1478.py SRC REF OUT`. These are Frankie Maxwell's own photos, not third-party CC0 scans.
+Each photo is resized to 1024, made seamless with a half-period roll blend, lightly graded (about 40% Lab mix) toward the
+block's current in-game map, then wrap-around unsharp-masked. Original JPEGs stay in `user-photos/`.
+
+| Block key | Output | Source photo | Notes |
+|---|---|---|---|
+| moss_block | moss_block-1478.webp | moss-photo.jpg | Wins over TEX1472 moss. Flag `__noMossPhoto`. |
+| cobblestone | cobblestone-1478.webp | cobble-photo.jpg | Wins over TEX1403 cobble. Flag `__noPhotoCobble`. |
+| house_brick | house_brick-1478.webp | house-brick-photo.jpg | Wins over TEX1470 house bricks. Flag `__noPhotoBrick`. |
+| blackstone | blackstone-1478.webp | blackstone-bricks-photo.jpg | Applied to the existing Blackstone block (already brick-coursed). No new block. Flag `__noPhotoBlackstone`. |
+| gravel | gravel-1478.webp | gravel-photo.jpg | Wins over TEX1470 gravel. Flag `__noPhotoGravel`. |
+| (none — asset only) | mossy_cobble-1478.webp | mossy-cobble-photo.jpg | No mossy cobble block exists (`T.MOSSYCOBBLE` is never assigned). Flag `__noPhotoMossyCobble` is reserved and unused. |
+
+Not changed: stone_bricks (GLX-BRICK1459 and the castle work own it), CLANCOBBLE / CLANCOBBLEDAMP (not present on this tree; still guarded), all wood, grass and grass_side, all leaves, glass, dirt.

@@ -1,5 +1,14 @@
 # Credits
 
+## v1.2.194 photo surfaces (GLX-USERTEX1478)
+
+User-supplied photos by Frankie Maxwell (project owner), processed with the same wrap-around tiling and a light Lab grade toward each block's current in-game colours (see `tools/tex-polish-source/make_usertex1478.py` and `SOURCES.md`).
+
+- Moss (`moss_block`), cobblestone, house bricks, blackstone and gravel are wired in game.
+- A mossy cobblestone photo is kept as `assets/tex/mossy_cobble-1478.webp` only: the game has no mossy cobble block (references to `T.MOSSYCOBBLE` always fall back to cobble), and this pack does not add one.
+- Blackstone uses the existing Blackstone block (already a brick-coursed map). No new "blackstone bricks" block is added.
+
+
 ## v1.2.177 texture polish, phase 2 (GLX-TEX1472)
 All CC0 (public domain); credited with thanks. Details: tools/tex-polish-source/SOURCES.md.
 - Ore stone (coal, iron, copper, diamond): **rock_surface** by Amal Kumar, Poly Haven, https://polyhaven.com/a/rock_surface.
