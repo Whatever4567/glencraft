@@ -1,5 +1,15 @@
 # Credits
 
+## v1.2.177 texture polish, phase 2 (GLX-TEX1472)
+All CC0 (public domain); credited with thanks. Details: tools/tex-polish-source/SOURCES.md.
+- Ore stone (coal, iron, copper, diamond): **rock_surface** by Amal Kumar, Poly Haven, https://polyhaven.com/a/rock_surface.
+- Red sandstone grain: **sandstone_cracks** by Rob Tuytel, Poly Haven, https://polyhaven.com/a/sandstone_cracks.
+- White stone: **rock_05** by Rob Tuytel, Poly Haven, https://polyhaven.com/a/rock_05.
+- Roof tiles: **roof_tiles** by Stephan Seeliger, Poly Haven, https://polyhaven.com/a/roof_tiles.
+- Tarmac: **concrete_floor_01** by Rob Tuytel, Poly Haven, https://polyhaven.com/a/concrete_floor_01.
+- Paving slab: **concrete_floor_02** by Rob Tuytel, Poly Haven, https://polyhaven.com/a/concrete_floor_02.
+- Moss: **Moss002** by ambientCG, https://ambientcg.com/view?id=Moss002.
+
 ## v1.2.171 texture polish, phase 1 (GLX-TEX1470)
 
 All source scans are **CC0 1.0** (public domain); credit is given anyway. Each was graded into the block's existing in-game colours, made to tile and saved as 1024 px WebP in `assets/tex/*-1470.webp`. Details and the generator: `tools/tex-polish-source/`.

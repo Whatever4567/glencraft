@@ -15,3 +15,22 @@ statistics). Scans are not committed; download the 2k JPG diffuse/colour maps fr
 Grading: CIE Lab mean/contrast transfer onto each block's current in-game colours (contrast may only rise within set
 limits), wrap-around unsharp mask so the grain survives down the mip chain, 1024 px WebP (q84). Bricks keep the
 painter's exact palette; GLX-BRICK1459 still retints the castle brick at runtime.
+
+# GLX-TEX1472 sources, phase 2 (all CC0)
+
+Built by `make_tex1472.py SRC REF OUT` (same method as phase 1; REF also needs `__texImg_stone.png`, the plain stone the
+GLX-C107 ore painter draws on).
+
+| Block key(s) | Output | Source | Author(s) | Licence |
+|---|---|---|---|---|
+| coal_ore, iron_ore, copper_ore, diamond_ore | orebase-1472.webp (stone only; ore pieces still drawn by GLX-C107 at run time) | [Poly Haven rock_surface](https://polyhaven.com/a/rock_surface) (half-size window, made seamless) | Amal Kumar | CC0 |
+| red_sandstone | red_sandstone-1472.webp | Layout: the game's own 16 courses x 8 half bond. Grain: [Poly Haven sandstone_cracks](https://polyhaven.com/a/sandstone_cracks) | Rob Tuytel | CC0 |
+| white_stone | white_stone-1472.webp | [Poly Haven rock_05](https://polyhaven.com/a/rock_05) (half-size window, made seamless) | Rob Tuytel | CC0 |
+| tile_roof | tile_roof-1472.webp | [Poly Haven roof_tiles](https://polyhaven.com/a/roof_tiles) | Stephan Seeliger | CC0 |
+| asphalt | asphalt-1472.webp | [Poly Haven concrete_floor_01](https://polyhaven.com/a/concrete_floor_01) (fine aggregate, low chroma) | Rob Tuytel | CC0 |
+| pavement | pavement-1472.webp | [Poly Haven concrete_floor_02](https://polyhaven.com/a/concrete_floor_02) (half-size window, made seamless) + a narrow joint round each slab | Rob Tuytel | CC0 |
+| moss_block | moss_block-1472.webp | [ambientCG Moss002](https://ambientcg.com/view?id=Moss002) (colour x ambient occlusion) | ambientCG (Lennart Demes) | CC0 |
+
+Not polished on purpose: stone_bricks (GLX-BRICK1459 and the castle work own it), all wood, grass and grass_side, all
+leaves (must stay solid and opaque), glass (its frame and see-through look are its identity), dirt (it must match the soil
+on the grass block's sides, GLX-TEX1393).
