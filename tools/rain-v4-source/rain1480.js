@@ -10,13 +10,15 @@
    __noRainStreak1480, __noRainFar1480, __noRainPuddle1480, __noRainSplash1480, __noRainWet1480, __noRainWall1480,
    __noRainDrip1480, __noRainGrade1480, __noRainGndMist1480, __noRainClose1480. Does not delete 1440 or 1471.
    Does not touch grass or the player hand. Read-only puddle API: window.__rainPuddles = {list, isPuddle(x,z), wet,
-   level, rev}; event 'glencraft-puddles' fires when the list changes. ===================== */
+   level, rev}; event 'glencraft-puddles' fires when the list changes. window.__rainWet is a 0-1 wetness ramp
+   (0 when dry or this pass is off) for other systems such as the first-person hand to read. ===================== */
 (function rain1480(WIN) {
   const U = WIN.__rain1480 = {err: null, on: false, k: 0, far: 0, close: 0, puddles: 0, sky: 0, wall: 0, drip: 0, tier: ''};
   const ERR = e => { if (!U.err) U.err = String(e && e.stack || e).slice(0, 280); try { console.warn('rain1480', e); } catch (_) {} };
-  try { if (WIN.__noRain1480 || (typeof localStorage !== 'undefined' && localStorage.getItem('glen_rain1480') === 'off')) { U.off = 1; return; } } catch (_) {}
-  if (WIN.__noRain1440) { U.off = 1; return; }
-  if (typeof THREE === 'undefined' || typeof scene === 'undefined') { U.err = 'no three'; return; }
+  try { WIN.__rainWet = 0; } catch (_) {}
+  try { if (WIN.__noRain1480 || (typeof localStorage !== 'undefined' && localStorage.getItem('glen_rain1480') === 'off')) { U.off = 1; WIN.__rainWet = 0; return; } } catch (_) {}
+  if (WIN.__noRain1440) { U.off = 1; try { WIN.__rainWet = 0; } catch (_) {} return; }
+  if (typeof THREE === 'undefined' || typeof scene === 'undefined') { U.err = 'no three'; try { WIN.__rainWet = 0; } catch (_) {} return; }
   try {
     const PH = typeof touchMode !== 'undefined' && !!touchMode;
     const TV = /SMART-TV|SmartTV|BRAVIA|WebOS|webOS|Tizen|CrKey|AFT[A-Z0-9]|Android TV|AndroidTV|GoogleTV|HbbTV|Roku/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || '');
@@ -583,6 +585,7 @@
         applyStorm(stormK, typeof flashA === 'number' ? flashA : 0);
 
         const wet = (R1 && typeof R1.wet === 'number') ? R1.wet : stormK;
+        try { WIN.__rainWet = dim ? 0 : Math.max(0, Math.min(1, wet)); } catch (_) {}
         const level = (R0 && typeof R0.level === 'number') ? R0.level : (typeof WIN.__puddleHold === 'number' ? WIN.__puddleHold : wet);
         // fill puddles a little faster / fuller so they read in a short test and in play
         if (raining && R0 && !WIN.__puddleHold && R0.level < (wt === 'light' ? 0.7 : 0.95)) {
@@ -621,6 +624,7 @@
     U.info = () => ({
       on: U.on, k: U.k, far: U.far, close: U.close || 0, streak: U.streak || 0, splash: U.splash || 0,
       puddles: U.pudN || 0, sky: U.sky || 0, wall: U.wall || 0, drip: U.drip || 0,
+      wet: (typeof WIN.__rainWet === 'number') ? WIN.__rainWet : 0,
       tier: U.tier, err: U.err, off: U.off || 0, rev: pudAPI.rev,
       pud: pudList.slice(0, 8)
     });
