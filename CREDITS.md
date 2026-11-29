@@ -1,5 +1,10 @@
 # Credits
 
+## v1.2.196 last low-res block faces (GLX-TEX1497)
+All CC0 (public domain) from Poly Haven (https://polyhaven.com), credited with thanks. Details: tools/tex-polish-source/SOURCES.md.
+- Bookshelf, fence: **oak_veneer_01**, **medieval_wood**; book spines: **brown_leather**, **fabric_leather_02**.
+- Enchanting table: **velour_velvet**. Railings and keep markers: **rusty_metal_02**, **rust_coarse_01**, **painted_metal_shutter**. Lazurite grain: **granite_wall**.
+
 ## v1.2.177 texture polish, phase 2 (GLX-TEX1472)
 All CC0 (public domain); credited with thanks. Details: tools/tex-polish-source/SOURCES.md.
 - Ore stone (coal, iron, copper, diamond): **rock_surface** by Amal Kumar, Poly Haven, https://polyhaven.com/a/rock_surface.
