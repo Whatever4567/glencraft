@@ -13894,7 +13894,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.191';
+const GAME_VERSION = '1.2.192';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65224,6 +65224,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v":"v1.2.192","d":"2026-11-29","notes":["Switching items in first person: your hand now keeps holding the old item while it lowers, and the new one comes up at the bottom of the dip (no empty-hand flash). Off: window.__noAniSwitch = 1."]},
 {"v":"v1.2.191","d":"2026-11-29","notes":["Your first-person hand now looks like real skin: a natural light-tan tone instead of flat plastic, fine pores and skin texture, knuckle creases, palm lines, faint veins and tendons, redder knuckles and fingertips, and pink nails with cuticles.","In the rain your hand turns glossy and wet, with small water droplets beading on the skin.","Same hand shape, poses and gun grips as before; light enough for phones and TVs. Set window.__noMdlHand = true for the old hand."]},
 {"v":"v1.2.190","d":"2026-11-29","notes":["On a New or Reset world, spawn feels alive again: a giant half-buried robot head — the skull of a lost ancient metal species — stands near you, a smooth steel dome with a flat faceplate, two large glowing eyes at the same height, a nose ridge, a walk-in jaw grille and ear handles at the sides, weathered with a few rust streaks and moss on top. Big trees and distinct woods fill the glen. Lit gravel paths run from spawn to the castle gates, cutting straight torch-lit tunnels through any mountain in the way. Narrow ravines open as long slits in the grass, dropping deep with jagged walls and exposed ore, plus a cave mouth on a hillside, leading into the existing caves. Off switch: window.__noSpawn1489."]},
 {"v":"v1.2.189","d":"2026-11-29","notes":["The Clansman castles in Ireland and East Anglia are now much bigger: a grand great hall with two rows of stone pillars, a timber-beamed ceiling, side galleries with railings and a wide grand stair up to an arched door with a tall window","Tall tartan hangings, knight and stone statues on plinths, potted plants, wall torches, two big chandeliers and layered rugs in the hall","Behind and above the hall: an armoury, a store, the laird's solar, a bedchamber with a carved bed and tall bookshelves, a library and a long gallery with pictures, plus a roomier vaulted cellar and a garret","The keep, gatehouse, walls, towers and hillside grow to match. Shows on new or Reset worlds"]},{"v":"v1.2.188","d":"2026-11-29","notes":["Switching items in first person now looks right: the old item lowers out of view, the swap happens at the bottom, and the new item comes up (it used to pop in at full height and then dip). Guns switch exactly as before.","Held blocks are now a bevelled tile with soft edges and gentle per-face shading, at the same size in first and third person.","Fixed the first-person hand briefly losing its place the first time you pick up a flat card-style item. Off switches: window.__noAniSwitch = 1, window.__noAniTile = 1."]},
@@ -115625,7 +115626,7 @@ try {
   function flush() { if (!pend) return; const id = pend.id; pend = null; U.pend = null; U.swaps++; U.lastT = +pt.toFixed(3); try { prevSet(id); } catch (e) { ERR('flush', e); } try { if (W.__aniTile) __aniTile.tpFix(); } catch (_) {} }
   function wrapSet(id) {
     const cur = curId();
-    if (W.__noAniSwitch || camMode !== 0 || !fpaOn() || vmOn() || cur === null || isGun(id) || isGun(cur) || String(id) === String(cur)) {
+    if (W.__noAniSwitch || W.__aniSwitch2 || camMode !== 0 || !fpaOn() || vmOn() || cur === null || isGun(id) || isGun(cur) || String(id) === String(cur)) {
       pend = null; U.pend = null; U.pass++; const r = prevSet.apply(this, arguments); try { if (W.__aniTile) __aniTile.tpFix(); } catch (_) {} return r;
     }
     if (!pend || pend.id !== id) { pend = {id}; pt = 0; U.pend = id; U.deferred++; }
@@ -116753,6 +116754,64 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     if (W.__noMdlHand === true) U.skipped = 1; else loadTex();
     setInterval(sync, 250); sync();
   } catch (e) { ERR('install', e); }
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-ani-switch2">
+/* GLX-ANISWITCH2 (v1.2.192, Animations step 6a, second take): item switching lowers the old item, swaps at the bottom, raises the new one.
+   Replaces the v1.2.188 deferral (GLX-ANISWITCH now passes straight through when this is present): deferring setHeld
+   left __fpa gripping the new selection while the old mesh dropped away, so an empty hand showed for ~0.16 s.
+   The first-person hand already dips on a switch (__fpa: sin(sw*PI)*0.35 down and back over 0.31 s), but the new
+   mesh was shown from the very first frame, so it popped in at full height and then dipped. setHeld still swaps
+   at once (selId, held and all gameplay are exactly as before); only the DRAW changes: until the dip reaches its
+   bottom (sw = 0.5, about 0.16 s) the old item is drawn in the hand instead of the new one, so the old item goes
+   down, the change happens at the bottom, and the new item comes up. The swap is put back after every frame.
+   Guns (and the gun viewmodel), third person and forced rebuilds (heldId reset) are left exactly as before.
+   window.__noAniSwitch = 1 turns it off (the v1.2.188 card-item hand guard stays in GLX-ANISWITCH). Stats: window.__aniSwitch2. */
+(function aniSwitch(W) {
+  'use strict';
+  const U = W.__aniSwitch2 = {err: null, ver: 'aniswitch-2', kept: 0, drawnOld: 0, pass: 0, guard: 0, lastT: 0, on: 0};
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && e.stack || e).slice(0, 240); };
+  const isGun = id => { try { return typeof GUN !== 'undefined' && !!GUN[id]; } catch (_) { return false; } };
+  const fpaOn = () => { try { return !!(W.__fpa && W.__fpa.on); } catch (_) { return false; } };
+  const vmOn = () => { try { return !!(W.__vm && W.__vm.on); } catch (_) { return false; } };
+  const ok = () => !W.__noAniSwitch && camMode === 0 && fpaOn() && !vmOn();
+  let prevSet = null, keep = null, kt = 0, lastNow = 0, swapped = null;
+  const KIDS = [];
+  function idOf(k) { if (typeof k !== 'string') return null; const i = k.indexOf(':'); return i > 0 ? +k.slice(0, i) : null; }
+  function wrapSet(id) {
+    let hk0 = null, old = null; try { hk0 = heldId; old = held.children.length === 1 ? held.children[0] : null; } catch (_) {}
+    const r = prevSet.apply(this, arguments);
+    try {
+      const a = idOf(hk0), now = held.children.length === 1 ? held.children[0] : null;
+      if (ok() && old && now && now !== old && a !== null && String(a) !== String(id) && !isGun(a) && !isGun(id) && !(old.userData && old.userData.gun)) { keep = old; kt = 0; U.kept++; }
+      else if (now !== old) { keep = null; U.pass++; }
+    } catch (e) { ERR('set', e); keep = null; }
+    try { if (W.__aniTile) __aniTile.tpFix(); } catch (_) {}
+    return r;
+  }
+  function pre() {
+    const now = performance.now() / 1000, dt = Math.min(0.05, Math.max(0, now - (lastNow || now))); lastNow = now;
+    if (!keep) { U.on = 0; return; }
+    kt += dt;
+    if (!ok() || kt * 3.2 >= 0.5 || kt > 0.5 || held.children.length !== 1) { U.lastT = +kt.toFixed(3); keep = null; U.on = 0; return; }   // __fpa: sw += dt*3.2, the bottom of the dip is sw = 0.5
+    // draw the old item in the hand for this frame only
+    KIDS.length = 0; for (let i = 0; i < held.children.length; i++) KIDS.push(held.children[i]);
+    for (const k of KIDS) { held.remove(k); }
+    held.add(keep); swapped = keep; U.on = 1; U.drawnOld++;
+  }
+  function post() {
+    if (!swapped) return; const o = swapped; swapped = null;
+    held.remove(o); for (const k of KIDS) held.add(k); KIDS.length = 0;
+  }
+  function install() {
+    if (typeof setHeld !== 'function' || typeof render !== 'function' || typeof held === 'undefined') return false;
+    if (!setHeld.__aniSwitch2) { prevSet = setHeld; const w = function () { try { return wrapSet.apply(this, arguments); } catch (e) { ERR('set', e); keep = null; return prevSet.apply(this, arguments); } };
+      w.__aniSwitch2 = 1; Object.keys(prevSet).forEach(k => { if (!(k in w)) try { w[k] = prevSet[k]; } catch (_) {} }); W.setHeld = w; try { setHeld = w; } catch (_) {} }
+    if (!render.__aniSwitch2) { const pr = render; const r = function () { try { pre(); } catch (e) { ERR('pre', e); try { post(); } catch (_) {} } try { return pr.apply(this, arguments); } finally { try { post(); } catch (e) { ERR('post', e); } } };
+      r.__aniSwitch2 = 1; Object.keys(pr).forEach(k => { if (!(k in r)) try { r[k] = pr[k]; } catch (_) {} }); W.render = r; try { render = r; } catch (_) {} }
+    return true;
+  }
+  try { if (!install()) { let n = 0; const iv = setInterval(() => { if (install() || ++n > 120) clearInterval(iv); }, 500); } } catch (e) { ERR('install', e); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </body>
