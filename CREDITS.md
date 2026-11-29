@@ -1,6 +1,6 @@
 # Credits
 
-## v1.2.172 texture polish, phase 2 (GLX-TEX1472)
+## v1.2.174 texture polish, phase 2 (GLX-TEX1472)
 All CC0 (public domain); credited with thanks. Details: tools/tex-polish-source/SOURCES.md.
 - Ore stone (coal, iron, copper, diamond): **rock_surface** by Amal Kumar, Poly Haven, https://polyhaven.com/a/rock_surface.
 - Red sandstone grain: **sandstone_cracks** by Rob Tuytel, Poly Haven, https://polyhaven.com/a/sandstone_cracks.

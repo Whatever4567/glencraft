@@ -1,4 +1,4 @@
-// GLX-TEX1472 (v1.2.172): texture polish phase 2 - static checks.
+// GLX-TEX1472 (v1.2.174): texture polish phase 2 - static checks.
 // Run: node tests/v1472-tex.mjs   (browser checks: tests/v1472-tex-browser.mjs)
 import fs from 'node:fs';
 const root = new URL('../', import.meta.url);
@@ -49,10 +49,11 @@ ok(fs.existsSync(new URL('tools/tex-polish-source/make_tex1472.py', root)), 'gen
 const src = fs.readFileSync(new URL('tools/tex-polish-source/SOURCES.md', root), 'utf8');
 ok(['rock_surface', 'sandstone_cracks', 'rock_05', 'roof_tiles', 'concrete_floor_01', 'concrete_floor_02', 'Moss002'].every(s => src.includes(s)), 'CC0 sources listed in SOURCES.md');
 // version + patch note
-ok(/const GAME_VERSION = '1\.2\.(17[2-9]|1[89]\d)';/.test(html), 'GAME_VERSION 1.2.172 or later');
-ok(/^1\.2\.(17[2-9]|1[89]\d)$/.test(JSON.parse(fs.readFileSync(new URL('version.json', root), 'utf8')).v), 'version.json 1.2.172 or later');
-const note = /\{"v":"v1\.2\.172"[^\n]*\n/.exec(html);
-ok(!!note, 'patch note entry v1.2.172');
+const gv = (html.match(/const GAME_VERSION = '([^']+)'/) || [])[1];
+const jv = JSON.parse(fs.readFileSync(new URL('version.json', root), 'utf8')).v;
+ok(!!gv && gv === jv && /^1\.2\.(17[2-9]|1[89]\d|2\d\d)$/.test(gv), 'GAME_VERSION matches version.json and is 1.2.172 or later (' + gv + ')');
+const note = /\{"v":"v1\.2\.174"[^\n]*\n/.exec(html);
+ok(!!note, 'patch note entry v1.2.174');
 ok(note && !/\b(food|eat|eats|bread|cake|crust|meat|cookie|pie|apple|soup|haggis|neep|tattie|porridge|cheese|sugar|candy|chocolate|biscuit|toast|butter|cream|honey|salt|pepper|spice|sauce|recipe|flavou?r|tasty|delicious|bake|baked|cook|chips?|crisps?|fruit|egg|jam|tea|coffee|milk)\b/i.test(note[0]), 'patch note has no food words');
 console.log(bad ? `${bad}/${n} FAILED` : `${n}/${n} passed`);
 process.exit(bad ? 1 : 0);
