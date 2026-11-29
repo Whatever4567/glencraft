@@ -16,6 +16,13 @@ All new rain visuals are procedural (canvas-drawn ripple rings and shaders writt
 
 Puddle positions are published on `window.__rainPuddles` (list, isPuddle(x,z), event `glencraft-puddles`) so other systems such as the 3D grass can leave a hole; this pass does not edit the grass.
 
+## v1.2.183 rain storm sky and puddles (GLX-RAIN1490)
+
+This pass is also procedural: a cheap overcast storm dome (value-noise cloud blobs, no downloaded sky texture) and a rewritten puddle shader with a procedural ripple atlas. No third-party drop, splash, puddle or sky textures were added.
+
+It applies the storm sky at the last moment so later day-sky patches cannot overwrite it. Puddle positions stay on `window.__rainPuddles` (and `window.__rainPuddles1490`) so grass or foliage can leave a hole; this pass does not edit the grass, foliage, or the player hand.
+
+
 
 ## v1.2.171 texture polish, phase 1 (GLX-TEX1470)
 
