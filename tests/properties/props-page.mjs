@@ -13,7 +13,8 @@ const server = createServer((q, r) => { try { let p = decodeURIComponent(q.url.s
 const browser = await chromium.launch({executablePath: '/usr/bin/google-chrome', headless: true, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required']});
 const PHONE = {viewport: {width: 844, height: 390}, deviceScaleFactor: 1, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36'};
 const results = []; let pass = 0, fail = 0, skip = 0;
-async function prop(id, pr, name, fn) { const t0 = Date.now(); try { const r = await fn(); if (r === 'skip' || (r && r.skip)) { skip++; results.push({id, pr, name, ok: null, why: r.skip || 'api missing'}); console.log('skip', id, name, r.skip || ''); return; } pass++; results.push({id, pr, name, ok: true, ms: Date.now() - t0, info: r}); console.log('ok', id, name, r ? JSON.stringify(r).slice(0, 200) : ''); }
+const SKIP = new Set((process.env.SKIP || '').split(',').filter(Boolean));
+async function prop(id, pr, name, fn) { const t0 = Date.now(); if (SKIP.has(id)) { skip++; results.push({id, pr, name, ok: null, why: 'SKIP env'}); console.log('skip', id, 'SKIP env'); return; } try { const r = await fn(); if (r === 'skip' || (r && r.skip)) { skip++; results.push({id, pr, name, ok: null, why: r.skip || 'api missing'}); console.log('skip', id, name, r.skip || ''); return; } pass++; results.push({id, pr, name, ok: true, ms: Date.now() - t0, info: r}); console.log('ok', id, name, r ? JSON.stringify(r).slice(0, 200) : ''); }
   catch (e) { fail++; const msg = String(e && e.message || e).slice(0, 900); results.push({id, pr, name, ok: false, ms: Date.now() - t0, err: msg}); console.log('FAIL', id, name, '\n   ', msg.replace(/\n/g, '\n    ')); } }
 const assert = (c, m) => { if (!c) throw new Error(m); };
 
