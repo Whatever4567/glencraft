@@ -18,7 +18,7 @@ ok(blk.includes('window.__noMist1440') && blk.includes('window.__noRainQuiet1440
 ok(html.includes('window.__noShelterSoft1440 ? 0.92 : 0.72'), 'sheltered rain softened (old muffle kept behind __noShelterSoft1440)');
 ok(!/copyFramebufferToTexture|uScene|uHasScene/.test(blk), 'no screen copy / screen-space reflections in the rain block');
 ok(/const LOW = PH \|\| TV/.test(blk) && /NMAX = \(LOW \? \[/.test(blk), 'phones and TVs get the smallest particle pools');
-ok(blk.includes('__rain1440Fixed') && blk.includes('adapt = Math.max(0.35'), 'drop count auto-scales with frame time');
+ok(blk.includes('__rain1440Fixed') && /adapt = Math.max\(0\.2[0-9]/.test(blk), 'drop count auto-scales with frame time');
 ok(blk.includes('UPQUAD') && blk.includes('uMask'), 'up-facing puddle / ripple quads with the CC0 mask');
 ok(blk.includes('[?&]rain'), '?rain URL flag kept');
 ok(html.includes('(function c164()') || html.includes('window.__c164'), 'old C164 rain is still in the file');

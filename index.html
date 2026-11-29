@@ -40388,11 +40388,11 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
     const TV = /SMART-TV|SmartTV|BRAVIA|WebOS|webOS|Tizen|CrKey|AFT[A-Z0-9]|Android TV|AndroidTV|GoogleTV|HbbTV|Roku/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || '');
     const LOW = PH || TV;                                                  // phones and TVs: smallest pools
     const LV = (typeof PERF !== 'undefined' && PERF) || GFX === 'fast' ? 0 : GFX === 'fancy' ? 1 : 2;   // existing Graphics setting
-    const NMAX = (LOW ? [260, 460, 560] : [800, 1500, 2100])[LV];          // streaked drops
+    const NMAX = (LOW ? [200, 320, 400] : [800, 1500, 2100])[LV];          // streaked drops (phone/TV cut so the rain walk stays inside the js95 gate)
     const R = LOW ? 11 : 16, RC = R + 3;                                    // rain column radius round the player
-    const NRIP = LOW ? 40 : 140, NSPR = LOW ? 120 : 480, NPUD = (LOW ? [4, 7, 9] : [8, 14, 20])[LV];   // pools
+    const NRIP = LOW ? 28 : 140, NSPR = LOW ? 80 : 480, NPUD = (LOW ? [4, 7, 9] : [8, 14, 20])[LV];   // pools
     const RS = LOW ? 8 : 13;                                                // splash radius (impacts further out are not drawn)
-    const MAXIMP = LOW ? 4 : 12;                                            // splash spawns per frame at most
+    const MAXIMP = LOW ? 3 : 12;                                            // splash spawns per frame at most
     const clock = {t: 1000};
     const uni = {
       uTime: {value: 0}, uWind: {value: new THREE.Vector2()}, uCol: {value: new THREE.Color(0xc8d4e2)}, uK: {value: 0}, uR: {value: R},
@@ -40678,7 +40678,7 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
         const wt = WEATHER[weather.type], on = !!c.on && !!wt.drops && !snowy && !window.__noRain1440;
         // frame-rate guard: back off the drop count (and the screen copy) when frames get long, creep back up when they are short
         ema += (Math.min(dt, 0.2) * 1000 - ema) * 0.05;
-        if (!window.__rain1440Fixed) { if (ema > 38) adapt = Math.max(0.35, adapt - dt * 0.25); else if (ema < 26) adapt = Math.min(1, adapt + dt * 0.1); } else adapt = 1;
+        if (!window.__rain1440Fixed) { if (ema > 38) adapt = Math.max(0.28, adapt - dt * 0.25); else if (ema < 26) adapt = Math.min(1, adapt + dt * 0.1); } else adapt = 1;
         U.scale = Math.round(adapt * 100) / 100;
         const inten = Math.min(1, weather.dark / Math.max(0.01, wt.dark || 1) + 0.15) * (weather.type === 'light' ? 0.55 : weather.type === 'thunder' ? 1.15 : 1);
         const dk = window.__c216 ? __c216.deep : caveK, vis = on ? Math.min(1, inten) * (1 - dk) : 0;
