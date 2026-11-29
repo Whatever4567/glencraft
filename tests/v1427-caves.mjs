@@ -24,7 +24,9 @@ ok(html.includes('__qr1398.inDisc(x, z)') && html.includes('U.noY'), 'spawn disc
 ok(html.includes('C.run.__cave1427s') && html.includes('U.waitScot'), 'full cave carve waits for the Scotland reshape');
 const notes = html.match(/window\.PATCH_NOTES = \[\n(\{[^\n]*\})/);
 const top = notes ? notes[1] : '';
-ok(top.includes('"v' + ver + '"') && /caves/i.test(top) && /Reset world/.test(top), 'patch notes lead with caves and Reset world');
+ok(top.includes('"v' + ver + '"'), 'patch notes lead with the current version');
+const n152 = html.match(/\{"v":"v1\.2\.152","d":"[^"]+","notes":(\[[^\]]+\])/);
+ok(n152 && /caves/i.test(n152[1]) && /Reset world/.test(n152[1]), '1.2.152 notes still mention caves and Reset world');
 ok(!/\b(food|eat|bread|cake|pie|apple|cheese|meat|soup|cookie|snack|tasty|delicious|recipe)\b/i.test(top), 'no food words in the notes');
 console.log(fail ? `FAILED ${fail}/${n}` : `PASS ${n}/${n}`);
 process.exit(fail ? 1 : 0);
