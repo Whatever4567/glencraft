@@ -101039,7 +101039,7 @@ try {
     K.prop = () => null; K.door = () => {}; K.bed = () => {}; K.stair = (dx, y, dz) => K.B(dx, y, dz, T.STONEBRICK || 28);
     K.chest = (dx, y, dz, f, loot) => { const [x, Y, z] = K.wp(dx, y, dz); K.B(dx, y, dz, T.CHEST); try { const k = keyOf(x, Y, z); if (!chests.has(k)) { const slots = new Array(27).fill(null); loot.forEach(([id, n], j) => { if (id) slots[[4, 10, 13, 16][j]] = [id, n]; }); chests.set(k, {slots, castle: S.k}); } } catch (_) {} return [x, Y, z]; };
     return K; }
-  function build(k, f0) { const t0 = performance.now(), sp = SPEC[k], q = U.xz(k); if (!q) return null; let X = q[0], Z = q[1]; const RM = sp.RM, CR = sp.CR;
+  function build(k, f0) { const t0 = performance.now(), sp = Object.assign({}, SPEC[k], (U.specFor && U.specFor(k)) || {}), q = U.xz(k);   /* GLX-SKCASTLE grand: a design can ask for a wider mound */ if (!q) return null; let X = q[0], Z = q[1]; const RM = sp.RM, CR = sp.CR;
     const gcol = (x, z) => { let y0 = SEA + 50; try { if (f0.top) { const t = f0.top(x, z); if (t > -50 && t < 60) y0 = SEA + t + 2; } } catch (_) {} for (let y = Math.min(H - 2, y0); y > SEA - 12; y--) { const b = f0(x, y, z); if (b && b !== T.WATER) return y; } return SEA - 12; };
     // on the sea or a beach? move to the nearest dry ground with room for the castle
     const roomy = (x, z) => { for (const [a, b] of [[0, 0], [CR, 0], [-CR, 0], [0, CR], [0, -CR], [CR * 0.7, CR * 0.7], [-CR * 0.7, -CR * 0.7]]) if (gcol(Math.round(x + a), Math.round(z + b)) <= SEA + 1) return false; return true; };
@@ -110477,6 +110477,7 @@ try {
     K.B(x, y0 + n, z, LEAF); K.B(x, y0 + n + 1, z, LEAF);
   }
   function designClan(K) { U.ran.clan = (U.ran.clan || 0) + 1; U.at = [K.cx, K.gy, K.cz];
+    if (K.kind === 'clanIre' || K.kind === 'clanEA') return designClanGrand(K);   /* the map clan castles get the grand keep; the base-world castle keeps this one */
     // every special-model block the design stamps (torch, lamp, fence, railing, chest, door, furnace, bed, cauldron) is
     // recorded castle-relative, like the hall posts, so the model keeper below can draw it at the map castles
     { const SP = new Uint8Array(1024); for (const v of ENT_IDS()) SP[v] = 1; const seen = new Set(), L = [], B0 = K.B;
@@ -110826,6 +110827,388 @@ try {
     return {top: b0 + Y(39) + Y(15) + 2};
   }
 
+  /* ======================= CLAN grand pass (GLX-SKCASTLE grand): the map clan castles (clanIre, clanEA) rebuilt bigger =======================
+     A much larger tower-house keep (31 x 33 outside, was 19 x 15) round a grand hall: two rows of stone pillars under a timber-beamed
+     ceiling, side galleries with railings, a wide grand stair up to a landing with an arched door and a window over it, tall tartan
+     hangings between the pillars, knight and stone statues on plinths, potted plants, wall torches, two big hanging chandeliers and
+     layered rugs. Behind the hall: armoury and store on the ground, the laird's solar on the landing level; above: the bedchamber,
+     the library and a long gallery; a vaulted cellar with a range hearth below; a garret under roof trusses on top. The gatehouse,
+     curtain walls, towers and terraces grow to match. Existing blocks only. Every stair faces 0 (rising toward -z) because the far
+     mesher draws map-castle stairs as face 0. The base-world castle keeps the earlier design. */
+  function designClanGrand(K) {
+    { const SP = new Uint8Array(1024); for (const v of ENT_IDS()) SP[v] = 1; const seen = new Set(), L = [], B0 = K.B;
+      const rel = (x, y, z) => { try { const w = K.wp(x, y, z); return [w[0] - K.cx, w[1] - K.gy, w[2] - K.cz]; } catch (_) { return [x, y, z]; } };
+      K.B = function (x, y, z, v) { if (v > 0 && v < 1024 && SP[v]) { const kk = x + ',' + y + ',' + z; if (!seen.has(kk)) { seen.add(kk); L.push(rel(x, y, z)); } } return B0.apply(this, arguments); };
+      if (K.kind) U.ents[K.kind] = L; }
+    const k = kit(K), {B, G, hh, box, disc, crenC, cone} = k;
+    const SL = id('SLATE', 152), BAR = id('RAILING', 163);
+    const DBK = id('DSBRICK', 228), DCB = id('DSCOBBLE', 249), BK = id('BLACKSTONE', 248), EC = id('ECHOSLATE', 128), BAS = id('BASALT', 0) || DCB;
+    const GRS = id('GRASS', 1), HE = id('HEATHER', 4), WA = id('WATER', 8);
+    const DW = id('ALDERLOG', 0) || id('LOG', 8), DW2 = id('ROTLOG', 138), FLR = id('ALDERLOG', 0) || id('PLANKS', 10);
+    const PLOG = id('ROTLOG', 138), PLF = id('YEWLEAVES', 0) || id('PINELEAVES', 146), PLF2 = id('PINELEAVES', 146);
+    const room = (typeof H === 'number' ? H - 3 : 125) - K.gy;
+    const P = 9;
+    const s = Math.max(0.6, Math.min(1, (room - P - 4) / 70)), Y = v => Math.round(v * s);
+    const st = (x, y, z) => { const v = hh(x, y, z); return v < 0.42 ? DCB : v < 0.7 ? EC : v < 0.88 ? DBK : v < 0.96 ? BAS : BK; };
+    const rock = (x, y, z) => { const v = hh(x, y, z, 2); return v < 0.45 ? DCB : v < 0.75 ? BAS : v < 0.92 ? EC : BK; };
+    const roof = (x, y, z) => { const v = hh(x, y, z, 3); return v < 0.6 ? SL : v < 0.88 ? EC : BK; };
+    const win = (x, y, z) => B(x, y, z, BK);
+    const RCP = id('RCARPET', 221), TAP = id('TAPESTRY', 222), MAG = id('MAGMA', 208), LMP = id('LAMP', 161), FEN = id('FENCE', 162), STB = 164, TOR = id('TORCH', 67);
+    const PL = id('PLANKS', 10), BSH = id('BOOKSHELF', 223), DST = id('DSTILE', 229), WL = id('WOOL', 32), TBL = id('TABLE', 13), FUR = id('FURNACE', 14), BED = id('BED', 19), IRB = id('IRONBLOCK', 74), CAU = id('CAULDRON', 18);
+    const DOOR = id('DOOR', 65), DTOP = id('DOORTOP', 66), GLS = id('GLASS', 63), POT = id('BRICK', 78), LF = id('LEAVES', 9), WST = id('WSTONE', 0) || id('STONEBRICK', 28), COB = id('COBBLE', 12);
+    const RB = id('HELLBRICK', 235), RC = id('RTILE', 221), BKK = id('DARKSTONE', 248), GD = id('WOOLYELLOW', 72);
+    const meta = (x, y, z, m) => { try { if (K.meta) K.meta(x, y, z, m); } catch (_) {} };
+    const stair = (x, y, z) => { B(x, y, z, STB); meta(x, y, z, {face: 0}); };
+    const torch = (x, y, z, dx, dz) => { B(x, y, z, TOR); meta(x, y, z, {face: 0, wall: [dx, dz]}); };
+    const door = (x, y, z, f) => { B(x, y, z, DOOR); B(x, y + 1, z, DTOP); meta(x, y, z, {face: f}); };
+    const chest = (x, y, z, f, loot) => { try { K.chest(x, y, z, f, loot); } catch (_) { B(x, y, z, id('CHEST', 64)); } };
+    const lamp = (x, y, z, n) => { for (let q = 1; q <= n; q++) B(x, y + q, z, FEN); B(x, y, z, LMP); };
+    const barrel = (x, y, z, h) => { for (let q = 0; q < (h || 1); q++) B(x, y + q, z, DW); };
+    const pot = (x, y, z, tall) => { B(x, y, z, POT); B(x, y + 1, z, LF); if (tall) B(x, y + 2, z, LF); };
+    // tartan cloth: crimson + red sett, green and black lines, gold heading bar (the pattern the gatehouse banners use)
+    const cloth = (r, c, L) => r === 0 ? GD : (r % 4 === 2) ? (c === 1 ? BKK : LF) : (c === 1 && r % 4 === 0) ? LF : ((r + c) & 1 ? RB : RC);
+    const bannerX = (x0, ytop, z, L, W) => { for (let c = 0; c < W; c++) for (let r = 0; r < L; r++) { if (r === L - 1 && c === 1 && W === 3) continue; B(x0 + c, ytop - r, z, cloth(r, c, L)); } };
+    const bannerZ = (x, z0, ytop, L, W) => { for (let c = 0; c < W; c++) for (let r = 0; r < L; r++) { if (r === L - 1 && c === 1 && W === 3) continue; B(x, ytop - r, z0 + c, cloth(r, c, L)); } };
+    // a framed picture on a wall: timber frame round a 2 x 2 tapestry canvas
+    const pictureX = (x0, y0, z) => { for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) B(x0 + a, y0 + b, z, (a === 0 || a === 3 || b === 0 || b === 3) ? DW : TAP); };
+    const pictureZ = (x, y0, z0) => { for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) B(x, y0 + b, z0 + a, (a === 0 || a === 3 || b === 0 || b === 3) ? DW : TAP); };
+    // a hanging chandelier: chain from the ceiling, two rings of iron arms, lanterns on the tips and in the middle
+    const chandelier = (x, z, yTop, big) => { const yR = yTop - (big ? 4 : 2);
+      for (let y = yR + 1; y <= yTop; y++) B(x, y, z, FEN);
+      const ring = big ? [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [1, -1], [-1, 1], [-1, -1]] : [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      for (const [a, q] of ring) B(x + a, yR, z + q, FEN);
+      for (const [a, q] of (big ? [[2, 0], [-2, 0], [0, 2], [0, -2]] : [[1, 0], [-1, 0], [0, 1], [0, -1]])) B(x + a, yR - 1, z + q, LMP);
+      B(x, yR, z, LMP); };
+    // knight in armour on a stepped plinth; stone statue on a tall plinth
+    const knight = (x, y, z) => { box(x - 1, y, z - 1, x + 1, y, z + 1, DBK); B(x, y + 1, z, DBK);
+      B(x, y + 2, z, IRB); B(x, y + 3, z, IRB); B(x, y + 4, z, IRB); B(x - 1, y + 3, z, FEN); B(x + 1, y + 3, z, FEN); B(x, y + 5, z, FEN); };
+    const statue = (x, y, z) => { box(x - 1, y, z - 1, x + 1, y, z + 1, DBK); B(x, y + 1, z, st(x, y + 1, z)); B(x, y + 2, z, DBK);
+      B(x, y + 3, z, WST); B(x, y + 4, z, WST); B(x, y + 5, z, WST); B(x + 1, y + 3, z, FEN); B(x + 1, y + 4, z, FEN); };
+    // layered rug: dark border, a white fringe line inside it, red field
+    const rug = (x0, z0, x1, z1, y) => { for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const e = Math.min(x - x0, x1 - x, z - z0, z1 - z); B(x, y, z, e === 0 ? DST : e === 1 ? WL : RCP); } };
+
+    /* ---- 1) rocky hillside: plateau over the footprint, stepped terraces falling away ---- */
+    const FX0 = -27, FX1 = 41, FZ0 = -35, FZ1 = 14;
+    const vn = (x, z, S, sd) => { const gx = Math.floor(x / S), gz = Math.floor(z / S), fx = x / S - gx, fz = z / S - gz, q = (a, b) => h3(K.cx + a * 7 + sd * 97, sd * 13, K.cz + b * 7);
+      return (q(gx, gz) * (1 - fx) + q(gx + 1, gz) * fx) * (1 - fz) + (q(gx, gz + 1) * (1 - fx) + q(gx + 1, gz + 1) * fx) * fz; };
+    const hill = (x, z) => { const dx = Math.max(FX0 - x, 0, x - FX1), dz = Math.max(FZ0 - z, 0, z - FZ1) * (z > FZ1 ? 0.8 : 1.1);
+      const d = Math.hypot(dx, dz) + (vn(x, z, 5, 1) - 0.5) * 5 + (hh(x, 0, z, 7) - 0.5) * 1.0; if (d <= 0.3) return P - 1;
+      const sp = Math.floor(d / 1.7); return P - 1 - sp - Math.floor(sp * vn(x, z, 9, 2) * 1.25) - (hh(x, 9, z, 13) < 0.12 ? 1 : 0); };
+    for (let x = FX0 - 13; x <= FX1 + 11; x++) for (let z = FZ0 - 11; z <= FZ1 + 14; z++) { const t = hill(x, z); if (t < 0) continue;
+      for (let y = 0; y <= t; y++) B(x, y, z, rock(x, y, z));
+      for (let y = -1, dd = Math.hypot(x, z) > 52 ? -3 : -16; y >= dd && !G(x, y, z); y--) B(x, y, z, rock(x, y, z));       // the bigger hill reaches past the mound's flat top: fill down to the ground so nothing floats
+      const edge = Math.min(hill(x + 1, z), hill(x - 1, z), hill(x, z + 1), hill(x, z - 1)) < t;
+      if (edge && hh(x, 3, z, 5) < 0.3) { B(x, t + 1, z, rock(x, t + 1, z)); if (hh(x, 4, z, 5) < 0.35) B(x, t + 2, z, rock(x, t + 2, z)); continue; }
+      const v = hh(x, 5, z, 9); if (v < 0.6 && !(edge && v > 0.4)) B(x, t, z, GRS); }
+    for (let i = 0; i < 64; i++) { const x = Math.round(FX0 - 11 + h3(K.cx + i, 31, K.cz) * (FX1 - FX0 + 21)), z = Math.round(FZ0 - 9 + h3(K.cx, 37 + i, K.cz) * (FZ1 - FZ0 + 22)); const t = hill(x, z);
+      if (t < 0 || t >= P - 1 || (Math.abs(x) <= 6 && z > FZ1)) continue; const R = 1.2 + h3(i, 41, K.cz) * 1.8, Hh = 2 + ((h3(i, 43, K.cx) * 3) | 0);
+      for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) for (let y = 0; y <= Hh; y++) { const rr = R * (1 - y / (Hh + 1.5)); if (a * a + b * b > rr * rr + 0.4) continue; B(x + a, t + y, z + b, rock(x + a, t + y, z + b)); } }
+    const BL = id('BLOSSOM', 134), TH = id('THISTLE', 16);
+    const put = (x, y, z) => { if (!G(x, y, z) && G(x, y - 1, z)) B(x, y, z, BL); };
+    const clump = (x, y, z, n) => { B(x, y + 1, z, BL); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (hh(x + a, y, z + b, 11) < 0.7) put(x + a, y + 1, z + b);
+      if (n > 0) { B(x, y + 2, z, BL); if (hh(x, y, z, 12) < 0.4) put(x + 1, y + 2, z); if (hh(x, y, z, 13) < 0.25) put(x, y + 2, z + 1); if (n > 1) B(x, y + 3, z, BL); } };
+    for (let x = FX0 - 18; x <= FX1 + 14; x++) for (let z = FZ0 - 14; z <= FZ1 + 20; z++) { if (Math.abs(x) <= 3 && z > FZ1) continue; const t = hill(x, z), v = hh(x, 6, z, 4);
+      const y = t >= 0 ? t : -1; if (G(x, y, z) !== GRS || G(x, y + 1, z)) continue;
+      if (v < 0.075) clump(x, y, z, v < 0.02 ? 2 : v < 0.05 ? 1 : 0); else if (v < 0.11 && TH) B(x, y + 1, z, TH); }
+    const b0 = P;
+
+    /* ---- 2) the keep: x -15..15, z -31..1 (inside x -14..14, z -30..0) ---- */
+    const KX0 = -15, KX1 = 15, KZ0 = -31, KZ1 = 1, KH = Math.max(36, Y(44));
+    for (let x = KX0; x <= KX1; x++) for (let z = KZ0; z <= KZ1; z++) { const e = x === KX0 || x === KX1 || z === KZ0 || z === KZ1; for (let y = b0; y <= b0 + KH; y++) B(x, y, z, e ? st(x, y, z) : 0); }
+    const BY = b0 + Math.round(KH * 0.78);
+    for (let x = KX0 - 1; x <= KX1 + 1; x++) for (let z = KZ0 - 1; z <= KZ1 + 1; z++) { if (!(x === KX0 - 1 || x === KX1 + 1 || z === KZ0 - 1 || z === KZ1 + 1)) continue; B(x, BY, z, st(x, BY, z)); if (((x + z) & 1) === 0) B(x, BY + 1, z, st(x, BY + 1, z)); }
+    for (let y = b0 + 4; y <= b0 + KH - 2; y += 5) { if (Math.abs(y - BY) < 2) continue; for (let x = KX0 + 3; x <= KX1 - 3; x += 4) { if (y < b0 + 15 && Math.abs(x) <= 6) continue; win(x, y, KZ1); win(x, y + 1, KZ1); win(x, y, KZ0); win(x, y + 1, KZ0); }
+      for (let z = KZ0 + 3; z <= KZ1 - 2; z += 4) { win(KX0, y, z); win(KX1, y, z); win(KX0, y + 1, z); win(KX1, y + 1, z); } }
+    const rim = (x0, z0, x1, z1, y, b) => { for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) if (x === x0 || x === x1 || z === z0 || z === z1) b(x, y, z); };
+    rim(KX0 - 1, KZ0 - 1, KX1 + 1, KZ1 + 1, b0 + KH - 1, (x, y, z) => { if (((x + z) & 1) === 0) B(x, y, z, st(x, y, z)); });
+    rim(KX0 - 1, KZ0 - 1, KX1 + 1, KZ1 + 1, b0 + KH, (x, y, z) => B(x, y, z, st(x, y, z)));
+    rim(KX0 - 1, KZ0 - 1, KX1 + 1, KZ1 + 1, b0 + KH + 1, (x, y, z) => { if (((x + z) % 3 + 3) % 3 !== 2) for (let q = 0; q <= 2; q++) B(x, y + q, z, st(x, y + q, z)); });
+    rim(KX0 - 1, KZ0 - 1, KX1 + 1, KZ1 + 1, b0 + 17, (x, y, z) => B(x, y, z, st(x, y, z)));
+    for (let z = KZ0 + 2; z <= KZ1 - 2; z += 6) for (const [x, o] of [[KX0 - 1, -1], [KX1 + 1, 1]]) for (let y = b0; y <= b0 + Y(13); y++) { B(x, y, z, st(x, y, z)); B(x, y, z + 1, st(x, y, z + 1)); if (y < b0 + Y(6)) { B(x + o, y, z, st(x + o, y, z)); B(x + o, y, z + 1, st(x + o, y, z + 1)); } }
+    for (let y = b0 + 19; y <= b0 + KH - 4; y += 6) for (let z = KZ0 + 5; z <= KZ1 - 2; z += 4) for (const x of [KX0, KX1]) for (let q = 0; q < 3; q++) win(x, y + q, z);
+    // crow-stepped gables on both side walls, slate behind
+    for (const [gx, o] of [[KX0, 1], [KX1, -1]]) for (let L2 = 0; L2 <= 6; L2++) for (let z = -15 - 7 + L2; z <= -15 + 7 - L2; z++) for (let yy = 0; yy <= 1; yy++) { const y = b0 + KH + 1 + L2 * 2 + yy; B(gx, y, z, st(gx, y, z)); for (let q = 1; q <= 5; q++) if (!G(gx + o * q, y, z)) B(gx + o * q, y, z, roof(gx + o * q, y, z)); }
+    const bartizan = (tx, tz, y0, h, n) => { B(tx, y0 - 3, tz, st(tx, y0 - 3, tz)); disc(tx, tz, 0.8, y0 - 2, st); disc(tx, tz, 1.3, y0 - 1, st);
+      k.rtower(tx, tz, 1.8, y0, y0 + h, st, 0); for (let y = y0 + 1; y <= y0 + h - 1; y += 3) win(tx, y, tz + (tz > -15 ? 2 : -2));
+      crenC(tx, tz, 2.0, y0 + h + 1, st); const top = cone(tx, tz, 1.9, y0 + h + 1, n, roof); B(tx, top, tz, BAR); };
+    bartizan(-7, KZ1 + 1, BY + 2, Y(7), Y(6)); bartizan(7, KZ1 + 1, BY + 2, Y(8), Y(7));
+    bartizan(KX0 - 1, -11, b0 + KH - 8, Y(7), Y(6)); bartizan(KX1 + 1, -20, b0 + KH - 7, Y(6), Y(6));
+    // crow-stepped gable rising from the middle of the keep front
+    const GY = b0 + KH + 1;
+    for (let L = 0; L <= 7; L++) for (let x = -7 + L; x <= 7 - L; x++) for (let yy = 0; yy <= 1; yy++) { const y = GY + L * 2 + yy; B(x, y, KZ1, st(x, y, KZ1)); for (let z = KZ1 - 1; z >= KZ1 - 6; z--) B(x, y, z, roof(x, y, z)); }
+    B(0, GY + 16, KZ1, st(0, GY + 16, KZ1)); win(0, GY + 5, KZ1); win(0, GY + 6, KZ1); win(-2, GY + 3, KZ1); win(2, GY + 3, KZ1);
+    const spire = (tx, tz, R, y0, y1, n) => { k.rtower(tx, tz, R, y0, y1, st, FLR);
+      k.ring(tx, tz, R + 0.9, R - 0.3, y1 - 1, st); k.ring(tx, tz, R + 0.9, R - 0.3, y1, st);
+      for (let y = y0 + 5; y <= y1 - 3; y += 5) for (const [a, q] of [[0, Math.round(R)], [Math.round(R), 0], [-Math.round(R), 0]]) win(tx + a, y, tz + q);
+      crenC(tx, tz, R + 0.9, y1 + 1, st);
+      const top = cone(tx, tz, R + 0.5, y1 + 1, n, roof); B(tx, top, tz, BAR); B(tx, top + 1, tz, BAR); return top; };
+    const TOPS = [Math.max(KH + 5, Y(50)), Math.max(KH + 8, Y(54)), Math.max(KH + 3, Y(48)), Math.max(KH + 6, Y(52))];
+    spire(KX0 - 1, KZ1 - 1, 4.8, b0, b0 + TOPS[0], Y(14));             // front left
+    spire(KX1 + 1, KZ1 - 2, 5.4, b0, b0 + TOPS[1], Y(16));             // front right, the tallest
+    spire(KX0 + 1, KZ0 + 1, 4.0, b0, b0 + TOPS[2], Y(12));             // back left
+    spire(KX1, KZ0 + 2, 3.4, b0 + Y(32), b0 + TOPS[3], Y(11));         // back right, corbelled out
+    spire(5, -12, 2.8, b0 + KH - 2, b0 + KH + Y(8), Y(10));            // roof turrets
+    spire(-6, -22, 2.5, b0 + KH - 2, b0 + KH + Y(6), Y(9));
+
+    /* ---- 2b) the interior ---- */
+    const IX0 = KX0 + 1, IX1 = KX1 - 1, IZ0 = KZ0 + 1, IZ1 = KZ1 - 1;                  // x -14..14, z -30..0
+    const CF = b0 - 6, M = b0 + 8, F1 = b0 + 17, F2 = b0 + 25, RF = b0 + KH - 2, HB = -23;   // cellar, gallery/landing deck, upper floor, garret floor, roof; hall back wall
+    const I = (typeof IT !== 'undefined' && IT) || {}, ING = I.IRONINGOT;
+    for (let x = IX0; x <= IX1; x++) for (let z = IZ0; z <= IZ1; z++) {
+      for (let y = CF + 1; y < RF; y++) B(x, y, z, 0);
+      B(x, CF, z, DST);
+      B(x, b0, z, (x === IX0 || x === IX1 || z === IZ0 || z === IZ1 || z === HB + 1) ? DST : FLR);
+      if (z < HB) B(x, M, z, FLR);
+      B(x, F1, z, FLR); B(x, F2, z, FLR); B(x, RF, z, FLR); }
+    // close the shell where the spire cores cut it; cellar walls solid stone
+    for (let y = CF; y <= RF; y++) { const cel = y < b0;
+      for (let z = KZ0; z <= KZ1; z++) for (const x of [KX0, KX1]) if (cel || !G(x, y, z) || G(x, y, z) === FLR) B(x, y, z, st(x, y, z));
+      for (let x = KX0; x <= KX1; x++) for (const z of [KZ0, KZ1]) if ((cel || !G(x, y, z) || G(x, y, z) === FLR) && !(z === KZ1 && Math.abs(x) <= 6 && y > b0 && y <= b0 + 14)) B(x, y, z, st(x, y, z)); }
+    // inner wall between the hall and the back range, ground to the upper floor
+    for (let x = IX0; x <= IX1; x++) for (let y = b0 + 1; y < F1; y++) B(x, y, HB, st(x, y, HB));
+
+    /* -- cellar (CF+1 .. b0-1, five high): vaulted piers; range hearth, furnaces, worktables (east); barrels, crates, shelves (west) -- */
+    for (const px of [-8, 0, 8]) for (const pz of [-7, -15, -23]) { for (let y = CF + 1; y < b0; y++) B(px, y, pz, st(px, y, pz));
+      for (const [a, q] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) B(px + a, b0 - 1, pz + q, DBK); }
+    for (const pz of [-7, -15, -23]) for (let x = -10; x <= IX1; x++) B(x, b0 - 1, pz, DBK);
+    for (const px of [-8, 0, 8]) for (let z = IZ0; z <= IZ1; z++) if (z % 8 !== 1) B(px, b0 - 1, z, DBK);
+    for (let z = -24; z <= -20; z++) for (let y = CF + 1; y < b0; y++) B(IX1, y, z, DBK);
+    for (let z = -23; z <= -21; z++) { B(IX1, CF + 1, z, 0); B(IX1, CF + 2, z, 0); B(IX1, CF, z, MAG); B(IX1 - 1, CF + 1, z, FEN); }
+    for (const z of [-27, -17]) { B(IX1, CF + 1, z, FUR); meta(IX1, CF + 1, z, {face: 3}); }
+    B(10, CF + 1, -12, CAU); B(10, CF + 1, -27, CAU);
+    for (let x = 4; x <= 6; x++) for (const z of [-21, -20]) B(x, CF + 1, z, TBL);
+    for (let x = 3; x <= 11; x++) B(x, CF + 1, -10, DW); for (let x = 3; x <= 11; x += 2) { B(x, CF + 1, -11, STB); meta(x, CF + 1, -11, {face: 0}); }
+    barrel(2, CF + 1, IZ0, 2); barrel(3, CF + 1, IZ0, 1); barrel(4, CF + 1, IZ0, 2); barrel(2, CF + 1, IZ0 + 1, 1);
+    for (let x = 7; x <= 11; x++) { B(x, CF + 1, IZ0, BSH); B(x, CF + 2, IZ0, BSH); }
+    B(12, CF + 1, IZ0, WL); B(13, CF + 1, IZ0, WL); B(13, CF + 2, IZ0, WL); B(13, CF + 1, IZ0 + 1, WL);
+    chest(6, CF + 1, IZ0, 0, [[ING, 2]]);
+    for (let z = -28; z <= -2; z++) if (z !== -15 && z !== -7 && z !== -23) barrel(IX0, CF + 1, z, (z & 1) ? 2 : 1);
+    for (let x = -11; x <= -9; x++) for (const z of [-27, -26]) barrel(x, CF + 1, z, x === -10 ? 2 : 1);
+    for (const [x, z, h] of [[-5, -3, 2], [-4, -3, 1], [-5, -2, 1], [-4, -2, 3], [-3, -2, 1], [-5, -20, 2], [-4, -20, 1], [-5, -19, 1]]) for (let q = 0; q < h; q++) B(x, CF + 1 + q, z, PL);
+    for (let x = -12; x <= -6; x++) { B(x, CF + 1, IZ1, BSH); B(x, CF + 2, IZ1, BSH); }
+    chest(-3, CF + 1, IZ0, 0, [[ING, 2]]);
+    for (const px of [-8, 0, 8]) for (const pz of [-7, -23]) torch(px + 1, b0 - 2, pz, -1, 0);
+    // cellar stair: two wide at x -13..-12, rising toward -z, up into the hall under the west gallery
+    for (let k2 = 0; k2 <= 5; k2++) { const z = -9 - k2; for (const x of [-13, -12]) { stair(x, CF + 1 + k2, z); if (k2 < 5) B(x, b0, z, 0); } }
+    for (let z = -13; z <= -9; z++) B(-11, b0 + 1, z, FEN); for (const x of [-13, -12]) B(x, b0 + 1, -8, FEN);
+    for (let y = CF + 1; y < b0; y++) B(-11, y, -10, 0);
+
+    /* -- great hall (b0+1 .. F1-1, sixteen high) -- */
+    const PZ = [-3, -8, -13, -18];                                                    // pillar bays
+    for (const px of [-9, 9]) for (const pz of PZ) { for (let y = b0 + 1; y <= b0 + 15; y++) B(px, y, pz, st(px, y, pz));
+      for (const [a, q] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { B(px + a, b0 + 1, pz + q, DBK); B(px + a, b0 + 15, pz + q, DBK); }   // moulded bases and capitals
+      torch(px - Math.sign(px), b0 + 5, pz, Math.sign(px), 0); }
+    // timber-beamed ceiling: beams over the pillar rows, cross beams on the bays (on wall corbels), a king beam down the middle
+    for (const x of [-9, 0, 9]) for (let z = IZ1; z >= HB + 1; z--) B(x, b0 + 16, z, DW);
+    for (const pz of PZ) { for (let x = IX0; x <= IX1; x++) B(x, b0 + 16, pz, DW); for (const x of [IX0, IX1]) B(x, b0 + 15, pz, DBK); }
+    for (let x = IX0; x <= IX1; x++) B(x, b0 + 16, HB + 1, DW);
+    // side galleries on posts (aisles under them), a back gallery joining them; railings with timber posts
+    for (const sx of [-1, 1]) { for (let z = HB + 1; z <= -2; z++) for (let a = 11; a <= 14; a++) B(sx * a, M, z, FLR);
+      for (let z = HB + 1; z <= -2; z++) { B(sx * 11, M - 1, z, DW); if (z < HB + 4) continue; if (PZ.includes(z) || z === -2 || z === HB + 4) { for (let y = b0 + 1; y < M - 1; y++) B(sx * 11, y, z, DW); B(sx * 11, M + 1, z, DW); B(sx * 11, M + 2, z, DW); } else B(sx * 11, M + 1, z, FEN); }
+      for (let a = 11; a <= 14; a++) B(sx * a, M + 1, -1, FEN); }
+    for (let x = -10; x <= 10; x++) for (let z = HB + 1; z <= HB + 3; z++) B(x, M, z, FLR);
+    for (let x = -10; x <= 10; x++) { B(x, M - 1, HB + 5, DW); B(x, M, HB + 4, FLR); if (Math.abs(x) >= 4) { B(x, M + 1, HB + 4, (Math.abs(x) === 4 || Math.abs(x) === 10) ? DW : FEN); } }
+    // the grand stair: seven wide, up the middle to the landing (rising toward -z), stone under it, balustrades with newel posts
+    for (let k2 = 0; k2 <= 7; k2++) { const z = -11 - k2, y = b0 + 1 + k2;
+      for (let x = -3; x <= 3; x++) { stair(x, y, z); for (let yy = b0 + 1; yy < y; yy++) B(x, yy, z, st(x, yy, z)); }
+      for (const x of [-4, 4]) { for (let yy = b0 + 1; yy <= y + 1; yy++) B(x, yy, z, DBK); if (k2 % 3 === 0) B(x, y + 2, z, DBK); } }   // stone balustrade with raised newels
+    for (const x of [-4, 4]) { B(x, b0 + 2, -10, DBK); B(x, b0 + 1, -10, DBK); B(x, b0 + 3, -10, DW); torch(x, b0 + 4, -10, 0, 0); }
+    // arched door off the landing into the solar, a tall window over it, a hood moulding
+    for (let x = -1; x <= 1; x++) door(x, M + 1, HB, 2);
+    for (let y = M + 1; y <= M + 7; y++) for (const x of [-2, 2]) B(x, y, HB, DBK);
+    for (let x = -1; x <= 1; x++) B(x, M + 3, HB, DBK);
+    for (let x = -1; x <= 1; x++) for (let y = M + 4; y <= M + 6; y++) B(x, y, HB, x === 0 && y === M + 5 ? DBK : GLS);
+    B(-1, M + 7, HB, DBK); B(1, M + 7, HB, DBK); B(0, M + 7, HB, GLS);
+    for (const x of [-3, 3]) for (let y = M + 1; y <= M + 7; y++) B(x, y, HB + 1, DBK);                  // pilasters framing the doorway
+    torch(-3, M + 3, HB + 1, 0, -1); torch(3, M + 3, HB + 1, 0, -1);
+    // tall tartan hangings: on the side walls over the galleries, either side of the landing, over the entrance; cloths between the gallery posts
+    for (const x of [IX0, IX1]) bannerZ(x, -16, b0 + 15, 6, 3);
+    bannerX(-9, b0 + 15, HB + 1, 6, 3); bannerX(7, b0 + 15, HB + 1, 6, 3);
+    bannerX(-7, b0 + 14, IZ1, 7, 3); bannerX(5, b0 + 14, IZ1, 7, 3);
+    for (const sx of [-1, 1]) for (const z0 of [-7, -12, -17]) bannerZ(sx * 11, z0, M - 2, 3, 3);
+    for (const px of [-8, 8]) for (const pz of [-8, -13]) for (let y = b0 + 9; y <= b0 + 13; y++) B(px, y, pz, y === b0 + 13 ? GD : ((y & 1) ? RB : RC));
+    // statues: knights by the door and the stair, stone figures either side of the stair foot
+    knight(-6, b0 + 1, -4); knight(6, b0 + 1, -4); knight(-6, b0 + 1, -16); knight(6, b0 + 1, -16);
+    statue(-6, b0 + 1, -10); statue(6, b0 + 1, -10);
+    // potted plants
+    for (const [x, z, t] of [[-3, -1, 1], [3, -1, 1], [-5, -21, 0], [5, -21, 0], [-13, -3, 1], [13, -3, 1], [13, -21, 1], [-13, -21, 1], [-10, -6, 0], [10, -6, 0], [-10, -15, 0], [10, -15, 0]]) pot(x, b0 + 1, z, t);
+    for (const [x, z] of [[-9, HB + 2], [9, HB + 2], [-13, -15], [13, -15], [13, -19], [-13, -19]]) pot(x, M + 1, z, 0);
+    // two big chandeliers down the nave
+    chandelier(0, -6, b0 + 15, 1); chandelier(0, -15, b0 + 15, 1);
+    // rugs: a red runner from the door to the stair, a wide layered rug under it, smaller rugs in the aisles and on the landing
+    rug(-6, -9, 6, -1, b0); for (let z = IZ1; z >= -10; z--) for (let x = -1; x <= 1; x++) B(x, b0, z, RCP);
+    rug(-8, HB + 1, 8, HB + 3, M); for (let x = -1; x <= 1; x++) for (let z = HB + 1; z <= HB + 4; z++) B(x, M, z, RCP);
+    rug(12, -16, 14, -10, b0); rug(-14, -22, -12, -15, b0);
+    // wall torches in the aisles, a chest and barrels under the galleries
+    for (const x of [IX0, IX1]) for (const z of [-5, -11, -20]) torch(x, b0 + 4, z, Math.sign(x), 0);
+    for (const x of [IX0, IX1]) for (const z of [-12, -20]) torch(x, M + 4, z, Math.sign(x), 0);
+    chest(13, b0 + 1, -22, 0, [[ING, 2]]); barrel(14, b0 + 1, -18, 2); barrel(14, b0 + 1, -17, 1);
+    // hall doors to the armoury and the store, under the back gallery
+    door(-7, b0 + 1, HB, 2); door(7, b0 + 1, HB, 2);
+    const post = (x, y, z) => { try { const w = K.wp(x, y, z); return [w[0] - K.cx, w[1] - K.gy, w[2] - K.cz]; } catch (_) { return [x, y, z]; } };
+    if (K.kind) U.halls[K.kind] = [post(-3, b0 + 1, -6), post(3, b0 + 1, -5)];
+
+    /* -- back range, ground: armoury (west) and store (east), seven high -- */
+    for (let z = IZ0; z < HB; z++) for (let y = b0 + 1; y < M; y++) B(0, y, z, st(0, y, z));
+    for (let x = IX0; x <= IX1; x++) for (const pz of [-27]) B(x, M - 1, pz, DW);
+    // armoury: weapon racks (timber rail, fence spears) on the back and west walls, armour stands, a chest, an anvil block
+    for (let x = -13; x <= -2; x++) { B(x, b0 + 4, IZ0, DW); if (x & 1) { B(x, b0 + 2, IZ0, FEN); B(x, b0 + 3, IZ0, FEN); } }
+    for (let z = -29; z <= -25; z++) { B(IX0, b0 + 4, z, DW); if (z & 1) { B(IX0, b0 + 2, z, FEN); B(IX0, b0 + 3, z, FEN); } }
+    for (const x of [-11, -8, -5]) { B(x, b0 + 1, -26, FEN); B(x, b0 + 2, -26, IRB); B(x, b0 + 3, -26, FEN); }
+    B(-3, b0 + 1, -28, IRB); chest(-2, b0 + 1, IZ0, 0, [[ING, 6], [I.DIAMOND, 3]]); barrel(-13, b0 + 1, -24, 2);
+    torch(-1, b0 + 4, -26, -1, 0); torch(-12, b0 + 4, HB - 1, 0, 1);
+    // store: barrels in tiers, sacks, crates, shelves, chests
+    for (let x = 2; x <= 9; x++) barrel(x, b0 + 1, IZ0, (x & 1) ? 3 : 2);
+    for (let z = -29; z <= -24; z++) { B(IX1, b0 + 1, z, BSH); B(IX1, b0 + 2, z, BSH); B(IX1, b0 + 3, z, BSH); }
+    for (const [x, z, h] of [[11, -29, 2], [12, -29, 1], [11, -28, 1], [5, -26, 2], [6, -26, 1], [5, -25, 1]]) for (let q = 0; q < h; q++) B(x, b0 + 1 + q, z, PL);
+    B(2, b0 + 1, -25, WL); B(3, b0 + 1, -25, WL); B(2, b0 + 2, -25, WL); chest(13, b0 + 1, -24, 1, [[ING, 2]]);
+    torch(1, b0 + 4, -26, 1, 0); lamp(8, M - 2, -26, 0);
+
+    /* -- the laird's solar off the landing (M+1 .. F1-1, eight high): fireplace, bookshelves, a writing desk, armchairs -- */
+    for (let x = -12; x <= -9; x++) for (let y = M + 1; y <= M + 4; y++) B(x, y, IZ0, (x === -12 || x === -9 || y === M + 4) ? DBK : 0);
+    for (let x = -11; x <= -10; x++) { B(x, M, IZ0, MAG); B(x, M + 1, IZ0 + 1, FEN); }
+    for (let x = -13; x <= -8; x++) B(x, M + 5, IZ0 + 1, DW);
+    for (let x = -12; x <= -9; x++) for (let y = M + 6; y < F1; y++) B(x, y, IZ0, st(x, y, IZ0));
+    for (let x = 3; x <= 13; x++) for (let y = M + 1; y <= M + 4; y++) B(x, y, IZ0, BSH);
+    for (let x = 3; x <= 13; x++) B(x, M + 5, IZ0, DW);
+    for (let x = 6; x <= 8; x++) B(x, M + 1, -26, DW); B(7, M + 1, -27, STB); meta(7, M + 1, -27, {face: 0}); B(6, M + 2, -26, LMP);
+    for (const x of [-12, -9]) { B(x, M + 1, -26, STB); meta(x, M + 1, -26, {face: 0}); B(x - 1, M + 1, -26, FEN); B(x + 1, M + 1, -26, FEN); }
+    rug(-13, -29, -8, -24, M); rug(3, -28, 11, -24, M); for (let x = -1; x <= 1; x++) for (let z = -29; z <= -24; z++) B(x, M, z, RCP);
+    pot(-1, M + 1, IZ0, 1); pot(1, M + 1, IZ0, 1); pot(13, M + 1, -24, 0);
+    pictureX(-6, M + 3, IZ0); pictureX(-3, M + 4, IZ0);
+    chandelier(0, -26, F1 - 1, 0); torch(-7, M + 4, IZ0 + 1, 0, -1); torch(IX1, M + 4, -27, 1, 0); torch(IX0, M + 4, -26, -1, 0);
+
+    /* -- upper floor (F1+1 .. F2-1, seven high): corridor, bedchamber, library, long gallery -- */
+    const U1 = F1 + 1;
+    // gallery flights: one wide up each side wall from the side gallery to the corridor (rising toward -z), well in the floor
+    for (const sx of [-1, 1]) { const x = sx * 14; for (let k2 = 0; k2 <= 8; k2++) { const z = -2 - k2, y = M + 1 + k2; stair(x, y, z); for (let yy = M + 1; yy < y; yy++) B(x, yy, z, PL); for (let yy = y + 1; yy <= F1; yy++) B(x, yy, z, 0); }   // open well above every step, through the beam and the floor
+      for (let z = -9; z <= -2; z++) B(sx * 13, U1, z, FEN); B(x, U1, -1, FEN); }
+    for (let x = IX0; x <= IX1; x++) for (let y = U1; y < F2; y++) { B(x, y, -12, st(x, y, -12)); if (Math.abs(x) <= 12) B(x, y, -9, st(x, y, -9)); }
+    for (let z = IZ0; z < -12; z++) for (let y = U1; y < F2; y++) B(0, y, z, st(0, y, z));
+    door(-7, U1, -12, 2); door(7, U1, -12, 2); door(0, U1, -9, 0);
+    for (let x = -12; x <= 12; x++) for (const z of [-11, -10]) B(x, F1, z, x === 0 ? RCP : DST);
+    torch(-4, U1 + 3, -11, 0, 1); torch(4, U1 + 3, -11, 0, 1);
+    // stone pillars and timber beams in both big rooms
+    for (const px of [-11, -4, 4, 11]) for (const pz of [-16, -26]) { for (let y = U1; y < F2; y++) B(px, y, pz, st(px, y, pz)); torch(px, U1 + 4, pz + 1, 0, -1); }
+    for (const px of [-11, -4, 4, 11]) for (let z = IZ0; z <= -13; z++) B(px, F2 - 1, z, DW);
+    for (const pz of [-16, -26]) for (let x = IX0; x <= IX1; x++) if (x !== 0) B(x, F2 - 1, pz, DW);
+    // bedchamber (east): carved bed against the back wall, headboard, posts, night tables with lanterns, chest at the foot,
+    // tall bookshelves, a desk and chair, a table with chairs, layered rugs, plants, pictures, a chandelier
+    for (const x of [7, 8]) { B(x, U1, -29, BED); meta(x, U1, -29, {face: 0, bed: 'head'}); B(x, U1, -28, BED); meta(x, U1, -28, {face: 0, bed: 'foot'}); }
+    for (let x = 6; x <= 9; x++) { B(x, U1, IZ0, DW); B(x, U1 + 1, IZ0, DW); B(x, U1 + 2, IZ0, x === 6 || x === 9 ? DW : DBK); } B(6, U1 + 3, IZ0, DW); B(9, U1 + 3, IZ0, DW);
+    for (const x of [6, 9]) { B(x, U1, -28, FEN); B(x, U1 + 1, -28, FEN); B(x, U1 + 2, -28, FEN); }
+    for (const x of [5, 10]) { B(x, U1, -29, DW); B(x, U1 + 1, -29, LMP); }
+    chest(7, U1, -27, 2, [[ING, 2]]); chest(8, U1, -27, 2, [[ING, 2]]);
+    for (let z = -29; z <= -17; z++) if (z !== -26) for (let y = U1; y <= U1 + 3; y++) B(IX1, y, z, BSH);
+    for (let z = -29; z <= -17; z++) if (z !== -26) B(IX1, U1 + 4, z, DW);
+    for (const x of [11, 12]) B(x, U1, -14, DW); B(11, U1, -15, STB); meta(11, U1, -15, {face: 0}); B(12, U1 + 1, -14, LMP);
+    for (const x of [5, 6]) for (const z of [-20, -19]) B(x, U1, z, DW); for (const x of [5, 6]) { B(x, U1, -21, STB); meta(x, U1, -21, {face: 0}); }
+    rug(3, -25, 12, -17, F1); rug(6, -26, 9, -24, F1);
+    pot(1, U1, IZ0, 1); pot(13, U1, -13, 1); pot(1, U1, -13, 0); pot(3, U1, -29, 0);
+    pictureX(1, U1 + 2, -13 + 0) ; pictureZ(1, U1 + 1, -22);
+    chandelier(8, -21, F2 - 1, 0);
+    // library (west): tall bookshelves along the back and west walls, reading tables with chairs, armchairs by a fireplace on the
+    // west wall, rugs, plants, pictures, a chandelier
+    for (let x = -13; x <= -1; x++) if (x !== -11 && x !== -4) { for (let y = U1; y <= U1 + 4; y++) B(x, y, IZ0, BSH); B(x, U1 + 5, IZ0, DW); }
+    for (let z = -29; z <= -27; z++) for (let y = U1; y <= U1 + 4; y++) B(IX0, y, z, BSH);
+    for (let z = -22; z <= -18; z++) for (let y = U1; y <= U1 + 4; y++) B(IX0, y, z, (z === -22 || z === -18 || y === U1 + 4) ? DBK : 0);
+    for (let z = -21; z <= -19; z++) { B(IX0, F1, z, MAG); B(IX0 + 1, U1, z, FEN); } for (let z = -23; z <= -17; z++) B(IX0 + 1, U1 + 5, z, DW);
+    for (let z = -21; z <= -19; z++) for (let y = U1 + 5; y <= RF + 4; y++) B(IX0, y, z, st(IX0, y, z));
+    for (const z of [-22, -18]) { B(-11, U1, z, STB); meta(-11, U1, z, {face: 0}); B(-10, U1, z, FEN); }
+    for (let x = -8; x <= -5; x++) B(x, U1, -22, DW); for (const x of [-8, -6]) { B(x, U1, -23, STB); meta(x, U1, -23, {face: 0}); } B(-5, U1 + 1, -22, LMP);
+    for (let x = -8; x <= -5; x++) B(x, U1, -16, DW); for (const x of [-7, -5]) { B(x, U1, -17, STB); meta(x, U1, -17, {face: 0}); }
+    rug(-10, -25, -3, -15, F1); rug(-13, -21, -12, -19, F1);
+    pot(-1, U1, -13, 1); pot(-13, U1, -13, 1); pot(-13, U1, -24, 0);
+    pictureX(-10, U1 + 1, -13); pictureX(-5, U1 + 1, -13);
+    chandelier(-7, -20, F2 - 1, 0);
+    // long gallery over the hall front: pictures along the front wall, benches facing them, plants, chandeliers, a runner
+    for (const x0 of [-10, -5, 2, 7]) pictureX(x0, U1 + 1, IZ1);
+    for (const x of [-9, -8, -4, -3, 3, 4, 8, 9]) { B(x, U1, -3, STB); meta(x, U1, -3, {face: 0}); }
+    for (let x = -12; x <= 12; x++) for (let z = -6; z <= -5; z++) B(x, F1, z, RCP);
+    pot(-12, U1, -8, 1); pot(12, U1, -8, 1); pot(-1, U1, IZ1, 0); pot(1, U1, IZ1, 0);
+    chandelier(-6, -4, F2 - 1, 0); chandelier(6, -4, F2 - 1, 0); torch(0, U1 + 4, -8, 0, -1);
+    // garret stair: one wide at x 11 in the long gallery, rising toward -z
+    for (let k2 = 0; k2 <= F2 - U1; k2++) { const z = -1 - k2, y = U1 + k2; stair(11, y, z); for (let yy = U1; yy < y; yy++) B(11, yy, z, PL); if (y < F2) B(11, F2, z, 0); }
+    for (let z = -1 - (F2 - U1) + 1; z <= -1; z++) B(10, F2 + 1, z, FEN);
+
+    /* -- garret under king-post roof trusses -- */
+    { const A1 = F2 + 1, TB = Math.min(F2 + 6, RF - 3), RS = RF - 1 - TB;
+      for (const tz of [-28, -22, -16, -10, -4]) { for (let x = IX0; x <= IX1; x++) B(x, TB, tz, DW);
+        for (let y = TB + 1; y < RF; y++) B(0, y, tz, DW);
+        for (let a = 1; a <= 14; a++) { const y = TB + Math.round((14 - a) * RS / 14); if (y > TB) { B(a, y, tz, DW); B(-a, y, tz, DW); } }
+        for (const x of [-7, 7]) B(x, TB + 1, tz, DW); }
+      for (let z = IZ0; z <= IZ1; z++) B(0, RF - 1, z, DW);
+      for (const [x, z, h] of [[-12, IZ0, 2], [-11, IZ0, 1], [-12, -20, 1], [12, IZ0, 2], [11, IZ0, 1], [6, -18, 1], [-12, -3, 1], [-11, -3, 2]]) for (let q = 0; q < h; q++) B(x, A1 + q, z, PL);
+      barrel(3, A1, IZ0, 2); barrel(4, A1, IZ0, 1); barrel(-3, A1, IZ0, 1); barrel(-4, A1, -24, 2);
+      B(6, A1, -6, WL); B(7, A1, -6, WL); B(7, A1 + 1, -6, WL);
+      chest(4, A1, -14, 2, [[ING, 2]]);
+      for (const z of [-25, -13]) for (const x of [-6, 6]) lamp(x, TB - 1, z, 0); }
+
+    /* ---- 3) gatehouse in front of the keep: x -13..13, z 2..13 ---- */
+    const GX0 = -13, GX1 = 13, GZ0 = 2, GZ1 = 13, GH = Math.max(18, Y(22));
+    for (let x = GX0; x <= GX1; x++) for (let z = GZ0; z <= GZ1; z++) { const e = x === GX0 || x === GX1 || z === GZ0 || z === GZ1; for (let y = b0; y <= b0 + GH; y++) B(x, y, z, e ? st(x, y, z) : ((y - b0) % 7 === 0 && y > b0 ? FLR : 0)); }
+    for (let x = GX0 - 1; x <= GX1 + 1; x++) for (let z = GZ0; z <= GZ1 + 1; z++) { if (!(x === GX0 - 1 || x === GX1 + 1 || z === GZ1 + 1)) continue;
+      if (((x + z) & 1) === 0) B(x, b0 + GH - 1, z, st(x, b0 + GH - 1, z)); B(x, b0 + GH, z, st(x, b0 + GH, z));
+      if ((((x + z) % 3) + 3) % 3 !== 2) for (let y = b0 + GH + 1; y <= b0 + GH + 4; y++) B(x, y, z, st(x, y, z)); }
+    for (const bx of [GX0, GX1]) for (let y = b0 - 1; y <= b0 + Y(13); y++) { const o = y < b0 + Y(5) ? 2 : 1; for (let q = 1; q <= o; q++) B(bx, y, GZ1 + q, st(bx, y, GZ1 + q)); }
+    for (let x = GX0; x <= GX1; x++) B(x, b0 + 16, GZ1 + 1, st(x, b0 + 16, GZ1 + 1));
+    for (const tx of [GX0 - 1, GX1 - 3]) { box(tx, b0 + GH, GZ1 - 3, tx + 4, b0 + GH + 6, GZ1 + 1, st); k.crenR(tx, GZ1 - 3, tx + 4, GZ1 + 1, b0 + GH + 7, st); k.crenR(tx, GZ1 - 3, tx + 4, GZ1 + 1, b0 + GH + 8, st); }
+    for (const x of [-3, 3]) { win(x, b0 + GH - 2, GZ1); win(x, b0 + GH - 3, GZ1); }
+    for (const x of [-9, 9]) for (let y = b0 + GH - 5; y <= b0 + GH - 2; y++) win(x, y, GZ1);
+    const arch = (x, y) => { const ax = Math.abs(x); return ax <= 3 ? y <= 13 : ax === 4 ? y <= 12 : ax === 5 ? y <= 10 : ax === 6 ? y <= 7 : false; };
+    for (let x = -6; x <= 6; x++) for (let y = 0; y <= 13; y++) if (arch(x, y)) for (let z = GZ0 - 1; z <= GZ1 + 2; z++) B(x, b0 + y, z, 0);
+    for (let x = -7; x <= 7; x++) for (let y = 0; y <= 14; y++) if (!arch(x, y) && (arch(x - 1, y) || arch(x + 1, y) || arch(x, y - 1))) { B(x, b0 + y, GZ1, DBK); B(x, b0 + y, GZ1 + 1, DBK); B(x, b0 + y, GZ1 + 2, DBK); }
+    for (let x = -6; x <= 6; x++) for (let y = 8; y <= 13; y++) if (arch(x, y) && (((x + 6) % 2 === 0) || (y >= 9 && y % 3 === 0))) B(x, b0 + y, GZ1, DW2);
+    for (let z = GZ0; z <= GZ1 - 1; z++) for (let x = -7; x <= 7; x++) for (let y = 1; y <= 14; y++) if (!arch(x, y)) B(x, b0 + y, z, st(x, b0 + y, z));
+    for (let z = GZ0; z <= GZ1 + 1; z++) for (let x = -6; x <= 6; x++) B(x, b0, z, z === GZ1 + 1 ? STB : (hh(x, 2, z, 6) < 0.6 ? COB : DCB));
+    for (let x = -6; x <= 6; x++) meta(x, b0, GZ1 + 1, {face: 0});
+    for (const x of [-7, 7]) for (const z of [GZ0 + 2, GZ0 + 6]) B(x, b0 + 5, z, LMP);
+    bannerX(-12, b0 + GH - 2, GZ1 + 1, GH - 5, 3); bannerX(10, b0 + GH - 2, GZ1 + 1, GH - 5, 3);
+    try { K.lamp(-8, b0 + 1, GZ1 + 3, -1, {}); K.lamp(8, b0 + 1, GZ1 + 3, -1, {}); } catch (_) {}
+    // keep front wall across the passage end, with a triple door into the great hall under a stone arch
+    for (let x = -6; x <= 6; x++) for (let y = 1; y <= 14; y++) B(x, b0 + y, KZ1, st(x, b0 + y, KZ1));
+    for (let x = -1; x <= 1; x++) { door(x, b0 + 1, KZ1, 2); B(x, b0 + 3, KZ1, DBK); }
+    for (const x of [-2, 2]) for (let y = 1; y <= 4; y++) B(x, b0 + y, KZ1, DBK);
+    for (let x = -6; x <= 6; x++) B(x, b0, KZ1, DBK);
+    torch(-6, b0 + 3, GZ0, 0, -1); torch(6, b0 + 3, GZ0, 0, -1);
+
+    /* ---- 4) long crenellated wall to the right, to a big round corner tower; back walls close the bailey ---- */
+    const CW = Math.max(9, Y(14)), wall = (x0, z0, x1, z1, h, outZ) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0));
+      for (let i = 0; i <= n; i++) { const x = Math.round(x0 + (x1 - x0) * i / n), z = Math.round(z0 + (z1 - z0) * i / n);
+        for (let t = 0; t <= 1; t++) { const xx = x1 === x0 ? x + t : x, zz = x1 === x0 ? z : z - t; for (let y = b0; y <= b0 + h; y++) B(xx, y, zz, st(xx, y, zz)); }
+        const ox = x1 === x0 ? x + (outZ || 0) : x, oz = x1 === x0 ? z : z + (outZ || 1);
+        B(ox, b0 + h, oz, st(ox, b0 + h, oz)); if ((i & 1) === 0) B(ox, b0 + h - 1, oz, st(ox, b0 + h - 1, oz));
+        if (i % 5 === 2) for (let y = b0 - 1; y <= b0 + h - 4; y++) B(ox, y, oz, st(ox, y, oz));
+        if ((i & 1) === 0) { B(ox, b0 + h + 1, oz, st(ox, b0 + h + 1, oz)); B(ox, b0 + h + 2, oz, st(ox, b0 + h + 2, oz)); B(x1 === x0 ? x - 1 : x, b0 + h + 1, x1 === x0 ? z : z - 2, st(x, b0 + h + 1, z)); } } };
+    wall(GX1 + 1, 9, 34, 9, CW, 1);
+    for (let x = 17; x <= 31; x += 5) { win(x, b0 + 6, 10); win(x, b0 + 7, 10); }
+    bannerX(23, b0 + Y(13), 11, Y(10), 3);
+    const RTX = 37, RTZ = 9, RTR = 6.2, RTH = Y(30);
+    k.rtower(RTX, RTZ, RTR, b0 - 2, b0 + RTH, st, FLR); k.ring(RTX, RTZ, RTR + 0.9, RTR - 0.3, b0 + RTH, st); crenC(RTX, RTZ, RTR + 0.9, b0 + RTH + 1, st);
+    { const R2 = (RTR + 0.9) * (RTR + 0.9); for (let a = -8; a <= 8; a++) for (let q = -8; q <= 8; q++) { const d = a * a + q * q; if (d <= R2 && d > RTR * RTR && ((a + q) & 1) === 0) B(RTX + a, b0 + RTH - 1, RTZ + q, st(RTX + a, b0 + RTH - 1, RTZ + q)); } }
+    k.ring(RTX, RTZ, RTR + 0.2, RTR - 1.2, b0 + Y(14), st);
+    { const top = cone(RTX, RTZ, RTR - 0.1, b0 + RTH + 1, Y(15), roof); B(RTX, top, RTZ, BAR); B(RTX, top + 1, RTZ, BAR); }
+    for (let y = b0 + 4; y <= b0 + RTH - 3; y += 5) { win(RTX, y, RTZ + 6); win(RTX + 6, y, RTZ); win(RTX - 4, y, RTZ + 4); }
+    wall(37, 3, 37, -29, Y(12), 1); wall(16, -30, 36, -30, Y(12), -1);
+    for (let x = -24; x <= GX0 - 1; x++) { const h = Y(10) - Math.max(0, Math.floor((GX0 - 1 - x) / 4)); for (let z = 7; z <= 8; z++) for (let y = b0; y <= b0 + h; y++) B(x, y, z, st(x, y, z)); if ((x & 1) === 0) B(x, b0 + h + 1, 8, st(x, b0 + h + 1, 8)); }
+    k.rtower(-25, 7, 3.4, b0 - 3, b0 + Y(13), st, 0); crenC(-25, 7, 4.2, b0 + Y(13) + 1, st); k.ring(-25, 7, 4.2, 3.1, b0 + Y(13), st);
+    { const h = Y(12); for (let k2 = 0; k2 <= h; k2++) { const z = 3 - k2; for (const x of [34, 35]) { for (let y = b0; y < b0 + k2; y++) B(x, y, z, st(x, y, z)); stair(x, b0 + k2, z); } } }
+    for (let x = GX1 + 1; x <= 35; x++) for (let z = -29; z <= 8; z++) if (!G(x, b0, z)) B(x, b0 - 1, z, hh(x, 1, z) < 0.6 ? GRS : DCB);
+
+    /* ---- 5) cobble path climbing the terraces to the gate, bending down to the left; a lochan below ---- */
+    for (let z = GZ1 + 2; z <= GZ1 + 30; z++) { const off = z <= GZ1 + 8 ? 0 : -Math.round((z - GZ1 - 8) * 0.6), w = z <= GZ1 + 8 ? 3 : 2;
+      for (let x = off - w; x <= off + w; x++) { let t = -1; for (let y = P + 1; y >= -2; y--) { const b = G(x, y, z); if (b) { t = y; break; } }
+        const ty = Math.min(t, P - 1 - Math.floor((z - GZ1 - 1) / 2)); if (ty < -1) continue;
+        for (let y = -1; y <= ty; y++) B(x, y, z, y === ty ? (hh(x, 2, z, 8) < 0.55 ? COB : id('GRAVEL', 202)) : rock(x, y, z)); for (let y = ty + 1; y <= P + 2; y++) B(x, y, z, 0); } }
+    for (let a = -9; a <= 9; a++) for (let q = -5; q <= 5; q++) { if (a * a / 81 + q * q / 25 > 1) continue; const x = -33 + a, z = 38 + q; for (let y = 0; y <= 4; y++) B(x, y, z, 0); B(x, -1, z, WA); B(x, -2, z, WA); B(x, -3, z, DCB); }
+
+    /* ---- 6) dark Scots pines behind the castle and down both flanks ---- */
+    const pines = [[-33, -9], [-36, 4], [-30, 18], [-40, -21], [-21, -46], [-7, -48], [6, -49], [21, -46], [33, -42], [47, -18], [50, 0], [48, 18], [-45, 12], [-48, -6], [40, 27], [-18, -50], [13, -50], [30, -48], [-39, 27], [53, 9], [-27, -40], [45, -33]];
+    for (let i = 0; i < pines.length; i++) { const [x, z] = pines[i]; let ty = -2; for (let y = P + 2; y >= -2; y--) if (G(x, y, z)) { ty = y; break; } if (G(x, ty + 1, z)) continue;
+      pineCone(K, x, z, ty + 1, Y(17) + ((hh(x, 1, z) * 8) | 0), PLOG, PLF, PLF2); }
+    return {top: b0 + TOPS[1] + Y(16) + 2};
+  }
+
   /* ======================= SKELETON + BLACK (f0620aeb / 107cdd76: same ruin, two palettes) ======================= */
   function ruinSK(K, P) {
     const k = kit(K), {B, G, hh, box, disc, sbox, crenR} = k;
@@ -110983,6 +111366,7 @@ try {
       G6.designs.clan = function (K) { if (on() && SCOPE.clan && isClan(K.kind)) { try { return designClan(K); } catch (e) { ERR('clan', e); } } return d0.clan.apply(this, arguments); };
       G6.designs.mossy = function (K) { if (on() && SCOPE.mossy) { try { return designSkeleton(K); } catch (e) { ERR('mossy', e); } } return d0.mossy.apply(this, arguments); };
       G6.designs.black = function (K, H0) { if (on() && SCOPE.black) { try { return designBlackSK(K, H0); } catch (e) { ERR('black', e); } } return d0.black.apply(this, arguments); };
+      G6.specFor = k => (on() && SCOPE.clan && (k === 'clanIre' || k === 'clanEA')) ? {RM: 54, CR: 32} : null;   // the grand keep needs a wider flat top and a longer slope (RMAX is 56)
       if (SCOPE.black) G6.headBlack = () => on() ? 40 : 31;
       U.hooks++; } } catch (e) { ERR('gb6', e); }
 
