@@ -657,3 +657,8 @@ Empty and block hands take a relaxed curl or a cup instead of a splayed open han
 ## v1.2.49 giant pop star (originally v1.2.51)
 - The rare giant pop-star mob's look and dance are original low-poly Glencraft art, modelled after the user's own AI-generated TikTok (used with their permission). No third-party meshes or textures.
 - `assets/sfx/popstar_song.mp3` and `assets/sfx/popstar_song.ogg`: the song from that same TikTok, extracted with ffmpeg, trimmed of the TikTok outro sting, the end-screen / office epilogue after the rooftop dance, and looped over 12 bars at the measured 93.75 BPM. Song vocals that are part of the track are kept; no separate voiceover track could be isolated in the dance section. Footstep thuds and the near-field camera shake are procedural Web Audio, not from the video.
+
+## v1.2.158-realism golden hour, heather and pine needles (GLX-REAL1460)
+- `assets/realism/pine_sprigs.webp`: fir sprigs cut from the Poly Haven "Fir Tree 01" twig atlas (https://polyhaven.com/a/fir_tree_01), CC0, re-graded and alpha-masked.
+- `assets/realism/heather_clump.webp`: base foliage from the Poly Haven "Grass Medium 01" clump (https://polyhaven.com/a/grass_medium_01), CC0, re-graded; the purple flower spikes are painted procedurally. Details in `assets/realism/CREDITS.md`.
+- Atmosphere, mist, golden-hour grade and stone relief are original shader code (no assets).

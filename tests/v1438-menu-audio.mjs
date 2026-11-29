@@ -9,7 +9,7 @@ const ver = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8'))
 let n = 0;
 const ok = (c, l) => { assert.ok(c, l); console.log('ok ' + (++n) + ' ' + l); };
 ok(html.includes("const GAME_VERSION = '" + ver.v + "';"), 'GAME_VERSION matches version.json');
-const vnum = ver.v.split('.').map(Number);
+const vnum = ver.v.split('.').map(x => parseInt(x, 10));
 ok(vnum[0] > 1 || vnum[1] > 2 || (vnum[1] === 2 && vnum[2] >= 157), 'version is 1.2.157 or later');
 // the new block is its own, properly closed script element
 const bi = html.indexOf('<script id="glx-menuAmb1438">');
