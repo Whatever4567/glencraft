@@ -13830,7 +13830,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.168';
+const GAME_VERSION = '1.2.169';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -64098,6 +64098,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v":"v1.2.169","d":"2026-11-29","notes":["Walk into the Clansman castle: the portcullis is raised over a vaulted passage with lamps, and doors lead into a two-storey great hall with a hearth, a high table, long tables with benches, a red carpet, clan tapestries, torches, chandeliers, chests and a stair to the upper floor.", "Two clansmen now keep the great hall of each Clansman castle. They are friendly unless you anger them.", "The castle is reworked outside too: a lower gatehouse so the keep shows above it, bigger battlements, a stair up to the wall walk and craggier rock terraces. Same blocks, no new textures. New and Reset worlds; old look with ?noClansman=1."]},
 {"v":"v1.2.168","d":"2026-11-29","notes":["Breaking a block now reuses a small pool of chips, so phones and TVs stay smoother when you mine. Leaves that fall from a chopped tree use the same pool.","In the woods, a few leaves drift down from the trees, flutter in the air and fade. This stays off if you turn on Disable foliage, or if you use Fast graphics or Performance mode.","Lit torches give off small glowing embers that rise and fade. They stay few on phones, and they do not change the flame or the torch light. Flag window.__noPart1461, window.__noLeafFall1462 or window.__noEmber1463."]},
 {"v":"v1.2.167","d":"2026-11-29","notes":["A new main soundtrack: eleven long Glencraft songs, each over ten minutes, remixed like a DJ set from the Glencraft music already in the game (the menu theme, the Classic and Album tracks and the hardcore sides), that play one after another in a shuffled order with a three to four minute silence in between, like Minecraft. Pick it in Settings > Soundtrack > Glencraft (it is the new default).", "Song 1 is the extended, re-arranged version of the title-screen theme. The music starts when the game launches and carries on into the world without restarting.", "It fades out and waits when you go into caves, Agartha, the Nether or the sand island, which have their own music, and comes back where it left off.", "New cave music: five long beatless, ethereal pieces stretched and softened from the existing cave music (Glasswater, Violet Hollow, Deep Lantern, Agartha Light and Ember Hollow for the Nether) that play in the cave layers.", "Streamed one song at a time, so it is light on phones and TVs. The other soundtracks (Calm, Classic, Happy Hardcore, Album) are unchanged."]},
 {"v":"v1.2.165","d":"2026-11-29","notes":["The Clansman castle is rebuilt on new and Reset worlds: a tall gatehouse with a wide arch, portcullis, machicolations and deep battlements, a keep with corbelled turrets, stepped gables and window slits, buttressed walls, and a taller round corner tower with a pointed roof.", "The castle now stands on a craggy, broken rock hill with outcrops, purple blossom bushes and thistles, pines and a path up to the gate. Wider clan banners hang either side of the gate.", "Same blocks as before, no new textures. Existing worlds keep their castle. Old look: add ?noClansman=1 to the address."]},
@@ -109278,7 +109279,7 @@ try {
    castles they already have. Off: window.__noClansman = 1 (or ?noClansman=1; __noSkCastle also works).
    Designs use the GB6 / C151 builder kit: local coords, gate toward local +z, y = 0 is the castle floor. ===================== */
 (function skCastles(WIN) {
-  const U = WIN.__skc = {err: null, on: 0, ran: {}, version: 'skc-1', hooks: 0};
+  const U = WIN.__skc = {err: null, on: 0, ran: {}, version: 'skc-1', hooks: 0, halls: {}, hallN: 0};
   const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && (e.stack || e.message) || e).slice(0, 300); };
   try { if (/[?&]noSkCastle=1/.test(location.search)) WIN.__noSkCastle = 1; if (/[?&]noClansman=1/.test(location.search)) WIN.__noClansman = 1; } catch (_) {}
   const h3 = (x, y, z) => { let k = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(z | 0, 83492791) ^ 0x5c1; k = Math.imul(k ^ (k >>> 13), 1274126177); return ((k ^ (k >>> 16)) >>> 0) / 4294967296; };
@@ -109355,14 +109356,14 @@ try {
       return (q(gx, gz) * (1 - fx) + q(gx + 1, gz) * fx) * (1 - fz) + (q(gx, gz + 1) * (1 - fx) + q(gx + 1, gz + 1) * fx) * fz; };
     const hill = (x, z) => { const dx = Math.max(FX0 - x, 0, x - FX1), dz = Math.max(FZ0 - z, 0, z - FZ1) * (z > FZ1 ? 0.8 : 1.1);
       const d = Math.hypot(dx, dz) + (vn(x, z, 5, 1) - 0.5) * 5 + (hh(x, 0, z, 7) - 0.5) * 1.0; if (d <= 0.3) return P - 1;
-      const sp = Math.floor(d / 1.7); return P - 1 - sp - Math.floor(sp * vn(x, z, 9, 2) * 0.7); };   // uneven 1-2 block drops: craggy, broken steps
+      const sp = Math.floor(d / 1.7); return P - 1 - sp - Math.floor(sp * vn(x, z, 9, 2) * 1.25) - (hh(x, 9, z, 13) < 0.12 ? 1 : 0); };   // uneven 1-3 block drops and pits: craggy, broken steps
     for (let x = FX0 - 13; x <= FX1 + 11; x++) for (let z = FZ0 - 11; z <= FZ1 + 14; z++) { const t = hill(x, z); if (t < 0) continue;
       for (let y = 0; y <= t; y++) B(x, y, z, rock(x, y, z));
       const edge = Math.min(hill(x + 1, z), hill(x - 1, z), hill(x, z + 1), hill(x, z - 1)) < t;
-      if (edge && hh(x, 3, z, 5) < 0.16) { B(x, t + 1, z, rock(x, t + 1, z)); continue; }          // jagged lip / broken tooth on the step edge
+      if (edge && hh(x, 3, z, 5) < 0.3) { B(x, t + 1, z, rock(x, t + 1, z)); if (hh(x, 4, z, 5) < 0.35) B(x, t + 2, z, rock(x, t + 2, z)); continue; }          // jagged lip / broken tooth on the step edge
       const v = hh(x, 5, z, 9); if (v < 0.6 && !(edge && v > 0.4)) B(x, t, z, GRS); }              // grass over the treads, bare rock on many edges
     // rock outcrops sticking out of the slope
-    for (let i = 0; i < 30; i++) { const x = Math.round(FX0 - 11 + h3(K.cx + i, 31, K.cz) * (FX1 - FX0 + 21)), z = Math.round(FZ0 - 9 + h3(K.cx, 37 + i, K.cz) * (FZ1 - FZ0 + 22)); const t = hill(x, z);
+    for (let i = 0; i < 46; i++) { const x = Math.round(FX0 - 11 + h3(K.cx + i, 31, K.cz) * (FX1 - FX0 + 21)), z = Math.round(FZ0 - 9 + h3(K.cx, 37 + i, K.cz) * (FZ1 - FZ0 + 22)); const t = hill(x, z);
       if (t < 0 || t >= P - 1 || (Math.abs(x) <= 4 && z > FZ1)) continue; const R = 1.2 + h3(i, 41, K.cz) * 1.6, Hh = 2 + ((h3(i, 43, K.cx) * 3) | 0);
       for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) for (let y = 0; y <= Hh; y++) { const rr = R * (1 - y / (Hh + 1.5)); if (a * a + b * b > rr * rr + 0.4) continue; B(x + a, t + y, z + b, rock(x + a, t + y, z + b)); } }
     // heather clumps: the game's existing purple blossom bush block (BLOSSOM 134) sitting on the grass, with a little height,
@@ -109378,7 +109379,7 @@ try {
 
     /* ---- 2) keep (tower house) right behind the gatehouse: x -9..9, z -13..1 ---- */
     const KX0 = -9, KX1 = 9, KZ0 = -13, KZ1 = 1, KH = Y(32);
-    for (let x = KX0; x <= KX1; x++) for (let z = KZ0; z <= KZ1; z++) { const e = x === KX0 || x === KX1 || z === KZ0 || z === KZ1; for (let y = b0; y <= b0 + KH; y++) B(x, y, z, e ? st(x, y, z) : ((y - b0) % 7 === 0 ? FLR : 0)); }
+    for (let x = KX0; x <= KX1; x++) for (let z = KZ0; z <= KZ1; z++) { const e = x === KX0 || x === KX1 || z === KZ0 || z === KZ1; for (let y = b0; y <= b0 + KH; y++) B(x, y, z, e ? st(x, y, z) : ((y - b0) % 14 === 0 ? FLR : 0)); }   // great hall two storeys high
     const BY = b0 + Y(25);                                             // corbelled crenellated band
     for (let x = KX0 - 1; x <= KX1 + 1; x++) for (let z = KZ0 - 1; z <= KZ1 + 1; z++) { if (!(x === KX0 - 1 || x === KX1 + 1 || z === KZ0 - 1 || z === KZ1 + 1)) continue; B(x, BY, z, st(x, BY, z)); if (((x + z) & 1) === 0) B(x, BY + 1, z, st(x, BY + 1, z)); }
     for (let y = b0 + 4; y <= b0 + KH - 2; y += 5) { if (Math.abs(y - BY) < 2) continue; for (let x = KX0 + 3; x <= KX1 - 3; x += 4) { win(x, y, KZ1); win(x, y + 1, KZ1); } for (let z = KZ0 + 3; z <= KZ1 - 2; z += 4) { win(KX0, y, z); win(KX1, y, z); win(KX0, y + 1, z); win(KX1, y + 1, z); } }
@@ -109386,7 +109387,7 @@ try {
     const rim = (x0, z0, x1, z1, y, b) => { for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) if (x === x0 || x === x1 || z === z0 || z === z1) b(x, y, z); };
     rim(KX0 - 1, KZ0 - 1, KX1 + 1, KZ1 + 1, b0 + KH - 1, (x, y, z) => { if (((x + z) & 1) === 0) B(x, y, z, st(x, y, z)); });   // brackets with gaps between
     rim(KX0 - 1, KZ0 - 1, KX1 + 1, KZ1 + 1, b0 + KH, (x, y, z) => B(x, y, z, st(x, y, z)));
-    rim(KX0 - 1, KZ0 - 1, KX1 + 1, KZ1 + 1, b0 + KH + 1, (x, y, z) => { if (((x + z) % 3 + 3) % 3 !== 2) { B(x, y, z, st(x, y, z)); B(x, y + 1, z, st(x, y + 1, z)); } });
+    rim(KX0 - 1, KZ0 - 1, KX1 + 1, KZ1 + 1, b0 + KH + 1, (x, y, z) => { if (((x + z) % 3 + 3) % 3 !== 2) for (let q = 0; q <= 2; q++) B(x, y + q, z, st(x, y + q, z)); });   // big merlons, three high
     // protruding string course part way up, and stepped buttresses down the side walls
     rim(KX0 - 1, KZ0 - 1, KX1 + 1, KZ1 + 1, b0 + Y(11), (x, y, z) => B(x, y, z, st(x, y, z)));
     for (let z = KZ0 + 2; z <= KZ1 - 2; z += 5) for (const [x, o] of [[KX0 - 1, -1], [KX1 + 1, 1]]) for (let y = b0; y <= b0 + Y(9); y++) { B(x, y, z, st(x, y, z)); B(x, y, z + 1, st(x, y, z + 1)); if (y < b0 + Y(4)) { B(x + o, y, z, st(x + o, y, z)); B(x + o, y, z + 1, st(x + o, y, z + 1)); } }
@@ -109417,34 +109418,86 @@ try {
     spire(3, -6, 2.2, b0 + KH - 2, b0 + KH + Y(6), Y(9));               // roof turret
     spire(-4, -9, 2.0, b0 + KH - 2, b0 + KH + Y(4), Y(8));              // second roof turret
 
+
+    /* ---- 2b) GLX-SKCASTLE pass 5: the great hall inside the keep (existing blocks only) ----
+       Two storeys high (x -8..8, z -12..0): hearth on the back wall, high table, two long tables with benches,
+       red carpet runner, clan tapestries, torches and lamp chandeliers, chests, a stair up the west wall to the upper floor. */
+    {
+      const RCP = id('RCARPET', 221), TAP = id('TAPESTRY', 222), MAG = id('MAGMA', 208), LMP = id('LAMP', 161), FEN = id('FENCE', 162), STB = 164, TOR = id('TORCH', 67);
+      const meta = (x, y, z, m) => { try { if (K.meta) K.meta(x, y, z, m); } catch (_) {} };
+      const stair = (x, y, z, f) => { B(x, y, z, STB); meta(x, y, z, {face: f}); };
+      const torch = (x, y, z, dx, dz) => { B(x, y, z, TOR); meta(x, y, z, {face: 0, wall: [dx, dz]}); };
+      for (let x = KX0 + 1; x <= KX1 - 1; x++) for (let z = KZ0 + 1; z <= KZ1 - 1; z++) { B(x, b0, z, FLR); for (let y = b0 + 1; y <= b0 + 13; y++) B(x, y, z, 0); B(x, b0 + 14, z, FLR); }
+      // hearth: dark stone surround and chimney breast on the back wall, glowing embers in the grate
+      for (let x = -3; x <= 3; x++) for (let y = 1; y <= 12; y++) { const ax = Math.abs(x); if (y > 5 && ax > 2 - (y > 8 ? 1 : 0)) continue; if (ax <= 1 && y <= 2) continue; B(x, b0 + y, KZ0 + 1, DBK); }
+      for (let x = -1; x <= 1; x++) { B(x, b0, KZ0 + 1, MAG); B(x, b0 + 3, KZ0 + 2, DBK); }
+      // high table across the back, chairs behind it facing the hall, a rug under it
+      for (let x = -4; x <= 4; x++) for (let z = KZ0 + 3; z <= KZ0 + 4; z++) B(x, b0, z, RCP);
+      for (let x = -3; x <= 3; x++) B(x, b0 + 1, KZ0 + 4, DW);
+      for (const x of [-2, 0, 2]) stair(x, b0 + 1, KZ0 + 3, 2);
+      // two long tables with benches either side
+      for (const tx of [-4, 4]) for (let z = KZ0 + 6; z <= KZ1 - 3; z++) { B(tx, b0 + 1, z, DW); if ((z & 1) === 0) { stair(tx - 1, b0 + 1, z, 3); stair(tx + 1, b0 + 1, z, 1); } }
+      // red carpet runner from the doors to the high table
+      for (let x = -1; x <= 1; x++) for (let z = KZ0 + 5; z <= KZ1 - 1; z++) B(x, b0, z, RCP);
+      // clan tapestries hung on the walls
+      for (const z of [-4, -11]) for (let y = 4; y <= 6; y++) B(KX1 - 1, b0 + y, z, TAP);
+      for (const x of [-6, 6]) for (let y = 4; y <= 7; y++) B(x, b0 + y, KZ0 + 1, TAP);
+      for (const x of [-6, 6]) for (let y = 5; y <= 7; y++) B(x, b0 + y, KZ1 - 1, TAP);
+      // torches on the walls, lamp chandeliers hung from the upper floor
+      for (const z of [-7, -2]) torch(KX1 - 1, b0 + 3, z, 1, 0);
+      for (const x of [-4, 4]) torch(x, b0 + 3, KZ0 + 1, 0, -1);
+      for (const z of [-8, -3]) { B(0, b0 + 13, z, FEN); B(0, b0 + 12, z, FEN); B(0, b0 + 11, z, LMP); B(-1, b0 + 11, z, FEN); B(1, b0 + 11, z, FEN); }
+      // stair up the west wall to the upper floor (stone under the steps), opening in the floor above it
+      for (let k2 = 0; k2 <= 12; k2++) { const z = KZ1 - 1 - k2; for (let y = b0 + 1; y < b0 + 1 + k2; y++) B(KX0 + 1, y, z, st(KX0 + 1, y, z)); stair(KX0 + 1, b0 + 1 + k2, z, 0); }
+      for (let z = KZ0 + 1; z <= KZ0 + 6; z++) { B(KX0 + 1, b0 + 14, z, 0); B(KX0 + 2, b0 + 15, z, FEN); }
+      try { K.chest(6, b0 + 1, KZ0 + 1, 2, [[IT.IRONINGOT, 4], [IT.GOLDNUGGET || IT.IRONINGOT, 3]]); K.chest(-5, b0 + 1, KZ1 - 1, 0, [[IT.IRONINGOT, 2]]); } catch (_) {}
+      // two clansmen keep the hall (spawned at run time, once per castle; see the hall keeper below)
+      const post = (x, y, z) => { try { const w = K.wp(x, y, z); return [w[0] - K.cx, w[1] - K.gy, w[2] - K.cz]; } catch (_) { return [x, y, z]; } };
+      if (K.kind) U.halls[K.kind] = [post(-2, b0 + 1, -6), post(2, b0 + 1, -5)];
+      // a door through the east wall into the bailey, with a step down
+      for (const z of [-8, -7]) { B(KX1, b0 + 1, z, id('DOOR', 65)); B(KX1, b0 + 2, z, id('DOORTOP', 66)); meta(KX1, b0 + 1, z, {face: 3}); B(KX1, b0 + 3, z, DBK); B(KX1 + 1, b0, z, DBK); }
+    }
+
     /* ---- 3) gatehouse in front of the keep: x -6..6, z 2..9; arch, dark wooden portcullis, banners either side ---- */
-    const GX0 = -9, GX1 = 9, GZ0 = 2, GZ1 = 9, GH = Y(22);
+    const GX0 = -9, GX1 = 9, GZ0 = 2, GZ1 = 9, GH = Math.max(14, Y(16));   // lower than before so the keep rises well clear of it
     for (let x = GX0; x <= GX1; x++) for (let z = GZ0; z <= GZ1; z++) { const e = x === GX0 || x === GX1 || z === GZ0 || z === GZ1; for (let y = b0; y <= b0 + GH; y++) B(x, y, z, e ? st(x, y, z) : ((y - b0) % 7 === 0 && y > b0 ? FLR : 0)); }
     // gatehouse battlements: machicolation brackets, a parapet corbelled out, deep two-high merlons with wide crenels
     for (let x = GX0 - 1; x <= GX1 + 1; x++) for (let z = GZ0; z <= GZ1 + 1; z++) { if (!(x === GX0 - 1 || x === GX1 + 1 || z === GZ1 + 1)) continue;
       if (((x + z) & 1) === 0) B(x, b0 + GH - 1, z, st(x, b0 + GH - 1, z)); B(x, b0 + GH, z, st(x, b0 + GH, z));
-      if ((((x + z) % 3) + 3) % 3 !== 2) for (let y = b0 + GH + 1; y <= b0 + GH + 3; y++) B(x, y, z, st(x, y, z)); }
+      if ((((x + z) % 3) + 3) % 3 !== 2) for (let y = b0 + GH + 1; y <= b0 + GH + 4; y++) B(x, y, z, st(x, y, z)); }
     // stepped buttresses on the gatehouse front corners
     for (const bx of [GX0, GX1]) for (let y = b0 - 1; y <= b0 + Y(10); y++) { const o = y < b0 + Y(4) ? 2 : 1; for (let q = 1; q <= o; q++) B(bx, y, GZ1 + q, st(bx, y, GZ1 + q)); }   // 1 wide so the banners stay clear
     // string course across the front between the arch and the windows
     for (let x = GX0; x <= GX1; x++) B(x, b0 + 12, GZ1 + 1, st(x, b0 + 12, GZ1 + 1));
     // square corner turrets on the gatehouse, a little higher
     for (const tx of [GX0 - 1, GX1 - 2]) { box(tx, b0 + GH, GZ1 - 2, tx + 3, b0 + GH + 5, GZ1 + 1, st); k.crenR(tx, GZ1 - 2, tx + 3, GZ1 + 1, b0 + GH + 6, st); k.crenR(tx, GZ1 - 2, tx + 3, GZ1 + 1, b0 + GH + 7, st); }
-    for (let y = b0 + 14; y <= b0 + GH - 3; y += 4) for (const x of [-4, 0, 4]) { win(x, y, GZ1); win(x, y + 1, GZ1); }
-    for (const x of [-7, 7]) for (let y = b0 + 14; y <= b0 + 17; y++) win(x, y, GZ1);   // arrow slits
+    for (const x of [-2, 2]) { win(x, b0 + GH - 2, GZ1); win(x, b0 + GH - 3, GZ1); }
+    for (const x of [-7, 7]) for (let y = b0 + GH - 4; y <= b0 + GH - 2; y++) win(x, y, GZ1);   // arrow slits
     const arch = (x, y) => { const ax = Math.abs(x); return ax <= 2 ? y <= 10 : ax === 3 ? y <= 9 : ax === 4 ? y <= 7 : false; };   // wider, taller arch
     for (let x = -4; x <= 4; x++) for (let y = 0; y <= 10; y++) if (arch(x, y)) for (let z = GZ0 - 1; z <= GZ1 + 2; z++) B(x, b0 + y, z, 0);
     for (let x = -5; x <= 5; x++) for (let y = 0; y <= 11; y++) if (!arch(x, y) && (arch(x - 1, y) || arch(x + 1, y) || arch(x, y - 1))) { B(x, b0 + y, GZ1, DBK); B(x, b0 + y, GZ1 + 1, DBK); B(x, b0 + y, GZ1 + 2, DBK); }   // deep voussoir ring
     // portcullis: dark timber lattice in the arch, solid dark wood doors just behind it
-    for (let x = -4; x <= 4; x++) for (let y = 0; y <= 10; y++) if (arch(x, y)) { if ((x + 4) % 2 === 0 || y % 3 === 0) B(x, b0 + y, GZ1, DW2); B(x, b0 + y, GZ1 - 1, DW); }
+    for (let x = -4; x <= 4; x++) for (let y = 6; y <= 10; y++) if (arch(x, y) && (((x + 4) % 2 === 0) || (y >= 7 && y % 3 === 0))) B(x, b0 + y, GZ1, DW2);   // raised: lattice in the top, teeth hanging
+    /* GLX-SKCASTLE pass 5: walk-in entrance. Vaulted passage under the arch, lamps in the side walls, cobble floor, step at the mouth */
+    const COB = id('COBBLE', 12), LMP = id('LAMP', 161), STB = 164, DOOR = id('DOOR', 65), DTOP = id('DOORTOP', 66), TOR = id('TORCH', 67);
+    const meta = (x, y, z, m) => { try { if (K.meta) K.meta(x, y, z, m); } catch (_) {} };
+    const door = (x, y, z, f) => { B(x, y, z, DOOR); B(x, y + 1, z, DTOP); meta(x, y, z, {face: f}); };
+    const torch = (x, y, z, dx, dz) => { B(x, y, z, TOR); meta(x, y, z, {face: 0, wall: [dx, dz]}); };
+    for (let z = GZ0; z <= GZ1 - 1; z++) for (let x = -5; x <= 5; x++) for (let y = 1; y <= 11; y++) if (!arch(x, y)) B(x, b0 + y, z, st(x, b0 + y, z));
+    for (let z = GZ0; z <= GZ1 + 1; z++) for (let x = -4; x <= 4; x++) B(x, b0, z, z === GZ1 + 1 ? STB : (hh(x, 2, z, 6) < 0.6 ? COB : DCB));
+    for (let x = -4; x <= 4; x++) meta(x, b0, GZ1 + 1, {face: 0});
+    for (const x of [-5, 5]) for (const z of [GZ0 + 1, GZ0 + 4]) B(x, b0 + 4, z, LMP);
     // tartan banners: crimson + red sett, green and black lines, gold heading bar
     const RB = id('HELLBRICK', 235), RC = id('RTILE', 221), LF = id('LEAVES', 9), BKK = id('DARKSTONE', 248), GD = id('WOOLYELLOW', 72);
     const banner = (x0, ytop, z, L, W) => { W = W || 3; for (let x = x0; x <= x0 + W - 1; x++) for (let y = ytop - L + 1; y <= ytop; y++) { const r = ytop - y, c = x - x0;   // tartan, W wide
       if (r === L - 1 && c === 1) continue;                                                     // swallow-tail notch at the foot
       B(x, y, z, r === 0 ? GD : (r % 4 === 2) ? (c === 1 ? BKK : LF) : (c === 1 && r % 4 === 0) ? LF : ((r + c) & 1 ? RB : RC)); } };
-    banner(-8, b0 + Y(17), GZ1 + 1, Y(13), 3); banner(6, b0 + Y(17), GZ1 + 1, Y(13), 3);
+    banner(-8, b0 + GH - 2, GZ1 + 1, GH - 4, 3); banner(6, b0 + GH - 2, GZ1 + 1, GH - 4, 3);
     try { K.lamp(-5, b0 + 1, GZ1 + 3, -1, {}); K.lamp(5, b0 + 1, GZ1 + 3, -1, {}); } catch (_) {}
-    try { K.door(0, b0 + 1, KZ1, 2); } catch (_) { B(0, b0 + 1, KZ1, 0); B(0, b0 + 2, KZ1, 0); }
+    // keep front wall rebuilt across the passage end, with a triple door into the great hall
+    for (let x = -4; x <= 4; x++) for (let y = 1; y <= 10; y++) B(x, b0 + y, KZ1, st(x, b0 + y, KZ1));
+    for (let x = -1; x <= 1; x++) { door(x, b0 + 1, KZ1, 2); B(x, b0 + 3, KZ1, DBK); }
+    torch(-4, b0 + 3, GZ0, 0, -1); torch(4, b0 + 3, GZ0, 0, -1);
 
     /* ---- 4) long crenellated wall to the right, to a round corner tower; back wall closes the bailey ---- */
     const CW = Y(11), wall = (x0, z0, x1, z1, h, outZ) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0));
@@ -109453,7 +109506,7 @@ try {
         const ox = x1 === x0 ? x + (outZ || 0) : x, oz = x1 === x0 ? z : z + (outZ || 1);
         B(ox, b0 + h, oz, st(ox, b0 + h, oz)); if ((i & 1) === 0) B(ox, b0 + h - 1, oz, st(ox, b0 + h - 1, oz));   // machicolation brackets
         if (i % 5 === 2) for (let y = b0 - 1; y <= b0 + h - 4; y++) B(ox, y, oz, st(ox, y, oz));                                   // buttress
-        if ((i & 1) === 0) { B(ox, b0 + h + 1, oz, st(ox, b0 + h + 1, oz)); B(x1 === x0 ? x - 1 : x, b0 + h + 1, x1 === x0 ? z : z - 2, st(x, b0 + h + 1, z)); } } };
+        if ((i & 1) === 0) { B(ox, b0 + h + 1, oz, st(ox, b0 + h + 1, oz)); B(ox, b0 + h + 2, oz, st(ox, b0 + h + 2, oz)); B(x1 === x0 ? x - 1 : x, b0 + h + 1, x1 === x0 ? z : z - 2, st(x, b0 + h + 1, z)); } } };
     wall(GX1 + 1, 6, 22, 6, CW, 1);
     for (let x = 10; x <= 20; x += 5) { win(x, b0 + 5, 7); win(x, b0 + 6, 7); }
     banner(13, b0 + Y(10), 8, Y(8), 3);
@@ -109467,6 +109520,8 @@ try {
     // low wall stepping down the hill to the left, with a small round turret
     for (let x = -15; x <= GX0 - 1; x++) { const h = Y(8) - Math.max(0, Math.floor((GX0 - 1 - x) / 4)); for (let z = 5; z <= 6; z++) for (let y = b0; y <= b0 + h; y++) B(x, y, z, st(x, y, z)); if ((x & 1) === 0) B(x, b0 + h + 1, 6, st(x, b0 + h + 1, 6)); }
     k.rtower(-16, 5, 2.6, b0 - 3, b0 + Y(10), st, 0); crenC(-16, 5, 3.4, b0 + Y(10) + 1, st); k.ring(-16, 5, 3.4, 2.3, b0 + Y(10), st);
+    // stair up to the curtain wall walk from the bailey
+    for (let k2 = 0; k2 <= CW; k2++) { const x = 11 + k2; for (let y = b0; y < b0 + k2; y++) B(x, y, 4, st(x, y, 4)); B(x, b0 + k2, 4, 164); try { if (K.meta) K.meta(x, b0 + k2, 4, {face: 3}); } catch (_) {} }
     // bailey floor
     for (let x = GX1 + 1; x <= 23; x++) for (let z = -12; z <= 5; z++) if (!G(x, b0, z)) B(x, b0 - 1, z, hh(x, 1, z) < 0.6 ? GRS : DCB);
     try { K.chest(-6, b0 + 1, -10, 2, [[IT.IRONINGOT, 6], [IT.DIAMOND, 3]]); } catch (_) {}
@@ -109619,6 +109674,38 @@ try {
       G6.designs.black = function (K, H0) { if (on() && SCOPE.black) { try { return designBlackSK(K, H0); } catch (e) { ERR('black', e); } } return d0.black.apply(this, arguments); };
       if (SCOPE.black) G6.headBlack = () => on() ? 40 : 31;
       U.hooks++; } } catch (e) { ERR('gb6', e); }
+
+  /* ---------- GLX-SKCASTLE pass 5: two clansmen keep the great hall of each map clan castle ----------
+     The game's own clansman (spawnMob('clansman'): kilt, cyan eyes, own hair, normal friendly folk brain) is spawned
+     at the two hall posts recorded by designClan, once per castle per session; mobs are not saved, so a reload never
+     doubles them. They count toward the GB6 cap of 6 for that castle (same home), so no extra mobs overall.
+     Unless angered or fighting they stay within a few blocks of their post (a soft leash, no pathfinding).
+     Cheap: one check every half second, only within 64 blocks of the castle. Off with the rest: __noClansman. */
+  const HK = {}; let hT = 0;
+  const hallKey = k => { try { return (current && current.id) + ':' + k; } catch (_) { return k; } };
+  function hall(dt) { hT -= dt; if (hT > 0) return; hT = 0.5;
+    if (!on() || typeof mobs === 'undefined' || typeof P === 'undefined' || typeof spawnMob !== 'function') return;
+    const OS = WIN.__gb6 && WIN.__gb6.OS; if (!OS) return;
+    for (const k of ['clanIre', 'clanEA']) { const S = OS[k], posts = U.halls[k]; if (!S || !posts) continue;
+      if (Math.hypot(P.x - S.X, P.z - S.Z) > 64) continue;
+      const mine = mobs.filter(a => a && a.skcHall === k && a.hp > 0 && a.g);
+      for (const a of mine) { const q = posts[a.skcPost]; if (!q) continue; const tx = S.X + q[0] + 0.5, tz = S.Z + q[2] + 0.5, p = a.g.position, d = Math.hypot(p.x - tx, p.z - tz);
+        if (d > 3 && !(a.mad > 0) && !(a.angryT > 0) && !a.tgt && Math.abs(p.y - (S.gy + q[1])) < 3) { const f = 3 / d; p.x = tx + (p.x - tx) * f; p.z = tz + (p.z - tz) * f; a.wp = null; } }
+      const st = HK[hallKey(k)] = HK[hallKey(k)] || {n: 0, lost: {}};
+      for (let i = 0; i < posts.length; i++) { if (mine.some(a => a.skcPost === i)) continue;
+        if (st.lost[i]) continue;   // killed: not replaced this session (a despawned one comes back when you return)
+        const q = posts[i], x = S.X + q[0], y = S.gy + q[1], z = S.Z + q[2];
+        try { if (!getB(x, y - 1, z) || getB(x, y, z) || getB(x, y + 1, z)) continue; } catch (_) { continue; }   // hall not stamped in yet
+        let m = null; try { WIN.__egg = true; WIN.__eggSpot = [x + 0.5, y, z + 0.5, x, z]; m = spawnMob('clansman'); } catch (e) { ERR('hall', e); } finally { WIN.__egg = false; WIN.__eggSpot = null; }
+        if (!m) break; try { m.g.position.set(x + 0.5, y, z + 0.5); } catch (_) {}
+        m.home = [S.X, S.Z]; m.kind = 'clansman'; m.shaded = true; m.skcHall = k; m.skcPost = i; st.n++; U.hallN++; } } }
+  U.hall = hall;
+  /* the stock despawn pass drops unnamed mobs you have not looked at for 10 s; the hall pair is kept while you are within 96 blocks */
+  if (typeof despawnPass === 'function') try { const dp = despawnPass; despawnPass = function () { const keep = [];
+      try { for (let i = mobs.length - 1; i >= 0; i--) { const a = mobs[i]; if (a && a.skcHall && a.g && Math.hypot(a.g.position.x - P.x, a.g.position.z - P.z) < 96) { keep.push(a); mobs.splice(i, 1); } } } catch (_) {}
+      try { return dp.apply(this, arguments); } finally { for (const a of keep) mobs.push(a); } }; } catch (e) { ERR('dp', e); }
+  if (typeof killMob === 'function') try { const km = killMob; killMob = function (a) { try { if (a && a.skcHall) { const st = HK[hallKey(a.skcHall)]; if (st) st.lost[a.skcPost] = 1; } } catch (_) {} return km.apply(this, arguments); }; } catch (e) { ERR('km', e); }
+  if (typeof updateMobs === 'function') try { const um = updateMobs; updateMobs = function (dt) { const r = um.apply(this, arguments); try { if (!WIN.__noClansmanHall) hall(+dt || 0.016); } catch (e) { ERR('hall', e); } return r; }; } catch (e) { ERR('um', e); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script>
