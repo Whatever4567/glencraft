@@ -27,7 +27,7 @@ ok(src.includes("kind === 'click'") && src.includes("kind === 'pop' && vol != nu
 ok(html.includes("function playSound(kind, vol, pan, mat)") && html.includes("case 'pop':") && html.includes("function sfx(kind, vol, mat)"), 'old playSound, pop and sfx are still in the file');
 ok(html.includes('GLX-MENU1377') && html.includes('GLX-MENUAMB1438') && html.includes('GLX-MENUBIRD1397'), 'menu theme and earlier audio fixes are kept');
 ok(html.includes('<script id="glx-menuBird1397">') && !html.slice(html.indexOf('<script id="glx-menuBird1397">'), html.indexOf('<script id="glx-tex1403">')).includes('</script>'), 'unclosed 1397/tex1403 tag is left untouched');
-const notes = html.match(new RegExp('"v":"v1\\.2\\.158","d":"[^"]+","notes":(\\[[^\\]]+\\])'));
+const notes = html.match(new RegExp('"v":"v' + '1.2.158'.replace(/\./g, '\\.') + '","d":"[^"]+","notes":(\\[[^\\]]+\\])'));
 ok(notes && /sound/i.test(notes[1]) && /menu/i.test(notes[1]), 'patch notes mention the menu sounds');
 ok(notes && !/\b(food|hungry|eat|eaten|meal|dinner|lunch|breakfast|haggis|tatties|neeps|bread|cake|pie|apple|cheese|meat|soup|cookie|snack|tasty|delicious|recipe)\b/i.test(notes[1]), 'no food words in the notes');
 
