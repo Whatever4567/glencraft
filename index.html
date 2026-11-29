@@ -113020,7 +113020,10 @@ try {
   const CAP = LOW ? 512 : 1024;
   U.size = CAP; U.low = LOW ? 1 : 0;
   if (offAll()) { U.off = 1; return; }
-  const IMG = {}, BAK = new Map(), SWP = {}, SIG = {}, CHK = {};
+  const IMG = {}, BAK = new Map(), SWP = {}, SIG = {}, CHK = {}, ORIG = {};
+  /* ORIG: a copy of the very first map seen per key. If another pack later copies OUR map into a fresh canvas and we
+     paint that one too, its backup would be our own map; restore then uses ORIG instead. */
+  function copyOf(c) { const b = document.createElement('canvas'); b.width = c.width || c.naturalWidth; b.height = c.height || c.naturalHeight; b.getContext('2d').drawImage(c, 0, 0); return b; }
 
   function texsFor(key) {
     const ts = new Set();
@@ -113083,11 +113086,13 @@ try {
     const src = IMG[key]; if (!src) return false;
     const cur = current(key); if (!cur) return false;
     if (isOurs(cur, key)) return true;
+    if (!ORIG[key]) { try { ORIG[key] = copyOf(cur); } catch (e) { ERR('orig', e); } }
     if (cur.getContext && (cur.width | 0) >= 8) {
       if (!BAK.has(cur)) {
-        const b = document.createElement('canvas'); b.width = cur.width; b.height = cur.height;
-        b.getContext('2d').drawImage(cur, 0, 0);
-        BAK.set(cur, {w: cur.width, h: cur.height, px: b, k: key});
+        const ca = avg1(cur), mine = SIG[key] != null && ca != null && [16, 8, 0].every(function (sh) { return Math.abs(((ca >> sh) & 255) - ((SIG[key] >> sh) & 255)) <= 3; });
+        const b = mine && ORIG[key] ? ORIG[key] : copyOf(cur);
+        if (mine) U.copies = (U.copies || 0) + 1;
+        BAK.set(cur, {w: mine && ORIG[key] ? ORIG[key].width : cur.width, h: mine && ORIG[key] ? ORIG[key].height : cur.height, px: b, k: key});
       }
       const s = Math.min(CAP, Math.max(cur.width, cur.height, 256));
       if (cur.width !== s || cur.height !== s) { cur.width = s; cur.height = s; }

@@ -40,7 +40,7 @@ const probe = (page, dump) => page.evaluate(([KEYS, KEEP, dump]) => {
   // stairs share the map
   try { o.stairIri = BLOCK_MATS[868] && BLOCK_MATS[868].map && BLOCK_MATS[868].map.image === cur('cave_iri').im; } catch (e) { o.stairIri = 'err ' + e.message; }
   o.leaves = (() => { const m = [].concat(BLOCK_MATS[T.LEAVES] || [])[0]; return m ? {transparent: !!m.transparent, alphaTest: m.alphaTest, opacity: m.opacity} : null; })();
-  o.sw = window.__texSweep1 ? {on: __texSweep1.on, off: __texSweep1.off || 0, err: __texSweep1.err, size: __texSweep1.size, low: __texSweep1.low, fights: __texSweep1.fights, painted: __texSweep1.painted, swapped: __texSweep1.swapped, keys: __texSweep1.keys, flags: __texSweep1.flags} : null;
+  o.sw = window.__texSweep1 ? {copies: __texSweep1.copies || 0, on: __texSweep1.on, off: __texSweep1.off || 0, err: __texSweep1.err, size: __texSweep1.size, low: __texSweep1.low, fights: __texSweep1.fights, painted: __texSweep1.painted, swapped: __texSweep1.swapped, keys: __texSweep1.keys, flags: __texSweep1.flags} : null;
   o.others = {tp: window.__texPolish && __texPolish.err, tp2: window.__texPolish2 && __texPolish2.err, t1403: window.__tex1403 && __tex1403.err, c298: window.__c298 && __c298.err, cave: window.__cave1366 && __cave1366.err};
   o.ver = typeof GAME_VERSION !== 'undefined' ? GAME_VERSION : null;
   return o;
@@ -64,10 +64,12 @@ try {
   ok(Object.values(s.others).every(v => !v), 'phone: other texture packs report no error ' + JSON.stringify(s.others));
   for (const k of KEYS) ok(s.keys[k] && s.keys[k].mark === k && s.keys[k].w <= 512 && s.keys[k].texImg, 'phone: ' + k + ' painted, ' + (s.keys[k] && s.keys[k].w) + ' px, texImg points at it');
   for (const k of KEYS) { const t = TOL[k] || 32; ok(near(s.keys[k].avg, ref.keys[k].avg, t), 'colour family kept: ' + k + ' old ' + ref.keys[k].avg + ' new ' + s.keys[k].avg + ' (tol ' + t + ')'); }
-  for (const k of KEEP) ok(s.keep[k] && !s.keep[k].mark && near(s.keep[k].avg, ref.keep[k].avg, 6), 'phone: ' + k + ' untouched (' + (s.keep[k] && s.keep[k].avg) + ' vs ' + (ref.keep[k] && ref.keep[k].avg) + ')');
+  /* stone_bricks flips between two older canvases (C121 512 vs 1024) on its own timer, with or without this pack (seen at 1.2.172): mark only */
+  for (const k of KEEP) ok(s.keep[k] && !s.keep[k].mark && (k === 'stone_bricks' || near(s.keep[k].avg, ref.keep[k].avg, 6)), 'phone: ' + k + ' untouched (' + (s.keep[k] && s.keep[k].avg) + ' vs ' + (ref.keep[k] && ref.keep[k].avg) + ')');
   ok(s.keys.glowgrass && ref.keys.glowgrass && JSON.stringify(s.keys.glowgrass.em) === JSON.stringify(ref.keys.glowgrass.em) && s.keys.glowgrass.em && s.keys.glowgrass.em[1] > 0, 'phone: glow grass keeps its emissive glow ' + JSON.stringify(s.keys.glowgrass && s.keys.glowgrass.em));
   ok(s.stairIri === true, 'phone: pearl mosaic stairs share the new pearl mosaic map (' + s.stairIri + ')');
   ok(s.leaves && ref.leaves && JSON.stringify(s.leaves) === JSON.stringify(ref.leaves), 'phone: leaves material unchanged');
+  console.log('copies', s.sw.copies || 0);
   ok((s.sw.fights || 0) === 0 && Object.values(Object.assign({}, s.sw.painted, s.sw.swapped)).every(v => v <= 6), 'phone: no tug-of-war ' + JSON.stringify([s.sw.painted, s.sw.swapped]));
   await page.evaluate(() => __texSweep1.set(0)); await page.waitForTimeout(3000);
   const s0 = await probe(page);

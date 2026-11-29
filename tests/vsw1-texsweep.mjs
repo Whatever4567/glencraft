@@ -17,7 +17,7 @@ ok(/WIN\.__noTexSweep1\)/.test(blk) && blk.includes("getItem('glen_texsweep1') =
 ok(/'__noSw1' \+ n/.test(blk) && /function keyOff\(key\)/.test(blk), 'per-key sub-flags (__noSw1<Name>)');
 ok(/WIN\.__texSweep1 = /.test(blk) && !/WIN\.__(texPolish|texPolish2|userTex) = /.test(blk), 'own state object __texSweep1');
 ok(/const CAP = LOW \? 512 : 1024;/.test(blk), 'phones/TVs 512 px, others 1024');
-ok(/BAK\.set\(cur, \{w: cur\.width/.test(blk) && /function restore\(\)/.test(blk) && /function restoreKey\(key\)/.test(blk), 'originals kept (backup) and restorable, per key too');
+ok(/BAK\.set\(cur, \{w: /.test(blk) && /ORIG\[key\] = copyOf\(cur\)/.test(blk) && /function restore\(\)/.test(blk) && /function restoreKey\(key\)/.test(blk), 'originals kept (backup) and restorable, per key too');
 ok(/draw\(cur, src, s, s\)/.test(blk) && /t\.needsUpdate = true/.test(blk) && /texImg\[key\] = c/.test(blk), 'writes into the current canvas, sets needsUpdate and texImg');
 ok(/__tsw1/.test(blk) && !/__tp147[028]/.test(blk), 'own paint mark (__tsw1)');
 ok(/CHK\[key\] && now - CHK\[key\] < 4000/.test(blk), '1 px read-back throttled to every 4 s per key');
