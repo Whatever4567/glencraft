@@ -20,6 +20,7 @@ ok(blk.includes('__noRainSky1480') && blk.includes('__noRainFog1480') && blk.inc
 ok(blk.includes('window.__rainPuddles') && blk.includes('isPuddle') && blk.includes("glencraft-puddles"), 'read-only puddle API and change event');
 ok(blk.includes('WIN.__rainWet') && blk.includes('__rainWet = 0') && blk.includes('__rainWet = dim ? 0'), 'read-only window.__rainWet 0-1 ramp, zero when dry or off');
 ok(blk.includes('polygonOffsetFactor = -8') && blk.includes('0.18') && blk.includes('uPuddleSky'), 'raised puddles, stronger offset, sky-tinted reflection');
+ok(blk.includes("uniform float uFogNear; uniform float uFogFar") && blk.includes('smoothstep(uFogNear, uFogFar, vD)'), 'puddle shader declares uFogNear/uFogFar');
 ok(blk.includes('makeRipAtlas') && blk.includes('c.width = S * 2') && blk.includes('const S = 64'), 'procedural 2-frame 64px ripple atlas');
 ok(blk.includes('uBands') && blk.includes('for (int i = 0; i < 3; i++)') && blk.includes('far1480hidden'), 'parallax far-rain bands; 1471 cylinder hidden not deleted');
 ok(blk.includes('0.009 + 0.005') && blk.includes('NCL = LOW ? 5 : 8'), 'wider near drops and a few close drops');

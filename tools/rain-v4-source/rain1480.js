@@ -132,10 +132,9 @@
           ' vec3 wp = aPud.xyz + vec3(position.x * aPud.w, 0.18, position.z * aPud.w); vW = wp;\n' +
           ' vec4 mv = viewMatrix * vec4(wp, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv;\n}';
         // brighter overcast reflection, stronger fresnel, flipbook ripples, soft dark wet rim
-        const COMMON = (pudMesh.material.fragmentShader && pudMesh.material.fragmentShader.indexOf('uniform vec3 uFogCol') >= 0)
-          ? ''
-          : 'uniform vec3 uFogCol; uniform float uFogNear; uniform float uFogFar;\n';
-        pudMesh.material.fragmentShader = COMMON + 'uniform sampler2D uMask; uniform sampler2D uRip; uniform vec3 uSky; uniform vec3 uSkyTop;\n' +
+        // Always declare fog uniforms on this replacement shader. The old 1440 fragment had them via COMMON_F, but this is a new body.
+        pudMesh.material.fragmentShader = 'uniform vec3 uFogCol; uniform float uFogNear; uniform float uFogFar;\n' +
+          'uniform sampler2D uMask; uniform sampler2D uRip; uniform vec3 uSky; uniform vec3 uSkyTop;\n' +
           'uniform vec3 uPuddleSky; uniform vec3 uPuddleZen; uniform float uStorm;\n' +
           'uniform float uLight; uniform float uTime; uniform float uRain; uniform float uLevel; uniform float uWet; uniform vec2 uWind;\n' +
           'varying vec2 vL; varying vec3 vW; varying vec4 vI; varying float vD;\n' +
