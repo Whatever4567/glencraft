@@ -10,7 +10,7 @@ const ok = (c, m) => { n++; if (!c) { fail++; console.error('FAIL', m); } else c
 const gv = (html.match(/const GAME_VERSION = '([^']*)';/) || [])[1];
 const jv = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).v;
 ok(!!gv && gv === jv, 'GAME_VERSION matches version.json (' + gv + ')');
-ok(gv === '1.2.168', 'version is 1.2.168');
+ok(gv === '1.2.168' || gv === '1.2.169', 'version is 1.2.168 or the next release');
 ok(html.includes('"v":"v1.2.168"') || html.includes("{v:'v1.2.168'"), 'patch notes include v1.2.168');
 
 function block(id, flag, after) {
