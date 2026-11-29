@@ -13830,7 +13830,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.170';
+const GAME_VERSION = '1.2.171';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -64529,6 +64529,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v":"v1.2.171","d":"2026-11-29","notes":["Sharper, more lifelike surfaces on five blocks, in the same colours they already had: house bricks now show fired-clay grain, worn edges and recessed mortar; gravel looks like grey river shingle; packed snow and snow layers show wind-carved ridges; harled walls show their rough coat; slate roofs show individual slates.","Stone, sand, sandstone, peat, cobblestone, gold ore and deepslate now get the richer maps from 1.2.142 on every load. A missing closing tag had stopped those maps (and the menu birds fix) from running.","Phones and TVs: block textures use 4x texture filtering instead of 8x, which is lighter on the graphics chip. Computers: distant ground keeps more of its detail.","The original textures are still in the game. Turn the new look off with __noTexPolish (or glen_texpolish = off) and the filtering change with __noTexFilter1470."]},
 {"v":"v1.2.170","d":"2026-11-29","notes":["Your character now blinks properly: the eyelids close all the way and stay shut long enough to see, even when a phone or TV is running at a low frame rate. Blinks come every 2 to 6 seconds, with the odd double blink.","The eyes glance around more, so the face looks more awake. Nothing else about the character, the arms, the guns or the animations changes. Flag window.__noMdlFace."]},
 {"v":"v1.2.169","d":"2026-11-29","notes":["Walk into the Clansman castle: the portcullis is raised over a vaulted passage with lamps, and doors lead into a two-storey great hall with a hearth, a high table, long tables with benches, a red carpet, clan tapestries, torches, chandeliers, chests and a stair to the upper floor.", "Two clansmen now keep the great hall of each Clansman castle. They are friendly unless you anger them.", "The castle is reworked outside too: a lower gatehouse so the keep shows above it, bigger battlements, a stair up to the wall walk and craggier rock terraces. Same blocks, no new textures. New and Reset worlds; old look with ?noClansman=1."]},
 {"v":"v1.2.168","d":"2026-11-29","notes":["Breaking a block now reuses a small pool of chips, so phones and TVs stay smoother when you mine. Leaves that fall from a chopped tree use the same pool.","In the woods, a few leaves drift down from the trees, flutter in the air and fade. This stays off if you turn on Disable foliage, or if you use Fast graphics or Performance mode.","Lit torches give off small glowing embers that rise and fade. They stay few on phones, and they do not change the flame or the torch light. Flag window.__noPart1461, window.__noLeafFall1462 or window.__noEmber1463."]},
@@ -106199,6 +106200,7 @@ try {
   setInterval(tick, 200);
   U.tick = tick;
 })(window);
+</script><!-- GLX-SCRIPTFIX1470: closes glx-menuBird1397 so it and glx-tex1403 both parse and run -->
 
 <script id="glx-tex1403">
 /* GLX-TEX1403 (t1396 follow-up): richer maps for the remaining flatter blocks
@@ -110818,6 +110820,239 @@ try {
       };
     }
   } catch (e) { if (!U.err) U.err = 'wrap ' + String(e && e.message || e); }
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-tex1470">
+/* ===================== GLX-TEX1470 (v1.2.171, Visualz): 4K-look texture polish, phase 1.
+   Five block maps get a photo-real pass, graded INTO the colours they already had so every block still reads as itself:
+   house bricks (same 8-course half-bond layout and palette as the GLX-C121 painter, with CC0 clay grain, worn arrises,
+   recessed mortar), gravel (CC0 river shingle), packed snow + snow layer (CC0
+   wind crust), harl (CC0 roughcast) and slate roof (CC0 slates). Sources and grading: tools/tex-polish-source/.
+   How it lands: when a block's current picture is a painted canvas (the C121 brick painter re-asserts its own canvas on a
+   timer), the new pixels are written INTO that canvas (a backup is kept), so nothing swaps back and forth and the texture
+   array uploads each layer once. GLX-BRICK1459 then retints the new brick exactly as before (its mark is cleared).
+   A plain image is swapped for a canvas. Phones and TVs get 512 px canvases, other devices 1024 px.
+   Wood, grass (incl. grass_side), leaves and all other blocks are untouched. Originals stay in the game.
+   Off: window.__noTexPolish = 1 (or localStorage glen_texpolish = 'off', or ?notexpolish); __texPolish.set(0) at runtime. ===================== */
+(function texPolish1470(WIN) {
+  const U = WIN.__texPolish = {on: 0, err: null, loaded: 0, painted: {}, swapped: {}, restored: 0, size: 0, keys: [], fights: 0};
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && (e.stack || e.message) || e).slice(0, 200); };
+  function offNow() {
+    try { if (WIN.__noTexPolish) return true; } catch (_) {}
+    try { if (WIN.localStorage && WIN.localStorage.getItem('glen_texpolish') === 'off') return true; } catch (_) {}
+    try { if (/[?&]notexpolish\b/.test(WIN.location.search || '')) return true; } catch (_) {}
+    return false;
+  }
+  const ua = (WIN.navigator && WIN.navigator.userAgent) || '';
+  const TV = /SMART-TV|SmartTV|SmartTv|AppleTV|BRAVIA|WebOS|webOS|Tizen|\bTV Safari\b|CrKey|AFT[A-Z0-9]|Android TV|AndroidTV|GoogleTV|HbbTV|Roku/i.test(ua);
+  const LOW = !!((typeof touchMode !== 'undefined' && touchMode) || TV || /Android|iPhone|iPad|Mobile/i.test(ua));
+  const CAP = LOW ? 512 : 1024;
+  U.size = CAP; U.low = LOW ? 1 : 0;
+  /* stone_bricks is gated out at 1.2.171 (Frankie: the castle brick is already handled by GLX-BRICK1459 and the castle work), so the
+     castle stone brick renders exactly as before. Its map, assets/tex/stone_bricks-1470.webp, stays in the tree, unused.
+     const FILE_1470_FULL = {stone_bricks: 'stone_bricks', house_brick: 'house_brick', gravel: 'gravel', packsnow: 'snow', snow_layer: 'snow', harl: 'harl', slate_roof: 'slate_roof'}; */
+  const FILE = {house_brick: 'house_brick', gravel: 'gravel', packsnow: 'snow', snow_layer: 'snow', harl: 'harl', slate_roof: 'slate_roof'};
+  U.keys = Object.keys(FILE);
+  if (offNow()) { U.off = 1; return; }
+  const IMG = {};            // file -> loaded <img>
+  const BAK = new Map();     // canvas -> {w, h, px: canvas copy, b1459}
+  const SWP = {};            // key -> {old image, nu canvas}
+
+  function texsFor(key) {
+    const ts = new Set();
+    try { if (typeof texCache !== 'undefined' && texCache[key]) ts.add(texCache[key]); } catch (_) {}
+    try { if (typeof matCache !== 'undefined' && matCache[key] && matCache[key].map) ts.add(matCache[key].map); } catch (_) {}
+    try {
+      if (typeof FACES !== 'undefined' && typeof BLOCK_MATS !== 'undefined') {
+        for (const id in FACES) {
+          const f = FACES[id];
+          if (!(f === key || (Array.isArray(f) && f.indexOf(key) >= 0))) continue;
+          const mm = BLOCK_MATS[id]; if (!mm) continue;
+          [].concat(mm).forEach(function (m, i) { if (m && m.map && (f === key || f[i] === key)) ts.add(m.map); });
+        }
+      }
+    } catch (_) {}
+    return ts;
+  }
+  /* the picture the world actually draws for this key: the block material first (chunks and the texture array read it) */
+  function current(key) {
+    let im = null;
+    try {
+      if (typeof FACES !== 'undefined' && typeof BLOCK_MATS !== 'undefined') {
+        for (const id in FACES) {
+          const f = FACES[id];
+          if (f !== key && !(Array.isArray(f) && f.indexOf(key) >= 0)) continue;
+          const mm = [].concat(BLOCK_MATS[id] || []);
+          const i = Array.isArray(f) ? f.indexOf(key) : 0;
+          const m = mm[i] || mm[0];
+          if (m && m.map && m.map.image) { im = m.map.image; break; }
+        }
+      }
+    } catch (_) {}
+    if (!im) try { im = (typeof texCache !== 'undefined' && texCache[key] && texCache[key].image) || (typeof texImg !== 'undefined' && texImg[key]) || null; } catch (_) {}
+    return im;
+  }
+  function avg1(c) {
+    try { const s = document.createElement('canvas'); s.width = s.height = 1; const g = s.getContext('2d'); g.drawImage(c, 0, 0, 1, 1);
+      const d = g.getImageData(0, 0, 1, 1).data; return (d[0] << 16) | (d[1] << 8) | d[2]; } catch (_) { return null; }
+  }
+  function touch(key, c) {
+    try { if (typeof texImg !== 'undefined') texImg[key] = c; } catch (_) {}
+    texsFor(key).forEach(function (t) { if (t.image !== c) t.image = c; t.needsUpdate = true; });
+    try { const a = avg1(c); if (a != null && typeof AVG !== 'undefined') AVG[key] = a; } catch (_) {}
+  }
+  function draw(c, src, w, h) {
+    const g = c.getContext('2d');
+    g.save(); g.globalCompositeOperation = 'copy'; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(src, 0, 0, w, h); g.restore();
+  }
+  function paint(key) {
+    const src = IMG[FILE[key]]; if (!src) return false;
+    let cur = current(key); if (!cur) return false;
+    if (cur.__tp1470) return true;
+    if (cur.getContext && (cur.width | 0) >= 8) {
+      /* in place: keep a copy of what was there, shrink to the device cap, write the polished map */
+      if (!BAK.has(cur)) {
+        const b = document.createElement('canvas'); b.width = cur.width; b.height = cur.height;
+        b.getContext('2d').drawImage(cur, 0, 0);
+        BAK.set(cur, {w: cur.width, h: cur.height, px: b, b1459: cur.__b1459 ? 1 : 0});
+      }
+      const s = Math.min(CAP, Math.max(cur.width, cur.height));
+      if (cur.width !== s || cur.height !== s) { cur.width = s; cur.height = s; }
+      draw(cur, src, s, s);
+      cur.__tp1470 = key;
+      if (cur.__b1459) cur.__b1459 = 0;   /* let GLX-BRICK1459 retint the new brick, as it did the old one */
+      U.painted[key] = (U.painted[key] || 0) + 1;
+      touch(key, cur);
+    } else {
+      /* a plain image: swap in a canvas (the old image is kept for off) */
+      const s = CAP, c = document.createElement('canvas'); c.width = c.height = s;
+      draw(c, src, s, s); c.__tp1470 = key;
+      if (SWP[key] && SWP[key].nu) U.fights++;
+      SWP[key] = {old: cur, nu: c};
+      U.swapped[key] = (U.swapped[key] || 0) + 1;
+      touch(key, c);
+    }
+    return true;
+  }
+  function restore() {
+    BAK.forEach(function (b, c) {
+      try {
+        const key = c.__tp1470;
+        c.width = b.w; c.height = b.h; draw(c, b.px, b.w, b.h);
+        c.__tp1470 = 0; c.__b1459 = b.b1459;
+        if (key) touch(key, c);
+      } catch (e) { ERR('restoreIn', e); }
+    });
+    BAK.clear();
+    for (const key in SWP) { try { const o = SWP[key].old; if (o) touch(key, o); } catch (e) { ERR('restoreSw', e); } }
+    for (const key in SWP) delete SWP[key];
+    try { if (WIN.__TA && __TA.flush) __TA.flush(); } catch (_) {}
+    U.on = 0; U.restored++;
+  }
+  function pass() {
+    if (offNow()) { if (U.on) restore(); return; }
+    if (!U.loaded) return;
+    let any = 0;
+    for (let i = 0; i < U.keys.length; i++) {
+      const k = U.keys[i]; const cur = current(k);
+      if (cur && !cur.__tp1470 && (U.fights < 40)) { try { if (paint(k)) any = 1; } catch (e) { ERR('paint ' + k, e); } }
+    }
+    if (any) { U.on = 1; try { if (WIN.__TA && __TA.flush) __TA.flush(); } catch (_) {} }
+  }
+  U.pass = pass;
+  U.set = function (on) {
+    try { WIN.__noTexPolish = on ? 0 : 1; if (WIN.localStorage) { if (on) WIN.localStorage.removeItem('glen_texpolish'); else WIN.localStorage.setItem('glen_texpolish', 'off'); } } catch (_) {}
+    if (on) pass(); else restore();
+    return U.on;
+  };
+  function load() {
+    const v = (typeof GAME_VERSION !== 'undefined' ? GAME_VERSION : '1470');
+    const files = Array.from(new Set(Object.values(FILE)));
+    let left = files.length;
+    files.forEach(function (f) {
+      const im = new Image();
+      im.decoding = 'async';
+      im.onload = function () { IMG[f] = im; if (--left === 0) { U.loaded = 1; pass(); } };
+      im.onerror = function () { ERR('load', f); if (--left === 0) { U.loaded = 1; pass(); } };
+      im.src = 'assets/tex/' + f + '-1470.webp?v=' + v;
+    });
+  }
+  function boot() {
+    let n = 0;
+    const iv = setInterval(function () {
+      try {
+        const ready = typeof texDone !== 'undefined' && typeof texTotal !== 'undefined' && texDone >= texTotal && typeof texCache !== 'undefined';
+        if (ready || ++n > 240) { clearInterval(iv); if (!offNow()) load(); }
+      } catch (e) { ERR('boot', e); clearInterval(iv); }
+    }, 250);
+    /* cheap watchdog: a few property checks per second; paints only when a new picture shows up for one of the keys */
+    setInterval(function () { try { pass(); } catch (e) { ERR('pass', e); } }, 1000);
+  }
+  try { boot(); } catch (e) { ERR('boot', e); }
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-texf1470">
+/* ===================== GLX-TEXF1470 (v1.2.171, Visualz): texture filtering for the low tiers and crisper distance.
+   (1) Phones and TVs: anisotropic filtering capped at 4x on block textures and the shared texture array (it was 8x on the
+       Phone/Standard quality tiers), which saves texture bandwidth on low-end GPUs with no visible loss at phone size.
+   (2) Other devices: a small negative mip bias (-0.35) on the shared block texture array so distant ground keeps its grain
+       instead of going to mush. Not applied on phones/TVs (it would cost bandwidth there).
+   The polished maps are also pre-sharpened offline (tools/tex-polish-source), which costs nothing at runtime.
+   Off: window.__noTexFilter1470 = 1 before load (or localStorage glen_texfilter = 'off', or ?notexfilter). ===================== */
+(function texFilter1470(WIN) {
+  const U = WIN.__texFilter = {on: 0, err: null, capped: 0, taAniso: 0, bias: 0, low: 0};
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && (e.stack || e.message) || e).slice(0, 200); };
+  let off = false;
+  try { off = !!(WIN.__noTexFilter1470 || (WIN.localStorage && WIN.localStorage.getItem('glen_texfilter') === 'off') || /[?&]notexfilter\b/.test(WIN.location.search || '')); } catch (_) {}
+  if (off) { U.off = 1; return; }
+  const ua = (WIN.navigator && WIN.navigator.userAgent) || '';
+  const TV = /SMART-TV|SmartTV|SmartTv|AppleTV|BRAVIA|WebOS|webOS|Tizen|\bTV Safari\b|CrKey|AFT[A-Z0-9]|Android TV|AndroidTV|GoogleTV|HbbTV|Roku/i.test(ua);
+  const LOW = !!((typeof touchMode !== 'undefined' && touchMode) || TV || /Android|iPhone|iPad|Mobile/i.test(ua));
+  U.low = LOW ? 1 : 0;
+  const ACAP = 4, BIAS = -0.35, DONE = new WeakSet();
+  function capTex() {
+    if (!LOW || typeof texCache === 'undefined') return;
+    for (const k in texCache) {
+      const t = texCache[k];
+      if (!t || !(t.anisotropy > ACAP)) continue;
+      t.anisotropy = ACAP;
+      /* re-upload at most once per texture (other packs that raise it again also re-upload, so this cannot loop) */
+      if (t.image && !DONE.has(t)) { DONE.add(t); t.needsUpdate = true; U.capped++; }
+    }
+  }
+  function taAniso() {
+    try {
+      if (!LOW || !WIN.__TA || !__TA.mat || typeof renderer === 'undefined') return;
+      const tex = __TA.mat.uniforms && __TA.mat.uniforms.uArr && __TA.mat.uniforms.uArr.value; if (!tex) return;
+      const gt = renderer.properties.get(tex).__webglTexture; if (!gt || gt === U._gt) return;
+      const gl = renderer.getContext();
+      const ext = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+      if (!ext) { U._gt = gt; return; }
+      const T2A = 35866;
+      renderer.state.bindTexture(T2A, gt);
+      gl.texParameterf(T2A, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(ACAP, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      renderer.state.bindTexture(T2A, null);
+      U._gt = gt; U.taAniso = ACAP;
+    } catch (e) { ERR('taAniso', e); }
+  }
+  function bias() {
+    try {
+      if (LOW || U.bias || !WIN.__TA || !__TA.mat) return;
+      const m = __TA.mat; const fs = m.fragmentShader || '';
+      if (fs.indexOf('texture(uArr, vUvL)') < 0) return;
+      m.uniforms.uTexBias1470 = {value: BIAS};
+      m.fragmentShader = fs.replace('uniform sampler2DArray uArr;', 'uniform sampler2DArray uArr;\nuniform float uTexBias1470;')
+        .replace('texture(uArr, vUvL)', 'texture(uArr, vUvL, uTexBias1470)');
+      m.needsUpdate = true; U.bias = BIAS;
+    } catch (e) { ERR('bias', e); }
+  }
+  function tick() { try { capTex(); taAniso(); bias(); U.on = 1; } catch (e) { ERR('tick', e); } }
+  /* the texture array re-allocates (new GL texture) when it grows, and other packs raise anisotropy on timers: re-check
+     every 2 s for the first two minutes, then every 15 s (a loop over ~200 texture entries, no GPU work unless changed). */
+  let n = 0;
+  const iv = setInterval(function () { tick(); if (++n > 60) { clearInterval(iv); setInterval(tick, 15000); } }, 2000);
+  U.tick = tick;
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-part1461">
