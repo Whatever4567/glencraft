@@ -5,7 +5,7 @@ statistics). Scans are not committed; download the 2k JPG diffuse/colour maps fr
 
 | Block key(s) | Output | Source | Author(s) | Licence |
 |---|---|---|---|---|
-| stone_bricks (gated out at 1.2.169, unused) | stone_bricks-1470.webp | Layout/palette: the game's own GLX-C121 brick painter (8 courses, 3 per course). Grain: [Poly Haven rock_surface](https://polyhaven.com/a/rock_surface) | Amal Kumar | CC0 |
+| stone_bricks (gated out at 1.2.171, unused) | stone_bricks-1470.webp | Layout/palette: the game's own GLX-C121 brick painter (8 courses, 3 per course). Grain: [Poly Haven rock_surface](https://polyhaven.com/a/rock_surface) | Amal Kumar | CC0 |
 | house_brick | house_brick-1470.webp | Layout/palette: GLX-C121 house brick. Grain: [Poly Haven clay_plaster](https://polyhaven.com/a/clay_plaster) + rock_surface | Amal Kumar | CC0 |
 | gravel | gravel-1470.webp | [Poly Haven river_small_rocks](https://polyhaven.com/a/river_small_rocks) | Rob Tuytel, Rico Cilliers | CC0 |
 | packsnow, snow_layer | snow-1470.webp | [ambientCG Snow010A](https://ambientcg.com/view?id=Snow010A) (colour x ambient occlusion) | ambientCG (Lennart Demes) | CC0 |

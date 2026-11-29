@@ -1,4 +1,4 @@
-// GLX-TEX1470 / TEXF1470 / SCRIPTFIX1470 (v1.2.169) - headless browser checks (swiftshader).
+// GLX-TEX1470 / TEXF1470 / SCRIPTFIX1470 (v1.2.171) - headless browser checks (swiftshader).
 // Run (box): flock /workspace/qa/headless.lock node tests/v1470-tex-browser.mjs   env: PORT, PW (playwright-core path)
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import {fileURLToPath} from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

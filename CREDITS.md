@@ -1,9 +1,9 @@
 # Credits
 
-## v1.2.169 texture polish, phase 1 (GLX-TEX1470)
+## v1.2.171 texture polish, phase 1 (GLX-TEX1470)
 
 All source scans are **CC0 1.0** (public domain); credit is given anyway. Each was graded into the block's existing in-game colours, made to tile and saved as 1024 px WebP in `assets/tex/*-1470.webp`. Details and the generator: `tools/tex-polish-source/`.
-- Stone brick grain (map kept in the tree, not used in game since 1.2.169): **rock_surface** by Amal Kumar, Poly Haven, https://polyhaven.com/a/rock_surface.
+- Stone brick grain (map kept in the tree, not used in game since 1.2.171): **rock_surface** by Amal Kumar, Poly Haven, https://polyhaven.com/a/rock_surface.
 - House brick grain: **clay_plaster** by Amal Kumar, Poly Haven, https://polyhaven.com/a/clay_plaster (plus rock_surface).
 - Gravel: **river_small_rocks** by Rob Tuytel and Rico Cilliers, Poly Haven, https://polyhaven.com/a/river_small_rocks.
 - Packed snow and snow layer: **Snow010A** by ambientCG (Lennart Demes), https://ambientcg.com/a/Snow010A (colour multiplied by its ambient-occlusion map).
