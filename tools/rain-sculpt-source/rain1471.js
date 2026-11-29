@@ -401,8 +401,9 @@
         if (splMesh) { splMesh.visible = raining || splN > 0; U.splashes = NSPL; }
         U.near = (R0 && R0.drops) || 0; U.on = !!(R0 && R0.on);
 
-        // hide 1440 puddle quads when the shader puddles are doing that job (old mesh is kept)
-        if (PUD_ON && raining && R0 && R0.meshes && R0.meshes.puddles) { try { R0.meshes.puddles.visible = false; } catch (_) {} }
+        // shader puddles tint block tops; keep the 1440 puddle quads too so pools still show through 3D grass
+        // (old hide path: set window.__hidePuddle1440 = 1 to hide the quads)
+        if (PUD_ON && WIN.__hidePuddle1440 && raining && R0 && R0.meshes && R0.meshes.puddles) { try { R0.meshes.puddles.visible = false; } catch (_) {} }
 
         if (gmistMesh) {
           const heavy = raining && weather && (weather.type === 'heavy' || weather.type === 'thunder');

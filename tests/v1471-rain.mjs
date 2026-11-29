@@ -23,7 +23,7 @@ ok(blk.includes('const S = 64') && blk.includes('c.width = S * 4') && blk.includ
 ok(blk.includes('uRainWet') && blk.includes('wet + fdt / 20') && blk.includes('wet - fdt / 20'), 'uRainWet ramps over about 20 s either way');
 ok(blk.includes('1.0 - 0.18 * rw') && blk.includes('1.16') && blk.includes('pow(max(dot(rwN, H), 0.0), 200.0)'), 'wet tops: darker albedo, slightly higher saturation, sharp specular');
 ok(blk.includes('vWetE') && blk.includes('vLitS') && blk.includes('vRwWet'), 'caves and cover skipped via existing sky access / light');
-ok(blk.includes('R1471_PUD') && blk.includes('R1471_RIP') && blk.includes('0.04, 0.052, 0.062') && blk.includes('puddles.visible = false'), 'shader puddles toward water1450 colour; ripples on high tier; old 1440 quads only hidden');
+ok(blk.includes('R1471_PUD') && blk.includes('R1471_RIP') && blk.includes('0.04, 0.052, 0.062') && blk.includes('__hidePuddle1440'), 'shader puddles toward water1450 colour; ripples on high tier; 1440 quads kept unless __hidePuddle1440');
 ok(blk.includes('MIST_ON') && blk.includes('NM = LOW ? 1 : 2'), '1-2 ground-mist sprites');
 ok(blk.includes("TIER !== 'low'") && blk.includes('LOW ? 4 : 8') && !/KTX2|ktx2/.test(blk) && !/normalMap|roughnessMap/.test(blk), 'phone cut-downs, anisotropy cap 4, no KTX2, no normal or roughness maps');
 ok(!blk.includes('__noGrass1435') && !/grass1435/i.test(blk) && !/grass1458/i.test(blk), 'rain sculpt does not touch the 3D grass');
