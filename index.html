@@ -63,6 +63,7 @@ html.noLogo1376 #start .panel h1.v1313old{display:block!important}
   };
 } catch (_) {} })();</script>
 <!-- glencraft-build: b1430-v1.2.153 -->
+<!-- glencraft-build: b1440-v1.2.156 -->
 <!-- glencraft-build: land1293 -->
 <style id="glen-land1293-css">
 #glenRotate{position:fixed;inset:0;z-index:2147483000;display:none;align-items:center;justify-content:center;flex-direction:column;gap:18px;margin:0;padding:24px;box-sizing:border-box;background:rgba(8,12,10,.94);color:#f5f0d8;text-align:center;font:700 28px/1.25 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.02em;pointer-events:auto;-webkit-user-select:none;user-select:none;touch-action:none}
@@ -13804,7 +13805,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.155';
+const GAME_VERSION = '1.2.156';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -40366,30 +40367,44 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
   U.force = t => { setWeather(t || 'heavy'); weather.pending = null; };
 })();
 
-/* ===================== GLX-RAIN1440: heavier, more realistic rain - streaked wind-slanted drops with depth (near = faster, bigger, brighter; far = fainter),
-   gusting wind, splash rings + droplet sprays where drops land on the ground, water, roofs and castle walls, puddles that grow while it rains and
-   shrink as it dries, and a light rain mist. Replaces the thin line drops and the old puddle decals of C164 / C70 (they are only hidden, not deleted).
+
+/* ===================== GLX-RAIN1440 (v1.2.156): heavier, more realistic rain - streaked wind-slanted drops with depth (near = faster, bigger, brighter;
+   far = fainter) that catch the light, gusting wind, splash rings + droplet sprays where drops land on the ground, water, roofs and
+   castle walls, puddles that fill the low spots of the ground (CC0 Ground050 height mask from ambientCG) while it rains and dry out after
+   (dark wet water with a fresnel sky-coloured sheen and raindrop ripple rings - no screen-space reflections), wetter darker glossier ground
+   and stone, a light rain mist, Highland mist on the high ground (__noMist1440) and quieter rain sound (__noRainQuiet1440).
+   Replaces the thin line drops and the old puddle decals of C164 / C70 (they are only hidden, not deleted).
    Phone-safe: every pool is preallocated and capped, splashes and puddle ripples are animated on the GPU (no per-frame CPU work), the drop count
-   scales with the Graphics setting / touch mode and backs off by itself if the frame rate drops. Off: window.__noRain1440 = 1. ===================== */
+   scales with the Graphics setting, phones and TVs get the smallest pools, rain stops in caves and under cover, and the drop count backs
+   off by itself if the frame rate drops. Off: window.__noRain1440 = 1. Force rain: ?rain or ?rain=light|heavy|thunder ===================== */
 (function rain1440() {
-  const U = window.__rain1440 = {err: null, on: false, drops: 0, scale: 1, ripples: 0, sprays: 0, puddles: 0, gust: 0, wind: [0, 0], ms: 0, hidden: 0};
+  const U = window.__rain1440 = {err: null, on: false, drops: 0, scale: 1, ripples: 0, sprays: 0, puddles: 0, level: 0, mist: 0, gust: 0, wind: [0, 0], ms: 0, hidden: 0};
   const ERR = e => { if (!U.err) U.err = String(e && e.stack || e); console.warn('rain1440', e); };
   if (window.__noRain1440) { U.err = 'flag'; return; }
   try {
     const PH = typeof touchMode !== 'undefined' && !!touchMode;
+    const TV = /SMART-TV|SmartTV|BRAVIA|WebOS|webOS|Tizen|CrKey|AFT[A-Z0-9]|Android TV|AndroidTV|GoogleTV|HbbTV|Roku/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || '');
+    const LOW = PH || TV;                                                  // phones and TVs: smallest pools
     const LV = (typeof PERF !== 'undefined' && PERF) || GFX === 'fast' ? 0 : GFX === 'fancy' ? 1 : 2;   // existing Graphics setting
-    const NMAX = (PH ? [450, 820, 1000] : [800, 1500, 2100])[LV];           // streaked drops
-    const R = PH ? 12 : 16, RC = R + 3;                                    // rain column radius round the player
-    const NRIP = PH ? 48 : 110, NSPR = PH ? 150 : 380, NPUD = (PH ? [6, 10, 14] : [10, 18, 28])[LV];   // pools
-    const RS = PH ? 9 : 13;                                                // splash radius (impacts further out are not drawn)
-    const MAXIMP = PH ? 5 : 10;                                            // splash spawns per frame at most
+    const NMAX = (LOW ? [260, 460, 560] : [800, 1500, 2100])[LV];          // streaked drops
+    const R = LOW ? 11 : 16, RC = R + 3;                                    // rain column radius round the player
+    const NRIP = LOW ? 40 : 140, NSPR = LOW ? 120 : 480, NPUD = (LOW ? [4, 7, 9] : [8, 14, 20])[LV];   // pools
+    const RS = LOW ? 8 : 13;                                                // splash radius (impacts further out are not drawn)
+    const MAXIMP = LOW ? 4 : 12;                                            // splash spawns per frame at most
     const clock = {t: 1000};
     const uni = {
       uTime: {value: 0}, uWind: {value: new THREE.Vector2()}, uCol: {value: new THREE.Color(0xc8d4e2)}, uK: {value: 0}, uR: {value: R},
-      uWet: {value: 0}, uRain: {value: 0}, uLight: {value: 1}, uSky: {value: new THREE.Color(0x8a96a6)}, uFogCol: {value: new THREE.Color(0x56606a)},
-      uFogNear: {value: 30}, uFogFar: {value: 90}, uPx: {value: 600}
+      uWet: {value: 0}, uLevel: {value: 0}, uRain: {value: 0}, uLight: {value: 1}, uSky: {value: new THREE.Color(0x8a96a6)}, uSkyTop: {value: new THREE.Color(0x6a7686)},
+      uFogCol: {value: new THREE.Color(0x56606a)}, uFogNear: {value: 30}, uFogFar: {value: 90}, uPx: {value: 600},
+      uMask: {value: null}, uMist: {value: 0}
     };
     const COMMON_F = 'uniform vec3 uFogCol; uniform float uFogNear; uniform float uFogFar;\n';
+    // flat quad facing up (counter-clockwise seen from above, so it is not back-face culled)
+    const UPQUAD = new Float32Array([-1, 0, -1, -1, 0, 1, 1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0, -1]);
+    // ---------- CC0 puddle mask: ambientCG Ground050 (mud with puddles), height blurred into R, roughness into G, 256px, seamless ----------
+    const mask = new THREE.Texture(); mask.wrapS = mask.wrapT = THREE.RepeatWrapping; mask.minFilter = THREE.LinearMipmapLinearFilter; mask.magFilter = THREE.LinearFilter;
+    { const im = new Image(); im.onload = () => { mask.image = im; mask.needsUpdate = true; uni.uMask.value = mask; }; im.src = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAQDAwMDAgQDAwMEBAQFBgoGBgUFBgwICQcKDgwPDg4MDQ0PERYTDxAVEQ0NExoTFRcYGRkZDxIbHRsYHRYYGRj/2wBDAQQEBAYFBgsGBgsYEA0QGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBj/wAARCAEAAQADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDpUAmjDA5rb0jTllTcy1jeH4zLpcTNySortrGAQ2YxxmvnsbV9neCPkcswftFdmNqOnRpEQqjNc/DpnnTMsi8V2lwm/O6qKwD5goGayoYmUY2ud1bLIt7GCNHijOUFRyxGIV0PklV5FZ93BkHiuiGIcnqzjq4JQWiMJ5CHyKYZyx5qS6hYZwKziWVsHIr0YRUlc+fxCcWa1pJ/pArahuSkgBNcxbSkSg1tI3yByOa5cRT11PSy7Ecp2VjfFrFoyeMV5/4mNtDelgQSTW0L0i32o22uR1q2nnui+4kVjl+HUKzk3Y+wwWaxpv3p8pVutTtlsjzgjqa5fUfECJETDKDj3p3iAraaa+WIJHQ14PrviO+ttQeNXYLmvvcnydYrWJ8fjMLDH4mTpSuvM9QudfnuGIJ4re8KXUc83lyKM5rx7wxrE+qXywO3Jr2nw7pYsrf7Q/JPSurNsNDCQdJ6M8jF4dYb91Jano1taxC3VlAximTwqy4xUulnfZoTnmtC4tVMG5etfASqOM7MqGG5qZ5f4008y6e/HGK+YfElp9m1eRQO9fW+vhZoZICuTivnjxj4enuNVfyk5zX6RwljOS8JvQ7smn9WqONTRM8yPWite+0K7sl3uhxVay025vZQkMZNfoSrwceZPQ+mjVhJcyehUXPWvVPAWr3Ueiy2ik7SK5i08CavcOo8hgD7V7J4U8CHRvDry3S/vCuelfN57mOF9jyNpu54ud4zDuhyXu7nm2u2l5PdFxk816L8NL59N2JKxBPrUdj4da+vZNxG3Petl/C8tkUaJuc9q+ex2OpVqP1aTPMWYRlTWHloe12eoi5sV2tnArH1PVXhuBGqk5qv4chuItPRZCc4q3qcEW3zHAJFfnSpU6dZx3R10cYox99XRj6jqKxWTSsccV4x4i8f/ZdUaHzO/rXeeMb3ZpcgiPIHavmTxBLO+rSPKT1r7/hjKade8qiIyvCwxVSUqh7ZofxEg3L5k459TXpOieJrXUAuyVc/WvjiK5mjbKOw/Gu98B67f/25DB5rFSQMZr0824XpezlUpvY68RkEbOpTex9keFbdms4kK9AK66YCOHGOgrN8OwBYhhe1Xbi4LXLRbeBX4lipupWdj6PJ6a9lc52XW8X7QsMDpzWlaqZP3i8g1kappiSXXnJwQavaddiFFizkjiumpCLpp0z18bUw75XT07mk9szLkVQuLZthyK2oZgy4Peort4VhI4JrjhUknY8ysoyicjMiKCGHNY9xGCxwK0tVnMc+FXINU/lYfNwa92jdLmPlMwoqOvcis4cvzWhKSI9q1WjKK+M1cjQO+D0p1Ja3ZxUWooptIyjrWbf3gjhYk9K2L9EjT5TXn3izUWtrVtrY4rswNH280kcuJruUlBHGeNdbBRyXwB714Tq+oG7vGOOM10fi/wAQtdTtAjE4ODXEMxJz3r9kyPLlhqSbWp9JleE9jDnluzc8NX/2HWI5S20Zr6a8Iajb6xpS7JQxHoa+S0Yg5BxXpHwz8U3Gl69FA0h8tyAQTXJxJlbxVF1IfEic2yz6zD2sN0fW+lxL9nWP04rbmgUWgAHasHQp1miimBG1wDXWzxqbLcvpX4bi5ONSzOTBxTpanC6lp8JdnKjJrxjxpGtnfO4Feu6vc3KaqYuiV498UpPIgZwcEivsuHoydaMW9zjr4aUcRGLd+Y4vUhHd6SwJXJHWtL4deGXurnc4XaDXl8msXhBj8w7c133w58YGw1SKGd8KTiv0HH4PEUsJNUmdmKwFejhpxpu59D2OhQRCNRCuR7Vd1myK6aY4xhiOlTaTqEN1FFKpBDAGtO+jEq7u2K/Iqleoqq5+h8rRpJq73PFroX+l3hcFgM10ehar9rlRbo5+ta2r6VHcZyoJribnzrDUhHEpHNfRwnDGU7W947oqFZWtqezWjKLYNGRjFVL+4WRSpNZmhXcx0lTKTnHeqGsaxFbQuS3PrXztPCydVxWpi6ra5I6s47xpNGkbqG7GvnTX7gy6pIOwNen+MvESzzSQrOAxB715BdMzXLMxzk1+t8N4OVGneR9NkuHlTTnPcjXrXffDW2M/ieEhc4IrgU617h8FdJSa/FxIo4rvz7EKhg5yfY9rF1lSw8m+p9TeGNbimto3RwVYVoarfJbRNMoya+f/AIM+KrvU7ZbSViSmMGvcrgCW0xKMjFfhGa5X9RxjpzObBYl4Wbo1Ohg3viE+RuC80yx1FpP3hODTb2K0wU4yK4rxH4nh0JPvAAV2YbCKuvZ0o6snH5lTm+SjF81z1WDVvkxnmsy/1mcXQjjGQe9eV6T8TdPunEbTqCeOtdha6vDdxeZGwcnpRVyephpXqQOGGYzoy5asTfklMq5cAmsm6uhE5zT7M3DSkyk7T0qtrMO2BmXk4pUqaU+Vnl47EXe5DDqaPMRv6VqQapGF++M/WvI9W1ttOmfL7QK5p/iUsM+0Tk8+tfQQ4fqYhXpo54YWvV1pntesa00XTnNeVeOdadrCRlbBAqxpniL/AISCRY1mBJ96zvGWiXX9nSfKSMV3ZbgYYWvGFXRk0nCnVjGqrSueFXkzTXTyMckmqtWryCSC5dHUgg0yFdxKhdxNfqsWlHQ+6bVrrYiWtvw+zLrduU67hVCPTbx3wsLflXT+ENGuX8SQCWIgBh2rlxlaEaUm30B14QpybfQ+uvCKu/hi1c9Qgrr0uj9j2sa5fw46WmjRRnso4rQa6ypC96/nvFw9pWk7dT5PD4lKLZm6zEkkhlzyK+efi3qAMhh3c17vr900dmxU4NfMHxLuXm1lstkZ719twhh3PEKT6GuXJ18UpyeiPPWPNXtJuFt9Rjkc4ANZ7GhWINfrEoc0XFn1Mtbpn1B4R8YWcelQIZQTgDrXqOn6hHfWgZWzkV8Safrd3ZuuyU7Qema9m8B/EtRPHbXT4HTk1+a57wvOKdWjqfH47JqlG9Wlqj2e6gc3m/d8tZl7pltLN520FhWil5FfW6zwsCrDPFVnWRpCo6V8hSlKD7NHztStK/YpT6kbSwYAYAGK8x8VeI28mU+bj2zXaeKHkgsmUDivn/xhfTNdGMMcV9dw/l8a8+ZnqZNhvb1L3Oe1PUJbu+eRnJ5rPdy55pGJJpK/TIQUEkj7xJJJLoPQ4Ir2P4UeKbfTLlIJnC5OOa8aU4NXrK6ktp1kjYgg54rhzPAxxlB0pdRVcNHE03SkfRPwSS2stP8AtDEbzXuC6ksyMAe1fJuga/ceF9sMshX2r2bwb4yt9RVQ8oJPbNfl/EeU1Z1pYrdM+Qxkq0asq+8WdRfq63bSs/HWvEvitcuyttc4r2vUblJt21eMda8R8f25u/NX0o4bVsRGUuhOExrniYSn0PHYb+e3nDpIwIPrXrnw98Z3Ek6QSuWA9TXjU8ZiuGQ9jWlouqTabeLJGe9fpWZYCGLouNtT6/G4ZYuk0lr0Ps+wvBd2SSL6Ul8d0TKfSuE+HfiWTVNKRHBGOMmu+uIS8WexFfjWKwzwtd05dD8+xFKdNunLdHiPj7TriYSLbg5J7V4vqGn3dnMfOUg19RatpUs1w2I9w+lcHrPg1r2Zt0Wcd8V93kucwowVOex7GW5usOlCWx5l4MvL6HxDAI3cLuFfTE1pFqPhxTIAW2d68hsdDh0i6GIxuU9a6q68WtZacIy+0YrLO746rCdBbHn53U+u1Yzoqx5f490mK1u3eNMc9qwPDOntPqSuyZUHuK6PxHrtnfzESndn0rT8D2sF8RHAozmvoY4iph8F+8Wp7tOtUo4G01qdLYeGhNafaEhXA9qv6Ta2lpe+YyqGU16VYaBHbeGCpX5mFeZ69ZNpl+25iATmvjKGP+uTnTufN0q0qsnBs9N07Vo2sgA4rbs7iOaPBYV4TaeIjEwRZ8qPeum0/wAbRRMFMoP415uKySoruCJlRq0tI6nc+JVSOxd2ftXyv4+nEmuvg969t1zxYt5alA/BHrXh3jEJPfhoFy3fHOa+m4Tws6E/3h6+Qyaq3mce3WgAk4Ayae8Tr95SPrXSeFdGiu9QSS6I8sckGvvq1eNGDm+h9RXrxpQc2Ysdo4iMkilR71LYtMl4hhJBz2rurnw82ta4tnYRbYVOOK7vRvhLFHJFLIuSMGvCxWe4ehC9V6voccc5o043qbvodn8Oxcy+EYjcZ3Ad66ZnWPMjHAFaGl6RFpegrEiAYXArG1UMlk59q/J6leOJxEpR2bPhsXDnm5pWucZ411mD7I6rg4FfOuvX/wBqv3wOM16V44vXigkAJya8lAM94Ax+8a/UOG8HGjS5z6vIsEqUHUIUgllP7tC30rUttAnktmnlGxQO9ek+FPC9h/Y5uJVUttzzXI+KtReO6eytl2oDjgV6UMyeIqujRW3U1WZSxNZ0aK26nHSoI5ioOcGnx/eAqNgxYkg5q7p2n3F9cBIVJNerOSjG8me2qiprmky3rerHUL8yKcD2rV8JeJJtK1RGaUhc+tciTzT0Yg5BrCphKc6XsmtDL6vTdL2DWh9feH9ettb0YNGwZ9vNcV4vsHaWQEYDVx3wm8TG21dbGeT5WOOTXrviayW8tTJCN30r8zr4Z5ZjuTo9j8/xFCWAxnI9mfPVx4TuZ787QcE11+h/Ct7pUeQ9a347JlJZ15Br0nwnGTZoCh/KvTzLPsRTpfu2e3WzTEqC5GSeEfCMOkWKQRryO+K7C7gSKBV74q1bxLHb78dBWPfX0pJ+SvzqpiKmKqucmY+wlOLlLVsoTSRBmBAzWLqV7ZQWrn5d2Kfq96ttbNIThiK8h8TeKBbly0mc9s19DlmWzxMlY8eOCeIqWgaOratYxTtIzKK828UeIku3MVs2AO4rD1TWbm+uGPmEL9azVVpHxySa/SsBlMaFpzep9hl+Tqi1Obuxd7yN8zE16T8Lra9bXI/L3BM8muN0jQ7u/wBQjiSFjkjtX074B8EppunwStFiQgE8Vw8S5pSw2HdN7s6c3xMKVD2W7kdrkxadEjtyRzXm/wAQbaOS0ZgcHHWvUtUsM2qANgivKfiAXjsXA5wpr82ySXNXi4vqfFU6PLWjbc+edR1C5tL+SOKU4B9aqR63fRy7xM351FqTFtRlLetUK/bKVGDgro/QFShyq6N6TxRfum0yGoLfWG+2CWcbx3zWRRVLDU0rJEfVqVmlGx0GsX9jdWym3jCN3xWZaajdWzAxSEVXjhklBKqSB6UeWyHDKRShRhCPJuFGhCK9nuj1T4b6td3mvxxkZ55NfUGl2yvbxlsZxzXy98JYjHrSzMpxX1DplwTahlHavyjjJJYi0FY+YzSjBYzlitDTvEHkBV6Diuc1K3EsDJjqK6ZD5lmcn5hWTcxAk5r47DT5Wc+Jopxujwvxj4Ymuy6ohOfavPrLwPcpqGZYzgGvpm8sYnJDIDmqA0O3EgkEYz9K+3wXEdShS9mRRzWtRg6aPK0tp7GzECgquMVhTeH7e7uGd03Ma9qvfD8FyvCAH6VXtvBturbn6mtKWeQgnK9mzCGL5E5LRngmo+F7ezt3nkXpWbpGr2OnSN+7AYdDX0XrnguwfRZWkUH5a+ZfFenx6frEkUQwAa+lybMaeZxlTk2exlmJjj1KlUbuc7mgdaSgda+wPqDR0q/k0/UY7mJiCpzxX0F4B8Yf8JAfsc4ycYr5zjGSBX0F8EvDIliOoMDntXyfFVOgsK6tTdbHmZ3hKVTD+0mve6HoF54chbYY05JrrtMsY7WyjRUA4qaOxdphlcgVdMTIuNvSvyPEYyVSKg2eBhsPJR94GYLDjNY97IoUkgVanchuvSub17UBbWTsWwcVOFouUkl1M8bVsuWJwPjvWkt4ZAHAwK+e9X1Ga9vnLOSua6/x54ga6vngDkgZHWvPzy2a/Z8gy9YaipSWrPocnwSo0+eW7BRzXa+BvCVx4g1dAIyYweTiud0bTn1HUY7dBkscV9Y/CvwfDpGlpNLGAxGckVjxLnSy/DvlfvPY7MxxPsKfJD4mP8N/Dqx07y5WgXcB1Ir0C3WC2QRoBxxU13hU2QgAY61jSTeQSS1fjdbE1ca+ao7ny0oNe9N3ZPqM4LH5vwryrx+Uks3+ldNrepTQz7lf5frXlnjnXwLFyX5xivocjwM/awcTD2Ep1YTi9zxXU4V/tWVd2OaomA79oOafdzma6eTPU1AHYHINfs9OMlFI+2UZJJXFkiaM4NNAyaeu+eQLySasyWUkOAw5NU5JaPcFK1k9zpvCkNpIpjm2lj61ral4XhmIaEAZPasbwxpF4bpbhkYJXpOmaZcXl/HFsJGa+ZzDE+wrOcZnz2Lm6GIdSEjo/hz4Zht7RHZPm9a9fUR2diqqOTWFoOlDTrNFI5xzWjc3A3fMeBX5bmWJli8Q5N3R4DxfNUdSRpW1zgYz1qOdgXrnptbtYHwZQMe9Lb69aXEoRZlz9a5Pqc17yRqsQ5rbQ2vs3njAHNOi05lfkVNZP+8Ug5U1vxRRhdzAVx1a8qeh6WGwkaq5jFXR/MXeVwBWdeJ5T7UHSupnuRHGUUYBrmdScbWYUYapOcveObHYeNOOhzHiPWEttJkSRh0r5X8ZXaXWvSuhyMmvWfiZrrW8MkQYgnivBriVppmdzkk1+ucJ5d7Gn7Z9T0eH8C6add9SAjFKo5rpfFXh86Nd7QMCudUc19hRrxrQU4bM+hw9WNeKnDZlm0TfOi46mvsX4QadHB4NhIXBYV8y+BvC11rutQqkZMYYZOK+yPCumJpGjw2qDG1QK/OePMfD2UcPF67nJmlWE3CinqtzdSFYsnFUb2UIhJ4Fa+5HXAIrH1JA4Kmvy2i+aWpz1IxjE5y4vlaZkH515p4/1r7NZyKGxxXot+sdvEzAcgda8G+Ir3V60iwKzDPavt+H8NCriI32PBp04V8Ul0PJNTuWu9QkkJzk1XijLuFAyTUkttLFKVkQg12fw98IT+I/EMUYQ+WGBJxX6xXxNPC0HUk7RSPurwo0+d7I6r4V+Bru81OK9liIjBB5FfVOmWC29nHAq4wMVkeF9BtdJs1giRRsAHSushEaAkkV+F8RZ1PMK7l0Wx89zvF1HVn8jF1QtaqSozXNajN/oxkbg4rqtSdWyOtcX4gm8qykI9K5cBHmaXU87MZpJRjucRr+qAxkbxmvIfGs6SWhIlG70zWj4y8RPaSuiN8xNeY3uoXF5IWlcnPbNfrmR5VKCjV6HTluXzTVW+hTY80lFKOtfYn0Zp6FCJtVjVhkZrrjpC3viOCBF+XIzTfBfh4y2Eury/cjHHua9O8GeGBeXq37IQM5BNfLZtmkKMpST+FW+Z4ONxsadWUk9lb5nZ6D4Nso9HhRoFJ2g5xW5H4etdK/0lYxu9MV0ml2qqiIRwBipdVjiPyAg4HSvyStmNWpVab0Z857GUoubZyq67BGWV/lI7GuQ8TeMYrSJykijr3p3jSRbBHlVto6mvnzxNr895fPGsp2Z9a+uyPJIYuSqdDqy7LFipX6HQax42vrmWRreQ7QeuaqeH/GN/HrcRnnYIW55rijMyx7Vc4PWpLQM06hc7s8V99/ZlCNJw5VY+1wuAo8rhyn3N4LubfVNHgmjcPkDkV19zD5bAqDjFeUfBWK5h8Lxmctz0zXr94d1oMdcV+B5xT9hjJU4u6TPOw9KNPmgujOfu361xeu38ts5APBrrrtuoJrkNctxKGf0FdmXxipLmPJxlSmp2qbHgfxNLzybwCc15Q6sDyDXvfiLR31K68oREjPpWRL8N0liDiIjj0r9ZyzNqGGoRhNnThc1o4aiqcznPiXexXepbo8Y9K8/T7wrZ8SXhudTb0BrMtImmuUjUZJNe9gKSoYaMex7GV0VRw8Ys+ivgdbJ/ZjTtGOO+K9sivRjahrzb4Z2I0rwCHdcO+K7uwiMlv5ma/Gs+nGvjKlTpex8vOvzYqUo9zbiuWC/e5qlf3ZBwRkmlRZO3NPuY08rLDJrwYxipXO+dX3feOY1aRXt3UHkiuZtPD1reW0rSoGY+tdRqFsNrsOp7VyT6rNptwUwdpNfQ4PncHGk9T56qpSbVJ6nI6h8N4bzVjiMBc9hXp3w/8AB1p4bUtGgLEdcU3R7hdQ/eYwa6+w2xcd6M0zTE1KXsJy0Omji687Uqj0RcZnjclDjPNBuWUbi5FRtKTIc9KrTjzUZVOK+djC+568KvIrFO71Q+eQeV9q5fxPdj+zmIPUVuzW4Cnd1rh/F12sdsYwcAV7mXUYyqxUTy8dVhVqJQPEPGum3E9wZ4wWHWvP3BVypHIr0LxD4jSB3t1AbPFefzyebOz4xk1+y5V7RUkprTofTZdKr7JRmtOhHSjrSUDrXqHoHqfgzVYx4UlsWIySDivdvBjRjQISgGMdq+U9C1IWDkk9e1fQfwz137ZpgjY9OlfnnFOAlGEqkdr3Pkc6wcqd6kdrnsllMFiLZ5ArDa4nlvpXdjtzU/mmOMENWbfXqQwuwwDivzyjS952W550cdyUnTS3PMvilqJFlIiHnGK+d52LzMx6k17z4sjGqSPGec15ZfeE7pLpginGa/WOHKlLD0OSTsz6DJcRSo0uSTszlV6123w80H+2vE0MTrlAwJqlH4PupduwHPevVfhd4bl0rU1mkXn1rszjM6dPCzdOXvWPRxeZU6dCXJL3j3vQLOLTLKK3gUKqqOlbV3qGyDb1NZccqpAr+1U7i4Lzb93HpX4dKm61TmkeHh8ZGEfeZJd3KldzHGazJI0nBDHiq2qahBGnzyAYrlbjxdBby7FkGB7162FwVSa9xHk4qcq+sDoDp1qs3MYJ9aq6leWVjAd6jp0rNh8UwTncWFcv4n1VpdzBsrXqYbA1alRRqHkxw06lTlmeFa/aPBqb56Zp/hqFpdZiCgH5hV3WrO8v7lplQlc10ngHwnc3GrxTSAhQc1+n18XClhG5vWx+jxxUIYS85a2PeNCWaLwjArLgcV12myMLIYHFQ2mmKnhqOEDkAVq2VtFbWiRuRkjvX4ni8RGo5PzPlsNBuXMWLSRXBBFVr+Qbjg8CpZnjhQhDzWLd3O3LM1cdGnzSujoxNdRjYrXEhaTae9Y2o6JDdDdxmoNS8QW9vJtDjP1qlD4milkwXGK96jhq0UpwR4kva/HFG/pVkNPt8A1uW1wAQS1c4mt2j2+N4pkesR+bw3FYVcPUqNuS1FSqzvdo7B5wT1FRrOoc5rFTUElQMr1Uu9WWHocmuWOEk3y2Oz605aI2rpw0ZINeSfEF7hYX8kEk16NaX63cfFZ+saHFfxHcnNenltVYSsnURhCt7OqpzR8n6lYX7TvNNG341lbAAd3BFfQOv+DpFtpGSPIx6V4drlk9lqckTKV5r9YyvNIYxWj0Ps8vzKOL91aWMqgdaUkYxilUV7R6qVyxaxNLcIijJJxX0j8M9EkttNjlZSuQK8d8BaE2o6sjtHuUHPSvp7RbdLPS0RFAAFfA8X5ilFYeJ8txJjbJUI/M07grHac9feuM16+SGFsNye1aGsa15AZc59q8t8SeI0Bcs/4V8tlWXzqyTsfP4XDyqyVkTSXPmXO7rzXS6Z4fTWYN2zGB1rzrw1rdtqerC2mbbk4ya9+8OWUNpYqEIII616mc1JYJKK0kb5gp4dqD0ZyqeEI7Nd5I49a0dLWGzuMMwUVt63tFqwDYrzq91J4JmQEk9jXlYeVXGRfMzhpOdZNNnod54hgt1CeYNo965jVPGMcYcrMAB05rzbXvEr28RLyHPYZrzfUPE19cyMBKQv1r3cu4XVRczPdy7Kp1fee3mek+JPiCG3KkuW6cGvN7zxRf3M5YSkDPrWHJM8rlnYkmmDJOK+2weVUMNGyR9RhsBRoK1rnd6D4rlLrBMxyeBXczW8tzphlfOCO9eY+FtAvdQ1aJkibaGBzivctatF07wlGGADBa+fziVKjXhCluz5jOpUqNeMaW7PLtA1yyuYxFcBQx9a9r8B2No6CZAuK+UoJnhlDoxBFe8fCfxRLcYs3bkd6jiXLZRw8qlJ6HXnGXOlTdWm9Op9CROq7YwPlFQ3MgMu4HpVa3uMIM88VnaheyRTEgfLX5ZToNzsePSr3jaJcub1Qhy3SvP/FHiP7IshM4AA45p3iHxD5MbIrYOOxrw/xlr91O5RZDtPvX12R5I6005bHRgcNPEVbTGeIvGlzPeMsEhxnrmk8P+K52uRFPIefeuFdyzFic+9SWsrR3SOp6Gv0r+zKKpezSPq54Cj7L2aR7db6nM4yrnFbNpezMoJzXMaETNpUUhx0Ga7WweyjtAW2k96+IxijTbSR8ViKiptqxs2tyRYhy22o4Jorq42O4PNc7q2rHHlwfKg9KxLLXfL1AKHO4GuGngJTi5onD4adROSPbtI0yPgrV6+hWM7V5rA8J6vLdwc9hWpqM8hjJj5bvXy9anUVdxkzCVP7MtzM1WVI7JgVB4r5s+Ilsp1Vp0TAJ7V9DahIHhImbGRXk3i3ToLkugw3oa+u4aq/V6t2dOT1Vh6/MzxlbeV13KhIrUsNAvbwBkjOKvy6bd2BwsZKE+letfD3SIdStYxJGAB14r7XMs1+rUfarY+uxWYujT9pDVF34X+GZLGESSxZJ9q9hWz22RwuPap9J0W3s7IbFCgCpbqZRGY1GB61+PZjmUsbiHUPk8SnWk60+p5Z4xtpoVeVAcV4L4luLiO8Zm6N2r6M8aSqlhJnHSvl/xFcmXV5BuyAa/QOE06kbtbHq8PpzbutiDR7x7fWIpVYg7q+pfDmtqvhOO4kfnaOtfJluSLpMetenX/iS607wdbwxORkdq9PiLLfrjpxjvc6M/wAG8VKnGO56brXiwSoURh+dcDqmtojMxcE15+/im8k+85rNn1W5nlLuxIqcFw8qGhjh8ilT0Za17V5b64I5AFYeSalmm8w5I5qIdRX1FGmqcFFI+io01TgopExgIgEmDit7wtpEOo3gMp4B6VYhskufC5dANyjmr/gqJY5yWPINefisU3Rm46NHnYjFt0JuOjR7JoWlWem6H9ohiUFR1xXnXjXxvctO1pnKqcYr0aS7RPDRRGwNvNeB+LZkfV32HPNfK5HhliMRKdZXsfNZHhlicTKVZXOeAPYV1Hg/XZNF1iOXJC55rurT4ZJKiHYefatHU/hla6foL3YX51Ga9nE55gqq9jJ3vofQV87wdRexlrfQ7/w/45tdRgRRKu7HrW/Ldrc27bCGyK+VbDVL3TdaKQs4UNjAr6G8BXjajp4eY84718dnWSRwS9tDY+czbK/qaVSD0Zx3jKWW2WVth4zXieqXslzcNv8AXpX0v460uJtPkkVQeDXzLq8Yj1SVQMc19PwvWhWpXS1R7XDtWNWD01RWiaPyiGHPalWCSORHZDtJ4qFPllB9663yDe2VsIYckHnAr6atV9lbsz261X2TXZnUaXcSQ+GhIqn5Vqjpni6SW+NvKSBnFdL9ha38KlTFg7K820+EjXWLIThq+dwsKWIVRyR4GDo08QqspLY9Wi2XsAVASxq1pvgS4uL9bnBGT0p/g+FJr2NWXjivYLO3itwpAHSvksxzKeEk6dPqeRUxFShLkh1ING0mLRtK5HzEVXu7najHua0bmVpn2n7oqlLaLJ1r5mEuaXPU3Zw1JNu7OK1qad4mYZFcVOGlkw4JNej69aiG2JPSuAaZFu8sBgGvq8tmnC8UdWHleDaQtvo0d5HtkQfiK7rwPpR0+Ygrhe1c5HqVnsQrhWHpXV+HtUjllCgisMxqVpUpRtoTKtU5bNaHpSzKLQKDWTdyrkgMKabn9zwe1c5dyTJcs5k4+tfJ4fDXkzZ1o1INXtZHKfEC922kig54NfNWpOX1GUn1r6J8S7bmOTec8V4Dr1sItYkRe5r9V4VUYU3Dqe3w9OMU49TKQlXBHrXdXFu194GSXHKVT0Lwi1/Csrnr2rv7zR4bHwW1uoAK8mvRzDMKaqQjF6pm2YZhT9pCEHqmeQWemXN1dLGsbEE46V6BbeAQLBZJIjkj0rqvBGm6VeW8WYl81W5OK9G1ezgt9OG2MAKvavFzTiGpGsqMFY8vNM8qqoqcFax8teINFk0y7KlcLnisMDmu/wDiBcpJeGMADmuGhj3zqoGcmvrcBWlUoRnPc+ny+pKrQjOe56D4YsGm8OSfKSCK09D0OS1LTbDgnius8HWNkngsIyjzGHNdlpmk2ZsgjKuSK+Jx2cOnOpG2lz4/FZg1OpG2jZ5/dTStYtCSVXHWvINeRBqsmGzzX1DfeEYZtMk8pRuIOCK8T1fwPN/bbK6kDdXTkOZ0HKWtjuyTF0Yyk5Ox7ZDqUFvIISgG3ima7qEdzozxL0IxTL3Tyt6zjrWBqjyxI0Z6Gvl6FGFScZR3Pnvq8JTUo7nBPolrHqTXBUdc816H4KvYoJfKBwpFcdeRF4WHQmqXh7Uri01Y27OeDxX0mKoyxdBpvY9etCeJpO72PWvFdxEdGlUOCSK+XdeH/E4m/wB6va9Yvp5LdsuSCK8T1s7tXkPvXbwvh3RUkd3DdNwlK73M0DmvUPhugvXEEke7B44rzOKMySBFGSTivo34O+EGt7IX91HgMMjIr0OJMXDD4RuT16HrZ3KMMK77vY0vEem7NHSJI8ZXsK5TRvBDTztOsXU+le06pp8FwBGFBq1pejx2VsDsxnmvzalnkqFDljuz5PCVKlOm4Q3Zy/h3wylgwlkXDCuocbRhat3KqI/3YwapnO7k15FXETxEueZnOD5ry3EETHHFPkhbZkjFTwSKWC1Yu9phwOtc7m1JIHTTicX4jiL2ZHtXlV7BItyw5HNe0X9sJoyrV554i0+KBiynBr6jJ8So+4ZYeooNwPLdY1e80u7yclK2/CXjUPforNtOa53xbcwqpjkwW7VxljetZ36zIcAHNff08vp4vDe9HU+qoYKGJw2sbM+vRrtuulJKZBuI9awZdVFzOQH4+teQN4/UackYYlgPWn6b45iaUGRtpr5eHDlWmnKx4Ecnrwi5WO61+QhWAPUV4l4gYrqrE9Qa9audQg1GxWSJgxI7V57qfh+5vNSLIpwTXt5K1QbVTQ9DJqkaU37TQteFfEMi7bcr06V1Mt3datIbGMHB4pPBngPNyryivTNC8G28Os7woOK8/NMywlKrKUN0ZYzFYWNdumtf1KXgvwfJYxLK+QetbnimURWBiVhuxXbpZLa2pCrg44xXA+KbJ3VpMnNfHUca8ZivaVGeNK9asp1HqeBeLdLuLq+Mkalue1V/D/hS6lmE0kRwD0Ir1Sw0u3urrZKAee9dNFpNtbYSKIc+gr7Opnzo0lRij26mdSo01QijJ8M6PK8aQ8hR2rvYtE2KpDEYqnpNv9nm+7gV0S3G4qgIr4rH4upUqXjseI5upO5Pb2WLcK3TFcvrXh+B7o3G3JBzXZgt5ahazr5MoynrXm4avOE7pm86XIuaJyGrTyx3WVXIrn9YeN4A5X5q7CZYJnO7FY2oaZHPJgYxXuYWtGLV1sc1OpHmVzk7HSW1EsRwe1UY/Dq2/iAFxzmu5srE2qkopBrLuJI01UPL1Br06eNm5SUXpY2jiJuUlHYxfFEMdrpxCDnbXg+pb31GRiD1r6J12OC/tvlIPHSuM/4Qu3vHZxFz7CvcyXMIYam3UPWyXGww0W6h5foyA6vBvHG4V9k+EfLPhG38kAYjHSvB7T4csmpI8aHrnpXvfhSwmsNGWF+y9K8ji/HUcVTh7N7HXm+KpYrk9m9jQhjZpvmGea3MILTbgVTtY1JMhHSpLq6jjgyTxX5/VbnJJHPQp2RRujsUmsx5wBnpV6WVZo8r0rn9UuVhUjODXdh6fM+U4MTfm5TThuATkU4zuZMluK5621ERxbnNZ9/4lSEsA1dkcFOUrRRxJ1LuKO0HlyqRkZrhfGOnSCMyoOKZpni9TPskcYJrf1OSPUNGLLggit6VGrg6ycloYScqNROSPnnxBoMuoXBZDyK4rUdKuLCTEinHrXuTaY4u3xGSM1yXjW1ij00kw4b1xX6Jl2aS5o0t0fVYDMpqcaW6PKcmlViDkHFDDk0gr6vofUHVeGdWvFulthllJr2Lw7paXkqmWPk+1effDHRYL2+86fGB0zX0Bp2irbqskQA4r8+4kx9OlVdOGjPiM+xEIVnCmrMpQ2I0+YCPABq9Bqi2d2CX5qp4hke2t96nBrjZdbTySJHw475r5mjhpYqPM9TxsPRdRczPY4dYS5tuSOlc9rksDQNvIrhNM8WhMwmYH8asTas18WHLZHHNZ08onQqX6G6w1RztJ2Rds/7NW7UhgpzW5eXlnDCvlsC2K8+a3ujc/u1bNaNtYapKQWRzXfWwkW1KUzeeCjJqTkd9pkyzWobjdV2FG8/NYnh+K4jO2YED3rpwqAZrwMTaE2kcqhyTaRoW+PK+Y1TvQuSc5pEmODzgVQvJ3V+OlcdOm3I6KlS8bI4X+1j52N/etjTpRcTjJyK4iKG4aYMwIXNdFo93HHciMN0r6nE4eKh7oq+HVvdO4ito3GAorh/FemtDKZY0x9K7rT5RIwpmsWCXULKy5yK8XC4l0K2pz0E6bUjxlbqTzPLY967/AMNWNubHzHwSfWubvfDkwvnMang1uaKs9nblJM8V72OqRq0v3bOnGKM4e4zqrezhSUMVWugQrHZ5UVwkWtM1yIm4wa6m1ujJbLk5r5rFUJqzkRhoSpv3jRimKxFSOtQXIEkWCKkgUynCirsdjvIDKa4HJQdz6DDUpys0ZAixBhRWZd6WLpstXcppSDgiqd3p6q3yLTpY1KXuixOXT+M841XT1tLNnXsOleR+KNRmiEjIxGK+gdWsklt2jI614p470VYraXavY19jw/iYTqJTPNwaVOty1Dy+LxVcxXysXOAa9u8LeKYL7wyA7DcB3NfNtwhS5dT2NdJ4b8RNp0TRO52+lfc5tk9PE0U4LVHvZvlUK9JOmtUfRuk/YrqUlypJrP8AGnhe1vdFkkjUcDPFeQ2fxCkgvRtYhQfWvR9P8YjWtDaJG3HHNfI18rxeDqxrR2Pk8RluKwk41eh8/axZmy1KSEjGDWeOtdX41tmXVmkCnBOa5ZY3Y4Ck1+kYWr7SjGTP0HCVfaUozZ3HgTVLi2vkhiBOW7V9S6PceZocW9cPtFfOPw20yMXSzz4Bz3r3afVY7DT1Cc8V+c8VxjWxChTWp8TxBUjPE8tNamT4zuysJUH8q8C8S67cR3rRxMVr1jXtTN47EjI9K8V8WOj6uxRAv0r1uGsKo2jNHfkNBKVpopQa3ewziQSt19a9T8BeIodQukguSNx9a8ZWuo8GySReJLfYTyw6V9DmuCp1aEtLNI+lxeXwxFKVlZo+tNO0G0mt1lVByPStcabbW0WCgzVnwpCJtFiLDnaOtX7m0BZmPQV+F18VJ1XBvY+Vo5e5Quzk7uJwcQLtFSoHWAKTk1qPbB2+UcVWmtXUZWtlWTSRy1sJKHQpq4GQ1ZGq3iRRn5ua05oXweoNcRrzzh2XmvRwdFVJ7nDCm5TszYOhRlAAKZF4ZWK8EwOK6uK3VUDEUj7fMA4xULHVNUmNSqR6kFjGYmUdq0Lo7gMdKqbgjcUhn5OT+Fckk5S5ioSSVmVntg0pYKDmqrWh3MMVqxuCcjmpmhV/mArRVnHRi9i3qjjE0pzq29xhc11VqqxhUH0ps8aqpwBmqsDSC4wxOK2q1XWWvQ2g5OSv0Oy0qKPeOOtdLFZxkjgZrjtPvAjKua7PT2aVkY18xjlKLufdZPCNRIsf2axG7tXOalM0F/5Aj4PevQ9g+w5x2rlNTgjaQuVG71rgweIvJ8x9HWw1OMG5RvocXqUG8cV554y0pZ9Of5cnFen34wTxXLajapcgq44r63LcQ6clLsfmWaR9lU5l0PkPxHo89lqUh2HaT1xWBgg19Wa14G0/ULJyY1LYrzI/CxbjUHjQ456V+rZdxNh6lO1R2aPVwXEFCcLVdGjyOKN5ZAiDJJr2X4d+Hry10ie+uVIj2E4NW7D4QPbXqSsdwBzXpdzaW+leE3tgAPkx+lefnXEFKtCNHDu93qefnWdU68FRoap7nzj4r1eCfU5Itg+UkVj20sOwuiAkVd8U6eIdXllPCsSa5wTGLIQ19XhaUHQioHuYahB0Iqmdj4f8TC11FUf5Vz2r33SRa6z4dWTeM4r5Y02P7RqKKWwSa9s0nWm0PRYoXkIzjvXznEWAUnF0tJHhZ9go3i6XxHW6j4dhj055ScmvC/F+lSpqLSRoSM19Habcw6xoC/MCSK4HXtIjjvyskQK5rx8lzGeHqyjU3R5mUY+dCs1PVnhS2c4YAxN+VeifDfwpe6h4hhm8lgisDkivQdH8EaffPHIYkx9K9n8LeGdO0y3QQQIrewrozzi2FOjKnTj7zPraeeKsnRpx1Z0vh3S2h0xFIxtWrjWPnMUPA71t2cCwadyOoqjJKqMx6Gvxd4iVScpI9mhg4xpGDfWsdv8ALGM1kTkbTgVrXl3FJOYw3zelZtxExBIFepQbSXMeLmNGz1MaaTduWud1HTUnk3MM5rpJkCPyKpyIsjdK9mhUcHeJ8liIOM7xNCWQKm3FZ0jEEsa07mP5yRVKW2kmQqimsaTRdSg5bGNc32ybaG5p0Mkskm5s4qleaNqK3e8KcZrQgWWO1xIvIFejJQUVyu4p4bkSsbNjGjCtIxCOEkCsfS5yGww5rbeXegHavJr3U7HZRpe7qZbRb5elNntQq7gKvjaHqGbnINONR3IlTSYmlL5tyB6Gu+051V0UHpXFaWBFc59a6W0dhKCD3rzswXOz6vJJqNjtbycRafuHQDNcO+ri6vHixjBxXYBlm0Zg/OFrynUbr7Jq8jR8DNedleHVRyjbVH6Dh6EcVSnFL3raF7U3K5wK5i/uliQknFas+oedbZbrXN6lbtcJlW619Ng6VnaZ+P57H2dV056WKE2sHBRT1qvpmX1DzB1J5rOurSW1kLFs4pdMupTdhlBxmvoPYxVNuB4PsYuLcDugDszxXMeK7e4lsCYySO4rqLZg8CkjkimXVussRSRcqa8mhW9lUUuxzRh7NqR8q+OIZUueQa4dq+i/iN4Xs5LB5Y1AYDNfPd3CYbl4z2OK/X8hx0MTh1y9D77J8VGvQtHdEcEzQTrIhwQa6h/Ev2rT445j8yVydKDivWrYeFVpyWqO6rh4VWnJao9q8C+Nkjljs2fAJxya9D8RwJc6cl1EAcjORXy9p95JZ3yTIxBBr6R8MamuseBhJIQWVcV8Nn+XLC1Y4mns3qfHZ5l6wlWOIp7PcztN8QTaZMqFsDOMV7b4R1J72zjuCc5HSvmrXbpLe+GD/FXsnwu1YXNmke/IGK+d4gwCeFVdI7sPTUFGslue9Ldebp69sCsO+nI3Y604Szqo+b5MVn3c2cnNfnFCjaR9c8Uo01qZEw8ufzuc5qwt2hXmqNzck5rFnvzHMAHwK9yFB1EfNY/MOeVmbFyFlcle9VhbneOOBUcF4kgBDg1owupqnzU9Dw+eNRn/2Q=='; }
+
     // ---------- drops: camera-facing streak quads along the wind-slanted fall direction ----------
     const dg = new THREE.InstancedBufferGeometry();
     dg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 0, 0, 1, 1, 0, -1, 1, 0]), 3));
@@ -40408,13 +40423,16 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
         ' float fade = (1.0 - smoothstep(uR * 0.55, uR * 1.02, d)) * smoothstep(0.5, 2.2, d);\n' +
         ' vA = aVar.z * fade * (1.0 - position.y * 0.5); vE = vec2(position.x, position.y);\n' +
         ' gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);\n}',
-      fragmentShader: 'uniform vec3 uCol; uniform float uK; varying vec2 vE; varying float vA;\n' +
-        'void main() {\n float e = 1.0 - vE.x * vE.x; float a = vA * uK * e * 1.5;\n if (a < 0.01) discard;\n gl_FragColor = vec4(uCol, min(a, 0.9));\n}'
+      fragmentShader: 'uniform vec3 uCol; uniform float uK; uniform float uLight; varying vec2 vE; varying float vA;\n' +
+        'void main() {\n float e = 1.0 - vE.x * vE.x; float a = vA * uK * e * 1.5;\n if (a < 0.01) discard;\n' +
+        ' vec3 c = uCol * (0.82 + 0.18 * e);   // rounded streak: darker rim, lit core\n' +
+        ' c += vec3(0.22) * pow(e, 6.0) * (1.0 - vE.y) * uLight;   // bright core and head\n' +
+        ' gl_FragColor = vec4(min(c, vec3(1.0)), min(a, 0.9));\n}'
     });
     const drops = new THREE.Mesh(dg, dm); drops.frustumCulled = false; drops.renderOrder = 6; drops.visible = false; scene.add(drops);
     // ---------- splash rings: flat expanding ripples (GPU animated from a spawn time) ----------
     const rg = new THREE.InstancedBufferGeometry();
-    rg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, -1, 1, 0, 1, -1, 0, 1]), 3));
+    rg.setAttribute('position', new THREE.BufferAttribute(UPQUAD, 3));
     const rA = new Float32Array(NRIP * 4).fill(0), rB = new Float32Array(NRIP);
     for (let i = 0; i < NRIP; i++) rA[i * 4 + 3] = -999;
     const raA = new THREE.InstancedBufferAttribute(rA, 4), raB = new THREE.InstancedBufferAttribute(rB, 1);
@@ -40423,16 +40441,17 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
     const rm = new THREE.ShaderMaterial({
       uniforms: uni, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
       vertexShader: 'attribute vec4 aRip; attribute float aSz; uniform float uTime; varying vec2 vP; varying float vAge; varying float vD;\n' +
-        'void main() {\n float age = (uTime - aRip.w) / 0.55; vAge = age; vP = position.xz;\n' +
+        'void main() {\n float age = (uTime - aRip.w) / 0.6; vAge = age; vP = position.xz;\n' +
         ' if (age < 0.0 || age > 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }\n' +
-        ' float r = aSz * (0.18 + 0.82 * sqrt(age));\n vec4 mv = viewMatrix * vec4(aRip.xyz + vec3(position.x * r, 0.0, position.z * r), 1.0); vD = -mv.z;\n gl_Position = projectionMatrix * mv;\n}',
+        ' float r = aSz * (0.15 + 0.85 * sqrt(age));\n vec4 mv = viewMatrix * vec4(aRip.xyz + vec3(position.x * r, 0.0, position.z * r), 1.0); vD = -mv.z;\n gl_Position = projectionMatrix * mv;\n}',
       fragmentShader: COMMON_F + 'uniform vec3 uCol; uniform float uLight; uniform float uK; varying vec2 vP; varying float vAge; varying float vD;\n' +
-        'void main() {\n float d = length(vP); if (d > 1.0) discard;\n float ring = smoothstep(0.62, 0.86, d) * (1.0 - smoothstep(0.86, 1.0, d));\n' +
-        ' float a = ring * (1.0 - vAge) * (1.0 - vAge) * 0.85 * uK;\n if (a < 0.01) discard;\n' +
+        'void main() {\n float d = length(vP); if (d > 1.0) discard;\n' +
+        ' float ring = smoothstep(0.66, 0.86, d) * (1.0 - smoothstep(0.86, 1.0, d)) + 0.45 * smoothstep(0.30, 0.42, d) * (1.0 - smoothstep(0.42, 0.52, d)) * (1.0 - vAge);\n' +
+        ' float a = ring * (1.0 - vAge) * (1.0 - vAge) * 0.8 * uK;\n if (a < 0.01) discard;\n' +
         ' vec3 c = mix(uCol, uFogCol, smoothstep(uFogNear, uFogFar, vD)); gl_FragColor = vec4(c * (0.55 + 0.45 * uLight), a);\n}'
     });
     const ripples = new THREE.Mesh(rg, rm); ripples.frustumCulled = false; ripples.renderOrder = 6; ripples.visible = false; scene.add(ripples);
-    // ---------- droplet sprays: tiny ballistic points (GPU animated: p = p0 + v t + g t^2 / 2) ----------
+    // ---------- droplet sprays: tiny ballistic beads (GPU animated: p = p0 + v t + g t^2 / 2), lit like the rain ----------
     const sg = new THREE.BufferGeometry();
     const sP = new Float32Array(NSPR * 3), sV = new Float32Array(NSPR * 3), sT = new Float32Array(NSPR).fill(-999);
     const saP = new THREE.BufferAttribute(sP, 3), saV = new THREE.BufferAttribute(sV, 3), saT = new THREE.BufferAttribute(sT, 1);
@@ -40441,46 +40460,105 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
     const sm = new THREE.ShaderMaterial({
       uniforms: uni, transparent: true, depthWrite: false,
       vertexShader: 'attribute vec3 aV; attribute float aT; uniform float uTime; uniform float uPx; varying float vA;\n' +
-        'void main() {\n float t = uTime - aT; vA = 1.0 - t / 0.42;\n' +
-        ' if (t < 0.0 || t > 0.42) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }\n' +
-        ' vec3 p = position + aV * t + vec3(0.0, -9.0 * t * t * 0.5, 0.0);\n vec4 mv = viewMatrix * vec4(p, 1.0);\n' +
-        ' gl_PointSize = clamp(0.05 * uPx / max(-mv.z, 0.3), 1.6, 6.0); gl_Position = projectionMatrix * mv;\n}',
-      fragmentShader: 'uniform vec3 uCol; uniform float uK; varying float vA;\n' +
-        'void main() {\n vec2 q = gl_PointCoord - 0.5; float r = dot(q, q) * 4.0; if (r > 1.0) discard;\n gl_FragColor = vec4(uCol, vA * (1.0 - r) * 0.9 * uK);\n}'
+        'void main() {\n float t = uTime - aT; vA = 1.0 - t / 0.45;\n' +
+        ' if (t < 0.0 || t > 0.45) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }\n' +
+        ' vec3 p = position + aV * t + vec3(0.0, -9.8 * t * t * 0.5, 0.0);\n vec4 mv = viewMatrix * vec4(p, 1.0);\n' +
+        ' gl_PointSize = clamp(0.045 * uPx / max(-mv.z, 0.3), 1.5, 7.0); gl_Position = projectionMatrix * mv;\n}',
+      fragmentShader: 'uniform vec3 uCol; uniform float uK; uniform float uLight; varying float vA;\n' +
+        'void main() {\n vec2 q = gl_PointCoord - 0.5; float r = dot(q, q) * 4.0; if (r > 1.0) discard;\n' +
+        ' float spec = smoothstep(0.35, 0.0, length(q - vec2(-0.12, -0.12)));   // a glint on each bead\n' +
+        ' gl_FragColor = vec4(min(uCol * (0.8 + 0.2 * (1.0 - r)) + vec3(0.35) * spec * uLight, vec3(1.0)), vA * (1.0 - r * 0.6) * 0.95 * uK);\n}'
     });
     const sprays = new THREE.Points(sg, sm); sprays.frustumCulled = false; sprays.renderOrder = 6; sprays.visible = false; scene.add(sprays);
-    // ---------- puddles: dark glossy patches that reflect the sky, grow with the wetness and ripple under the rain ----------
+    // ---------- puddles: water fills the low spots of a CC0 height mask; dark wet water with a fresnel sky sheen, ripples under the rain ----------
     const pg = new THREE.InstancedBufferGeometry();
-    pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, -1, 1, 0, 1, -1, 0, 1]), 3));
+    pg.setAttribute('position', new THREE.BufferAttribute(UPQUAD, 3));
     const pA = new Float32Array(NPUD * 4), pB = new Float32Array(NPUD * 4);
     const paA = new THREE.InstancedBufferAttribute(pA, 4), paB = new THREE.InstancedBufferAttribute(pB, 4);
     paA.setUsage(THREE.DynamicDrawUsage); paB.setUsage(THREE.DynamicDrawUsage);
     pg.setAttribute('aPud', paA); pg.setAttribute('aPud2', paB); pg.instanceCount = NPUD;
     const pm = new THREE.ShaderMaterial({
       uniforms: uni, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
-      vertexShader: 'attribute vec4 aPud; attribute vec4 aPud2; uniform float uWet; uniform float uTime; varying vec2 vP; varying float vSeed; varying float vGrow; varying float vD; varying vec3 vV;\n' +
-        'void main() {\n float g = smoothstep(aPud2.x, aPud2.x + 0.3, uWet) * smoothstep(0.0, 3.0, uTime - aPud2.z); vGrow = g; vP = position.xz; vSeed = aPud2.y;\n' +
-        ' if (g < 0.02 || aPud.w <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }\n' +
-        ' float r = aPud.w * (0.35 + 0.65 * g);\n vec3 wp = aPud.xyz + vec3(position.x * r, 0.0, position.z * r);\n vV = normalize(cameraPosition - wp);\n' +
+      vertexShader: 'attribute vec4 aPud; attribute vec4 aPud2; uniform float uTime; varying vec2 vL; varying vec3 vW; varying vec4 vI; varying float vD;\n' +
+        'void main() {\n float g = smoothstep(0.0, 4.0, uTime - aPud2.z); vI = vec4(aPud2.xy, g, aPud2.w); vL = position.xz;\n' +
+        ' if (aPud.w <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }\n' +
+        ' vec3 wp = aPud.xyz + vec3(position.x * aPud.w, 0.0, position.z * aPud.w); vW = wp;\n' +
         ' vec4 mv = viewMatrix * vec4(wp, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv;\n}',
-      fragmentShader: COMMON_F + 'uniform vec3 uSky; uniform float uLight; uniform float uTime; uniform float uRain; varying vec2 vP; varying float vSeed; varying float vGrow; varying float vD; varying vec3 vV;\n' +
-        'float hsh(float n) { return fract(sin(n * 91.345 + vSeed * 17.13) * 43758.5453); }\n' +
-        'void main() {\n float d = length(vP); float an = atan(vP.y, vP.x);\n' +
-        ' float edge = 0.78 + 0.16 * sin(an * 3.0 + vSeed * 6.0) + 0.09 * sin(an * 5.0 + vSeed * 11.0) + 0.05 * sin(an * 9.0 + vSeed * 3.0);\n' +
-        ' float m = 1.0 - smoothstep(edge - 0.16, edge, d); if (m < 0.01) discard;\n' +
-        ' float fres = 0.18 + 0.7 * pow(1.0 - clamp(vV.y, 0.0, 1.0), 2.0);\n' +
-        ' vec3 wetc = vec3(0.07, 0.085, 0.10) * (0.4 + 0.6 * uLight);\n vec3 col = mix(wetc, uSky * (0.5 + 0.5 * uLight), fres);\n' +
-        ' float rip = 0.0;\n for (int k = 0; k < 3; k++) { float fk = float(k); float ph = fract(uTime * (0.75 + 0.2 * hsh(fk + 1.0)) + hsh(fk + 7.0));\n' +
-        '   vec2 c = (vec2(hsh(fk + 3.0), hsh(fk + 5.0)) - 0.5) * 1.0; float dd = length(vP - c);\n' +
-        '   rip += smoothstep(0.07, 0.0, abs(dd - ph * 0.45)) * (1.0 - ph); }\n' +
-        ' col += vec3(0.55, 0.6, 0.66) * rip * uRain * (0.4 + 0.6 * uLight);\n' +
-        ' col = mix(col, uFogCol, smoothstep(uFogNear, uFogFar, vD));\n' +
-        ' gl_FragColor = vec4(col, m * (0.55 + 0.3 * fres) * smoothstep(0.02, 0.25, vGrow));\n}'
+      fragmentShader: COMMON_F + 'uniform sampler2D uMask; uniform vec3 uSky; uniform vec3 uSkyTop;\n' +
+        'uniform float uLight; uniform float uTime; uniform float uRain; uniform float uLevel; uniform float uWet; uniform vec2 uWind;\n' +
+        'varying vec2 vL; varying vec3 vW; varying vec4 vI; varying float vD;\n' +
+        'float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n' +
+        // raindrop ripples: two layers of cells, one expanding ring per cell, returned as a slope (normal xz)
+        'vec2 drip(vec2 p, float t) { vec2 n = vec2(0.0);\n' +
+        ' for (int L = 0; L < 2; L++) { float fl = float(L); vec2 q = p * (2.2 + fl * 1.3) + fl * 17.3; vec2 c = floor(q); vec2 f = fract(q) - 0.5;\n' +
+        '  float a = h21(c), b = h21(c + 5.1), e = h21(c + 9.7); vec2 o = (vec2(a, b) - 0.5) * 0.4; float ph = fract(t * (0.8 + 0.5 * e) + a);\n' +
+        '  vec2 d = f - o; float r = length(d); float x = r - ph * 0.42; float wv = sin(x * 60.0) * exp(-x * x * 500.0) * (1.0 - ph) * (1.0 - ph);\n' +
+        '  n += d / max(r, 0.001) * wv; }\n return n; }\n' +
+        'void main() {\n float m0 = vI.z; if (m0 < 0.01) discard;\n' +
+        ' vec2 muv = vW.xz * 0.085 + vI.y * vec2(7.31, 3.17); vec3 mk = texture2D(uMask, muv).rgb;\n' +
+        ' float edge = smoothstep(0.55, 1.0, length(vL));\n' +
+        ' float H = mk.r + edge * 0.9;\n' +
+        ' float lvl = uLevel * (0.30 + 0.32 * vI.x) * m0;\n' +
+        ' float water = 1.0 - smoothstep(lvl - 0.03, lvl, H);\n' +
+        ' float damp = (1.0 - smoothstep(lvl, lvl + 0.10 + 0.12 * uWet, H)) * max(uWet, uLevel) * (1.0 - edge);\n' +
+        ' if (water < 0.01 && damp < 0.01) discard;\n' +
+        ' vec2 sl = drip(vW.xz, uTime) * uRain * 0.55 + vec2(sin(vW.x * 9.0 + uTime * 2.3 + uWind.x), cos(vW.z * 8.0 + uTime * 1.9)) * 0.015 * (0.3 + uRain);\n' +
+        ' vec3 N = normalize(vec3(-sl.x, 1.0, -sl.y)); vec3 V = normalize(cameraPosition - vW); float ndv = max(dot(N, V), 0.0);\n' +
+        ' float F = 0.06 + 0.94 * pow(1.0 - ndv, 4.0);\n' +
+        ' vec3 Rd = reflect(-V, N); vec3 refl = mix(uSky, uSkyTop, smoothstep(0.0, 0.7, Rd.y)) * 0.85;   // specular sky tint, not a real reflection\n' +
+        ' vec3 deep = vec3(0.035, 0.045, 0.055) * (0.35 + 0.65 * uLight);\n' +
+        ' vec3 col = mix(deep, refl, F) + vec3(0.5, 0.55, 0.6) * length(sl) * 0.6 * uRain * uLight;\n' +
+        ' float aW = mix(0.55, 0.96, F);\n' +
+        ' float aD = 0.30 * damp * (0.7 + 0.3 * mk.g);\n' +
+        ' vec3 c = mix(vec3(0.0), col, water); float a = mix(aD, aW, water);\n' +
+        ' float fg = smoothstep(uFogNear, uFogFar, vD); c = mix(c, uFogCol, fg); a *= 1.0 - fg * 0.7;\n' +
+        ' gl_FragColor = vec4(c, a);\n}'
     });
     const puddles = new THREE.Mesh(pg, pm); puddles.frustumCulled = false; puddles.renderOrder = 4; puddles.visible = false; scene.add(puddles);
 
+
+    // ---------- Highland mist banks: a few big soft billboards (one draw call) drifting in the low ground round you on the high moors ----------
+    const NM = LOW ? 6 : 10, MISTH = new THREE.Color(0.8, 0.83, 0.85);
+    const mg = new THREE.InstancedBufferGeometry();
+    mg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+    const mP = new Float32Array(NM * 4).fill(0); for (let i = 0; i < NM; i++) mP[i * 4 + 3] = 0;
+    const maP = new THREE.InstancedBufferAttribute(mP, 4); maP.setUsage(THREE.DynamicDrawUsage); mg.setAttribute('aM', maP); mg.instanceCount = NM;
+    const mm = new THREE.ShaderMaterial({
+      uniforms: uni, transparent: true, depthWrite: false,
+      vertexShader: 'attribute vec4 aM; uniform float uTime; varying vec2 vQ; varying float vA; varying float vS;\n' +
+        'void main() {\n vQ = position.xy; vS = aM.w; if (aM.w <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }\n' +
+        ' vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]); float sz = 9.0 + 7.0 * fract(aM.w * 13.7);\n' +
+        ' vec3 wp = aM.xyz + r * position.x * sz * 1.6 + vec3(0.0, position.y * sz * 0.45, 0.0);\n' +
+        ' float d = distance(cameraPosition, aM.xyz); vA = smoothstep(8.0, 18.0, d) * (1.0 - smoothstep(42.0, 56.0, d));\n' +
+        ' gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);\n}',
+      fragmentShader: COMMON_F + 'uniform float uMist; uniform float uTime; uniform float uLight; varying vec2 vQ; varying float vA; varying float vS;\n' +
+        'float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float a = fract(sin(dot(i, vec2(12.9, 78.2))) * 43758.5), b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(12.9, 78.2))) * 43758.5),\n' +
+        '  c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(12.9, 78.2))) * 43758.5), d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(12.9, 78.2))) * 43758.5); return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }\n' +
+        'void main() {\n float r = dot(vQ, vQ); if (r > 1.0) discard;\n vec2 q = vQ * vec2(2.2, 1.2) + vec2(uTime * 0.03 + vS * 9.0, vS * 5.0);\n' +
+        ' float n = vn(q) * 0.6 + vn(q * 2.3) * 0.4; float a = (1.0 - r) * (1.0 - r) * smoothstep(0.25, 0.75, n) * vA * uMist * 0.34;\n if (a < 0.004) discard;\n' +
+        ' gl_FragColor = vec4(mix(uFogCol, vec3(0.86, 0.88, 0.9) * (0.45 + 0.55 * uLight), 0.55), a);\n}'
+    });
+    const mistMesh = new THREE.Mesh(mg, mm); mistMesh.frustumCulled = false; mistMesh.renderOrder = 3; mistMesh.visible = false; scene.add(mistMesh);
+    let mistT = 0;
+    function highlandMist(rainVis, dk) {
+      if (window.__noMist1440 || DIM.cur || dk > 0.4 || (window.__snowWx && __snowWx())) return 0;
+      const hi = Math.max(0, Math.min(1, (P.y - (SEA + 16)) / 14)); if (hi <= 0) return 0;
+      const p = typeof dayClock === 'number' && typeof CYCLE === 'number' ? dayClock / CYCLE : 0.3, dd = p > 0.88 || p < 0.14 ? 1 : (p > 0.45 && p < 0.6 ? 0.5 : 0);
+      return Math.min(1, hi * (0.3 + 0.55 * rainVis + 0.35 * dd));
+    }
+    function stepMist(dt) {
+      mistMesh.visible = hmK > 0.02; if (!mistMesh.visible) return;
+      if ((mistT -= dt) > 0) { for (let i = 0; i < NM; i++) if (mP[i * 4 + 3] > 0) { mP[i * 4] += uni.uWind.value.x * 0.15 * dt + 0.2 * dt; mP[i * 4 + 2] += uni.uWind.value.y * 0.15 * dt; } maP.needsUpdate = true; return; }
+      mistT = 1.2;
+      for (let i = 0; i < NM; i++) { const o = i * 4, d = mP[o + 3] > 0 ? Math.hypot(mP[o] - P.x, mP[o + 2] - P.z) : 999;
+        if (d > 50 || d < 6) { const a = Math.random() * 6.283, rr = 16 + Math.random() * 30, x = P.x + Math.cos(a) * rr, z = P.z + Math.sin(a) * rr, t = Math.abs(topAt(Math.floor(x), Math.floor(z)));
+          if (t <= 0 || t > P.y + 2) { mP[o + 3] = 0; continue; }             // banks sit in hollows below you, not inside hills
+          mP[o] = x; mP[o + 1] = t + 1.5 + Math.random() * 2.5; mP[o + 2] = z; mP[o + 3] = 0.05 + Math.random(); } }
+      maP.needsUpdate = true;
+    }
+
     // ---------- column tops (cached grid round the player): solid top, or the water surface ----------
-    const GN = RC * 2 + 1, gTop = new Float32Array(GN * GN), gWet = new Uint8Array(GN * GN);
+    const GN = RC * 2 + 1, gTop = new Float32Array(GN * GN);
     let gx = -99999, gz = -99999, gT = 0;
     const NONE = -1e9;
     function gridReset() { gx = Math.floor(P.x) - RC; gz = Math.floor(P.z) - RC; gTop.fill(NONE); gT = clock.t; }
@@ -40496,12 +40574,11 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
       const j = k * GN + i; let v = gTop[j]; if (v === NONE) { v = scanCol(x, z); gTop[j] = v; } return v;
     }
     // ---------- wind: slow direction drift plus gusts ----------
-    const wind = {a: 0.7, s: 0, gust: 0};
     function updateWind(t, k) {
       const a = 0.7 + 0.45 * Math.sin(t * 0.045) + 0.2 * Math.sin(t * 0.13 + 1.3);
       const g = Math.max(0, Math.sin(t * 0.31) * Math.sin(t * 0.083 + 0.7) + 0.35 * Math.sin(t * 1.1));   // gust 0..1.3
-      wind.gust = g; wind.a = a; wind.s = (1.4 + 3.2 * g) * k;
-      uni.uWind.value.set(Math.cos(a) * wind.s, Math.sin(a) * wind.s); U.gust = Math.round(g * 100) / 100; U.wind = [Math.round(uni.uWind.value.x * 10) / 10, Math.round(uni.uWind.value.y * 10) / 10];
+      const s = (1.4 + 3.2 * g) * k;
+      uni.uWind.value.set(Math.cos(a) * s, Math.sin(a) * s); U.gust = Math.round(g * 100) / 100; U.wind = [Math.round(uni.uWind.value.x * 10) / 10, Math.round(uni.uWind.value.y * 10) / 10];
     }
     // ---------- spawn / recycle ----------
     let ripI = 0, sprI = 0, imp = 0, ripN = 0, sprN = 0;
@@ -40534,16 +40611,16 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
       const px = P.x, pz = P.z, wx = uni.uWind.value.x * dt, wz = uni.uWind.value.y * dt, R2 = R * 2; imp = 0;
       for (let i = 0; i < n; i++) {
         const o = i * 3; let x = dPos[o] + wx, y = dPos[o + 1] - dVel[i] * dt, z = dPos[o + 2] + wz;
-        let dx = x - px, dz = z - pz, wrapped = false;
+        const dx = x - px, dz = z - pz; let wrapped = false;
         if (dx > R) { x -= R2; wrapped = true; } else if (dx < -R) { x += R2; wrapped = true; }
         if (dz > R) { z -= R2; wrapped = true; } else if (dz < -R) { z += R2; wrapped = true; }
         if (wrapped || y < P.y - 12) { respawn(i, false); continue; }
         const tp = topAt(Math.floor(x), Math.floor(z)), top = tp < 0 ? -tp : tp;
         if (y < top) {
-          if (imp < MAXIMP && Math.random() < 0.34 && (x - px) * (x - px) + (z - pz) * (z - pz) < RS * RS) {
+          if (imp < MAXIMP && Math.random() < 0.4 && (x - px) * (x - px) + (z - pz) * (z - pz) < RS * RS) {
             imp++;
             if (dPos[o + 1] >= top - 0.05) {   // fell onto a flat top (ground, roof, battlement or water)
-              ripple(x, top, z, tp < 0 || Math.random() < 0.25); if (tp > 0 && Math.random() < 0.7) spray(x, top + 0.03, z, 2, 2.2, 0, 0);
+              ripple(x, top, z, tp < 0 || Math.random() < 0.25); if (tp > 0 && Math.random() < 0.75) spray(x, top + 0.03, z, 3, 2.2, 0, 0);
             } else spray(x, y, z, 2, 1.0, -Math.sign(wx) * 0.6, -Math.sign(wz) * 0.6);   // blew into a wall: splash off the face
           }
           respawn(i, false); continue;
@@ -40552,35 +40629,39 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
       }
       aPos.needsUpdate = true;
     }
-    // ---------- puddles ----------
-    const PUD_OK = new Set([T.GRASS, T.DIRT, T.STONE, T.COBBLE, T.STONEBRICK, T.MOSSYBRICK, T.SAND, T.SANDSTONE, T.PLANKS, T.PEAT, T.MUD, T.BRICK, T.DEEPSLATE, T.HEATHER].filter(v => v !== undefined));
-    const pOk = new Uint8Array(NPUD), pXZ = new Float32Array(NPUD * 2); let pTry = 0;
+    // ---------- puddles: on flat open tops of ground and stone (castle floors and walkways included) ----------
+    const PUD_OK = new Set([T.GRASS, T.DIRT, T.STONE, T.COBBLE, T.STONEBRICK, T.MOSSYBRICK, T.SAND, T.SANDSTONE, T.PLANKS, T.PEAT, T.MUD, T.BRICK, T.DEEPSLATE, T.HEATHER, T.FARM].filter(v => v !== undefined));
+    const pOk = new Uint8Array(NPUD), pXZ = new Float32Array(NPUD * 2);
+    function flatR(x, z, t, maxR) { let r = 0; for (let k = 1; k <= maxR; k++) { for (let ox = -k; ox <= k; ox++) for (let oz = -k; oz <= k; oz++) { if (Math.max(Math.abs(ox), Math.abs(oz)) !== k) continue; if (topAt(x + ox, z + oz) !== t || world[((x + ox) * H + t) * D + z + oz] !== 0) return r; } r = k; } return r; }
     function putPud(i) {
-      const a = Math.random() * 6.283, rr = 2.5 + Math.random() * 13, x = Math.floor(P.x + Math.cos(a) * rr), z = Math.floor(P.z + Math.sin(a) * rr);
-      if (x < 2 || z < 2 || x >= W - 2 || z >= D - 2) return;
+      const a = Math.random() * 6.283, rr = 2 + Math.random() * 13, x = Math.floor(P.x + Math.cos(a) * rr), z = Math.floor(P.z + Math.sin(a) * rr);
+      if (x < 3 || z < 3 || x >= W - 3 || z >= D - 3) return;
       const t = topAt(x, z); if (t <= 0 || Math.abs(t - 1 - P.y) > 12) return;
       const b = world[(x * H + t - 1) * D + z]; if (!PUD_OK.has(b) || world[(x * H + t) * D + z] !== 0) return;
-      let f4 = 0, f8 = 0; for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) { if (!ox && !oz) continue; if (topAt(x + ox, z + oz) === t) { f8++; if (!ox || !oz) f4++; } }
-      let r; if (f8 === 8) r = 1.0 + Math.random() * 0.6; else if (f4 === 4) r = 0.55 + Math.random() * 0.35; else return;
-      for (let j = 0; j < NPUD; j++) if (pOk[j] && j !== i && Math.abs(pXZ[j * 2] - x) < 2 && Math.abs(pXZ[j * 2 + 1] - z) < 2) return;
-      pA[i * 4] = x + 0.5 + (Math.random() - 0.5) * 0.3; pA[i * 4 + 1] = t + 0.016; pA[i * 4 + 2] = z + 0.5 + (Math.random() - 0.5) * 0.3; pA[i * 4 + 3] = r;
-      pB[i * 4] = 0.12 + Math.random() * 0.62; pB[i * 4 + 1] = Math.random(); pB[i * 4 + 2] = clock.t; pOk[i] = 1; pXZ[i * 2] = x; pXZ[i * 2 + 1] = z; paA.needsUpdate = paB.needsUpdate = true;
+      if (b === T.GRASS && Math.random() < 0.5) return;                    // prefer paths, dirt and stone
+      const fr = flatR(x, z, t, 2); if (fr < 1) return;
+      for (let j = 0; j < NPUD; j++) if (pOk[j] && j !== i && Math.abs(pXZ[j * 2] - x) < 3 && Math.abs(pXZ[j * 2 + 1] - z) < 3) return;
+      const rad = fr + 0.5 + Math.random() * 0.35;
+      pA[i * 4] = x + 0.5; pA[i * 4 + 1] = t + 0.012; pA[i * 4 + 2] = z + 0.5; pA[i * 4 + 3] = rad;
+      const stone = b !== T.GRASS && b !== T.DIRT && b !== T.SAND && b !== T.PEAT && b !== T.MUD && b !== T.HEATHER && b !== T.FARM;
+      pB[i * 4] = Math.random(); pB[i * 4 + 1] = Math.random(); pB[i * 4 + 2] = clock.t; pB[i * 4 + 3] = stone ? 1 : 0;
+      pOk[i] = 1; pXZ[i * 2] = x; pXZ[i * 2 + 1] = z; paA.needsUpdate = paB.needsUpdate = true;
     }
     function hidePud(i) { pOk[i] = 0; pA[i * 4 + 3] = 0; paA.needsUpdate = true; }
-    function managePuddles(wetv) {
-      let ch = 0;
+    function managePuddles(on) {
+      let ch = 0, near = false;
       for (let i = 0; i < NPUD; i++) {
-        if (pOk[i] && Math.hypot(pXZ[i * 2] - P.x, pXZ[i * 2 + 1] - P.z) > 21) hidePud(i);
-        if (!pOk[i] && wetv > 0.1) { putPud(i); if (!pOk[i]) putPud(i); }
+        if (pOk[i]) { const d = Math.hypot(pXZ[i * 2] - P.x, pXZ[i * 2 + 1] - P.z); if (d > 21) hidePud(i); else if (d < 16) near = true; }
+        if (!pOk[i] && on) { putPud(i); if (!pOk[i]) putPud(i); }
         if (pOk[i]) ch++;
       }
-      U.puddles = ch;
+      U.puddles = ch; return near;
     }
     // ---------- retire the old rain draws (C164 lines + sprays, C70 puddle decals) ----------
     let oldPud = null, oldT = 0;
     function findOld() { scene.traverse(o => { try { if (o.isInstancedMesh && o.material && o.material.alphaMap && o.material.color && o.material.color.getHex() === 0x4a5866) oldPud = o; } catch (_) {} }); }
     // ---------- per frame ----------
-    let ema = 16, adapt = 1, pT = 0, mistK = 0;
+    let ema = 16, adapt = 1, pT = 0, mistK = 0, level = 0, pudNear = false, quiet = false, hmK = 0;
     const tmp = new THREE.Color(), WHITE = new THREE.Color(1, 1, 1), MIST = new THREE.Color(0.62, 0.67, 0.72);
     const uw = updateWeather; updateWeather = function (dt) {
       const r = uw.apply(this, arguments);
@@ -40588,11 +40669,11 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
         const t0 = performance.now(), c = window.__c164;
         if (!c || !c.lines) return r;
         c.lines.visible = false; if (c.spl) c.spl.visible = false;
-        if (c.sheets) for (const s of c.sheets) s.m.opacity *= 0.8;      // keep a faint haze of streaks, the real drops are ours
+        if (c.sheets) for (const s of c.sheets) s.m.opacity *= 0.8;       // keep a faint haze of streaks, the real drops are ours
         if (!oldPud && (oldT -= dt) <= 0) { oldT = 3; findOld(); } if (oldPud) { oldPud.visible = false; oldPud.count = 0; }
-        clock.t += Math.min(dt, 0.1); uni.uTime.value = clock.t;
+        const fdt = Math.min(dt, 0.1); clock.t += fdt; uni.uTime.value = clock.t;
         const wt = WEATHER[weather.type], on = !!c.on && !!wt.drops && !window.__noRain1440;
-        // frame-rate guard: back off the drop count when frames get long, creep back up when they are short
+        // frame-rate guard: back off the drop count (and the screen copy) when frames get long, creep back up when they are short
         ema += (Math.min(dt, 0.2) * 1000 - ema) * 0.05;
         if (!window.__rain1440Fixed) { if (ema > 38) adapt = Math.max(0.35, adapt - dt * 0.25); else if (ema < 26) adapt = Math.min(1, adapt + dt * 0.1); } else adapt = 1;
         U.scale = Math.round(adapt * 100) / 100;
@@ -40600,7 +40681,9 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
         const dk = window.__c216 ? __c216.deep : caveK, vis = on ? Math.min(1, inten) * (1 - dk) : 0;
         // colours follow the sky / fog so night and storms read right
         const fc = scene.fog ? scene.fog.color : null, lit = 0.35 + 0.65 * Math.max(0, Math.min(1, daylight));
-        if (fc) { tmp.copy(fc).lerp(WHITE, 0.62).multiplyScalar(0.62 + 0.38 * lit); uni.uCol.value.copy(tmp); uni.uSky.value.copy(fc).lerp(WHITE, 0.25).multiplyScalar(0.75 + 0.25 * lit); uni.uFogCol.value.copy(fc); uni.uFogNear.value = scene.fog.near; uni.uFogFar.value = scene.fog.far; }
+        if (fc) { tmp.copy(fc).lerp(WHITE, 0.62).multiplyScalar(0.62 + 0.38 * lit); uni.uCol.value.copy(tmp);
+          uni.uSky.value.copy(fc).lerp(WHITE, 0.15).multiplyScalar(0.8 + 0.2 * lit); uni.uFogCol.value.copy(fc); uni.uFogNear.value = scene.fog.near; uni.uFogFar.value = scene.fog.far;
+          try { if (typeof skyUniforms !== 'undefined' && skyUniforms.top) uni.uSkyTop.value.copy(skyUniforms.top.value); else uni.uSkyTop.value.copy(uni.uSky.value).multiplyScalar(0.8); } catch (_) { uni.uSkyTop.value.copy(uni.uSky.value); } }
         uni.uLight.value = lit * (1 - 0.35 * weather.dark); uni.uPx.value = renderer.domElement.height * 0.5 / Math.tan((camera.fov || 70) * Math.PI / 360);
         uni.uK.value = (0.7 + 0.3 * Math.min(1, vis)) * (1 + 0.8 * Math.min(1, flashA || 0)); uni.uRain.value = vis;
         const wk = weather.type === 'light' ? 0.45 : weather.type === 'thunder' ? 1.5 : 1;
@@ -40615,10 +40698,25 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
           stepDrops(Math.min(dt, 0.05), nAct); aVar.needsUpdate = true;
           dg.instanceCount = nAct; U.ripples = ripN; U.sprays = sprN;
         } else { was = false; dg.instanceCount = 0; }
-        // ---- wet look + puddles (grow while it is wet, shrink as it dries)
-        const wetv = !DIM.cur && typeof __wetLvl === 'function' ? __wetLvl() : 0, snowy = window.__snowWx && __snowWx();
-        uni.uWet.value = wetv; puddles.visible = !DIM.cur && !snowy && wetv > 0.12 && dk < 0.6;
-        if (puddles.visible || U.puddles) { pT -= dt; if (pT <= 0) { pT = 0.45; if (wetv <= 0.08 && U.puddles) { for (let i = 0; i < NPUD; i++) if (pOk[i]) hidePud(i); } else managePuddles(wetv); } }
+        // ---- puddle water level: fills while it rains (faster when it pours), drains slowly after; ground wetness from C70 drives the damp rims
+        const snowy = !!(window.__snowWx && __snowWx());
+        if (!window.__puddleHold) {
+          const cap = weather.type === 'light' ? 0.55 : weather.type === 'thunder' ? 1 : 0.85, fill = weather.type === 'light' ? 1 / 90 : weather.type === 'thunder' ? 1 / 30 : 1 / 45;
+          if (on && !snowy && !DIM.cur) level = Math.min(Math.max(level, 0), level < cap ? Math.min(cap, level + fdt * fill * Math.max(0.3, inten)) : level); else level = Math.max(0, level - fdt / 150);
+        } else if (typeof window.__puddleHold === 'number') level = window.__puddleHold;
+        U.level = Math.round(level * 1000) / 1000; uni.uLevel.value = level;
+        const wetv = !DIM.cur && typeof __wetLvl === 'function' ? __wetLvl() : 0;
+        uni.uWet.value = wetv;
+        // wet look on blocks: C62/C79 block shaders already darken + gloss by uWet; push it a little further while soaked
+        try { if (window.__wetU && !DIM.cur) window.__wetU.value = Math.min(1.4, wetv * 1.35); } catch (_) {}
+        puddles.visible = !DIM.cur && !snowy && (level > 0.01 || wetv > 0.12) && dk < 0.6 && !!uni.uMask.value;
+        if (puddles.visible || U.puddles) { pT -= dt; if (pT <= 0) { pT = 0.45; if (!puddles.visible && U.puddles) { for (let i = 0; i < NPUD; i++) if (pOk[i]) hidePud(i); U.puddles = 0; pudNear = false; } else pudNear = managePuddles(true); } }
+        // ---- quieter rain: the WX1222 rain bus carries every rain layer; take it down a third (flag __noRainQuiet1440 keeps the old level)
+        if (!quiet && window.__wx1222 && typeof __wx1222.RB_LEVEL === 'number') { quiet = true; if (!window.__noRainQuiet1440) { __wx1222.RB_LEVEL = 0.58; U.rbLevel = 0.58; } }
+        // ---- Highland mist: on the high ground the fog thickens and turns pale grey, most in rain and at dawn / dusk; soft drifting banks below you
+        hmK += (highlandMist(on ? vis : 0, dk) - hmK) * Math.min(1, dt * 0.25); uni.uMist.value = hmK; U.mist = Math.round(hmK * 100) / 100;
+        if (hmK > 0.01 && scene.fog && !DIM.cur) { scene.fog.color.lerp(MISTH, 0.32 * hmK * lit); scene.fog.far = Math.max(scene.fog.near + 14, scene.fog.far * (1 - 0.3 * hmK)); scene.fog.near *= 1 - 0.4 * hmK; }
+        stepMist(fdt);
         // ---- rain mist: a cool grey haze that thickens while it pours
         mistK += ((on ? Math.min(1, inten) * (1 - dk) : 0) - mistK) * Math.min(1, dt * 0.4);
         if (mistK > 0.01 && scene.fog && !DIM.cur) { scene.fog.color.lerp(MIST, 0.22 * mistK * lit); scene.fog.far = Math.max(scene.fog.near + 16, scene.fog.far * (1 - 0.16 * mistK)); if (scene.fog.near > scene.fog.far * 0.45) scene.fog.near = scene.fog.far * 0.45; }
@@ -40626,15 +40724,15 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
       } catch (e) { ERR(e); }
       return r;
     };
-    U.info = () => ({on: U.on, drops: U.drops, scale: U.scale, ripples: U.ripples, sprays: U.sprays, puddles: U.puddles, gust: U.gust, wind: U.wind, ms: U.ms, caps: {NMAX, NRIP, NSPR, NPUD}, err: U.err});
+    U.info = () => ({on: U.on, drops: U.drops, scale: U.scale, ripples: U.ripples, sprays: U.sprays, puddles: U.puddles, level: U.level, mist: U.mist, rb: U.rbLevel || null, low: LOW, gust: U.gust, wind: U.wind, ms: U.ms, caps: {NMAX, NRIP, NSPR, NPUD, LV}, err: U.err});
     U.force = t => { __c164.force(t || 'heavy'); };
-    U.meshes = {drops, ripples, sprays, puddles};
+    U.meshes = {drops, ripples, sprays, puddles, mist: mistMesh};
     U.puddleAt = () => { const o = []; for (let i = 0; i < NPUD; i++) if (pOk[i]) o.push([pA[i * 4], pA[i * 4 + 1], pA[i * 4 + 2], +pA[i * 4 + 3].toFixed(2)]); return o; };
+    U.setLevel = v => { level = Math.max(0, Math.min(1, +v || 0)); };
     // debug: ?rain / ?rain=light|heavy|thunder switches the weather on as soon as a world is running
     try { const m = /[?&]rain(?:=(light|heavy|thunder))?(?:&|$)/.exec(location.search); if (m) { const iv = setInterval(() => { try { if (started) { clearInterval(iv); setWeather(m[1] || 'heavy'); weather.pending = null; } } catch (_) {} }, 800); } } catch (_) {}
   } catch (e) { ERR(e); }
 })();
-
 /* ===================== GLX-C167 (v1.0.31): Hell overhaul 1 - a bigger nether (384 wide), four biomes, four gothic build sites carved into great caverns ===================== */
 (function c167() {
   const U = window.__c167 = {b: [], props: [], err: null, st: {}, ms: 0, retro: null, R: 23};
@@ -43356,7 +43454,7 @@ function make42(E) {
       try { if (rainGain) tgt(rainGain.gain, 0, 0.2); } catch (_) {}
       const vol = Math.max(0, Math.min(1, Number(SET.sfx))) || 0, base = raining ? (weather.type === 'light' ? 0.06 : weather.type === 'thunder' ? 0.16 : 0.13) * Math.min(1, weather.dark / Math.max(0.01, w.dark) + 0.1) * vol : 0;
       const inK = U.cov, deepK = U.deep, op = U.open;
-      tgt(A.open.g.gain, base * (1 - inK * 0.92) * (1 - deepK));
+      tgt(A.open.g.gain, base * (1 - inK * (window.__noShelterSoft1440 ? 0.92 : 0.72)) * (1 - deepK))   /* v1.2.156: sheltered rain stays audible, softened like rain on a roof (__noShelterSoft1440 = old muffle) */;
       tgt(A.inn.g.gain, base * inK * 1.25 * (1 - deepK * 0.75), 0.6);
       tgt(A.rum.g.gain, base * inK * 0.9 * (1 - deepK * 0.6), 0.8);
       A.ems.forEach((e, k) => { const h = U.ems[k]; if (h && inK) { pos(e.p, h[0], h[1], h[2]); tgt(e.g.gain, base * 1.1 * Math.min(1, 0.4 + op), 0.5); } else tgt(e.g.gain, 0, 0.5); });
@@ -63969,6 +64067,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v":"v1.2.156","d":"2026-11-29","notes":["Heavier, more realistic rain: streaked drops that slant with gusting wind, near drops faster and brighter, far ones fainter, and a smaller drop count on phones and TVs that backs off by itself if the frame rate dips.", "Rain now splashes where it lands: rings and tiny bouncing droplets on the ground, on blocks and on castle stone, only close to you.", "Puddles: while it rains, water gathers in the low spots of the ground and grows; it dries away slowly after the rain stops. Wet ground and stone go darker with a soft sky sheen.", "Rain is quieter overall, and under a roof you still hear it, softened like rain on the roof instead of cut off.", "Highland mist: on the high ground the air turns pale and misty, thickest in rain and at dawn and dusk, with soft mist banks drifting in the hollows below you.", "No rain in caves or under cover; snow still falls as snow on the tops."]},
 {"v":"v1.2.155","d":"2026-11-28","notes":["Real 3D grass: grass blocks near you now grow dense clumps of curved, tapered blades in the same greens as the grass block sides, darker at the roots and lighter at the tips. They sway in the wind, bend away from your feet and fade softly into the distance. Tall grass gets taller 3D clumps up close. Settings > Disable foliage hides it too."]},{"v":"v1.2.154","d":"2026-11-27","notes":["On a new or Reset world the clan castle has taller spires, a portcullis and tartan banners, the ruin sits on a rocky crag with vines and cobwebs, the black castle has lava running down its walls, and the spawn hill has tall pines and lanterns.","A new or Reset world uses the current UK map (Britain and Ireland, with the Highland peaks and islands) and the deep cave layers under it, all the way down. Each part of the land keeps its own woods and its own music. Caves, ravines and sinkholes are still carved around you before you start walking.","The top of a grass block now uses the same green turf you already see on its sides, with no dirt patches.","Older worlds that were saved without caves still get them, without changing anything you placed."]},
 {"v":"v1.2.154-water","d":"2026-11-28","notes":["Water looks like real water: shallow water near the shore is clear turquoise and you can see the bottom, deep water is a darker blue.","Water is clear when you look straight down and shines like a mirror when you look across it.","The sun leaves a bright sparkle on the water that moves with the sun, and fades at night, in caves and in storms.","Soft white foam laps at the edge of the water where it meets the bank.","Shallow water has rippling light patterns on it (Fancy graphics and up).","Under water it gets darker and murkier the deeper you swim. On Realistic and Photo-real the surface above you looks bright, and like a mirror at a slant.","Nothing about water as a block has changed. Flowing water, swimming, buckets, the UK map, deep caves, woods, music, grass and your saves all work as before, a Reset world gets the same water, and it adds no extra rendering work on phones."]},
 {"v":"v1.2.154","d":"2026-11-27","notes":["On a new or Reset world the clan castle has taller spires, a portcullis and tartan banners, the ruin sits on a rocky crag with vines and cobwebs, the black castle has lava running down its walls, and the spawn hill has tall pines and lanterns.","A new or Reset world uses the current UK map (Britain and Ireland, with the Highland peaks and islands) and the deep cave layers under it, all the way down. Each part of the land keeps its own woods and its own music. Caves, ravines and sinkholes are still carved around you before you start walking.","The top of a grass block now uses the same green turf you already see on its sides, with no dirt patches.","Older worlds that were saved without caves still get them, without changing anything you placed."]},

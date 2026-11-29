@@ -1,5 +1,11 @@
 # Credits
 
+## v1.2.156 rain, puddles and Highland mist
+
+- Puddle shape mask: **Ground050** by ambientCG (Lennart Demes), https://ambientcg.com/a/Ground050, **CC0 1.0** (https://docs.ambientcg.com/license/). The 1K displacement and roughness maps were blurred, packed into one 256x256 JPEG (red = height, green = roughness) and inlined as base64; puddles fill the low parts of the height map.
+- Rain streaks, splash rings, droplet sprays, puddle ripples and Highland mist banks are procedural shaders written for Glencraft (no third-party code or textures).
+- Rain and thunder sounds are unchanged: thunder still uses the CC BY-SA 4.0 Wikimedia Commons recordings credited in `tools/content-source/audio/CREDITS.txt`.
+
 ## HD mob models (`assets/models/*.glb`)
 All mob models are **CC0 1.0 (public domain)**: no attribution is required, but credit is given here anyway.
 They were downloaded from Poly Pizza, re-compressed (meshopt, quantised) and their animation clips were renamed. The geometry and textures in the files are unchanged; some are recoloured or dressed in game (tartan trews and tams, fleece colours, mallard colours, tints).

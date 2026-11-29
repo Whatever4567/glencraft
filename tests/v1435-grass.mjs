@@ -16,7 +16,7 @@ ok(html.includes('uCam') && html.includes("'float dC = distance(o.xz, uCam.xz);'
 ok(/gust/.test(html) && html.includes('uWind') && html.includes('push'), 'vertex-shader wind and foot push');
 ok(html.includes('g1435t') && html.includes('uG1435'), 'old tall-grass quads are hidden only inside the 3D ring');
 ok(html.includes('SET.noFoliage') && html.includes('ck < 0.85 && !nofol'), 'respects Disable foliage and hides in caves');
-const m = html.match(new RegExp('"v":"v' + ver.v.replace(/\./g, '\\.') + '","d":"[^"]+","notes":(\\[[^\\]]+\\])'));
+const m = html.match(new RegExp('"v":"v1\\.2\\.155","d":"[^"]+","notes":(\\[[^\\]]+\\])'));
 ok(m && /3D grass|grass/i.test(m[1]), 'patch notes lead with the 3D grass');
 ok(m && !/\b(food|hungry|eat|eaten|meal|dinner|lunch|breakfast|haggis|tatties|neeps)\b/i.test(m[1]), 'no food words in the notes');
 console.log('PASS ' + n + '/' + n);
