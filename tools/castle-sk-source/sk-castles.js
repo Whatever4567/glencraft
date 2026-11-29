@@ -4,7 +4,7 @@
    castles they already have. Off: window.__noClansman = 1 (or ?noClansman=1; __noSkCastle also works).
    Designs use the GB6 / C151 builder kit: local coords, gate toward local +z, y = 0 is the castle floor. ===================== */
 (function skCastles(WIN) {
-  const U = WIN.__skc = {err: null, on: 0, ran: {}, version: 'skc-1', hooks: 0, halls: {}, hallN: 0};
+  const U = WIN.__skc = {err: null, on: 0, ran: {}, version: 'skc-1', hooks: 0, halls: {}, hallN: 0, doors: {}, doorN: 0};
   const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && (e.stack || e.message) || e).slice(0, 300); };
   try { if (/[?&]noSkCastle=1/.test(location.search)) WIN.__noSkCastle = 1; if (/[?&]noClansman=1/.test(location.search)) WIN.__noClansman = 1; } catch (_) {}
   const h3 = (x, y, z) => { let k = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(z | 0, 83492791) ^ 0x5c1; k = Math.imul(k ^ (k >>> 13), 1274126177); return ((k ^ (k >>> 16)) >>> 0) / 4294967296; };
@@ -59,6 +59,10 @@
     K.B(x, y0 + n, z, LEAF); K.B(x, y0 + n + 1, z, LEAF);
   }
   function designClan(K) { U.ran.clan = (U.ran.clan || 0) + 1; U.at = [K.cx, K.gy, K.cz];
+    // pass 6: every door stamped is recorded (castle-relative, like the hall posts) so the door keeper below can give it a model
+    const rel = (x, y, z) => { try { const w = K.wp(x, y, z); return [w[0] - K.cx, w[1] - K.gy, w[2] - K.cz]; } catch (_) { return [x, y, z]; } };
+    const DR = K.kind ? (U.doors[K.kind] = []) : [];
+    const noteDoor = (x, y, z) => DR.push(rel(x, y, z));
     const k = kit(K), {B, G, hh, box, disc, rtower, crenC, cone} = k;
     const SL = id('SLATE', 152), BAR = id('RAILING', 163);
     const DBK = id('DSBRICK', 228), DCB = id('DSCOBBLE', 249), BK = id('BLACKSTONE', 248), EC = id('ECHOSLATE', 128), BAS = id('BASALT', 0) || DCB;
@@ -156,6 +160,9 @@
       // hearth: dark stone surround and chimney breast on the back wall, glowing embers in the grate
       for (let x = -3; x <= 3; x++) for (let y = 1; y <= 12; y++) { const ax = Math.abs(x); if (y > 5 && ax > 2 - (y > 8 ? 1 : 0)) continue; if (ax <= 1 && y <= 2) continue; B(x, b0 + y, KZ0 + 1, DBK); }
       for (let x = -1; x <= 1; x++) { B(x, b0, KZ0 + 1, MAG); B(x, b0 + 3, KZ0 + 2, DBK); }
+      // pass 6: a dark stone fender across the front of the grate so nobody walks into the embers (a solid block: fences have no
+      // model out here, see the door keeper below)
+      for (let x = -1; x <= 1; x++) B(x, b0 + 1, KZ0 + 2, DBK);
       // high table across the back, chairs behind it facing the hall, a rug under it
       for (let x = -4; x <= 4; x++) for (let z = KZ0 + 3; z <= KZ0 + 4; z++) B(x, b0, z, RCP);
       for (let x = -3; x <= 3; x++) B(x, b0 + 1, KZ0 + 4, DW);
@@ -180,7 +187,7 @@
       const post = (x, y, z) => { try { const w = K.wp(x, y, z); return [w[0] - K.cx, w[1] - K.gy, w[2] - K.cz]; } catch (_) { return [x, y, z]; } };
       if (K.kind) U.halls[K.kind] = [post(-2, b0 + 1, -6), post(2, b0 + 1, -5)];
       // a door through the east wall into the bailey, with a step down
-      for (const z of [-8, -7]) { B(KX1, b0 + 1, z, id('DOOR', 65)); B(KX1, b0 + 2, z, id('DOORTOP', 66)); meta(KX1, b0 + 1, z, {face: 3}); B(KX1, b0 + 3, z, DBK); B(KX1 + 1, b0, z, DBK); }
+      for (const z of [-8, -7]) { B(KX1, b0 + 1, z, id('DOOR', 65)); B(KX1, b0 + 2, z, id('DOORTOP', 66)); meta(KX1, b0 + 1, z, {face: 3}); noteDoor(KX1, b0 + 1, z); B(KX1, b0 + 3, z, DBK); B(KX1 + 1, b0, z, DBK); }
     }
 
     /* ---- 3) gatehouse in front of the keep: x -6..6, z 2..9; arch, dark wooden portcullis, banners either side ---- */
@@ -206,7 +213,7 @@
     /* GLX-SKCASTLE pass 5: walk-in entrance. Vaulted passage under the arch, lamps in the side walls, cobble floor, step at the mouth */
     const COB = id('COBBLE', 12), LMP = id('LAMP', 161), STB = 164, DOOR = id('DOOR', 65), DTOP = id('DOORTOP', 66), TOR = id('TORCH', 67);
     const meta = (x, y, z, m) => { try { if (K.meta) K.meta(x, y, z, m); } catch (_) {} };
-    const door = (x, y, z, f) => { B(x, y, z, DOOR); B(x, y + 1, z, DTOP); meta(x, y, z, {face: f}); };
+    const door = (x, y, z, f) => { B(x, y, z, DOOR); B(x, y + 1, z, DTOP); meta(x, y, z, {face: f}); noteDoor(x, y, z); };
     const torch = (x, y, z, dx, dz) => { B(x, y, z, TOR); meta(x, y, z, {face: 0, wall: [dx, dz]}); };
     for (let z = GZ0; z <= GZ1 - 1; z++) for (let x = -5; x <= 5; x++) for (let y = 1; y <= 11; y++) if (!arch(x, y)) B(x, b0 + y, z, st(x, b0 + y, z));
     for (let z = GZ0; z <= GZ1 + 1; z++) for (let x = -4; x <= 4; x++) B(x, b0, z, z === GZ1 + 1 ? STB : (hh(x, 2, z, 6) < 0.6 ? COB : DCB));
@@ -430,5 +437,26 @@
       try { for (let i = mobs.length - 1; i >= 0; i--) { const a = mobs[i]; if (a && a.skcHall && a.g && Math.hypot(a.g.position.x - P.x, a.g.position.z - P.z) < 96) { keep.push(a); mobs.splice(i, 1); } } } catch (_) {}
       try { return dp.apply(this, arguments); } finally { for (const a of keep) mobs.push(a); } }; } catch (e) { ERR('dp', e); }
   if (typeof killMob === 'function') try { const km = killMob; killMob = function (a) { try { if (a && a.skcHall) { const st = HK[hallKey(a.skcHall)]; if (st) st.lost[a.skcPost] = 1; } } catch (_) {} return km.apply(this, arguments); }; } catch (e) { ERR('km', e); }
-  if (typeof updateMobs === 'function') try { const um = updateMobs; updateMobs = function (dt) { const r = um.apply(this, arguments); try { if (!WIN.__noClansmanHall) hall(+dt || 0.016); } catch (e) { ERR('hall', e); } return r; }; } catch (e) { ERR('um', e); }
+  /* ---------- GLX-SKCASTLE pass 6: door keeper ----------
+     The map castles stand outside the base world grid (W x D), where blocks are drawn by the far-chunk mesher (GLX-C324). That
+     mesher builds the cubes but throws away the chunk's entity list, so DOOR blocks there had no model: the doorways looked empty
+     (yet a closed door still blocked you). GLX-C398 only covers deep (y < 0) entities. This gives each recorded castle door its
+     normal model (buildEnt, same as a placed door; open/close and the copper-door hinge work as usual) while you are within 64
+     blocks, and keeps it out of the stock syncEntities pass, which would drop it on every chunk rebuild. Cheap: a handful of
+     doors, checked every half second only near a castle. Off with the rest: __noClansman. */
+  const DK = new Map();   // keyOf -> live door object
+  function doorKeep() {
+    if (typeof entObjs === 'undefined' || typeof buildEnt !== 'function' || typeof P === 'undefined') return;
+    const OS = WIN.__gb6 && WIN.__gb6.OS, want = new Set();
+    if (on() && OS) for (const k in U.doors) { const S = OS[k], L = U.doors[k]; if (!S || !L || Math.hypot(P.x - S.X, P.z - S.Z) > 64) continue;
+      for (const q of L) { const x = S.X + q[0], y = S.gy + q[1], z = S.Z + q[2]; let b = 0; try { b = getB(x, y, z); } catch (_) {} if (b !== T.DOOR) continue;
+        const kk = keyOf(x, y, z); want.add(kk); if (DK.has(kk)) continue; if (entObjs.has(kk)) continue;   // the stock path already drew it
+        try { const o = buildEnt(T.DOOR, x, y, z); if (o) { o.skcDoor = 1; entObjs.set(kk, o); DK.set(kk, o); U.doorN++; } } catch (e) { ERR('door', e); } } }
+    for (const [kk, o] of DK) if (!want.has(kk)) { DK.delete(kk); if (entObjs.get(kk) === o) { entObjs.delete(kk); try { scene.remove(o.g); disposeObj(o.g); } catch (_) {} } } }
+  U.doorKeep = doorKeep; U.DK = DK;
+  if (typeof syncEntities === 'function') try { const se0 = syncEntities; syncEntities = function () { const out = [];
+      try { for (const [kk, o] of DK) if (entObjs.get(kk) === o) { entObjs.delete(kk); out.push([kk, o]); } } catch (_) {}
+      try { return se0.apply(this, arguments); } finally { for (const [kk, o] of out) { if (entObjs.has(kk)) { DK.delete(kk); try { scene.remove(o.g); disposeObj(o.g); } catch (_) {} } else entObjs.set(kk, o); } } }; } catch (e) { ERR('se', e); }
+  let dT = 0;
+  if (typeof updateMobs === 'function') try { const um = updateMobs; updateMobs = function (dt) { const r = um.apply(this, arguments); try { if (!WIN.__noClansmanHall) hall(+dt || 0.016); } catch (e) { ERR('hall', e); } try { dT -= (+dt || 0.016); if (dT <= 0) { dT = 0.5; doorKeep(); } } catch (e) { ERR('door', e); } return r; }; } catch (e) { ERR('um', e); }
 })(typeof window !== 'undefined' ? window : this);

@@ -49,4 +49,22 @@ const posts = win.__skc.halls.clanEA;
 ok(posts && posts.length === 2 && posts.every(q => g2(q[0], q[1] - 1, q[2]) && !g2(q[0], q[1], q[2]) && !g2(q[0], q[1] + 1, q[2]) && q[2] < 0 && q[2] > -13), 'two hall posts on the hall floor, standing room above');
 ok(src.includes("spawnMob('clansman')") && src.includes('a.skcHall === k') && src.includes('st.lost[a.skcPost] = 1') && src.includes('mobs are not saved'), 'hall clansmen: the game clansman, once per castle, not replaced when killed, no duplicates on reload');
 ok(src.includes("for (const k of ['clanIre', 'clanEA'])") && src.includes('if (!on() ||'), 'hall clansmen at both map clan castles, only when the new castle is on');
+// ---- pass 6: doors get a model out past the base grid; a fender in front of the hearth embers ----
+const dr = win.__skc.doors.clanEA || [];
+ok(dr.length === 5 && [-1, 0, 1].every(x => dr.some(q => q[0] === x && q[1] === b0 + 1 && q[2] === 1)) && [-8, -7].every(z => dr.some(q => q[0] === 9 && q[2] === z)) && dr.every(q => g2(q[0], q[1], q[2]) === 65 && g2(q[0], q[1] + 1, q[2]) === 66), 'every castle door is recorded (passage triple door + east keep door), each a full door/door-top pair');
+ok([-1, 0, 1].every(x => g2(x, b0, -12) === tid('MAGMA', 208) && g2(x, b0 + 1, -11) && !g2(x, b0 + 2, -11)), 'solid one-block fender across the front of the hearth embers (hearth mouth above it left open)');
+{ const ents = new Map(); let built = 0, removed = 0; T.DOOR = 65;
+  Object.assign(ctx, {entObjs: ents, keyOf: (x, y, z) => x + ',' + y + ',' + z, P: {x: 2449.5, y: 60, z: 3850}, current: {skc: 1}, scene: {remove() { removed++; }}, disposeObj() {},
+    getB: (x, y, z) => g2(x - 2449, y - 48, z - 3842), buildEnt: (t, x, y, z) => { built++; return {type: t, x, y, z, g: {}}; }, syncEntities: () => { for (const k of [...ents.keys()]) ents.delete(k); }});
+  win.__gb6 = {OS: {clanEA: {X: 2449, Z: 3842, gy: 48}}};
+  win.__skc.doorKeep();
+  const n1 = [...ents.values()].filter(o => o.type === 65).length;
+  ok(n1 === 5 && built === 5, 'door keeper gives all 5 doors their normal model near the castle (' + n1 + ')');
+  win.__skc.doorKeep();
+  ok(built === 5 && ents.size === 5, 'door keeper does not rebuild doors it already drew');
+  ok(src.includes('syncEntities = function') && /entObjs\.delete\(kk\); out\.push/.test(src), 'door models are kept out of the stock syncEntities pass so a chunk rebuild does not drop them');
+  ctx.P.x = 2449 + 200; win.__skc.doorKeep();
+  ok(ents.size === 0 && removed === 5, 'door models are removed when you leave (more than 64 blocks away)');
+  ctx.P.x = 2449.5; win.__noClansman = 1; win.__skc.doorKeep(); win.__noClansman = 0;
+  ok(ents.size === 0, 'door keeper is off with __noClansman'); }
 console.log('PASS ' + n + '/' + n);
