@@ -11,7 +11,7 @@ const ver = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8'))
 let n = 0, fail = 0;
 function ok(cond, msg) { n++; if (!cond) { fail++; console.error('FAIL', msg); } else console.log('ok', msg); }
 
-ok(ver === '1.2.164' || ver === '1.2.165', 'version.json is 1.2.164 or later');
+ok(/^1\.2\.16[4-9]$/.test(ver) || /^1\.2\.1[7-9]\d$/.test(ver), 'version.json is 1.2.164 or later');
 ok(html.includes("const GAME_VERSION = '" + ver + "';"), 'GAME_VERSION matches version.json');
 
 const bi = html.indexOf('<script id="glx-terr1441">');

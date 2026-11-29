@@ -13830,7 +13830,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.167';
+const GAME_VERSION = '1.2.168';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -64098,6 +64098,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v":"v1.2.168","d":"2026-11-29","notes":["Breaking a block now reuses a small pool of chips, so phones and TVs stay smoother when you mine. Leaves that fall from a chopped tree use the same pool.","In the woods, a few leaves drift down from the trees, flutter in the air and fade. This stays off if you turn on Disable foliage, or if you use Fast graphics or Performance mode.","Lit torches give off small glowing embers that rise and fade. They stay few on phones, and they do not change the flame or the torch light. Flag window.__noPart1461, window.__noLeafFall1462 or window.__noEmber1463."]},
 {"v":"v1.2.167","d":"2026-11-29","notes":["A new main soundtrack: eleven long Glencraft songs, each over ten minutes, remixed like a DJ set from the Glencraft music already in the game (the menu theme, the Classic and Album tracks and the hardcore sides), that play one after another in a shuffled order with a three to four minute silence in between, like Minecraft. Pick it in Settings > Soundtrack > Glencraft (it is the new default).", "Song 1 is the extended, re-arranged version of the title-screen theme. The music starts when the game launches and carries on into the world without restarting.", "It fades out and waits when you go into caves, Agartha, the Nether or the sand island, which have their own music, and comes back where it left off.", "New cave music: five long beatless, ethereal pieces stretched and softened from the existing cave music (Glasswater, Violet Hollow, Deep Lantern, Agartha Light and Ember Hollow for the Nether) that play in the cave layers.", "Streamed one song at a time, so it is light on phones and TVs. The other soundtracks (Calm, Classic, Happy Hardcore, Album) are unchanged."]},
 {"v":"v1.2.165","d":"2026-11-29","notes":["The Clansman castle is rebuilt on new and Reset worlds: a tall gatehouse with a wide arch, portcullis, machicolations and deep battlements, a keep with corbelled turrets, stepped gables and window slits, buttressed walls, and a taller round corner tower with a pointed roof.", "The castle now stands on a craggy, broken rock hill with outcrops, purple blossom bushes and thistles, pines and a path up to the gate. Wider clan banners hang either side of the gate.", "Same blocks as before, no new textures. Existing worlds keep their castle. Old look: add ?noClansman=1 to the address."]},
 {"v":"v1.2.164","d":"2026-11-29","notes":["On phones and TVs the game now starts on a shorter view (3 chunks, 48 blocks) with fog that hides the edge, so less of the land is drawn at once. Raise Render distance in Settings any time you want to see farther. On a computer nothing changes unless you lower it yourself.","Phone (smooth) is the default graphics preset on phones and TVs if you have not already picked one; 4K UHD is still there in Settings. The UK map, woods, area music, deep caves, grass, biomes, trees and castles are unchanged. Flag window.__noTerr1441."]},
@@ -110298,6 +110299,621 @@ try {
       };
     }
   } catch (e) { if (!U.err) U.err = 'wrap ' + String(e && e.message || e); }
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-part1461">
+/* ===================== GLX-PART1461 (v1.2.168): pool and cap burst, mist and tree-flake particles.
+   The original burst / mistPuff / updateParts / leafBatches stay in the file. This wrapper
+   reuses meshes and materials instead of allocating on every break, and applies a live cap
+   (smaller on Performance, Fast graphics, and phones). Motion is the same, with a slightly
+   smoother fade at the end of a chip's life. Off: window.__noPart1461 = 1 before load. ===================== */
+(function part1461(WIN) {
+  const U = WIN.__part1461 = {err: null, on: 0, cap: 0, created: 0, hits: 0, miss: 0, live: 0, steal: 0, flakes: 0};
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && e.stack || e).slice(0, 300); };
+  try { if (WIN.__noPart1461) { U.off = 1; return; } } catch (_) {}
+  if (typeof THREE === 'undefined' || typeof burst !== 'function' || typeof updateParts !== 'function') { U.err = 'missing parts'; return; }
+
+  const PH = (typeof touchMode !== 'undefined' && touchMode) || (typeof QUALITY !== 'undefined' && QUALITY === 'phone');
+  const FAST = (typeof PERF !== 'undefined' && PERF) || (typeof GFX !== 'undefined' && GFX === 'fast');
+  const CAP = FAST ? (PH ? 28 : 36) : (PH ? 56 : 96);
+  U.cap = CAP;
+
+  const pool = [];
+  const meshFlag = '__p1461';
+  function acquire(geo, mat) {
+    let m = pool.pop();
+    if (m) {
+      U.hits++;
+      m.geometry = geo;
+      m.material = mat;
+      m.scale.set(1, 1, 1);
+      m.rotation.set(0, 0, 0);
+      m.visible = true;
+      if (m.userData) m.userData[meshFlag] = 1; else m.userData = {p1461: 1};
+      return m;
+    }
+    if (U.created >= CAP) {
+      if (typeof parts !== 'undefined' && parts.length) {
+        const p = parts.shift();
+        if (p && p.m) {
+          U.steal++;
+          try { if (p.m.parent) p.m.parent.remove(p.m); } catch (_) {}
+          m = p.m;
+          m.geometry = geo;
+          m.material = mat;
+          m.scale.set(1, 1, 1);
+          m.rotation.set(0, 0, 0);
+          m.visible = true;
+          return m;
+        }
+      }
+      U.miss++;
+      return null;
+    }
+    m = new U._Mesh(geo, mat);
+    U.created++;
+    if (m.userData) m.userData[meshFlag] = 1; else m.userData = {p1461: 1};
+    return m;
+  }
+  function release(m) {
+    if (!m) return;
+    try { if (m.parent) m.parent.remove(m); } catch (_) {}
+    m.visible = false;
+    m.scale.set(1, 1, 1);
+    if (pool.length < CAP) pool.push(m);
+  }
+  U.acquire = acquire; U.release = release; U.poolN = () => pool.length;
+
+  U._Mesh = THREE.Mesh;
+  let hookDepth = 0;
+  function hook() {
+    if (hookDepth++) return;
+    const Orig = U._Mesh;
+    function PMesh(geo, mat) {
+      const m = acquire(geo, mat);
+      if (m) return m;
+      return new Orig(geo, mat);
+    }
+    PMesh.prototype = Orig.prototype;
+    PMesh.prototype.constructor = Orig;
+    THREE.Mesh = PMesh;
+  }
+  function unhook() {
+    if (--hookDepth > 0) return;
+    hookDepth = 0;
+    THREE.Mesh = U._Mesh;
+  }
+
+  try {
+    const bu = burst;
+    burst = function (x, y, z, col, n, spread) {
+      hook();
+      try { return bu.apply(this, arguments); }
+      catch (e) { ERR('burst', e); try { return bu.apply(this, arguments); } catch (_) {} }
+      finally { unhook(); }
+    };
+  } catch (e) { ERR('wrapBurst', e); }
+
+  const mistMats = {};
+  function mistMat(col) {
+    const k = (col == null) ? 0xe8eef0 : col;
+    let m = mistMats[k];
+    if (!m) {
+      m = new THREE.MeshBasicMaterial({color: k, transparent: true, opacity: 0.75, depthWrite: false});
+      m.userData = {p1461mat: 1};
+      mistMats[k] = m;
+    }
+    return m;
+  }
+  U.mistMats = mistMats;
+  try {
+    if (typeof mistPuff === 'function') {
+      const mp = mistPuff;
+      const OrigBasic = THREE.MeshBasicMaterial;
+      mistPuff = function (x, y, z, col, count) {
+        hook();
+        THREE.MeshBasicMaterial = function (opts) {
+          const c = opts && opts.color != null ? opts.color : 0xe8eef0;
+          return mistMat(c);
+        };
+        THREE.MeshBasicMaterial.prototype = OrigBasic.prototype;
+        try { return mp.apply(this, arguments); }
+        catch (e) { ERR('mist', e); try { return mp.apply(this, arguments); } catch (_) {} }
+        finally { THREE.MeshBasicMaterial = OrigBasic; unhook(); }
+      };
+    }
+  } catch (e) { ERR('wrapMist', e); }
+
+  try {
+    const up = updateParts;
+    updateParts = function (dt) {
+      if (typeof parts === 'undefined') return up.apply(this, arguments);
+      const arr = parts, n = arr.length;
+      U.live = n;
+      if (!n) return;
+      dt = +dt || 0;
+      for (let i = n - 1; i >= 0; i--) {
+        const p = arr[i], m = p.m; if (!m) { arr.splice(i, 1); continue; }
+        const pos = m.position;
+        p.life -= dt;
+        if (p.grav) p.vy -= 14 * dt; else { p.vx *= 0.97; p.vz *= 0.97; }
+        pos.x += p.vx * dt; pos.y += p.vy * dt; pos.z += p.vz * dt;
+        if (p.grav && typeof solid === 'function') {
+          const bx = Math.floor(pos.x), by = Math.floor(pos.y), bz = Math.floor(pos.z);
+          try { if (solid(bx, by, bz)) { pos.y = by + 1.05; p.vy = 0; p.vx *= 0.4; p.vz *= 0.4; } } catch (_) {}
+        }
+        if (p.mist) {
+          const k = p.max ? (1 - p.life / p.max) : 1;
+          const s = 1 + k * 2.8;
+          m.scale.setScalar(s);
+          const mat = m.material;
+          if (mat && mat.opacity != null) mat.opacity = 0.75 * (1 - k);
+        } else if (p.life < 0.25) {
+          const t = p.life > 0 ? p.life / 0.25 : 0;
+          const e = t * t * (3 - 2 * t);
+          m.scale.setScalar(e > 0.01 ? e : 0.01);
+        }
+        if (p.life <= 0) {
+          release(m);
+          arr.splice(i, 1);
+        }
+      }
+    };
+  } catch (e) { ERR('wrapUp', e); }
+
+  /* Tree-chop flakes: reuse meshes when leafFlakeGeo is used, and do not dispose pooled materials. */
+  try {
+    if (typeof updateFalling === 'function' && typeof leafBatches !== 'undefined') {
+      const uf = updateFalling;
+      const matPool = [];
+      const origDispose = THREE.Material && THREE.Material.prototype.dispose;
+      updateFalling = function (dt) {
+        hook();
+        let unpatchDispose = null;
+        try {
+          if (origDispose) {
+            THREE.Material.prototype.dispose = function () {
+              if (this && this.userData && this.userData.p1461mat) {
+                if (matPool.length < CAP) matPool.push(this);
+                return;
+              }
+              return origDispose.apply(this, arguments);
+            };
+            unpatchDispose = 1;
+          }
+          return uf.apply(this, arguments);
+        } catch (e) { ERR('fall', e); try { return uf.apply(this, arguments); } catch (_) {} }
+        finally {
+          if (unpatchDispose && origDispose) THREE.Material.prototype.dispose = origDispose;
+          unhook();
+        }
+      };
+      U.matPool = matPool;
+    }
+  } catch (e) { ERR('wrapFall', e); }
+
+  try {
+    if (typeof partGeo !== 'undefined' && typeof U._Mesh === 'function') {
+      const mat0 = (typeof partMat === 'function') ? partMat(0x777777) : new THREE.MeshLambertMaterial({color: 0x777777});
+      for (let i = U.created; i < CAP; i++) {
+        const m = new U._Mesh(partGeo, mat0);
+        m.visible = false;
+        m.userData = {p1461: 1};
+        pool.push(m);
+        U.created++;
+      }
+    }
+  } catch (e) { ERR('warm', e); }
+
+  U.on = 1;
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-leaf1462">
+/* ===================== GLX-LEAF1462 (v1.2.168): ambient falling leaf motes near leafy canopies.
+   Does not change leaf-block rendering, pine sprigs, heather, or grass. Leaves stay solid.
+   Flakes flutter (sine sway + spin), drift with damping, and ease out as they fade.
+   Respects Settings > Disable foliage, Fast graphics, Performance mode, and phone caps.
+   Off: window.__noLeafFall1462 = 1 before load, or localStorage glen_leaf1462 = 'off'. ===================== */
+(function leaf1462(WIN) {
+  const U = WIN.__leaf1462 = {err: null, on: 0, cap: 0, live: 0, emit: 0, scans: 0};
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && e.stack || e).slice(0, 300); };
+  try {
+    if (WIN.__noLeafFall1462 || (typeof localStorage !== 'undefined' && localStorage.getItem('glen_leaf1462') === 'off')) {
+      U.off = 1; return;
+    }
+  } catch (_) {}
+  if (typeof THREE === 'undefined' || typeof scene === 'undefined') { U.err = 'missing scene'; return; }
+
+  const PH = (typeof touchMode !== 'undefined' && touchMode) || (typeof QUALITY !== 'undefined' && QUALITY === 'phone');
+  const FAST = (typeof PERF !== 'undefined' && PERF) || (typeof GFX !== 'undefined' && GFX === 'fast');
+  /* Fast / Performance: no ambient motes (chop flakes still work via PART1461). Phone Fancy: 20. Otherwise 40. */
+  const CAP = FAST ? 0 : (PH ? 20 : 40);
+  U.cap = CAP;
+  if (!CAP) { U.on = 1; U.skipped = 'fast'; return; }
+
+  const RING = PH ? 16 : 22;
+  const RATE = PH ? 1.6 : 2.8; /* flakes per second when trees are nearby */
+  let geo = (typeof leafFlakeGeo !== 'undefined' && leafFlakeGeo) ? leafFlakeGeo : null;
+  let tex = (typeof leafFlakeTex !== 'undefined' && leafFlakeTex) ? leafFlakeTex : null;
+  if (!geo) {
+    geo = new THREE.CircleGeometry(0.11, 5);
+  }
+  if (!tex) {
+    try {
+      const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+      const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+      gr.addColorStop(0, '#9bd25a'); gr.addColorStop(0.7, '#5f9a34'); gr.addColorStop(1, '#3d6e22');
+      g.fillStyle = gr; g.beginPath();
+      for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 - Math.PI / 2; g.lineTo(32 + Math.cos(a) * 31, 32 + Math.sin(a) * 31); }
+      g.fill();
+      g.strokeStyle = 'rgba(40,70,20,.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(32, 4); g.lineTo(32, 58); g.stroke();
+      tex = new THREE.CanvasTexture(c);
+    } catch (e) { ERR('tex', e); }
+  }
+  function makeMat() {
+    const m = new THREE.MeshLambertMaterial({
+      map: tex || null, color: 0x9ec46a, side: THREE.DoubleSide,
+      transparent: true, opacity: 1, alphaTest: 0.05, depthWrite: false
+    });
+    m.userData = {l1462: 1};
+    return m;
+  }
+  const pool = [];
+  const live = U.list = [];
+  function acquire() {
+    let s = pool.pop();
+    if (s) { s.m.visible = true; s.m.scale.set(1, 1, 1); s.mat.opacity = 1; s.mat.color.setHex(0x9ec46a); return s; }
+    const mat = makeMat();
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 3;
+    scene.add(mesh);
+    return {m: mesh, mat: mat, vx: 0, vy: 0, vz: 0, life: 0, max: 0, age: 0, ph: 0, w1: 0, w2: 0, amp: 0, spinX: 0, spinY: 0, spinZ: 0, term: 0};
+  }
+  function recyc(s) {
+    s.m.visible = false;
+    s.mat.opacity = 0;
+    s.life = 0;
+    pool.push(s);
+  }
+
+  /* Preallocated probe slots for canopy samples (no per-scan allocations). */
+  const PX = new Float32Array(24), PY = new Float32Array(24), PZ = new Float32Array(24);
+  let nSrc = 0, scanT = 0, emitAcc = 0, windA = 0, windX = 0.35, windZ = 0.15;
+
+  function allowed() {
+    try { if (typeof SET !== 'undefined' && SET && SET.noFoliage) return false; } catch (_) {}
+    try { if (typeof DIM !== 'undefined' && DIM.cur) return false; } catch (_) {}
+    try { if (typeof caveK === 'number' && caveK > 0.55) return false; } catch (_) {}
+    try { if (!started || (typeof paused !== 'undefined' && paused)) return false; } catch (_) {}
+    return true;
+  }
+
+  function isLeafAt(x, y, z) {
+    try {
+      if (typeof getB !== 'function') return false;
+      const b = getB(x, y, z);
+      if (typeof LEAFY !== 'undefined' && LEAFY[b]) return true;
+      if (typeof T !== 'undefined' && (b === T.LEAVES || b === T.BLOSSOM || b === 9 || b === 134)) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function scan() {
+    U.scans++;
+    nSrc = 0;
+    if (typeof P === 'undefined' || typeof getB !== 'function') return;
+    const cx = P.x, cy = P.y, cz = P.z;
+    const R = RING;
+    const yLo = Math.floor(cy - 4), yHi = Math.floor(cy + 16);
+    const consider = (x, z) => {
+      if (nSrc >= 24) return;
+      for (let y = yHi; y >= yLo; y--) {
+        if (isLeafAt(x, y, z) && !isLeafAt(x, y + 1, z)) {
+          PX[nSrc] = x + 0.5; PY[nSrc] = y - 0.2; PZ[nSrc] = z + 0.5;
+          nSrc++;
+          return;
+        }
+      }
+    };
+    /* Tight grid first so a tree beside the player is not missed, then a wider ring. */
+    const ix = Math.floor(cx), iz = Math.floor(cz);
+    for (let dx = -6; dx <= 6 && nSrc < 24; dx += 2) {
+      for (let dz = -6; dz <= 6 && nSrc < 24; dz += 2) consider(ix + dx, iz + dz);
+    }
+    for (let i = 0; i < 24 && nSrc < 24; i++) {
+      const a = (i * 2.39996) + (U.scans * 0.17);
+      const r = 7 + (i * 17 % R);
+      consider(Math.floor(cx + Math.cos(a) * r), Math.floor(cz + Math.sin(a) * r));
+    }
+    U.srcs = nSrc;
+  }
+
+  function spawn() {
+    if (!nSrc || live.length >= CAP) return;
+    const s = acquire();
+    const i = (Math.random() * nSrc) | 0;
+    const m = s.m;
+    m.position.set(PX[i] + (Math.random() - 0.5) * 0.7, PY[i] + Math.random() * 0.2, PZ[i] + (Math.random() - 0.5) * 0.7);
+    m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+    const tint = 0.86 + Math.random() * 0.2;
+    s.mat.color.setRGB(0.55 * tint, 0.72 * tint, 0.32 * tint);
+    s.mat.opacity = 0;
+    s.vx = windX * (0.4 + Math.random() * 0.6) + (Math.random() - 0.5) * 0.5;
+    s.vz = windZ * (0.4 + Math.random() * 0.6) + (Math.random() - 0.5) * 0.5;
+    s.vy = -0.15 - Math.random() * 0.25;
+    s.term = -0.55 - Math.random() * 0.35;
+    s.max = s.life = 4.2 + Math.random() * 2.8;
+    s.age = 0;
+    s.ph = Math.random() * 6.283;
+    s.w1 = 2.1 + Math.random() * 1.4;
+    s.w2 = 1.5 + Math.random() * 1.2;
+    s.amp = 0.45 + Math.random() * 0.4;
+    s.spinX = (Math.random() - 0.5) * 2.4;
+    s.spinY = 1.2 + Math.random() * 1.8;
+    s.spinZ = (Math.random() - 0.5) * 1.8;
+    m.visible = true;
+    m.scale.setScalar(1.05 + Math.random() * 0.5);
+    live.push(s);
+    U.emit++;
+  }
+
+  function tick(dt) {
+    if (!allowed()) {
+      if (live.length) { for (let i = live.length - 1; i >= 0; i--) recyc(live[i]); live.length = 0; }
+      U.live = 0;
+      return;
+    }
+    dt = dt > 0.1 ? 0.1 : dt;
+    if (dt <= 0) return;
+    windA += dt * 0.15;
+    windX = 0.28 + Math.sin(windA) * 0.22;
+    windZ = 0.12 + Math.cos(windA * 0.7) * 0.18;
+    scanT -= dt;
+    if (scanT <= 0) { scanT = PH ? 0.7 : 0.45; scan(); }
+    emitAcc += dt * (nSrc ? RATE * Math.min(1, 0.55 + nSrc / 10) : 0);
+    while (emitAcc >= 1 && live.length < CAP) { emitAcc--; spawn(); }
+    if (emitAcc > 4) emitAcc = 4;
+    const damp = Math.exp(-1.15 * dt);
+    for (let i = live.length - 1; i >= 0; i--) {
+      const s = live[i], m = s.m, pos = m.position;
+      s.age += dt;
+      s.life -= dt;
+      s.vx = s.vx * damp + windX * 0.35 * dt;
+      s.vz = s.vz * damp + windZ * 0.35 * dt;
+      s.vy += -2.15 * dt;
+      if (s.vy < s.term) s.vy = s.term;
+      /* flutter: two-frequency sway, slightly lifts as the flake banks */
+      const swayX = Math.sin(s.age * s.w1 + s.ph) * s.amp;
+      const swayZ = Math.cos(s.age * s.w2 + s.ph * 0.8) * s.amp * 0.72;
+      const bank = Math.sin(s.age * s.w1 + s.ph);
+      s.vy += bank * 0.35 * dt;
+      pos.x += (s.vx + swayX) * dt;
+      pos.y += s.vy * dt;
+      pos.z += (s.vz + swayZ) * dt;
+      m.rotation.x += (s.spinX + bank * 0.8) * dt;
+      m.rotation.y += s.spinY * dt;
+      m.rotation.z += (s.spinZ + Math.cos(s.age * s.w2) * 0.6) * dt;
+      /* ease-in at the start, ease-out at the end */
+      let a = 1;
+      if (s.age < 0.45) { const t = s.age / 0.45; a = t * t * (3 - 2 * t); }
+      else if (s.life < 1.35) { const t = s.life > 0 ? s.life / 1.35 : 0; a = t * t * (3 - 2 * t); }
+      s.mat.opacity = a;
+      /* settle / recycle if we hit ground or finished */
+      let dead = s.life <= 0;
+      if (!dead && typeof solid === 'function') {
+        try {
+          const bx = Math.floor(pos.x), by = Math.floor(pos.y), bz = Math.floor(pos.z);
+          /* Drift through the canopy; only settle on real ground, not leaf or plant blocks. */
+          if (solid(bx, by, bz) && !isLeafAt(bx, by, bz)) {
+            let plant = false;
+            try { if (typeof PLANT !== 'undefined' && typeof getB === 'function' && PLANT[getB(bx, by, bz)] === 1) plant = true; } catch (_) {}
+            if (!plant) {
+              pos.y = by + 0.04;
+              s.vy = 0; s.vx *= 0.4; s.vz *= 0.4;
+              s.life = Math.min(s.life, 0.5);
+            }
+          }
+        } catch (_) {}
+      }
+      if (dead) { recyc(s); live.splice(i, 1); }
+    }
+    U.live = live.length;
+  }
+  U.tick = tick;
+
+  try {
+    const us = updateSky;
+    updateSky = function (dt) {
+      const r = us.apply(this, arguments);
+      try { if (U.cap) tick(Math.min(0.1, +dt || 0.016)); } catch (e) { ERR('tick', e); }
+      return r;
+    };
+  } catch (e) { ERR('wrap', e); }
+  try { for (let i = 0; i < CAP; i++) recyc(acquire()); } catch (e) { ERR('warm', e); }
+
+  U.on = 1;
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-ember1463">
+/* ===================== GLX-EMBER1463 (v1.2.168): small rising embers from lit torches.
+   Does not change the flame sprites, the flicker, or the torch point lights.
+   Embers rise with buoyancy, a little turbulence, flicker, and an eased fade.
+   Fewer on phones, Fast graphics and Performance mode. Off: window.__noEmber1463 = 1
+   before load, or localStorage glen_ember1463 = 'off'. ===================== */
+(function ember1463(WIN) {
+  const U = WIN.__ember1463 = {err: null, on: 0, cap: 0, live: 0, emit: 0};
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && e.stack || e).slice(0, 300); };
+  try {
+    if (WIN.__noEmber1463 || (typeof localStorage !== 'undefined' && localStorage.getItem('glen_ember1463') === 'off')) {
+      U.off = 1; return;
+    }
+  } catch (_) {}
+  if (typeof THREE === 'undefined' || typeof scene === 'undefined') { U.err = 'missing scene'; return; }
+
+  const PH = (typeof touchMode !== 'undefined' && touchMode) || (typeof QUALITY !== 'undefined' && QUALITY === 'phone');
+  const FAST = (typeof PERF !== 'undefined' && PERF) || (typeof GFX !== 'undefined' && GFX === 'fast');
+  const CAP = FAST ? (PH ? 10 : 16) : (PH ? 24 : 48);
+  U.cap = CAP;
+
+  let tex = null;
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr.addColorStop(0, 'rgba(255,250,210,1)');
+    gr.addColorStop(0.28, 'rgba(255,180,60,0.95)');
+    gr.addColorStop(0.55, 'rgba(255,90,20,0.55)');
+    gr.addColorStop(1, 'rgba(80,10,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+    tex = new THREE.CanvasTexture(c);
+  } catch (e) { ERR('tex', e); }
+
+  const tmp = new THREE.Vector3();
+  const pool = [];
+  const live = U.list = [];
+  function make() {
+    const mat = new THREE.SpriteMaterial({
+      map: tex, color: 0xffc878, transparent: true, opacity: 1,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: true
+    });
+    mat.userData = {e1463: 1};
+    const sp = new THREE.Sprite(mat);
+    sp.scale.set(0.07, 0.07, 1);
+    sp.frustumCulled = false;
+    sp.renderOrder = 5;
+    scene.add(sp);
+    return {m: sp, mat: mat, vx: 0, vy: 0, vz: 0, life: 0, max: 0, age: 0, ph: 0, flick: 0, size: 0.1};
+  }
+  function acquire() {
+    const s = pool.pop();
+    if (s) { s.m.visible = true; return s; }
+    return make();
+  }
+  function recyc(s) {
+    s.m.visible = false;
+    s.mat.opacity = 0;
+    s.life = 0;
+    pool.push(s);
+  }
+
+  function heldPos(out) {
+    try {
+      if (typeof T === 'undefined' || typeof selId === 'undefined' || selId !== T.TORCH) return false;
+      if (WIN.__uw) return false;
+      if (typeof handLight !== 'undefined' && handLight && handLight.intensity > 0.04) {
+        handLight.getWorldPosition(out);
+        if (out.lengthSq() > 0.0001) return true;
+      }
+      if (typeof camera === 'undefined') return false;
+      let dx = 0, dy = 0, dz = 1;
+      try { if (typeof lookDir === 'function') { const d = lookDir(); dx = d[0]; dy = d[1] || 0; dz = d[2]; } } catch (_) {}
+      out.set(camera.position.x + dx * 0.42, camera.position.y - 0.22 + dy * 0.2, camera.position.z + dz * 0.42);
+      return true;
+    } catch (_) { return false; }
+  }
+
+  const SRCX = new Float32Array(12), SRCY = new Float32Array(12), SRCZ = new Float32Array(12);
+  let nSrc = 0, scanT = 0, emitAcc = 0;
+
+  function scan() {
+    nSrc = 0;
+    if (heldPos(tmp) && nSrc < 12) {
+      SRCX[nSrc] = tmp.x; SRCY[nSrc] = tmp.y + 0.04; SRCZ[nSrc] = tmp.z; nSrc++;
+    }
+    try {
+      if (typeof torchLights !== 'undefined' && torchLights && torchLights.length) {
+        for (let i = 0; i < torchLights.length && nSrc < 12; i++) {
+          const l = torchLights[i];
+          if (!l || l.intensity < 0.05) continue;
+          if (l.userData && l.userData.on === 0) continue;
+          const p = l.position;
+          SRCX[nSrc] = p.x; SRCY[nSrc] = p.y + 0.22; SRCZ[nSrc] = p.z; nSrc++;
+        }
+      }
+    } catch (_) {}
+    U.srcs = nSrc;
+  }
+
+  function spawn() {
+    if (!nSrc || live.length >= CAP) return;
+    const s = acquire();
+    const i = (Math.random() * nSrc) | 0;
+    const m = s.m;
+    m.position.set(SRCX[i] + (Math.random() - 0.5) * 0.08, SRCY[i] + Math.random() * 0.06, SRCZ[i] + (Math.random() - 0.5) * 0.08);
+    s.vx = (Math.random() - 0.5) * 0.18;
+    s.vz = (Math.random() - 0.5) * 0.18;
+    s.vy = 0.35 + Math.random() * 0.35;
+    s.max = s.life = 1.05 + Math.random() * 0.85;
+    s.age = 0;
+    s.ph = Math.random() * 6.283;
+    s.flick = 9 + Math.random() * 8;
+    s.size = 0.08 + Math.random() * 0.055;
+    s.mat.color.setRGB(1, 0.82, 0.42);
+    s.mat.opacity = 0;
+    m.visible = true;
+    m.scale.set(s.size, s.size, 1);
+    live.push(s);
+    U.emit++;
+  }
+
+  function tick(dt) {
+    try { if (!started || (typeof paused !== 'undefined' && paused)) { U.live = live.length; return; } } catch (_) {}
+    try { if (typeof DIM !== 'undefined' && DIM.cur) return; } catch (_) {}
+    dt = dt > 0.1 ? 0.1 : dt;
+    if (dt <= 0) return;
+    scanT -= dt;
+    if (scanT <= 0) { scanT = 0.25; scan(); }
+    /* a few embers per nearby flame, fewer on phones */
+    const rate = nSrc * (FAST ? 1.1 : (PH ? 1.8 : 2.6));
+    emitAcc += dt * rate;
+    while (emitAcc >= 1 && live.length < CAP) { emitAcc--; spawn(); }
+    if (emitAcc > 3) emitAcc = 3;
+    const now = (typeof performance !== 'undefined' ? performance.now() : 0) * 0.001;
+    const drag = Math.exp(-1.6 * dt);
+    for (let i = live.length - 1; i >= 0; i--) {
+      const s = live[i], m = s.m, pos = m.position;
+      s.age += dt;
+      s.life -= dt;
+      /* upward buoyancy with a soft terminal speed, plus light turbulence */
+      s.vy += 1.55 * dt;
+      if (s.vy > 0.95) s.vy = 0.95 + (s.vy - 0.95) * 0.4;
+      const tw = now * 1.7 + s.ph;
+      s.vx += Math.sin(tw * 2.3) * 0.55 * dt;
+      s.vz += Math.cos(tw * 1.9 + 0.4) * 0.55 * dt;
+      s.vx *= drag; s.vz *= drag;
+      pos.x += s.vx * dt;
+      pos.y += s.vy * dt;
+      pos.z += s.vz * dt;
+      /* flicker + eased fade (in at the start, out over the last half) */
+      const fl = 0.72 + 0.28 * Math.sin(now * s.flick + s.ph);
+      let a = 1;
+      if (s.age < 0.08) a = s.age / 0.08;
+      else if (s.life < s.max * 0.55) {
+        const t = s.life > 0 ? s.life / (s.max * 0.55) : 0;
+        a = t * t * (3 - 2 * t);
+      }
+      s.mat.opacity = a * fl;
+      const cool = 1 - a;
+      s.mat.color.setRGB(1, 0.82 - 0.45 * cool, 0.42 - 0.36 * cool);
+      const sz = s.size * (0.9 + 0.2 * fl) * (0.65 + 0.35 * a);
+      m.scale.set(sz, sz * (1.05 + 0.15 * fl), 1);
+      if (s.life <= 0) { recyc(s); live.splice(i, 1); }
+    }
+    U.live = live.length;
+  }
+  U.tick = tick;
+
+  try {
+    const us = updateSky;
+    updateSky = function (dt) {
+      const r = us.apply(this, arguments);
+      try { tick(Math.min(0.1, +dt || 0.016)); } catch (e) { ERR('tick', e); }
+      return r;
+    };
+  } catch (e) { ERR('wrap', e); }
+  try { for (let i = 0; i < CAP; i++) recyc(acquire()); } catch (e) { ERR('warm', e); }
+
+  U.on = 1;
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </body>
