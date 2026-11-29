@@ -13894,7 +13894,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.187';
+const GAME_VERSION = '1.2.188';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65224,6 +65224,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v":"v1.2.188","d":"2026-11-29","notes":["Switching items in first person now looks right: the old item lowers out of view, the swap happens at the bottom, and the new item comes up (it used to pop in at full height and then dip). Guns switch exactly as before.","Held blocks are now a bevelled tile with soft edges and gentle per-face shading, at the same size in first and third person.","Fixed the first-person hand briefly losing its place the first time you pick up a flat card-style item. Off switches: window.__noAniSwitch = 1, window.__noAniTile = 1."]},
 {"v":"v1.2.187","d":"2026-11-29","notes":["Empty-handed in first person, your hand now rests low on the right, reaching forward with the palm turned up and in, fingers gently curled from index to little finger and the thumb relaxed.","The hand breathes and sways a little and keeps time with your steps; a bare-hand hit clenches a fist and the arm springs back to rest afterwards.","Items, tools and guns are held exactly as before. Off switch: window.__noAniHand = 1."]},
 {"v":"v1.2.186","d":"2026-11-29","notes":["Standing still in third person now looks alive: slow breathing in the shoulders, the head follows where the player looks, and every few seconds the weight shifts from one leg to the other while both feet stay planted.","Arms swing on with a little follow-through when you stop walking.","Holding a gun keeps the body exactly as before. Off switch: window.__noAniIdle = 1."]},
 {"v":"v1.2.184","d":"2026-11-29","notes":["Walking and running look real: one stride rhythm now drives the legs, arms, hips and the first-person head bob, with a proper run cycle, and each planted foot stays on the spot instead of skating. Footstep sounds keep their timing. Off switch: window.__noAniGait = 1.","Swimming is a smooth breaststroke in third person (arms sweep together, frog kick, breath at the top of the stroke) instead of the frozen mid-air pose, and the first-person swim arms are smoothed. Off switch: window.__noAniSwim = 1.","Landings settle with a soft spring instead of a one-frame snap, in first person (view dip) and third person (knees and hips). Holding a gun leaves the gun, arms and body exactly as before. Off switch: window.__noAniSpring = 1."]},
@@ -115130,6 +115131,147 @@ try {
     W.render = w; try { render = w; } catch (_) {} return true;
   }
   try { if (!install()) { let n = 0; const iv = setInterval(() => { if (install() || ++n > 120) clearInterval(iv); }, 500); } } catch (e) { ERR('install', e); }
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-ani-tile">
+/* GLX-ANITILE (v1.2.188, Animations step 6b): held blocks get a bevelled tile.
+   Every plain held block (the 0.16 m cube makeItemMesh builds with the world's BLOCK_MATS) now uses ONE shared
+   bevelled cube geometry (4x4 vertices per face, 108 triangles, smooth 45 degree edge normals, the same six
+   material groups and UV layout as BoxGeometry, so no extra draw calls) with baked per-face shade (top 1.0,
+   east/west 0.90, north/south 0.80, bottom 0.70) on a copy of the block material made once per block type
+   (vertexColors on; map, colour and shader hooks follow the world material). Granite stone (FP1347) and any
+   block whose mesh another patch has already changed are left exactly as they were.
+   Third person: the held block on the character is scaled to the same world size as in first person
+   (TP/FP size ratio was 1.42). Grip data (U.POSE) is not touched.
+   window.__noAniTile = 1 turns it off for newly built held items. Stats: window.__aniTile. */
+(function aniTile(W) {
+  'use strict';
+  const U = W.__aniTile = {err: null, ver: 'anitile-1', made: 0, mats: 0, tp: 0, kTp: 0.705};
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && e.stack || e).slice(0, 240); };
+  let GEO = null; const MC = new Map();
+  const SH = [0.90, 0.90, 1.0, 0.70, 0.80, 0.80];   // BoxGeometry face order: +x -x +y -y +z -z
+  function geo() {
+    if (GEO) return GEO;
+    const T = THREE, h = 0.08, b = 0.0032, hi = h - b, P = [], N = [], UV = [], C = [], I = [], G = [];
+    // the same planes as THREE.BoxGeometry (u, v, w axes, u/v directions, face sign)
+    const F = [[2, 1, 0, -1, -1, 1], [2, 1, 0, 1, -1, -1], [0, 2, 1, 1, 1, 1], [0, 2, 1, 1, -1, -1], [0, 1, 2, 1, -1, 1], [0, 1, 2, -1, -1, -1]];
+    const S = [-h, -hi, hi, h], p = [0, 0, 0], c = [0, 0, 0];
+    let vb = 0, start = 0;
+    for (let f = 0; f < 6; f++) {
+      const [u, v, w, ud, vd, ws] = F[f];
+      for (let iy = 0; iy < 4; iy++) for (let ix = 0; ix < 4; ix++) {
+        const x = S[ix], y = S[iy];
+        p[u] = x * ud; p[v] = y * vd; p[w] = h * ws;
+        for (let k = 0; k < 3; k++) c[k] = Math.max(-hi, Math.min(hi, p[k]));
+        let dx = p[0] - c[0], dy = p[1] - c[1], dz = p[2] - c[2], l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
+        P.push(c[0] + dx * b, c[1] + dy * b, c[2] + dz * b); N.push(dx, dy, dz);
+        UV.push((x + h) / (2 * h), 1 - (y + h) / (2 * h)); C.push(SH[f], SH[f], SH[f]);
+      }
+      for (let iy = 0; iy < 3; iy++) for (let ix = 0; ix < 3; ix++) {
+        const a = vb + ix + 4 * iy, bb = vb + ix + 4 * (iy + 1), cc = vb + ix + 1 + 4 * (iy + 1), d = vb + ix + 1 + 4 * iy;
+        I.push(a, bb, d, bb, cc, d);
+      }
+      G.push([start, 54, f]); start += 54; vb += 16;
+    }
+    const g = new T.BufferGeometry();
+    g.setIndex(I); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute(UV, 2)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3));
+    for (const [s0, n, m] of G) g.addGroup(s0, n, m);
+    g.computeBoundingBox(); g.computeBoundingSphere(); g.userData.aniTile = 1;
+    return (GEO = g);
+  }
+  function copyMat(src) {
+    let m = MC.get(src); if (m) return m;
+    m = src.clone(); m.vertexColors = true; m.userData = Object.assign({}, src.userData, {aniTileOf: 1});
+    if (src.onBeforeCompile) m.onBeforeCompile = src.onBeforeCompile;
+    if (src.customProgramCacheKey) m.customProgramCacheKey = src.customProgramCacheKey;
+    m.__aniSrc = src; MC.set(src, m); U.mats++; return m;
+  }
+  function follow(m) { const s = m && m.__aniSrc; if (!s) return; if (m.map !== s.map) { m.map = s.map; } if (m.color && s.color && !m.color.equals(s.color)) m.color.copy(s.color); m.opacity = s.opacity; m.visible = s.visible; }
+  U.follow = follow;
+  function tile(g, id) {
+    if (W.__noAniTile || !g || !g.userData || !g.userData.block || g.userData.fp1347 || id === 3 || g.children.length !== 1) return g;
+    const m = g.children[0]; if (!m.isMesh || !m.geometry || m.geometry.type !== 'BoxGeometry' || m.children.length) return g;
+    const pr = m.geometry.parameters; if (!pr || Math.abs(pr.width - 0.16) > 1e-6 || Math.abs(pr.height - 0.16) > 1e-6 || Math.abs(pr.depth - 0.16) > 1e-6) return g;
+    let src; try { src = BLOCK_MATS[id]; } catch (_) { return g; }
+    if (!src) return g;
+    if (Array.isArray(src)) { if (!Array.isArray(m.material) || m.material.length !== src.length || m.material.some((x, i) => x !== src[i])) return g; }
+    else if (m.material !== src) return g;   // only the untouched world material
+    m.geometry = geo(); m.material = Array.isArray(src) ? src.map(copyMat) : copyMat(src);   // a new array each time; the copies inside are shared
+    g.userData.aniTile = 1; m.userData.aniTile = 1; U.made++; return g;
+  }
+  function install() {
+    if (typeof makeItemMesh !== 'function' || makeItemMesh.__aniTile) return typeof makeItemMesh === 'function';
+    const prev = makeItemMesh;
+    const w = function (id) { const g = prev.apply(this, arguments); try { return tile(g, id); } catch (e) { ERR('tile', e); return g; } };
+    w.__aniTile = 1; Object.keys(prev).forEach(k => { if (!(k in w)) try { w[k] = prev[k]; } catch (_) {} });
+    W.makeItemMesh = w; try { makeItemMesh = w; } catch (_) {} return true;
+  }
+  // third person: the same world size as in first person (scale the block inside the socket, the socket itself is untouched)
+  U.tpFix = function () {
+    try { if (W.__noAniTile || typeof heldMesh3p === 'undefined' || !heldMesh3p || !heldMesh3p.userData.aniTile) return;
+      const m = heldMesh3p.children[0]; if (m && !m.userData.aniTp) { m.scale.multiplyScalar(U.kTp); m.userData.aniTp = 1; U.tp++; } } catch (e) { ERR('tp', e); }
+  };
+  U.tick = function () { try { const h = typeof held !== 'undefined' && held && held.children[0]; if (h && h.userData.aniTile) { const m = h.children[0].material; if (Array.isArray(m)) m.forEach(follow); else follow(m); } } catch (e) { ERR('follow', e); } };
+  try { if (!install()) { let n = 0; const iv = setInterval(() => { if (install() || ++n > 120) clearInterval(iv); }, 500); } } catch (e) { ERR('install', e); }
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-ani-switch">
+/* GLX-ANISWITCH (v1.2.188, Animations step 6a): item switching lowers the old item, swaps at the bottom, raises the new one.
+   The first-person hand already dips on a switch (__fpa: sin(sw*PI)*0.35 down and back over 0.31 s) but the mesh
+   swapped at the START, so the new item popped in at full height and then dipped. Now setHeld's mesh swap waits
+   for the bottom of that same dip (sw = 0.5, about 0.16 s), so the old item goes down, the swap is hidden at the
+   bottom, and the new item comes up. selId and all gameplay change at once as before; only the mesh waits.
+   Guns (and the gun viewmodel), third person and forced rebuilds (heldId reset) pass straight through.
+   Also: GLX-GRIP1222's socket finder read a card item's placeholder geometry (no vertices yet, before its outline
+   image has loaded), threw "reading 'array'" and stopped the first-person hand step for that frame. The tool
+   lookup now returns "no socket" (the hand's normal fallback grip) for that one case only, until the outline loads.
+   window.__noAniSwitch = 1 turns both off. Stats: window.__aniSwitch. */
+(function aniSwitch(W) {
+  'use strict';
+  const U = W.__aniSwitch = {err: null, ver: 'aniswitch-1', deferred: 0, swaps: 0, pass: 0, guard: 0, lastT: 0, pend: null};
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && e.stack || e).slice(0, 240); };
+  const isGun = id => { try { return typeof GUN !== 'undefined' && !!GUN[id]; } catch (_) { return false; } };
+  const fpaOn = () => { try { return !!(W.__fpa && W.__fpa.on); } catch (_) { return false; } };
+  const vmOn = () => { try { return !!(W.__vm && W.__vm.on); } catch (_) { return false; } };
+  let prevSet = null, pend = null, pt = 0, lastNow = 0;
+  function curId() { try { if (typeof heldId !== 'string') return null; const i = heldId.indexOf(':'); return i > 0 ? +heldId.slice(0, i) : null; } catch (_) { return null; } }
+  function flush() { if (!pend) return; const id = pend.id; pend = null; U.pend = null; U.swaps++; U.lastT = +pt.toFixed(3); try { prevSet(id); } catch (e) { ERR('flush', e); } try { if (W.__aniTile) __aniTile.tpFix(); } catch (_) {} }
+  function wrapSet(id) {
+    const cur = curId();
+    if (W.__noAniSwitch || camMode !== 0 || !fpaOn() || vmOn() || cur === null || isGun(id) || isGun(cur) || String(id) === String(cur)) {
+      pend = null; U.pend = null; U.pass++; const r = prevSet.apply(this, arguments); try { if (W.__aniTile) __aniTile.tpFix(); } catch (_) {} return r;
+    }
+    if (!pend || pend.id !== id) { pend = {id}; pt = 0; U.pend = id; U.deferred++; }
+  }
+  function install() {
+    if (typeof setHeld !== 'function' || typeof render !== 'function') return false;
+    if (!setHeld.__aniSwitch) { prevSet = setHeld; const w = function () { try { return wrapSet.apply(this, arguments); } catch (e) { ERR('set', e); pend = null; return prevSet.apply(this, arguments); } };
+      w.__aniSwitch = 1; Object.keys(prevSet).forEach(k => { if (!(k in w)) try { w[k] = prevSet[k]; } catch (_) {} }); W.setHeld = w; try { setHeld = w; } catch (_) {} }
+    if (!render.__aniSwitch) { const pr = render; const r = function () { try { tick(); } catch (e) { ERR('tick', e); } return pr.apply(this, arguments); };
+      r.__aniSwitch = 1; Object.keys(pr).forEach(k => { if (!(k in r)) try { r[k] = pr[k]; } catch (_) {} }); W.render = r; try { render = r; } catch (_) {} }
+    return true;
+  }
+  function tick() {
+    const now = performance.now() / 1000, dt = Math.min(0.05, Math.max(0, now - (lastNow || now))); lastNow = now;
+    if (pend) { pt += dt; if (W.__noAniSwitch || camMode !== 0 || !fpaOn() || vmOn() || pt * 3.2 >= 0.5 || pt > 0.6) flush(); }   // __fpa: sw += dt*3.2, bottom of the dip at sw = 0.5
+    try { if (W.__aniTile) __aniTile.tick(); } catch (_) {}
+  }
+  // GRIP1222 placeholder-card guard (the only case where its socket finder throws)
+  function guardTool() {
+    const S = W.__gs1222; if (!S || !S.tool || S.tool.__aniSwitch) return !!(S && S.tool);
+    const t0 = S.tool;
+    const t = function (item) {
+      if (!W.__noAniSwitch && item && item.userData && item.userData.__gs === undefined) {
+        let card = null; try { item.traverse(o => { if (!card && o.isMesh && o.geometry && (item.userData.c122card || o.userData.c122card)) card = o; }); } catch (_) {}
+        if (card && !(card.geometry.attributes && card.geometry.attributes.position)) { U.guard++; return null; }
+      }
+      return t0.apply(this, arguments);
+    };
+    t.__aniSwitch = 1; S.tool = t; return true;
+  }
+  try { if (!install()) { let n = 0; const iv = setInterval(() => { if (install() || ++n > 120) clearInterval(iv); }, 500); } } catch (e) { ERR('install', e); }
+  try { if (!guardTool()) { let n = 0; const iv = setInterval(() => { if (guardTool() || ++n > 120) clearInterval(iv); }, 500); } } catch (e) { ERR('guard', e); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </body>
