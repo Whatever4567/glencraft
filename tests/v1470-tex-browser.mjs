@@ -11,7 +11,7 @@ await new Promise(r => server.listen(PORT, '127.0.0.1', r));
 const browser = await pw.chromium.launch({executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: true, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-sandbox', '--no-sandbox', '--disable-dev-shm-usage']});
 const PHONE = {viewport: {width: 844, height: 390}, deviceScaleFactor: 1, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36'};
 const DESK = {viewport: {width: 1280, height: 720}, deviceScaleFactor: 1};
-const KEYS = ['stone_bricks', 'house_brick', 'gravel', 'packsnow', 'snow_layer', 'harl', 'slate_roof'];
+const KEYS = ['house_brick', 'gravel', 'packsnow', 'snow_layer', 'harl', 'slate_roof'];
 let bad = 0, n = 0; const ok = (c, m) => { n++; if (!c) { bad++; console.log('FAIL', m); } else console.log('ok', m); };
 
 async function open(ctxOpt, init) {
@@ -52,6 +52,7 @@ try {
   ok(s.tp && s.tp.on === 1 && !s.tp.err && s.tp.size === 512 && s.tp.low === 1, 'phone: TEX1470 on, 512 px');
   for (const k of KEYS) ok(s.keys[k] && s.keys[k].mark === k && s.keys[k].w <= 512, 'phone: ' + k + ' polished, ' + (s.keys[k] && s.keys[k].w) + ' px');
   ok(s.tf && s.tf.on === 1 && s.tf.taAniso === 4 && s.tf.bias === 0 && !s.tf.err, 'phone: aniso capped at 4, no mip bias');
+  ok(await page.evaluate(() => { const bm = [].concat(BLOCK_MATS[T.STONEBRICK])[0]; return !!(bm && bm.map && bm.map.image && !bm.map.image.__tp1470 && !(texImg.stone_bricks && texImg.stone_bricks.__tp1470)); }), 'phone: castle stone_bricks not touched by TEX1470');
   ok(s.brick && s.brick.on === 1 && near(s.brick.nu, s.brick.tgt, 12), 'phone: BRICK1459 still retints the brick (' + (s.brick && s.brick.nu) + ' vs target ' + (s.brick && s.brick.tgt) + ')');
   // runtime off/on
   const before = s.keys;
@@ -80,7 +81,7 @@ try {
   await page.waitForTimeout(1500);
   ok(errs.length === 0, 'desktop: no page/console/shader errors ' + errs.join(' | '));
   ok(s.tp && s.tp.on === 1 && s.tp.size === 1024 && s.tp.low === 0, 'desktop: TEX1470 on, 1024 px');
-  ok(KEYS.every(k => s.keys[k] && s.keys[k].mark === k), 'desktop: all 7 keys polished');
+  ok(KEYS.every(k => s.keys[k] && s.keys[k].mark === k), 'desktop: all 6 keys polished');
   ok(comp === 'ok' && s.tf.bias === -0.35, 'desktop: texture-array mip bias -0.35 compiles (' + comp + ')');
   await ctx.close();
 } catch (e) { bad++; console.log('FAIL exception', e && e.stack || e); }

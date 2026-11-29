@@ -64098,7 +64098,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
-{"v":"v1.2.169","d":"2026-11-29","notes":["Sharper, more lifelike surfaces on six blocks, in the same colours they already had: castle stone bricks and house bricks now show real stone and fired-clay grain, worn edges and recessed mortar; gravel looks like grey river shingle; packed snow and snow layers show wind-carved ridges; harled walls show their rough coat; slate roofs show individual slates.","Stone, sand, sandstone, peat, cobblestone, gold ore and deepslate now get the richer maps from 1.2.142 on every load. A missing closing tag had stopped those maps (and the menu birds fix) from running.","Phones and TVs: block textures use 4x texture filtering instead of 8x, which is lighter on the graphics chip. Computers: distant ground keeps more of its detail.","The original textures are still in the game. Turn the new look off with __noTexPolish (or glen_texpolish = off) and the filtering change with __noTexFilter1470."]},
+{"v":"v1.2.169","d":"2026-11-29","notes":["Sharper, more lifelike surfaces on five blocks, in the same colours they already had: house bricks now show fired-clay grain, worn edges and recessed mortar; gravel looks like grey river shingle; packed snow and snow layers show wind-carved ridges; harled walls show their rough coat; slate roofs show individual slates.","Stone, sand, sandstone, peat, cobblestone, gold ore and deepslate now get the richer maps from 1.2.142 on every load. A missing closing tag had stopped those maps (and the menu birds fix) from running.","Phones and TVs: block textures use 4x texture filtering instead of 8x, which is lighter on the graphics chip. Computers: distant ground keeps more of its detail.","The original textures are still in the game. Turn the new look off with __noTexPolish (or glen_texpolish = off) and the filtering change with __noTexFilter1470."]},
 {"v":"v1.2.168","d":"2026-11-29","notes":["Breaking a block now reuses a small pool of chips, so phones and TVs stay smoother when you mine. Leaves that fall from a chopped tree use the same pool.","In the woods, a few leaves drift down from the trees, flutter in the air and fade. This stays off if you turn on Disable foliage, or if you use Fast graphics or Performance mode.","Lit torches give off small glowing embers that rise and fade. They stay few on phones, and they do not change the flame or the torch light. Flag window.__noPart1461, window.__noLeafFall1462 or window.__noEmber1463."]},
 {"v":"v1.2.167","d":"2026-11-29","notes":["A new main soundtrack: eleven long Glencraft songs, each over ten minutes, remixed like a DJ set from the Glencraft music already in the game (the menu theme, the Classic and Album tracks and the hardcore sides), that play one after another in a shuffled order with a three to four minute silence in between, like Minecraft. Pick it in Settings > Soundtrack > Glencraft (it is the new default).", "Song 1 is the extended, re-arranged version of the title-screen theme. The music starts when the game launches and carries on into the world without restarting.", "It fades out and waits when you go into caves, Agartha, the Nether or the sand island, which have their own music, and comes back where it left off.", "New cave music: five long beatless, ethereal pieces stretched and softened from the existing cave music (Glasswater, Violet Hollow, Deep Lantern, Agartha Light and Ember Hollow for the Nether) that play in the cave layers.", "Streamed one song at a time, so it is light on phones and TVs. The other soundtracks (Calm, Classic, Happy Hardcore, Album) are unchanged."]},
 {"v":"v1.2.165","d":"2026-11-29","notes":["The Clansman castle is rebuilt on new and Reset worlds: a tall gatehouse with a wide arch, portcullis, machicolations and deep battlements, a keep with corbelled turrets, stepped gables and window slits, buttressed walls, and a taller round corner tower with a pointed roof.", "The castle now stands on a craggy, broken rock hill with outcrops, purple blossom bushes and thistles, pines and a path up to the gate. Wider clan banners hang either side of the gate.", "Same blocks as before, no new textures. Existing worlds keep their castle. Old look: add ?noClansman=1 to the address."]},
@@ -110305,9 +110305,9 @@ try {
 </script>
 <script id="glx-tex1470">
 /* ===================== GLX-TEX1470 (v1.2.169, Visualz): 4K-look texture polish, phase 1.
-   Six block maps get a photo-real pass, graded INTO the colours they already had so every block still reads as itself:
-   stone bricks (castles) and house bricks (same 8-course half-bond layout and palette as the GLX-C121 painter, with
-   CC0 rock / clay grain, worn arrises, recessed mortar), gravel (CC0 river shingle), packed snow + snow layer (CC0
+   Five block maps get a photo-real pass, graded INTO the colours they already had so every block still reads as itself:
+   house bricks (same 8-course half-bond layout and palette as the GLX-C121 painter, with CC0 clay grain, worn arrises,
+   recessed mortar), gravel (CC0 river shingle), packed snow + snow layer (CC0
    wind crust), harl (CC0 roughcast) and slate roof (CC0 slates). Sources and grading: tools/tex-polish-source/.
    How it lands: when a block's current picture is a painted canvas (the C121 brick painter re-asserts its own canvas on a
    timer), the new pixels are written INTO that canvas (a backup is kept), so nothing swaps back and forth and the texture
@@ -110329,7 +110329,10 @@ try {
   const LOW = !!((typeof touchMode !== 'undefined' && touchMode) || TV || /Android|iPhone|iPad|Mobile/i.test(ua));
   const CAP = LOW ? 512 : 1024;
   U.size = CAP; U.low = LOW ? 1 : 0;
-  const FILE = {stone_bricks: 'stone_bricks', house_brick: 'house_brick', gravel: 'gravel', packsnow: 'snow', snow_layer: 'snow', harl: 'harl', slate_roof: 'slate_roof'};
+  /* stone_bricks is gated out at 1.2.169 (Frankie: the castle brick is already handled by GLX-BRICK1459 and the castle work), so the
+     castle stone brick renders exactly as before. Its map, assets/tex/stone_bricks-1470.webp, stays in the tree, unused.
+     const FILE_1470_FULL = {stone_bricks: 'stone_bricks', house_brick: 'house_brick', gravel: 'gravel', packsnow: 'snow', snow_layer: 'snow', harl: 'harl', slate_roof: 'slate_roof'}; */
+  const FILE = {house_brick: 'house_brick', gravel: 'gravel', packsnow: 'snow', snow_layer: 'snow', harl: 'harl', slate_roof: 'slate_roof'};
   U.keys = Object.keys(FILE);
   if (offNow()) { U.off = 1; return; }
   const IMG = {};            // file -> loaded <img>

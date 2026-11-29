@@ -35,9 +35,11 @@ ok(/BAK\.set\(cur, \{w: cur\.width/.test(html) && /function restore\(\)/.test(ht
 ok(/if \(cur\.__b1459\) cur\.__b1459 = 0;/.test(html), 'GLX-BRICK1459 re-tints the new brick');
 // 4) untouched: grass, wood, leaves, old blocks
 const blk = /<script id="glx-tex1470">([\s\S]*?)<\/script>/.exec(html)[1];
-const FILEm = /const FILE = (\{[^}]*\})/.exec(blk);
+const FILEm = /\n  const FILE = (\{[^}]*\})/.exec(blk);
 const FILE = FILEm ? Function('return ' + FILEm[1])() : {};
-ok(JSON.stringify(Object.keys(FILE).sort()) === JSON.stringify(['gravel', 'harl', 'house_brick', 'packsnow', 'slate_roof', 'snow_layer', 'stone_bricks']), 'exactly the 7 polished keys');
+ok(JSON.stringify(Object.keys(FILE).sort()) === JSON.stringify(['gravel', 'harl', 'house_brick', 'packsnow', 'slate_roof', 'snow_layer']), 'exactly the 6 polished keys (stone_bricks gated out)');
+ok(!('stone_bricks' in FILE) && /const FILE_1470_FULL = \{stone_bricks/.test(blk), 'castle stone_bricks left to GLX-BRICK1459 (gated out, not deleted)');
+ok(fs.existsSync(new URL('assets/tex/stone_bricks-1470.webp', root)), 'stone_bricks-1470.webp kept in the tree (unused)');
 ok(!Object.keys(FILE).some(k => /grass|planks|log|leaves|wood/.test(k)), 'no grass, wood or leaves keys');
 ok(html.includes("28:'stone_bricks'") && html.includes("78:'house_brick'"), 'old face mapping kept');
 ok(html.includes('GLX-TEX1403') && html.includes('GLX-BRICK1459') && html.includes('GLX-TEX1393'), 'older texture packs kept');
