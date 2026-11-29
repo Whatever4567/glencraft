@@ -1,4 +1,4 @@
-// GLX-TEX1472 (v1.2.175) texture polish phase 2 - headless browser checks (swiftshader).
+// GLX-TEX1472 (v1.2.177) texture polish phase 2 - headless browser checks (swiftshader).
 // Run (box): flock /workspace/qa/headless.lock node tests/v1472-tex-browser.mjs   env: PORT, PW (playwright-core path)
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import {fileURLToPath} from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
