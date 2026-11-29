@@ -1,5 +1,12 @@
 # Credits
 
+## v1.2.174 rain realism (GLX-RAIN1480)
+
+All new rain visuals are procedural (canvas-drawn ripple rings and shaders written for Glencraft). No third-party drop, splash, puddle or sky textures were added. The earlier puddle shape mask remains **Ground050** by ambientCG (Lennart Demes), CC0 1.0, already credited under v1.2.163.
+
+Puddle positions are published on `window.__rainPuddles` (list, isPuddle(x,z), event `glencraft-puddles`) so other systems such as the 3D grass can leave a hole; this pass does not edit the grass.
+
+
 ## v1.2.171 texture polish, phase 1 (GLX-TEX1470)
 
 All source scans are **CC0 1.0** (public domain); credit is given anyway. Each was graded into the block's existing in-game colours, made to tile and saved as 1024 px WebP in `assets/tex/*-1470.webp`. Details and the generator: `tools/tex-polish-source/`.
