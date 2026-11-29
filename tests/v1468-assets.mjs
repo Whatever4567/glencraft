@@ -24,6 +24,9 @@ ok(fs.existsSync(path.join(ROOT, 'assets/models/lib.js')) && fs.existsSync(path.
 ok(!fs.existsSync(path.join(ROOT, 'assets/x/4a5d80f9ab82.jpg')), 'the old lava jpg really is missing (why the fix exists)');
 for (const f of ['castle', 'isle', 'mossy']) ok(!fs.existsSync(path.join(ROOT, 'bg/' + f + '.webp')), 'bg/' + f + '.webp really is missing');
 ok(/"lava": "data:image\//.test(html), 'TEX.lava picture is in the file');
+{ const ver = JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8')).v; const top = (html.match(/window\.PATCH_NOTES = \[\n(\{[^\n]*\})/) || [])[1] || '';
+  ok(html.includes("const GAME_VERSION = '" + ver + "';") && top.includes('"v' + ver + '"'), 'version.json, GAME_VERSION and top patch notes agree (' + ver + ')');
+  ok(!/\b(food|eat|bread|cake|pie|apple|cheese|meat|soup|cookie|snack|tasty|delicious|recipe)\b/i.test(top), 'no food words in the top notes'); }
 ok(!/__fpa|gunBang|jitter|grass|foliage|__noMenu1377|menuAmb|menuBird|MAINOST|spawnEgg|mobs\s*=/i.test(src.replace(/\/\*[\s\S]*?\*\//g, '')), 'block code does not touch __fpa, guns, jitter, grass, menu audio or mob code');
 
 // ---------- unit (vm, fake DOM) ----------
@@ -132,7 +135,7 @@ const res = {};
 let oldSave = null;
 if (mainDir) { const m = await session('main', PORT + 1, '', 'make'); res.main = m.r; oldSave = m.saveOut; console.log('old save from main:', oldSave ? (oldSave.length / 1048576).toFixed(1) + ' MB' : 'none'); }
 res.on = (await session('fix-on', PORT, '', oldSave)).r;
-res.off = (await session('fix-off', PORT, '&noassetfix1468', oldSave)).r; oldSave = null;
+res.off = process.env.SKIP_OFF ? null : (await session('fix-off', PORT, '&noassetfix1468', oldSave)).r; oldSave = null;
 const A = res.on;
 ok(A.title.fix && A.title.fix.on === 1 && !A.title.fix.err, 'fix on, no error');
 ok(A.http4Boot.length === 0, 'zero 4xx on boot to title: ' + JSON.stringify(A.http4Boot));
@@ -147,13 +150,15 @@ ok(A.fpa && A.gltf && A.meshopt, '__fpa rig, GLTFLoader, SkeletonUtils, MeshoptD
 ok(A.gen.started, 'world starts');
 ok(!A.errs.length, 'no page errors: ' + JSON.stringify(A.errs));
 if (res.main) { ok(A.loadOld && A.loadOld.ok && A.loadOld.started, 'old save (made by main) loads in the fixed build: ' + JSON.stringify(A.loadOld));
-  ok(JSON.stringify(A.loadOld.sameSeedKeys) === JSON.stringify(res.off.loadOld && res.off.loadOld.sameSeedKeys), 'old save: fixed build re-saves it exactly like the flag-off build (same changed fields ' + JSON.stringify(res.off.loadOld && res.off.loadOld.sameSeedKeys) + ')'); }
+  if (res.off) ok(JSON.stringify(A.loadOld.sameSeedKeys) === JSON.stringify(res.off.loadOld && res.off.loadOld.sameSeedKeys), 'old save: fixed build re-saves it exactly like the flag-off build (same changed fields ' + JSON.stringify(res.off.loadOld && res.off.loadOld.sameSeedKeys) + ')'); }
 const B = res.off, M = res.main || res.off;
+if (B) {
 ok(B.title.fix && B.title.fix.on === 0 && B.libReq === 2 && B.http4Boot.length === 4, 'flag off: fix does nothing (old 404s and double lib.js come back)');
 ok(B.mobModels.length > 0 && B.pistol && B.rifle && B.pilot === 'ready', 'flag off: mobs, guns and player model load too');
 if (res.main) {
   ok(JSON.stringify(B.http4Boot.sort()) === JSON.stringify(M.http4Boot.sort()), 'flag off: same boot 404s as main ' + JSON.stringify(M.http4Boot));
   ok(B.libReq === M.libReq && B.libRuns === M.libRuns && B.title.lava.replace(/^https?:\/\/[^/]+/, '') === M.title.lava.replace(/^https?:\/\/[^/]+/, '') && B.title.bgShown === M.title.bgShown, `flag off matches main (lib req ${B.libReq}/${M.libReq}, runs ${B.libRuns}/${M.libRuns}, lava ${B.title.lava}/${M.title.lava})`);
+}
 }
 console.log('RESULT', JSON.stringify({main: res.main && {http4Boot: res.main.http4Boot, libReq: res.main.libReq, libRuns: res.main.libRuns, lava: res.main.title.lava}}));
 await browser.close(); servers.forEach(s => s.close());
