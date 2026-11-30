@@ -78,3 +78,29 @@ Grading: CIE Lab mean/contrast transfer onto each block's current in-game colour
 within set limits), wrap-around unsharp mask so the grain survives down the mip chain, 1024 px WebP (q84). Phones and
 TVs load them at 512 px. Farmland's Frankie reference and the cyan glow grass reference were not on the box, so both use
 the CC0 scans above.
+
+# GLX-TEXSWEEP2 sources, every-block sweep batch 2 (all CC0)
+
+Built by `make_texsweep2.py SRC REF OUT` (SRC = the Poly Haven 2k diffuse JPEGs below, REF = the current in-game maps
+dumped as PNG for colour statistics and, for stone and deepslate, large-scale structure). Scans are not committed;
+download the 2k JPG diffuse maps from the links.
+
+| Block key(s) | Output | Source | Author(s) | Licence |
+|---|---|---|---|---|
+| stone (and stone stairs) | stone-sw2.webp | [Poly Haven ground_grey](https://polyhaven.com/a/ground_grey) plus a little [rock_08](https://polyhaven.com/a/rock_08); large-scale mottling from the current TEX1403 map (ink outlines blurred out) | Poly Haven | CC0 |
+| deepslate | deepslate-sw2.webp | [Poly Haven dark_rock_02](https://polyhaven.com/a/dark_rock_02); wavy beds from the current TEX1403 map | Poly Haven | CC0 |
+| mud | mud-sw2.webp | [Poly Haven brown_mud_03](https://polyhaven.com/a/brown_mud_03) | Poly Haven | CC0 |
+| podzol_top | podzol_top-sw2.webp | [Poly Haven brown_mud_dry](https://polyhaven.com/a/brown_mud_dry) and [forrest_ground_03](https://polyhaven.com/a/forrest_ground_03) | Poly Haven | CC0 |
+| podzol_side | podzol_side-sw2.webp | [Poly Haven brown_mud_dry](https://polyhaven.com/a/brown_mud_dry) plus a little [forest_leaves_03](https://polyhaven.com/a/forest_leaves_03) | Poly Haven | CC0 |
+| mossblk | mossblk-sw2.webp | [Poly Haven mossy_rock](https://polyhaven.com/a/mossy_rock), grey rock pulled toward the block's green | Poly Haven | CC0 |
+| ds_cobble | ds_cobble-sw2.webp | Layout: the game's current rounded cobbles. Fill: [Poly Haven dark_rock_02](https://polyhaven.com/a/dark_rock_02) | Poly Haven | CC0 |
+| darkstone | darkstone-sw2.webp | [Poly Haven dark_rock_02](https://polyhaven.com/a/dark_rock_02) (a quieter crop, contrast capped) | Poly Haven | CC0 |
+| hbedrock | hbedrock-sw2.webp | [Poly Haven rock_08](https://polyhaven.com/a/rock_08) and [ground_grey](https://polyhaven.com/a/ground_grey) | Poly Haven | CC0 |
+| soulsand | soulsand-sw2.webp | [Poly Haven brown_mud_dry](https://polyhaven.com/a/brown_mud_dry) | Poly Haven | CC0 |
+| concrete | concrete-sw2.webp | [Poly Haven concrete_floor_02](https://polyhaven.com/a/concrete_floor_02) | Poly Haven | CC0 |
+| kerb | kerb-sw2.webp | [Poly Haven ground_grey](https://polyhaven.com/a/ground_grey), slightly smoother and lighter than concrete | Poly Haven | CC0 |
+
+Grading: CIE Lab mean/contrast transfer onto each block's current in-game colours (about 85-95% mix; contrast may only rise
+within set limits), wrap-around unsharp mask so the grain survives down the mip chain, 1024 px WebP (q84). Phones and
+TVs load them at 512 px. Wet mud (wetmud / wetmud_side) is deferred again: its sunken surface uses separate CanvasTextures
+plus an additive sheen layer.
