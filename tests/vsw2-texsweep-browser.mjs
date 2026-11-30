@@ -1,4 +1,4 @@
-// GLX-TEXSWEEP2 (v1.2.209) texture sweep batch 2 - headless browser checks (swiftshader).
+// GLX-TEXSWEEP2 (v1.2.210) texture sweep batch 2 - headless browser checks (swiftshader).
 // Run (box): flock /workspace/qa/headless.lock node tests/vsw2-texsweep-browser.mjs   env: PORT, PW, SETTLE, DUMP (dir: writes before/after maps)
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import {fileURLToPath} from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -52,7 +52,7 @@ try {
   let {ctx, page, errs} = await open(PHONE, 'window.__noTexSweep2 = 1');
   const ref = await probe(page, DUMP); dumpPng(ref, 'before');
   ok(errs.length === 0, 'phone off: no page/console errors ' + errs.join(' | '));
-  ok(ref.ver === '1.2.209', 'version 1.2.209 (' + ref.ver + ')');
+  ok(ref.ver === '1.2.210', 'version 1.2.210 (' + ref.ver + ')');
   ok(ref.sw && ref.sw.off === 1 && KEYS.every(k => ref.keys[k] && !ref.keys[k].mark), 'phone off: __noTexSweep2 keeps every old map');
   await ctx.close();
 

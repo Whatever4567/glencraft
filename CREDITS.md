@@ -722,5 +722,5 @@ Built by `tools/audio-source/main-remix/` with open-source tools: **librosa** (I
 ## Texture sweep batch 1 (GLX-TEXSWEEP1, v1.2.206)
 - `assets/tex/<key>-sw1.webp` (1024 px, seamless): sand, sandstone, peat, farmland_top and glowgrass are graded from CC0 Poly Haven scans (sand_02, cliff_side, mud_forest, farm_furrows, sparse_grass); the pool-room tiles (cave_iri, cave_pearl, cave_cream, cave_pool, cave_rose, cave_light) keep the game's own GLX-CAVE1366 layout and colours, with grain from CC0 Poly Haven concrete_floor_02, white_stucco_02 and sand_02. All CC0 (https://polyhaven.com/license). Built by `tools/tex-polish-source/make_texsweep1.py`; details in `tools/tex-polish-source/SOURCES.md`.
 
-## Texture sweep batch 2 (GLX-TEXSWEEP2, v1.2.209)
+## Texture sweep batch 2 (GLX-TEXSWEEP2, v1.2.210)
 - `assets/tex/<key>-sw2.webp` (1024 px, seamless): stone, deepslate, mud, podzol_top, podzol_side, mossblk, ds_cobble, darkstone, hbedrock, soulsand, concrete and kerb, graded from CC0 Poly Haven scans (ground_grey, rock_08, dark_rock_02, brown_mud_03, brown_mud_dry, forrest_ground_03, forest_leaves_03, mossy_rock, concrete_floor_02). Deep slate keeps the current wavy beds; dark stone cobble keeps the current rounded stones. All CC0 (https://polyhaven.com/license). Built by `tools/tex-polish-source/make_texsweep2.py`; details in `tools/tex-polish-source/SOURCES.md`.

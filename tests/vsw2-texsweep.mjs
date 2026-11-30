@@ -1,4 +1,4 @@
-// GLX-TEXSWEEP2 (v1.2.209): every-block texture sweep, batch 2 - static checks.
+// GLX-TEXSWEEP2 (v1.2.210): every-block texture sweep, batch 2 - static checks.
 // Run: node tests/vsw2-texsweep.mjs   (browser checks: tests/vsw2-texsweep-browser.mjs)
 import fs from 'node:fs';
 const root = new URL('../', import.meta.url);
@@ -61,10 +61,10 @@ ok(cred.includes('GLX-TEXSWEEP2') && cred.includes('CC0'), 'CREDITS entry');
 // version + patch note
 const gv = (html.match(/const GAME_VERSION = '([^']+)'/) || [])[1];
 const jv = JSON.parse(fs.readFileSync(new URL('version.json', root), 'utf8')).v;
-ok(!!gv && gv === jv && gv === '1.2.209', 'GAME_VERSION matches version.json and is 1.2.209 (' + gv + ')');
+ok(!!gv && gv === jv && gv === '1.2.210', 'GAME_VERSION matches version.json and is 1.2.210 (' + gv + ')');
 const note = /\{"v":"v1\.2\.208"[^\n]*\n/.exec(html);
-ok(!!note, 'patch note entry v1.2.209');
-ok(html.indexOf('{"v":"v1.2.209"') < html.indexOf('{"v":"v1.2.208"'), 'v1.2.209 note is above v1.2.208 (newest first)');
+ok(!!note, 'patch note entry v1.2.210');
+ok(html.indexOf('{"v":"v1.2.210"') < html.indexOf('{"v":"v1.2.209"'), 'v1.2.210 note is above v1.2.209 (newest first)');
 ok(note && !/\b(food|eat|eats|bread|cake|crust|meat|cookie|pie|apple|soup|haggis|neep|tattie|porridge|cheese|sugar|candy|chocolate|biscuit|toast|butter|cream|honey|salt|pepper|spice|sauce|recipe|flavou?r|tasty|delicious|bake|baked|cook|chips?|crisps?|fruit|egg|jam|tea|coffee|milk)\b/i.test(note[0]), 'patch note has no food words');
 console.log(bad ? `${bad}/${n} FAILED` : `${n}/${n} passed`);
 process.exit(bad ? 1 : 0);
