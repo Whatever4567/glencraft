@@ -1,4 +1,4 @@
-/* ===================== GLX-GTA1524 (v1.2.212): GlenTheftAuto, a second game on the Glencraft engine =====================
+/* ===================== GLX-GTA1524 (v1.2.213): GlenTheftAuto, a second game on the Glencraft engine =====================
    Game-select screen, then an original GlenTheftAuto menu, then a smooth (non-voxel) free-roam
    city from world/gta-clyde-glasgow.bin.gz (© OpenStreetMap contributors, ODbL; elevation:
    AWS Terrain Tiles). 4 m cells along the Clyde from Clydebank to Glasgow city centre
@@ -81,6 +81,36 @@
   ].join('\n');
   (document.head || document.documentElement).appendChild(style);
 
+  function injectGtaScreens() {
+    const menu = $('menu');
+    if (!menu) return;
+    if (!$('scr-gta')) {
+      const gta = document.createElement('div');
+      gta.id = 'scr-gta'; gta.className = 'scr'; gta.setAttribute('data-testid', 'gta-menu-screen');
+      gta.innerHTML = '<img class="gtaLogo" alt="GlenTheftAuto" src="assets/gta/logo-wide.jpg">' +
+        '<div class="gtaMenuCol">' +
+        '<button type="button" class="gtaBtn" id="gtaStart" data-testid="gta-start">Play</button>' +
+        '<button type="button" class="gtaBtn back" id="gtaBack" data-testid="gta-back">Back to games</button>' +
+        '</div>' +
+        '<div class="gtaAttr">An original city on the Glencraft engine. No missions — just the streets of Clydebank and Glasgow.</div>';
+      menu.appendChild(gta);
+    }
+    if (!$('scr-gta-load')) {
+      const load = document.createElement('div');
+      load.id = 'scr-gta-load'; load.className = 'scr'; load.setAttribute('data-testid', 'gta-loading-screen');
+      load.innerHTML = '<img id="gtaLoadImg" alt="" src="assets/gta/load-01.jpg">' +
+        '<div id="gtaLoadTip">Loading Clydebank</div>' +
+        '<div id="gtaLoadBarWrap"><i id="gtaLoadBar"></i></div>';
+      menu.appendChild(load);
+    }
+    if (!$('gtaHud')) {
+      const hud = document.createElement('div');
+      hud.id = 'gtaHud';
+      hud.innerHTML = '<div id="gtaHudPlace">Clydebank</div><div id="gtaHudHint">WASD move · F enter / exit car · mouse look</div>';
+      document.body.appendChild(hud);
+    }
+  }
+
   function injectUI() {
     const menu = $('menu');
     if (menu && !$('scr-pick')) {
@@ -96,26 +126,9 @@
       '<b>GlenTheftAuto</b><small>Clydebank to Glasgow</small></button>' +
       '</div>' +
       '<div class="gtaAttr">Clydebank–Glasgow map data © OpenStreetMap contributors (ODbL)</div>';
-    const gta = document.createElement('div');
-    gta.id = 'scr-gta'; gta.className = 'scr'; gta.setAttribute('data-testid', 'gta-menu-screen');
-    gta.innerHTML = '<img class="gtaLogo" alt="GlenTheftAuto" src="assets/gta/logo-wide.jpg">' +
-      '<div class="gtaMenuCol">' +
-      '<button type="button" class="gtaBtn" id="gtaStart" data-testid="gta-start">Play</button>' +
-      '<button type="button" class="gtaBtn back" id="gtaBack" data-testid="gta-back">Back to games</button>' +
-      '</div>' +
-      '<div class="gtaAttr">An original city on the Glencraft engine. No missions — just the streets of Clydebank and Glasgow.</div>';
-    const load = document.createElement('div');
-    load.id = 'scr-gta-load'; load.className = 'scr'; load.setAttribute('data-testid', 'gta-loading-screen');
-    load.innerHTML = '<img id="gtaLoadImg" alt="" src="assets/gta/load-01.jpg">' +
-      '<div id="gtaLoadTip">Loading Clydebank</div>' +
-      '<div id="gtaLoadBarWrap"><i id="gtaLoadBar"></i></div>';
-    menu.appendChild(pick); menu.appendChild(gta); menu.appendChild(load);
-    const hud = document.createElement('div');
-    hud.id = 'gtaHud';
-    hud.innerHTML = '<div id="gtaHudPlace">Clydebank</div><div id="gtaHudHint">WASD move · F enter / exit car · mouse look</div>';
-    document.body.appendChild(hud);
-    bindPickClicks();
-    } // end first-time menu inject
+    menu.appendChild(pick);
+    }
+    injectGtaScreens();
     bindPickClicks();
     showPickIfIdle();
     injectGtaPause();
@@ -133,7 +146,7 @@
     }
     if (gta && !gta.__gtaBound) {
       gta.__gtaBound = 1;
-      gta.addEventListener('click', () => { G.choice = 'gta'; if (typeof showScreen === 'function') showScreen('gta'); });
+      gta.addEventListener('click', () => { G.choice = 'gta'; injectGtaScreens(); if (typeof showScreen === 'function') showScreen('gta'); });
     }
     if (back && !back.__gtaBound) {
       back.__gtaBound = 1;
