@@ -13922,7 +13922,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.212';
+const GAME_VERSION = '1.2.213';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65253,6 +65253,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v":"v1.2.213","d":"2026-11-30","notes":"Picking GlenTheftAuto from Choose a game opens the GlenTheftAuto play menu again (v1.2.212 skipped creating that menu when the select screen was already in the page). Glencraft music stays off on the select screen and in GlenTheftAuto. Picking Glencraft still opens the normal title and music. Off: window.__noGTA1524 = 1."},
 {"v":"v1.2.212","d":"2026-11-30","notes":"The site now opens on Choose a game (Glencraft and GlenTheftAuto) instead of the Glencraft boot logo. The two game cards are smaller and work with the usual menu, controller and touch navigation. Picking Glencraft still opens the normal Glencraft title and music. Off: window.__noGTA1524 = 1."},
 {"v":"v1.2.211","d":"2026-11-30","notes":"GlenTheftAuto now has its own play menu and a unique pause menu (Resume, a zoomable map of the Clydebank–Glasgow streets, Switch to Glencraft, Quit to menu). You can switch from the Glencraft pause menu to GlenTheftAuto. Y on a controller gets in and out of the car (F still works). Land is walkable, the floating in-world place signs are gone, and a square mini-map sits in the bottom left. Glencraft's soundtrack plays only in Glencraft — it is silent on Choose a game and throughout GlenTheftAuto; the GTA loading theme is still Firth in Grey. Off: window.__noGTA1524 = 1."},
 {"v":"v1.2.210","d":"2026-11-30","notes":["Sharper, more natural surfaces for stone (and its stairs), deep slate, mud, podzol, the moss block, dark stone cobble, dark stone, bedrock, soul sand, concrete and kerbstone: seamless 1024 px maps (phones and TVs load at 512), matched to each block's colours so every block still looks like itself. Deep slate keeps its wavy beds, and the dark cobble keeps its rounded stones. Originals are kept. Off: window.__noTexSweep2 = 1, or a per-block flag."]},
@@ -117774,7 +117775,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-gta1524">
-/* ===================== GLX-GTA1524 (v1.2.212): GlenTheftAuto, a second game on the Glencraft engine =====================
+/* ===================== GLX-GTA1524 (v1.2.213): GlenTheftAuto, a second game on the Glencraft engine =====================
    Game-select screen, then an original GlenTheftAuto menu, then a smooth (non-voxel) free-roam
    city from world/gta-clyde-glasgow.bin.gz (© OpenStreetMap contributors, ODbL; elevation:
    AWS Terrain Tiles). 4 m cells along the Clyde from Clydebank to Glasgow city centre
@@ -117857,6 +117858,36 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   ].join('\n');
   (document.head || document.documentElement).appendChild(style);
 
+  function injectGtaScreens() {
+    const menu = $('menu');
+    if (!menu) return;
+    if (!$('scr-gta')) {
+      const gta = document.createElement('div');
+      gta.id = 'scr-gta'; gta.className = 'scr'; gta.setAttribute('data-testid', 'gta-menu-screen');
+      gta.innerHTML = '<img class="gtaLogo" alt="GlenTheftAuto" src="assets/gta/logo-wide.jpg">' +
+        '<div class="gtaMenuCol">' +
+        '<button type="button" class="gtaBtn" id="gtaStart" data-testid="gta-start">Play</button>' +
+        '<button type="button" class="gtaBtn back" id="gtaBack" data-testid="gta-back">Back to games</button>' +
+        '</div>' +
+        '<div class="gtaAttr">An original city on the Glencraft engine. No missions — just the streets of Clydebank and Glasgow.</div>';
+      menu.appendChild(gta);
+    }
+    if (!$('scr-gta-load')) {
+      const load = document.createElement('div');
+      load.id = 'scr-gta-load'; load.className = 'scr'; load.setAttribute('data-testid', 'gta-loading-screen');
+      load.innerHTML = '<img id="gtaLoadImg" alt="" src="assets/gta/load-01.jpg">' +
+        '<div id="gtaLoadTip">Loading Clydebank</div>' +
+        '<div id="gtaLoadBarWrap"><i id="gtaLoadBar"></i></div>';
+      menu.appendChild(load);
+    }
+    if (!$('gtaHud')) {
+      const hud = document.createElement('div');
+      hud.id = 'gtaHud';
+      hud.innerHTML = '<div id="gtaHudPlace">Clydebank</div><div id="gtaHudHint">WASD move · F enter / exit car · mouse look</div>';
+      document.body.appendChild(hud);
+    }
+  }
+
   function injectUI() {
     const menu = $('menu');
     if (menu && !$('scr-pick')) {
@@ -117872,26 +117903,9 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       '<b>GlenTheftAuto</b><small>Clydebank to Glasgow</small></button>' +
       '</div>' +
       '<div class="gtaAttr">Clydebank–Glasgow map data © OpenStreetMap contributors (ODbL)</div>';
-    const gta = document.createElement('div');
-    gta.id = 'scr-gta'; gta.className = 'scr'; gta.setAttribute('data-testid', 'gta-menu-screen');
-    gta.innerHTML = '<img class="gtaLogo" alt="GlenTheftAuto" src="assets/gta/logo-wide.jpg">' +
-      '<div class="gtaMenuCol">' +
-      '<button type="button" class="gtaBtn" id="gtaStart" data-testid="gta-start">Play</button>' +
-      '<button type="button" class="gtaBtn back" id="gtaBack" data-testid="gta-back">Back to games</button>' +
-      '</div>' +
-      '<div class="gtaAttr">An original city on the Glencraft engine. No missions — just the streets of Clydebank and Glasgow.</div>';
-    const load = document.createElement('div');
-    load.id = 'scr-gta-load'; load.className = 'scr'; load.setAttribute('data-testid', 'gta-loading-screen');
-    load.innerHTML = '<img id="gtaLoadImg" alt="" src="assets/gta/load-01.jpg">' +
-      '<div id="gtaLoadTip">Loading Clydebank</div>' +
-      '<div id="gtaLoadBarWrap"><i id="gtaLoadBar"></i></div>';
-    menu.appendChild(pick); menu.appendChild(gta); menu.appendChild(load);
-    const hud = document.createElement('div');
-    hud.id = 'gtaHud';
-    hud.innerHTML = '<div id="gtaHudPlace">Clydebank</div><div id="gtaHudHint">WASD move · F enter / exit car · mouse look</div>';
-    document.body.appendChild(hud);
-    bindPickClicks();
-    } // end first-time menu inject
+    menu.appendChild(pick);
+    }
+    injectGtaScreens();
     bindPickClicks();
     showPickIfIdle();
     injectGtaPause();
@@ -117909,7 +117923,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     }
     if (gta && !gta.__gtaBound) {
       gta.__gtaBound = 1;
-      gta.addEventListener('click', () => { G.choice = 'gta'; if (typeof showScreen === 'function') showScreen('gta'); });
+      gta.addEventListener('click', () => { G.choice = 'gta'; injectGtaScreens(); if (typeof showScreen === 'function') showScreen('gta'); });
     }
     if (back && !back.__gtaBound) {
       back.__gtaBound = 1;
