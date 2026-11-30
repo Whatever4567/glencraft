@@ -1,10 +1,12 @@
-/* ===================== GLX-GTA1524 (v1.2.208): GlenTheftAuto, a second game on the Glencraft engine =====================
+/* ===================== GLX-GTA1524 (v1.2.211): GlenTheftAuto, a second game on the Glencraft engine =====================
    Game-select screen, then an original GlenTheftAuto menu, then a smooth (non-voxel) free-roam
    city from world/gta-clyde-glasgow.bin.gz (© OpenStreetMap contributors, ODbL; elevation:
    AWS Terrain Tiles). 4 m cells along the Clyde from Clydebank to Glasgow city centre
    (Broomielaw, George Square and the core grid). Nearby buildings/roads are meshed in
    tiles so a phone can drive the whole map; far terrain is a coarser heightfield.
-   One car, Glencraft player on foot, no missions. Off: window.__noGTA1524 = 1.
+   One car, Glencraft player on foot, no missions. Own play and pause menus, with a
+   switch back to Glencraft (and a switch to GlenTheftAuto on Glencraft's pause).
+   Off: window.__noGTA1524 = 1.
    Stats / helpers: window.__gta1524. */
 (function (W) {
   if (W.__noGTA1524) return;
@@ -57,13 +59,29 @@
     '#gtaLoadTip{position:absolute;left:8%;bottom:14.5%;color:#f3ead0;font:700 14px/1.3 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;text-shadow:0 2px 8px #000}',
     '#gtaHud{display:none;position:fixed;left:12px;bottom:12px;z-index:40;color:#f3ead0;font:600 13px/1.35 system-ui,sans-serif;text-shadow:0 2px 6px #000;pointer-events:none}',
     'body.gta1524 #gtaHud{display:block}',
-    'body.gta1524 #hotbar,body.gta1524 #hpRow,body.gta1524 #hearts,body.gta1524 #foodBar,body.gta1524 #xpBar,body.gta1524 #debug,body.gta1524 #itemName{display:none !important;visibility:hidden !important}'
+    'body.gta1524 #hotbar,body.gta1524 #hpRow,body.gta1524 #hearts,body.gta1524 #foodBar,body.gta1524 #xpBar,body.gta1524 #debug,body.gta1524 #itemName{display:none !important;visibility:hidden !important}',
+    'body.gta1524 #pause,body.gta1524 #pause.ovl{display:none !important;visibility:hidden !important;opacity:0 !important;pointer-events:none !important}',
+    '#pause.titleMode #gtaSwitchFromGlen{display:none !important}',
+    '#gtaHud{left:12px;bottom:176px}',
+    '#gtaMini{display:none;position:fixed;left:12px;bottom:12px;z-index:45;width:148px;height:148px;box-sizing:border-box;border:2px solid rgba(232,197,106,.85);border-radius:6px;overflow:hidden;background:#0a1210;box-shadow:0 8px 22px rgba(0,0,0,.55)}',
+    'body.gta1524 #gtaMini{display:block}',
+    'body.gta1524.gtaPaused #gtaMini{display:none}',
+    '#gtaMini canvas,#gtaMiniCanvas{display:block!important;position:absolute!important;inset:auto!important;left:0!important;top:0!important;right:auto!important;bottom:auto!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important}',
+    '#gtaPause{display:none;position:fixed;inset:0;z-index:200;flex-direction:column;align-items:center;justify-content:flex-start;padding:18px 16px 24px;box-sizing:border-box;background:radial-gradient(90% 80% at 50% 10%,#2a3a4a 0%,#0a0c10 72%);overflow:auto}',
+    '#gtaPause.on{display:flex}',
+    '#gtaPause .gtaPauseLogo{width:min(280px,46vw);height:auto;margin:4px 0 8px;filter:drop-shadow(0 8px 14px rgba(0,0,0,.5))}',
+    '#gtaPause .gtaTitle{margin-bottom:10px}',
+    '#gtaMapWrap{position:relative;width:min(860px,92vw);height:min(48vh,420px);background:#0a1210;border:1px solid rgba(232,197,106,.4);border-radius:8px;overflow:hidden;touch-action:none;cursor:grab}',
+    '#gtaMapWrap canvas,#gtaMapCanvas{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important}',
+    '#gtaMapTools{display:flex;gap:8px;margin:8px 0 12px}',
+    '#gtaMapTools .gtaBtn{padding:8px 14px;font-size:16px;letter-spacing:.08em}',
+    '#gtaPause .gtaMenuCol{width:min(420px,86vw)}'
   ].join('\n');
   (document.head || document.documentElement).appendChild(style);
 
   function injectUI() {
     const menu = $('menu');
-    if (!menu || $('scr-pick')) return;
+    if (menu && !$('scr-pick')) {
     const pick = document.createElement('div');
     pick.id = 'scr-pick'; pick.className = 'scr'; pick.setAttribute('data-testid', 'game-select-screen');
     pick.innerHTML = '<div class="gtaTitle">Choose a game</div>' +
@@ -80,7 +98,7 @@
     gta.id = 'scr-gta'; gta.className = 'scr'; gta.setAttribute('data-testid', 'gta-menu-screen');
     gta.innerHTML = '<img class="gtaLogo" alt="GlenTheftAuto" src="assets/gta/logo-wide.jpg">' +
       '<div class="gtaMenuCol">' +
-      '<button type="button" class="gtaBtn" id="gtaStart" data-testid="gta-start">Free Roam</button>' +
+      '<button type="button" class="gtaBtn" id="gtaStart" data-testid="gta-start">Play</button>' +
       '<button type="button" class="gtaBtn back" id="gtaBack" data-testid="gta-back">Back to games</button>' +
       '</div>' +
       '<div class="gtaAttr">An original city on the Glencraft engine. No missions — just the streets of Clydebank and Glasgow.</div>';
@@ -98,6 +116,212 @@
     $('gtaPickGta').addEventListener('click', () => { G.choice = 'gta'; if (typeof showScreen === 'function') showScreen('gta'); });
     $('gtaBack').addEventListener('click', () => { G.choice = null; if (typeof showScreen === 'function') showScreen('pick'); });
     $('gtaStart').addEventListener('click', () => { startCity(); });
+    } // end first-time menu inject
+    injectGtaPause();
+    injectMiniMap();
+    ensureGlenPauseSwitch();
+    hookSetPause();
+    hookPad();
+  }
+
+  function hideGlenPause() {
+    if (!G.active) return;
+    try {
+      const pz = $('pause');
+      if (pz) { pz.classList.add('hidden'); pz.style.setProperty('display', 'none', 'important'); }
+    } catch (_) {}
+  }
+
+  function restoreGlenPause() {
+    try {
+      const pz = $('pause');
+      if (pz) {
+        pz.style.removeProperty('display');
+        // Leave class hidden/shown to Glencraft setPause; just drop our !important pin.
+      }
+    } catch (_) {}
+  }
+
+  function injectGtaPause() {
+    if ($('gtaPause')) return;
+    const ov = document.createElement('div');
+    ov.id = 'gtaPause';
+    ov.setAttribute('data-testid', 'gta-pause-menu');
+    ov.innerHTML =
+      '<img class="gtaPauseLogo" alt="GlenTheftAuto" src="assets/gta/logo-badge.jpg">' +
+      '<div class="gtaTitle">Paused</div>' +
+      '<div id="gtaMapWrap" data-testid="gta-pause-map">' +
+      '<canvas id="gtaMapCanvas" data-testid="gta-pause-map-canvas"></canvas></div>' +
+      '<div class="gtaMapTools">' +
+      '<button type="button" class="gtaBtn" id="gtaMapZoomIn" data-testid="gta-map-zoom-in">Zoom in</button>' +
+      '<button type="button" class="gtaBtn" id="gtaMapZoomOut" data-testid="gta-map-zoom-out">Zoom out</button>' +
+      '</div>' +
+      '<div class="gtaMenuCol">' +
+      '<button type="button" class="gtaBtn" id="gtaResume" data-testid="gta-pause-resume">Resume</button>' +
+      '<button type="button" class="gtaBtn" id="gtaSwitchGlen" data-testid="gta-pause-switch-glencraft">Switch to Glencraft</button>' +
+      '<button type="button" class="gtaBtn back" id="gtaQuitMenu" data-testid="gta-pause-quit">Quit to menu</button>' +
+      '</div>';
+    (document.body || document.documentElement).appendChild(ov);
+    $('gtaResume').addEventListener('click', () => gtaSetPause(false));
+    $('gtaSwitchGlen').addEventListener('click', () => switchToGlencraft());
+    $('gtaQuitMenu').addEventListener('click', () => quitToGtaMenu());
+    $('gtaMapZoomIn').addEventListener('click', () => { mapView.z = Math.min(12, mapView.z * 1.4); drawPauseMap(); });
+    $('gtaMapZoomOut').addEventListener('click', () => { mapView.z = Math.max(0.6, mapView.z / 1.4); drawPauseMap(); });
+    hookPauseMapInput();
+  }
+
+  function injectMiniMap() {
+    if ($('gtaMini')) return;
+    const el = document.createElement('div');
+    el.id = 'gtaMini';
+    el.setAttribute('data-testid', 'gta-minimap');
+    el.innerHTML = '<canvas id="gtaMiniCanvas" width="148" height="148"></canvas>';
+    (document.body || document.documentElement).appendChild(el);
+  }
+
+  function ensureGlenPauseSwitch() {
+    if (W.__noGTA1524) return;
+    const btns = document.querySelector('#pause .btns');
+    if (!btns) return;
+    let b = $('gtaSwitchFromGlen');
+    if (b && b.parentElement !== btns) {
+      try { b.remove(); } catch (_) {}
+      b = null;
+    }
+    if (!b) {
+      b = document.createElement('button');
+      b.id = 'gtaSwitchFromGlen';
+      b.className = 'btn alt';
+      b.setAttribute('data-testid', 'pause-switch-glentheftauto');
+      b.textContent = 'Switch to GlenTheftAuto';
+      const after = $('resumeBtn');
+      if (after && after.parentElement === btns) after.after(b);
+      else {
+        const settings = btns.querySelector('#settingsBtn, [data-testid="pause-settings"], button');
+        const resume = $('resumeBtn');
+        if (resume && resume.nextSibling) resume.after(b);
+        else btns.appendChild(b);
+      }
+    }
+    if (!b.__gta1524) {
+      b.__gta1524 = 1;
+      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); switchToGtaFromGlen(); });
+    }
+  }
+
+  function hookSetPause() {
+    if (typeof setPause !== 'function' || setPause.__gta1524) return false;
+    const orig = setPause;
+    const wrapped = function (on) {
+      if (!W.__noGTA1524 && G.active) {
+        hideGlenPause();
+        return gtaSetPause(!!on);
+      }
+      try { const ov = $('gtaPause'); if (ov) ov.classList.remove('on'); } catch (_) {}
+      try { document.body.classList.remove('gtaPaused'); } catch (_) {}
+      const r = orig.apply(this, arguments);
+      try { if (on) ensureGlenPauseSwitch(); } catch (_) {}
+      return r;
+    };
+    wrapped.__gta1524 = 1;
+    try { if (orig.__gta1524) {} } catch (_) {}
+    W.setPause = wrapped;
+    try { setPause = wrapped; } catch (_) {}
+    return true;
+  }
+
+  function gtaSetPause(on) {
+    if (on && !G.active) return;
+    try { paused = !!on; } catch (_) {}
+    G.paused = !!on;
+    const ov = $('gtaPause');
+    if (ov) ov.classList.toggle('on', !!on);
+    try { document.body.classList.toggle('gtaPaused', !!on); } catch (_) {}
+    hideGlenPause();
+    if (on) {
+      try { if (document.pointerLockElement) document.exitPointerLock(); } catch (_) {}
+      try { menuOpen = false; } catch (_) {}
+      centerMapOnPlayer();
+      drawPauseMap();
+      try { requestAnimationFrame(() => { centerMapOnPlayer(); drawPauseMap(); }); } catch (_) {}
+    } else if (G.active) {
+      try { if (!touchMode && typeof canvas !== 'undefined' && canvas) canvas.requestPointerLock(); } catch (_) {}
+    }
+  }
+
+  function leaveGtaVisuals() {
+    G.active = 0;
+    G.paused = 0;
+    try { if (group) group.visible = false; } catch (_) {}
+    try { if (typeof blockGroup !== 'undefined' && blockGroup) blockGroup.visible = true; } catch (_) {}
+    try { document.body.classList.remove('gta1524', 'gtaPaused'); } catch (_) {}
+    try { const ov = $('gtaPause'); if (ov) ov.classList.remove('on'); } catch (_) {}
+    restoreGlenPause();
+    try { started = false; paused = false; menuOpen = false; dead = false; } catch (_) {}
+    try { if (document.pointerLockElement) document.exitPointerLock(); } catch (_) {}
+    try { if (typeof worldModel !== 'undefined' && worldModel) worldModel.visible = true; } catch (_) {}
+    G.inCar = 0;
+  }
+
+  function quitToGtaMenu() {
+    leaveGtaVisuals();
+    G.choice = 'gta';
+    G.ready = G.ready || (group ? 1 : 0);
+    try { if (typeof showScreen === 'function') showScreen('gta'); } catch (_) {}
+  }
+
+  function switchToGlencraft() {
+    leaveGtaVisuals();
+    G.choice = 'glen';
+    try { if (typeof showScreen === 'function') showScreen('title'); } catch (_) {}
+  }
+
+  function switchToGtaFromGlen() {
+    try { paused = false; started = false; menuOpen = false; } catch (_) {}
+    try { if (document.pointerLockElement) document.exitPointerLock(); } catch (_) {}
+    G.choice = 'gta';
+    try {
+      if (G.ready && group) startCity();
+      else if (typeof showScreen === 'function') showScreen('gta');
+    } catch (e) {
+      G.err = String(e && e.message || e);
+      try { if (typeof showScreen === 'function') showScreen('gta'); } catch (_) {}
+    }
+    if (G.active) hideGlenPause();
+    else restoreGlenPause();
+  }
+
+  function hookPad() {
+    try {
+      const c = W.__c309 || (W.__c309 = {});
+      if (c.yBtn && c.yBtn.__gta1524) return true;
+      const prev = c.yBtn;
+      const yb = function () {
+        if (G.active && !G.paused && !paused) return true;
+        return prev ? prev.apply(this, arguments) : false;
+      };
+      yb.__gta1524 = 1;
+      c.yBtn = yb;
+    } catch (_) {}
+    return true;
+  }
+
+  let _yPrev = 0;
+  function pollPadCar() {
+    if (!G.active || G.paused) { _yPrev = 0; return; }
+    try {
+      if (typeof paused !== 'undefined' && paused) { _yPrev = 0; return; }
+    } catch (_) {}
+    let pressed = 0;
+    try {
+      if (typeof pickPad === 'function') {
+        const gp = pickPad();
+        const b = gp && gp.buttons && gp.buttons[3];
+        pressed = !!(b && (b.pressed || b.value > 0.4));
+      }
+    } catch (_) {}
+    if (pressed && !_yPrev) toggleCar();
+    _yPrev = pressed;
   }
 
   function hookShowScreen() {
@@ -354,17 +578,66 @@
       _updatePlayer = updatePlayer;
       const up = function (dt, mx, mz) {
         if (G.active && G.inCar) { drive(dt); return 0; }
+        if (G.active) return gtaWalk(dt, mx, mz);
         return _updatePlayer.apply(this, arguments);
       };
       try { updatePlayer = up; } catch (_) {}
     }
   }
 
-  function heightAt(x, z) {
+  function heightAt(x, z) { return heightAtInterp(x, z); }
+  function heightAtCell(ix, iz) {
     if (!ground) return 0;
+    ix = Math.max(0, Math.min(NX - 1, ix | 0));
+    iz = Math.max(0, Math.min(NZ - 1, iz | 0));
+    return ground[iz * NX + ix];
+  }
+  function heightAtInterp(x, z) {
+    if (!ground) return 0;
+    const gx = x / CELL, gz = z / CELL;
+    const x0 = Math.floor(gx), z0 = Math.floor(gz);
+    const fx = gx - x0, fz = gz - z0;
+    return heightAtCell(x0, z0) * (1 - fx) * (1 - fz)
+      + heightAtCell(x0 + 1, z0) * fx * (1 - fz)
+      + heightAtCell(x0, z0 + 1) * (1 - fx) * fz
+      + heightAtCell(x0 + 1, z0 + 1) * fx * fz;
+  }
+  function terrainBlocked(x, z, y) {
+    if (x < 8 || z < 8 || x >= NX * CELL - 8 || z >= NZ * CELL - 8) return true;
+    const g = heightAtInterp(x, z);
+    if (g - y > 4.2) return true;
     const ix = Math.max(0, Math.min(NX - 1, Math.floor(x / CELL)));
     const iz = Math.max(0, Math.min(NZ - 1, Math.floor(z / CELL)));
-    return ground[iz * NX + ix];
+    const bh = bH[iz * NX + ix] | 0;
+    if (bh && (y + 0.35) < g + bh && (y + 1.65) > g + 0.15) return true;
+    return false;
+  }
+  function gtaWalk(dt, mx, mz) {
+    if (typeof P === 'undefined' || !P || !ground) return 0;
+    const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
+    let dx = rx * mx + fx * mz, dz = rz * mx + fz * mz;
+    const len = Math.hypot(dx, dz); if (len > 1) { dx /= len; dz /= len; }
+    let sp = 5.4;
+    try {
+      if ((typeof sprinting !== 'undefined' && sprinting) || (typeof keys !== 'undefined' && (keys.ShiftLeft || keys.ShiftRight))) sp = 8;
+    } catch (_) {}
+    try { if (jumpReq && P.onGround) { P.vy = 7.4; P.onGround = false; jumpReq = false; } } catch (_) {}
+    const step = sp * Math.max(0, dt || 0);
+    let tx = P.x + dx * step, tz = P.z + dz * step;
+    if (terrainBlocked(tx, tz, P.y)) {
+      if (!terrainBlocked(tx, P.z, P.y)) tz = P.z;
+      else if (!terrainBlocked(P.x, tz, P.y)) tx = P.x;
+      else { tx = P.x; tz = P.z; }
+    }
+    P.x = tx; P.z = tz;
+    const gnd = heightAtInterp(P.x, P.z);
+    P.vy = (P.vy || 0) - 24 * dt;
+    if (P.vy < -42) P.vy = -42;
+    P.y += P.vy * dt;
+    if (P.y <= gnd + 0.02) { P.y = gnd + 0.02; P.vy = 0; P.onGround = true; }
+    else P.onGround = false;
+    if (P.y < gnd) { P.y = gnd + 0.02; P.vy = 0; P.onGround = true; }
+    return Math.hypot(dx, dz) * step;
   }
   function sample(x, y, z) {
     if (!ground) return 0;
@@ -443,6 +716,18 @@
     if (keysObj.KeyS || keysObj.ArrowDown) th -= 1;
     if (keysObj.KeyA || keysObj.ArrowLeft) st += 1;
     if (keysObj.KeyD || keysObj.ArrowRight) st -= 1;
+    try {
+      if (typeof pickPad === 'function') {
+        const gp = pickPad();
+        if (gp) {
+          const lx = gp.axes[0] || 0, ly = gp.axes[1] || 0;
+          if (Math.abs(ly) > 0.15) th += -ly;
+          if (Math.abs(lx) > 0.15) st += -lx;
+        }
+      }
+    } catch (_) {}
+    if (th > 1) th = 1; if (th < -1) th = -1;
+    if (st > 1) st = 1; if (st < -1) st = -1;
     const c = G.car;
     const acc = (th > 0 ? 18 : th < 0 ? 12 : 0);
     c.speed += (th > 0 ? acc : th < 0 ? -acc : 0) * dt;
@@ -481,13 +766,13 @@
       G.inCar = 0;
       placePlayer(G.car.x + Math.cos(G.car.yaw) * 2.4, G.car.y, G.car.z - Math.sin(G.car.yaw) * 2.4, G.car.yaw);
       try { if (typeof worldModel !== 'undefined' && worldModel) worldModel.visible = true; } catch (_) {}
-      setHint('WASD move · F enter car · mouse look');
+      setHint('WASD move · F or Y enter car · mouse look');
     } else {
       const d = Math.hypot((P.x - G.car.x), (P.z - G.car.z));
       if (d < 5) {
         G.inCar = 1;
         try { if (typeof worldModel !== 'undefined' && worldModel) worldModel.visible = false; } catch (_) {}
-        setHint('WASD drive · F exit car');
+        setHint('WASD / left stick drive · F or Y exit car');
       }
     }
   }
@@ -670,22 +955,7 @@
     G.nTree = tc;
     group.add(treeGroup);
 
-    const seen = new Set();
-    const want = /Shopping Centre|Great Western Road|River Clyde|Forth and Clyde Canal|Dalmuir Park|Duntocher|Clydebank$|Dalmuir$|Antonine Wall|Roman Road|Kilbowie|Faifley|Erskine|Drumry|Mountblow|George Square|Broomielaw|Glasgow Central|Buchanan Street|Argyle Street|Sauchiehall Street|Merchant City|Glasgow Cathedral|Glasgow Green|Kelvingrove|Anderston|Finnieston|Partick|Govan|Whiteinch|Yoker|Charing Cross|Saltmarket|High Street|Trongate|St Enoch/;
-    (C.places || []).forEach(p => {
-      const name = p[0];
-      if (!want.test(name)) return;
-      if (seen.has(name) && name !== 'Great Western Road' && name !== 'Forth and Clyde Canal' && name !== 'Antonine Wall' && name !== 'River Clyde' && name !== 'Argyle Street' && name !== 'Sauchiehall Street') return;
-      if ((name === 'Great Western Road' || name === 'Argyle Street' || name === 'Sauchiehall Street') && seen.has(name + 'x') && Math.abs((seen[name + 'X'] || 0) - p[1]) < 120) return;
-      seen.add(name);
-      if (name === 'Great Western Road' || name === 'Argyle Street' || name === 'Sauchiehall Street') { seen[name + 'X'] = p[1]; seen.add(name + 'x'); }
-      const lab = makeLabel(name);
-      const y = heightAt(p[1] * CELL, p[2] * CELL) + 16;
-      lab.position.set(p[1] * CELL, y, p[2] * CELL);
-      lab.userData.bill = 1;
-      group.add(lab);
-    });
-
+    // No floating in-world location signs. Place names live on the HUD / map only.
     carMesh = makeCar();
     group.add(carMesh);
     const hemi = new T3.HemisphereLight(0xc8d8f0, 0x3a4a30, 0.7);
@@ -698,17 +968,20 @@
     scene.add(group);
     lastTile = '';
     refreshNear();
+    buildMapImage();
   }
 
-  function faceLabels() {
-    if (!group || typeof camera === 'undefined') return;
-    group.traverse(o => {
-      if (o.userData && o.userData.bill) o.lookAt(camera.position);
-    });
-  }
+  function faceLabels() { /* in-world signs removed */ }
 
   async function startCity() {
     try {
+      if (G.ready && group) {
+        G.choice = 'gta';
+        try { group.visible = true; } catch (_) {}
+        G.active = 1;
+        enterPlay();
+        return;
+      }
       if (G.active) { enterPlay(); return; }
       G.choice = 'gta';
       if (typeof showScreen === 'function') showScreen('gta-load');
@@ -776,7 +1049,7 @@
     hideVoxels();
     clearHands();
     setPlaceHud(G.spawn && G.spawn.place || 'Clydebank');
-    setHint('WASD move · F enter / exit car · mouse look');
+    setHint('WASD move · F or Y enter / exit car · mouse look');
     try { if (!document.pointerLockElement && typeof canvas !== 'undefined' && canvas && !((typeof touchMode !== 'undefined') && touchMode)) canvas.requestPointerLock(); } catch (_) {}
     hookFrameLabels();
   }
@@ -788,11 +1061,13 @@
     if (pr.__gta1524) { labelHooked = 1; return; }
     const w = function () {
       if (G.active) {
-        try { faceLabels(); } catch (_) {}
+        try { hideGlenPause(); } catch (_) {}
         try { refreshNear(); } catch (_) {}
         try { clearHands(); } catch (_) {}
         try { if (typeof food !== 'undefined') food = 20; } catch (_) {}
         try { setPlaceHud(); } catch (_) {}
+        try { pollPadCar(); } catch (_) {}
+        try { if (G.paused) drawPauseMap(); else drawMiniMap(); } catch (_) {}
       }
       return pr.apply(this, arguments);
     };
@@ -833,6 +1108,162 @@
   };
   G.clearCam = function () { G.lockCam = null; };
 
+  /* ---------- maps from the existing OSM bake (not a photo texture) ---------- */
+  let mapImg = null, mapW = 0, mapH = 0, mapStep = 2;
+  const mapView = { z: 2.4, cx: 0, cz: 0, drag: 0, dx: 0, dy: 0 };
+  const palS = {
+    0: [74, 106, 58], 1: [61, 107, 50], 2: [42, 42, 44], 3: [60, 60, 64],
+    4: [138, 134, 128], 5: [42, 90, 122], 6: [50, 110, 150], 7: [45, 74, 40],
+    8: [74, 122, 56], 11: [92, 92, 88], 12: [58, 51, 44], 16: [92, 92, 88],
+    20: [138, 134, 128], 21: [90, 98, 72], 22: [92, 92, 88]
+  };
+
+  function buildMapImage() {
+    if (!ground || !surf || !NX) return;
+    mapStep = NX > 3000 ? 2 : 1;
+    mapW = Math.ceil(NX / mapStep);
+    mapH = Math.ceil(NZ / mapStep);
+    const cv = document.createElement('canvas');
+    cv.width = mapW; cv.height = mapH;
+    const ctx = cv.getContext('2d');
+    const im = ctx.createImageData(mapW, mapH);
+    const d = im.data;
+    let gmin = 1e9, gmax = 0;
+    for (let i = 0; i < ground.length; i++) { const g = ground[i]; if (g < gmin) gmin = g; if (g > gmax) gmax = g; }
+    const gr = (gmax - gmin) || 1;
+    for (let z = 0; z < mapH; z++) {
+      const iz = Math.min(NZ - 1, z * mapStep);
+      for (let x = 0; x < mapW; x++) {
+        const ix = Math.min(NX - 1, x * mapStep);
+        const i = iz * NX + ix;
+        const s = (surf[i] & 127);
+        let c = palS[s] || palS[0];
+        if (bH[i]) c = [190, 118, 98];
+        const sh = 0.78 + 0.22 * ((ground[i] - gmin) / gr);
+        const o = (z * mapW + x) * 4;
+        d[o] = Math.min(255, c[0] * sh);
+        d[o + 1] = Math.min(255, c[1] * sh);
+        d[o + 2] = Math.min(255, c[2] * sh);
+        d[o + 3] = 255;
+      }
+    }
+    ctx.putImageData(im, 0, 0);
+    mapImg = cv;
+  }
+
+  function worldToMap(x, z) {
+    return { x: (x / CELL) / mapStep, y: (z / CELL) / mapStep };
+  }
+
+  function centerMapOnPlayer() {
+    if (typeof P === 'undefined' || !P) { mapView.cx = mapW / 2; mapView.cz = mapH / 2; return; }
+    const p = worldToMap(P.x, P.z);
+    mapView.cx = p.x; mapView.cz = p.y;
+  }
+
+  function drawPauseMap() {
+    const cv = $('gtaMapCanvas');
+    if (!cv || !mapImg) return;
+    const wrap = $('gtaMapWrap');
+    const laid = !!(wrap && wrap.clientWidth >= 40 && wrap.clientHeight >= 40);
+    if (!laid) {
+      try { requestAnimationFrame(drawPauseMap); } catch (_) {}
+      return;
+    }
+    const w = wrap.clientWidth;
+    const h = wrap.clientHeight;
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#0a1210';
+    ctx.fillRect(0, 0, w, h);
+    const sc = mapView.z * (w / mapW);
+    const sx = w / 2 - mapView.cx * sc;
+    const sy = h / 2 - mapView.cz * sc;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(mapImg, sx, sy, mapW * sc, mapH * sc);
+    if (typeof P !== 'undefined' && P) {
+      const p = worldToMap(P.x, P.z);
+      const px = sx + p.x * sc, py = sy + p.y * sc;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(P.yaw || 0);
+      ctx.beginPath();
+      ctx.moveTo(0, -11); ctx.lineTo(8, 10); ctx.lineTo(0, 5); ctx.lineTo(-8, 10);
+      ctx.closePath();
+      ctx.fillStyle = '#e01818';
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawMiniMap() {
+    const cv = $('gtaMiniCanvas');
+    if (!cv || !mapImg || !G.active || G.paused) return;
+    const S = 148;
+    if (cv.width !== S) { cv.width = S; cv.height = S; }
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#0a1210';
+    ctx.fillRect(0, 0, S, S);
+    if (typeof P === 'undefined' || !P) return;
+    const p = worldToMap(P.x, P.z);
+    const mpp = 1.15; // px per map-pixel (~9 m at step 2) so nearby streets read clearly
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, S, S); ctx.clip();
+    ctx.translate(S / 2, S / 2);
+    ctx.rotate(-(P.yaw || 0));
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(mapImg, -p.x * mpp, -p.y * mpp, mapW * mpp, mapH * mpp);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(S / 2, S / 2);
+    ctx.beginPath();
+    ctx.moveTo(0, -9); ctx.lineTo(6, 8); ctx.lineTo(0, 4); ctx.lineTo(-6, 8);
+    ctx.closePath();
+    ctx.fillStyle = '#e01818';
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.6;
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(232,197,106,.7)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, S - 2, S - 2);
+  }
+
+  function hookPauseMapInput() {
+    const wrap = $('gtaMapWrap');
+    if (!wrap || wrap.__gtaMap) return;
+    wrap.__gtaMap = 1;
+    wrap.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const f = e.deltaY > 0 ? 0.86 : 1.16;
+      mapView.z = Math.max(0.6, Math.min(12, mapView.z * f));
+      drawPauseMap();
+    }, { passive: false });
+    const down = (e) => {
+      mapView.drag = 1;
+      mapView.dx = e.clientX;
+      mapView.dy = e.clientY;
+      wrap.style.cursor = 'grabbing';
+      try { wrap.setPointerCapture(e.pointerId); } catch (_) {}
+    };
+    const move = (e) => {
+      if (!mapView.drag) return;
+      const wrapW = wrap.clientWidth || 800;
+      const sc = mapView.z * (wrapW / (mapW || 1));
+      mapView.cx -= (e.clientX - mapView.dx) / Math.max(0.001, sc);
+      mapView.cz -= (e.clientY - mapView.dy) / Math.max(0.001, sc);
+      mapView.dx = e.clientX; mapView.dy = e.clientY;
+      drawPauseMap();
+    };
+    const up = () => { mapView.drag = 0; wrap.style.cursor = 'grab'; };
+    wrap.addEventListener('pointerdown', down);
+    wrap.addEventListener('pointermove', move);
+    wrap.addEventListener('pointerup', up);
+    wrap.addEventListener('pointercancel', up);
+  }
+
   // If the title menu is already on screen, hookShowScreen alone will not
   // move the player: it only wraps later showScreen('title') calls, and the
   // main game already opened the title before this IIFE ran. Replay title
@@ -851,6 +1282,8 @@
   function boot() {
     injectUI();
     hookShowScreen();
+    hookSetPause();
+    hookPad();
     hookKeys();
     catchTitleIfWaiting();
     if (autoGta && typeof showScreen === 'function' && typeof screen !== 'undefined' && (screen === 'title' || screen === 'pick' || screen === 'boot')) {
@@ -866,6 +1299,8 @@
     try {
       injectUI();
       hookShowScreen();
+      hookSetPause();
+      hookPad();
       hookKeys();
       if (!caught && typeof showScreen === 'function' && showScreen.__gta1524 && $('scr-pick')) {
         catchTitleIfWaiting();
