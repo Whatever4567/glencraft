@@ -1,4 +1,4 @@
-/* ===================== GLX-GTA1524 (v1.2.205): GlenTheftAuto, a second game on the Glencraft engine =====================
+/* ===================== GLX-GTA1524 (v1.2.208): GlenTheftAuto, a second game on the Glencraft engine =====================
    Game-select screen, then an original GlenTheftAuto menu, then a smooth (non-voxel) free-roam
    city from world/gta-clyde-glasgow.bin.gz (© OpenStreetMap contributors, ODbL; elevation:
    AWS Terrain Tiles). 4 m cells along the Clyde from Clydebank to Glasgow city centre
@@ -833,10 +833,26 @@
   };
   G.clearCam = function () { G.lockCam = null; };
 
+  // If the title menu is already on screen, hookShowScreen alone will not
+  // move the player: it only wraps later showScreen('title') calls, and the
+  // main game already opened the title before this IIFE ran. Replay title
+  // once the hook and #scr-pick exist so the hook can send them to pick.
+  // Never pull someone out of a world (screen === 'none') or off loading /
+  // create / worlds / settings.
+  function catchTitleIfWaiting() {
+    if (W.__noGTA1524 || G.choice) return false;
+    if (typeof showScreen !== 'function' || !showScreen.__gta1524) return false;
+    if (!$('scr-pick')) return false;
+    if (typeof screen === 'undefined' || screen !== 'title') return false;
+    try { showScreen('title'); } catch (e) { G.err = String(e); return false; }
+    return true;
+  }
+
   function boot() {
     injectUI();
     hookShowScreen();
     hookKeys();
+    catchTitleIfWaiting();
     if (autoGta && typeof showScreen === 'function' && typeof screen !== 'undefined' && (screen === 'title' || screen === 'pick' || screen === 'boot')) {
       G.choice = 'gta'; startCity();
     }
@@ -845,9 +861,19 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { try { boot(); } catch (e) { G.err = String(e); } });
   else try { boot(); } catch (e) { G.err = String(e); }
   // showScreen is defined later in this file; retry until it exists
-  let n = 0;
+  let n = 0, caught = 0;
   const iv = setInterval(() => {
-    try { injectUI(); hookShowScreen(); hookKeys(); } catch (e) { G.err = String(e); }
-    if ((typeof showScreen === 'function' && showScreen.__gta1524 && $('scr-pick')) || ++n > 200) clearInterval(iv);
+    try {
+      injectUI();
+      hookShowScreen();
+      hookKeys();
+      if (!caught && typeof showScreen === 'function' && showScreen.__gta1524 && $('scr-pick')) {
+        catchTitleIfWaiting();
+        caught = 1;
+        clearInterval(iv);
+        return;
+      }
+    } catch (e) { G.err = String(e); }
+    if (++n > 200) clearInterval(iv);
   }, 50);
 })(typeof window !== 'undefined' ? window : this);
