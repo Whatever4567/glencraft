@@ -59,3 +59,22 @@ block's current in-game map, then wrap-around unsharp-masked. Original JPEGs sta
 | (none — asset only) | mossy_cobble-1478.webp | mossy-cobble-photo.jpg | No mossy cobble block exists (`T.MOSSYCOBBLE` is never assigned). Flag `__noPhotoMossyCobble` is reserved and unused. |
 
 Not changed: CLANCOBBLE / CLANCOBBLEDAMP (not present on this tree; still guarded), all wood, grass_top, grass_side, all leaves, glass. GLX-BRICK1459 stays in the tree but does not retint the castle-brick photo while it is on.
+
+# GLX-TEXSWEEP1 sources, every-block sweep batch 1 (all CC0)
+
+Built by `make_texsweep1.py SRC REF OUT` (SRC = the Poly Haven 2k diffuse JPEGs below, REF = the current in-game maps
+dumped as PNG for colour statistics). Scans are not committed; download the 2k JPG diffuse maps from the links.
+
+| Block key(s) | Output | Source | Author(s) | Licence |
+|---|---|---|---|---|
+| sand | sand-sw1.webp | [Poly Haven sand_02](https://polyhaven.com/a/sand_02) | Poly Haven | CC0 |
+| sandstone | sandstone-sw1.webp | [Poly Haven cliff_side](https://polyhaven.com/a/cliff_side) (top-left quarter: horizontal sediment layers, made seamless) | Poly Haven | CC0 |
+| peat | peat-sw1.webp | [Poly Haven mud_forest](https://polyhaven.com/a/mud_forest) | Poly Haven | CC0 |
+| farmland_top | farmland_top-sw1.webp | [Poly Haven farm_furrows](https://polyhaven.com/a/farm_furrows) (central strip, 7 furrows per block, made seamless left-right) | Poly Haven | CC0 |
+| glowgrass | glowgrass-sw1.webp | [Poly Haven sparse_grass](https://polyhaven.com/a/sparse_grass) re-hued to the GLX-C298 teal (#1d5a4a), plus seeded cyan sparkles (#6fe8ff / #c8f8ff) | Poly Haven + procedural | CC0 |
+| cave_iri, cave_pearl, cave_cream, cave_pool, cave_rose, cave_light | cave_*-sw1.webp | Layout and palette: the game's own GLX-CAVE1366 tile painter (same grid, grout colour and per-tile colours). Grout grain: [concrete_floor_02](https://polyhaven.com/a/concrete_floor_02); glaze mottle: [white_stucco_02](https://polyhaven.com/a/white_stucco_02); fine speckle: [sand_02](https://polyhaven.com/a/sand_02) | Rob Tuytel, Dimitrios Savva, Poly Haven | CC0 |
+
+Grading: CIE Lab mean/contrast transfer onto each block's current in-game colours (80-85% mix; contrast may only rise
+within set limits), wrap-around unsharp mask so the grain survives down the mip chain, 1024 px WebP (q84). Phones and
+TVs load them at 512 px. Farmland's Frankie reference and the cyan glow grass reference were not on the box, so both use
+the CC0 scans above.
