@@ -1,4 +1,4 @@
-/* ===================== GLX-GTA1524 (v1.2.213): GlenTheftAuto, a second game on the Glencraft engine =====================
+/* ===================== GLX-GTA1524 (v1.2.215): GlenTheftAuto, a second game on the Glencraft engine =====================
    Game-select screen, then an original GlenTheftAuto menu, then a smooth (non-voxel) free-roam
    city from world/gta-clyde-glasgow.bin.gz (© OpenStreetMap contributors, ODbL; elevation:
    AWS Terrain Tiles). 4 m cells along the Clyde from Clydebank to Glasgow city centre
@@ -46,7 +46,8 @@
     '.gtaCard img{width:auto;height:64px;max-width:100%;object-fit:contain;border-radius:6px;display:block}',
     '.gtaCard b{font-size:clamp(15px,2.2vw,18px);letter-spacing:.06em;text-transform:uppercase}',
     '.gtaCard small{opacity:.8;font-size:12px;letter-spacing:.04em}',
-    '@media (max-width:520px){.gtaPickRow{flex-direction:column;align-items:stretch;width:min(360px,94vw)}.gtaCard{width:100%;flex-direction:row;text-align:left;padding:10px 14px;gap:12px}.gtaCard img{height:48px;width:48px;object-fit:cover;flex:0 0 48px}}',
+    '@media (orientation:portrait),(max-width:700px){.gtaPickRow{flex-direction:column;align-items:stretch;width:min(420px,94vw)}.gtaCard{width:100%;flex-direction:row;text-align:left;padding:12px 14px;gap:12px;min-height:64px}.gtaCard img{height:52px;width:52px;object-fit:cover;flex:0 0 52px}}',
+    'html:has(#scr-pick.on) #glenRotate,html:has(#scr-gta.on) #glenRotate,html:has(#scr-gta-load.on) #glenRotate{display:none!important;pointer-events:none!important}',
     '.gtaTitle{font:900 clamp(18px,2.2vw,24px)/1.2 system-ui,sans-serif;color:#f3ead0;letter-spacing:.18em;text-transform:uppercase;margin:0 0 16px}',
     'html.noGTA1524 #scr-pick{display:none!important;opacity:0!important}',
     '#scr-gta .gtaLogo{width:min(720px,92vw);height:auto;margin:0 0 28px;filter:drop-shadow(0 10px 18px rgba(0,0,0,.55))}',
@@ -130,6 +131,7 @@
     }
     injectGtaScreens();
     bindPickClicks();
+    hookLandscapeForPick();
     showPickIfIdle();
     injectGtaPause();
     injectMiniMap();
@@ -163,7 +165,7 @@
     if (!$('menu') || !$('scr-pick')) return false;
     if (typeof showScreen === 'function') {
       if (typeof screen !== 'undefined' && screen !== 'boot' && screen !== 'title' && screen !== 'pick') return false;
-      try { showScreen('pick'); return true; } catch (_) {}
+      try { showScreen('pick'); releasePortraitForSelect(); return true; } catch (_) {}
     }
     try {
       const boot = $('scr-boot'), title = $('scr-title'), pick = $('scr-pick');
@@ -171,6 +173,64 @@
       if (title) title.classList.remove('on');
       if (pick) pick.classList.add('on');
     } catch (_) {}
+    releasePortraitForSelect();
+    return true;
+  }
+
+  function selectAllowsPortrait() {
+    if (W.__noGTA1524) return false;
+    if (G.active) return false;
+    try {
+      const on = (id) => { const el = $(id); return !!(el && el.classList.contains('on')); };
+      if (on('scr-pick') || on('scr-gta') || on('scr-gta-load')) return true;
+      if (!G.choice && !on('scr-title') && !on('scr-worlds') && !on('scr-create') && !on('scr-loading')) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function releasePortraitForSelect() {
+    if (!selectAllowsPortrait()) return;
+    try {
+      const U = W.__glenLandscape;
+      if (U) U.blocked = false;
+      const el = $('glenRotate');
+      if (el) { el.classList.remove('on'); el.setAttribute('aria-hidden', 'true'); }
+      try { document.documentElement.classList.remove('glen-portrait-lock'); } catch (_) {}
+      try {
+        const o = (W.screen && (W.screen.orientation || W.screen.mozOrientation)) || null;
+        if (o && o.unlock) o.unlock();
+      } catch (_) {}
+      try {
+        if (typeof music !== 'undefined' && music && !music.paused && typeof fadeMusic === 'function') fadeMusic();
+      } catch (_) {}
+    } catch (_) {}
+  }
+
+  function hookLandscapeForPick() {
+    if (W.__noGTA1524) return false;
+    const U = W.__glenLandscape;
+    if (!U) { releasePortraitForSelect(); return false; }
+    if (!U.__gtaPickPort && typeof U.sync === 'function' && !U.sync.__gtaPickPort) {
+      const orig = U.sync;
+      const wrapped = function () {
+        const r = orig.apply(this, arguments);
+        try { if (selectAllowsPortrait()) releasePortraitForSelect(); } catch (_) {}
+        return r;
+      };
+      wrapped.__gtaPickPort = 1;
+      U.sync = wrapped;
+    }
+    if (typeof U.requestLock === 'function' && !U.requestLock.__gtaPickPort) {
+      const origL = U.requestLock;
+      const wrappedL = function () {
+        if (selectAllowsPortrait()) { releasePortraitForSelect(); return; }
+        return origL.apply(this, arguments);
+      };
+      wrappedL.__gtaPickPort = 1;
+      U.requestLock = wrappedL;
+    }
+    U.__gtaPickPort = 1;
+    releasePortraitForSelect();
     return true;
   }
 
@@ -1330,6 +1390,7 @@
     hookSetPause();
     hookPad();
     hookKeys();
+    hookLandscapeForPick();
     catchTitleIfWaiting();
     if (autoGta && typeof showScreen === 'function' && typeof screen !== 'undefined' && (screen === 'title' || screen === 'pick' || screen === 'boot')) {
       G.choice = 'gta'; startCity();
@@ -1347,6 +1408,7 @@
       hookSetPause();
       hookPad();
       hookKeys();
+      hookLandscapeForPick();
       if (!caught && $('scr-pick') && !G.choice && !W.__noGTA1524) {
         showPickIfIdle();
         if (typeof showScreen === 'function' && showScreen.__gta1524) {
