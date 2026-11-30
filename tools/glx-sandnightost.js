@@ -3,10 +3,9 @@
    1) Sand Island / the Egypt sand realm, and the pyramid desert, at night only.
       Daytime sand keeps the existing desert tune (GLX-C258). The main soundtrack
       already waits in this zone; that is unchanged.
-   2) The Choose a game screen (#scr-pick), before Glencraft or GlenTheftAuto is chosen.
-      It fades out when the player picks Glencraft (the normal Glencraft title / OST takes
-      over) or GlenTheftAuto (the GTA menu / Firth in Grey loading theme takes over).
-      It does not play on the Glencraft main menu, the GTA loading screen, or in the city.
+   2) Choose a game (#scr-pick) used to share this bed. That screen now plays the
+      dedicated menu tune (GLX-PICKTUNE, music/menu/choose_a_game.ogg) instead.
+      Afterheat still plays at night in the sand / Egypt realm only.
    Streamed with a single <audio> element. Never decoded into memory.
    Off (night hook): window.__noSandNightOst = 1 (or ?nosandnightost).
    Off (choose-a-game hook): window.__noPickOst = 1 (or ?nopickost).
@@ -222,7 +221,7 @@
   function wantWhere() {
     if (hiddenTab()) return '';
     if (userVol() < 0.01) return '';
-    if (!pickOff && pickOn()) return 'pick';
+    // Pick-screen music is GLX-PICKTUNE (music/menu/choose_a_game.ogg), not Afterheat.
     if (sandNightOk()) return 'sand';
     return '';
   }
