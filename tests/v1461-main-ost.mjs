@@ -10,7 +10,7 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 let k = 0;
 const ok = (c, l) => { assert.ok(c, l); console.log('ok ' + (++k) + ' ' + l); };
 const ver = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).v;
-ok(html.includes("const GAME_VERSION = '" + ver + "';") && /^1\.2\.(16[1-9]|1[7-9]\d|20\d)$/.test(ver), 'version.json and GAME_VERSION agree (' + ver + ')');
+ok(html.includes("const GAME_VERSION = '" + ver + "';") && /^1\.2\.(16[1-9]|1[7-9]\d|20\d|21\d)$/.test(ver), 'version.json and GAME_VERSION agree (' + ver + ')');
 const mi = html.indexOf('<script id="glx-mainost">'), me = html.indexOf('</script>', mi), nx = html.indexOf('<script', mi + 10);
 ok(mi > 0 && html.indexOf('<script id="glx-mainost">', mi + 1) < 0 && me > mi && me < nx, 'GLX-MAINOST is one properly closed script element');
 const mod = html.slice(mi, me);
