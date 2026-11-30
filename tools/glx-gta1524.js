@@ -1,4 +1,4 @@
-/* ===================== GLX-GTA1524 (v1.2.200): GlenTheftAuto, a second game on the Glencraft engine =====================
+/* ===================== GLX-GTA1524 (v1.2.202): GlenTheftAuto, a second game on the Glencraft engine =====================
    Game-select screen, then an original GlenTheftAuto menu, then a smooth (non-voxel) free-roam
    city built from the Clydebank OSM bake already in world/clydebank.bin.gz
    (© OpenStreetMap contributors, ODbL; elevation: AWS Terrain Tiles). 4 m cells,
