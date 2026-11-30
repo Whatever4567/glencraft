@@ -10,7 +10,7 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 let k = 0;
 const ok = (c, l) => { assert.ok(c, l); console.log('ok ' + (++k) + ' ' + l); };
 const ver = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).v;
-ok(html.includes("const GAME_VERSION = '" + ver + "';") && /^1\.2\.(16[1-9]|1[7-9]\d)$/.test(ver), 'version.json and GAME_VERSION agree (' + ver + ')');
+ok(html.includes("const GAME_VERSION = '" + ver + "';") && /^1\.2\.(16[1-9]|1[7-9]\d|20\d)$/.test(ver), 'version.json and GAME_VERSION agree (' + ver + ')');
 const mi = html.indexOf('<script id="glx-mainost">'), me = html.indexOf('</script>', mi), nx = html.indexOf('<script', mi + 10);
 ok(mi > 0 && html.indexOf('<script id="glx-mainost">', mi + 1) < 0 && me > mi && me < nx, 'GLX-MAINOST is one properly closed script element');
 const mod = html.slice(mi, me);
@@ -24,6 +24,9 @@ ok(list.length === 11 && list.every(s => s.dur > 600), '11 songs, every one over
 ok(list[0].id === 'glencraft_theme' && fs.existsSync(path.join(root, 'music/menu_theme.ogg')), 'song 1 is the extended launch theme; the original menu_theme files are still there');
 for (const s of list) ok(fs.existsSync(path.join(root, 'music/main', s.file)), 'file present: music/main/' + s.file);
 for (const f of ['cave_blue', 'cave_purple', 'cave_deep', 'cave_agartha', 'cave_hell']) ok(fs.existsSync(path.join(root, 'music/main', f + '.ogg')), 'cave piece present: ' + f);
+ok(mod.includes('window.__noMainOstWarm') && /nomainostwarm/.test(mod) && mod.includes("music/main-warm/"), 'v1.2.203 warm remaster kill switch: window.__noMainOstWarm = 1 or ?nomainostwarm');
+for (const s of list) ok(fs.existsSync(path.join(root, 'music/main-warm', s.file)), 'warm file present: music/main-warm/' + s.file);
+for (const f of ['cave_blue', 'cave_purple', 'cave_deep', 'cave_agartha', 'cave_hell']) ok(fs.existsSync(path.join(root, 'music/main-warm', f + '.ogg')), 'warm cave piece present: ' + f);
 ok(html.includes("OST_MODES = ['calm', 'classic', 'hardcore', 'album', 'main']") && html.includes('GLX-V126X-ALBUM') && html.includes('const CLASSIC_TRACKS'), 'old modes (Calm, Classic, Hardcore, Album) are all still in the file');
 ok(html.includes('GLX-MENU1377') && html.includes("SRC_OGG = 'music/menu_theme.ogg'") && html.includes('GLX-MENUAMB1438'), 'menu theme and menu ambience code are untouched');
 ok(html.includes('data-ost="main" data-testid="settings-ost-main">Glencraft<'), 'Settings > Soundtrack has a Glencraft button');

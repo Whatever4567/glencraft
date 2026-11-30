@@ -1,9 +1,9 @@
-/* ===================== GLX-GTA1524 (v1.2.202): GlenTheftAuto, a second game on the Glencraft engine =====================
+/* ===================== GLX-GTA1524 (v1.2.205): GlenTheftAuto, a second game on the Glencraft engine =====================
    Game-select screen, then an original GlenTheftAuto menu, then a smooth (non-voxel) free-roam
-   city built from the Clydebank OSM bake already in world/clydebank.bin.gz
-   (© OpenStreetMap contributors, ODbL; elevation: AWS Terrain Tiles). 4 m cells,
-   bbox 55.894..55.9355 N, -4.4575..-4.3826 E: Clydebank, Dalmuir, Duntocher, Erskine
-   and neighbouring places. Not Glasgow city centre (that is east of this bake).
+   city from world/gta-clyde-glasgow.bin.gz (© OpenStreetMap contributors, ODbL; elevation:
+   AWS Terrain Tiles). 4 m cells along the Clyde from Clydebank to Glasgow city centre
+   (Broomielaw, George Square and the core grid). Nearby buildings/roads are meshed in
+   tiles so a phone can drive the whole map; far terrain is a coarser heightfield.
    One car, Glencraft player on foot, no missions. Off: window.__noGTA1524 = 1.
    Stats / helpers: window.__gta1524. */
 (function (W) {
@@ -18,7 +18,7 @@
   ];
   const G = {
     _installed: 1, on: 1, active: 0, choice: null, ready: 0, inCar: 0,
-    source: 'world/clydebank.bin.gz', places: [], spawn: null, err: null,
+    source: 'world/gta-clyde-glasgow.bin.gz', places: [], spawn: null, err: null,
     car: { x: 0, y: 0, z: 0, yaw: 0, speed: 0, steer: 0 }, lockCam: null,
     nBuild: 0, nRoad: 0, nTree: 0
   };
@@ -57,7 +57,7 @@
     '#gtaLoadTip{position:absolute;left:8%;bottom:14.5%;color:#f3ead0;font:700 14px/1.3 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;text-shadow:0 2px 8px #000}',
     '#gtaHud{display:none;position:fixed;left:12px;bottom:12px;z-index:40;color:#f3ead0;font:600 13px/1.35 system-ui,sans-serif;text-shadow:0 2px 6px #000;pointer-events:none}',
     'body.gta1524 #gtaHud{display:block}',
-    'body.gta1524 #hotbar,body.gta1524 #hpRow,body.gta1524 #hearts,body.gta1524 #foodBar,body.gta1524 #xpBar,body.gta1524 #debug{visibility:hidden !important}'
+    'body.gta1524 #hotbar,body.gta1524 #hpRow,body.gta1524 #hearts,body.gta1524 #foodBar,body.gta1524 #xpBar,body.gta1524 #debug,body.gta1524 #itemName{display:none !important;visibility:hidden !important}'
   ].join('\n');
   (document.head || document.documentElement).appendChild(style);
 
@@ -73,9 +73,9 @@
       '<b>Glencraft</b><small>Scottish survival</small></button>' +
       '<button type="button" class="gtaCard" id="gtaPickGta" data-testid="pick-glentheftauto">' +
       '<img alt="GlenTheftAuto" src="assets/gta/logo-badge.jpg">' +
-      '<b>GlenTheftAuto</b><small>Clydebank free roam</small></button>' +
+      '<b>GlenTheftAuto</b><small>Clydebank to Glasgow</small></button>' +
       '</div>' +
-      '<div class="gtaAttr">Clydebank map data © OpenStreetMap contributors (ODbL)</div>';
+      '<div class="gtaAttr">Clydebank–Glasgow map data © OpenStreetMap contributors (ODbL)</div>';
     const gta = document.createElement('div');
     gta.id = 'scr-gta'; gta.className = 'scr'; gta.setAttribute('data-testid', 'gta-menu-screen');
     gta.innerHTML = '<img class="gtaLogo" alt="GlenTheftAuto" src="assets/gta/logo-wide.jpg">' +
@@ -83,7 +83,7 @@
       '<button type="button" class="gtaBtn" id="gtaStart" data-testid="gta-start">Free Roam</button>' +
       '<button type="button" class="gtaBtn back" id="gtaBack" data-testid="gta-back">Back to games</button>' +
       '</div>' +
-      '<div class="gtaAttr">An original city on the Glencraft engine. No missions — just the streets of Clydebank.</div>';
+      '<div class="gtaAttr">An original city on the Glencraft engine. No missions — just the streets of Clydebank and Glasgow.</div>';
     const load = document.createElement('div');
     load.id = 'scr-gta-load'; load.className = 'scr'; load.setAttribute('data-testid', 'gta-loading-screen');
     load.innerHTML = '<img id="gtaLoadImg" alt="" src="assets/gta/load-01.jpg">' +
@@ -191,22 +191,23 @@
     return m;
   }
 
-  // Greedy rectangles of equal key on an N x N grid. fn(x0,z0,w,d) in cells.
-  function greedy(N, same, visit, emit) {
-    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-      const i = z * N + x;
+  // Greedy rectangles of equal key on an NX x NZ grid, optional window [x0,x1) x [z0,z1).
+  function greedy(NX, NZ, same, visit, emit, x0, z0, x1, z1) {
+    if (x0 == null) { x0 = 0; z0 = 0; x1 = NX; z1 = NZ; }
+    for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
+      const i = z * NX + x;
       if (visit[i] || !same(x, z, x, z)) continue;
       let w = 1;
-      while (x + w < N && !visit[z * N + x + w] && same(x, z, x + w, z)) w++;
+      while (x + w < x1 && !visit[z * NX + x + w] && same(x, z, x + w, z)) w++;
       let d = 1, ok = true;
-      while (z + d < N && ok) {
+      while (z + d < z1 && ok) {
         for (let k = 0; k < w; k++) {
-          const j = (z + d) * N + x + k;
+          const j = (z + d) * NX + x + k;
           if (visit[j] || !same(x, z, x + k, z + d)) { ok = false; break; }
         }
         if (ok) d++;
       }
-      for (let zz = 0; zz < d; zz++) for (let xx = 0; xx < w; xx++) visit[(z + zz) * N + x + xx] = 1;
+      for (let zz = 0; zz < d; zz++) for (let xx = 0; xx < w; xx++) visit[(z + zz) * NX + x + xx] = 1;
       emit(x, z, w, d);
     }
   }
@@ -238,14 +239,14 @@
     return g;
   }
 
-  function buildGrid(N, step, hAt, colorAt, yLift) {
-    const NX = Math.floor((N - 1) / step) + 1, NZ = NX;
+  function buildGrid(gNX, gNZ, step, hAt, colorAt, yLift) {
+    const NX = Math.floor((gNX - 1) / step) + 1, NZ = Math.floor((gNZ - 1) / step) + 1;
     const pos = new Float32Array(NX * NZ * 3);
     const col = new Float32Array(NX * NZ * 3);
     const nor = new Float32Array(NX * NZ * 3);
     let p = 0, c = 0;
     for (let iz = 0; iz < NZ; iz++) for (let ix = 0; ix < NX; ix++) {
-      const x = Math.min(N - 1, ix * step), z = Math.min(N - 1, iz * step);
+      const x = Math.min(gNX - 1, ix * step), z = Math.min(gNZ - 1, iz * step);
       const y = hAt(x, z) + (yLift || 0);
       pos[p++] = x * CELL; pos[p++] = y; pos[p++] = z * CELL;
       const rgb = colorAt(x, z);
@@ -314,7 +315,7 @@
     return m;
   }
 
-  let group = null, carMesh = null, ground = null, bH = null, bG = null, surf = null, N = 0;
+  let group = null, carMesh = null, ground = null, bH = null, bG = null, surf = null, NX = 0, NZ = 0, mapL = null, nearGroup = null, lastTile = "";
   let _getB, _setB, _solid, _hurt, _updatePlayer, _groundTop;
 
   function hookPhysics() {
@@ -361,16 +362,16 @@
 
   function heightAt(x, z) {
     if (!ground) return 0;
-    const ix = Math.max(0, Math.min(N - 1, Math.floor(x / CELL)));
-    const iz = Math.max(0, Math.min(N - 1, Math.floor(z / CELL)));
-    return ground[iz * N + ix];
+    const ix = Math.max(0, Math.min(NX - 1, Math.floor(x / CELL)));
+    const iz = Math.max(0, Math.min(NZ - 1, Math.floor(z / CELL)));
+    return ground[iz * NX + ix];
   }
   function sample(x, y, z) {
     if (!ground) return 0;
-    if (x < 0 || z < 0 || x >= N * CELL || z >= N * CELL) return 1;
-    const ix = Math.max(0, Math.min(N - 1, Math.floor(x / CELL)));
-    const iz = Math.max(0, Math.min(N - 1, Math.floor(z / CELL)));
-    const i = iz * N + ix;
+    if (x < 0 || z < 0 || x >= NX * CELL || z >= NZ * CELL) return 1;
+    const ix = Math.max(0, Math.min(NX - 1, Math.floor(x / CELL)));
+    const iz = Math.max(0, Math.min(NZ - 1, Math.floor(z / CELL)));
+    const i = iz * NX + ix;
     const Gnd = ground[i] | 0;
     const water = isWater(surf[i]);
     if (y < Gnd) return 1;
@@ -383,9 +384,9 @@
   function nearestRoad(ix, iz) {
     let best = null, bd = 1e9;
     const r = 40;
-    for (let z = Math.max(0, iz - r); z <= Math.min(N - 1, iz + r); z++)
-      for (let x = Math.max(0, ix - r); x <= Math.min(N - 1, ix + r); x++) {
-        if (!isRoad(surf[z * N + x]) || bH[z * N + x]) continue;
+    for (let z = Math.max(0, iz - r); z <= Math.min(NZ - 1, iz + r); z++)
+      for (let x = Math.max(0, ix - r); x <= Math.min(NX - 1, ix + r); x++) {
+        if (!isRoad(surf[z * NX + x]) || bH[z * NX + x]) continue;
         const d = (x - ix) * (x - ix) + (z - iz) * (z - iz);
         if (d < bd) { bd = d; best = [x, z]; }
       }
@@ -452,8 +453,8 @@
     const nx = c.x + Math.sin(c.yaw) * c.speed * dt;
     const nz = c.z + Math.cos(c.yaw) * c.speed * dt;
     const gnd = heightAt(nx, nz);
-    const hit = sample(nx, gnd + 0.8, nz) === 1 && bH[Math.max(0, Math.min(N - 1, Math.floor(nz / CELL))) * N + Math.max(0, Math.min(N - 1, Math.floor(nx / CELL)))];
-    if (!hit && nx > 8 && nz > 8 && nx < N * CELL - 8 && nz < N * CELL - 8) { c.x = nx; c.z = nz; }
+    const hit = sample(nx, gnd + 0.8, nz) === 1 && bH[Math.max(0, Math.min(NZ - 1, Math.floor(nz / CELL))) * NX + Math.max(0, Math.min(NX - 1, Math.floor(nx / CELL)))];
+    if (!hit && nx > 8 && nz > 8 && nx < NX * CELL - 8 && nz < NZ * CELL - 8) { c.x = nx; c.z = nz; }
     else c.speed *= 0.3;
     c.y = heightAt(c.x, c.z);
     if (carMesh) { carMesh.position.set(c.x, c.y, c.z); carMesh.rotation.y = c.yaw; }
@@ -528,14 +529,103 @@
     try { if (typeof blockGroup !== 'undefined' && blockGroup) blockGroup.visible = false; } catch (_) {}
   }
 
+
+  const TS = 64, TILER = 3; // 256 m tiles, keep a 7-tile window (~1.8 km) for phone RAM/GPU
+
+  function gtaLoad() {
+    if (G._map) return Promise.resolve(G._map);
+    if (G._loading) return G._loading;
+    const url = G.source;
+    G._loading = (async () => {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error('map ' + r.status);
+      let buf = new Uint8Array(await r.arrayBuffer());
+      if (buf[0] === 0x1f && buf[1] === 0x8b) buf = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+      const hl = buf[0] | (buf[1] << 8) | (buf[2] << 16) | (buf[3] << 24);
+      const hdr = JSON.parse(new TextDecoder().decode(buf.subarray(4, 4 + hl)));
+      const nX = hdr.NX || hdr.N, nZ = hdr.NZ || hdr.N, NN = nX * nZ, o = 4 + hl;
+      const L = {};
+      hdr.layers.forEach((k, i) => { L[k] = buf.subarray(o + i * NN, o + (i + 1) * NN); });
+      G._map = Object.assign(hdr, { L, NX: nX, NZ: nZ });
+      return G._map;
+    })();
+    G._loading.catch(e => { console.warn('GTA map failed', e); G._loading = null; });
+    return G._loading;
+  }
+
+  function meshRegion(x0, z0, x1, z1, dest) {
+    const T3 = THREE, L = mapL, Lbt = L.bt, Lwl = L.wl, Ls = surf;
+    const vis = new Uint8Array(NX * NZ);
+    function surfaceBoxes(pred, yOff) {
+      const boxes = [];
+      vis.fill(0);
+      greedy(NX, NZ, (ax, az, x, z) => {
+        const i = z * NX + x, j = az * NX + ax;
+        return pred(Ls[i]) && !bH[i] && ground[i] === ground[j];
+      }, vis, (x, z, w, d) => {
+        boxes.push({ x: x * CELL, y: ground[z * NX + x] + yOff, z: z * CELL, w: w * CELL, h: 0.08, d: d * CELL });
+      }, x0, z0, x1, z1);
+      return boxes;
+    }
+    const roadBoxes = surfaceBoxes(isRoad, 0.06);
+    const pathBoxes = surfaceBoxes(isPath, 0.05);
+    const railBoxes = surfaceBoxes(isRail, 0.05);
+    G.nRoad += roadBoxes.length;
+    if (roadBoxes.length) addMesh(buildGeomBoxes(roadBoxes), new T3.MeshLambertMaterial({ color: 0x2c2c30 }), dest);
+    if (pathBoxes.length) addMesh(buildGeomBoxes(pathBoxes), new T3.MeshLambertMaterial({ color: 0x8a8680 }), dest);
+    if (railBoxes.length) addMesh(buildGeomBoxes(railBoxes), new T3.MeshLambertMaterial({ color: 0x3a332c }), dest);
+    const byKey = new Map();
+    vis.fill(0);
+    greedy(NX, NZ, (ax, az, x, z) => {
+      const i = z * NX + x, j = az * NX + ax;
+      return bH[i] && bH[i] === bH[j] && ground[i] === ground[j] && (Lbt[i] & 15) === (Lbt[j] & 15);
+    }, vis, (x, z, w, d) => {
+      const i = z * NX + x, ty = Lbt[i] | 0, key = (ty & 15) + ',' + (bH[i] > 12 ? 1 : 0);
+      let arr = byKey.get(key); if (!arr) { arr = { ty, boxes: [], roofs: [] }; byKey.set(key, arr); }
+      const y0 = ground[i], h = bH[i];
+      arr.boxes.push({ x: x * CELL, y: y0, z: z * CELL, w: w * CELL, h: h, d: d * CELL });
+      arr.roofs.push({ x: x * CELL, y: y0 + h, z: z * CELL, w: w * CELL, h: (Lbt[i] & 16) ? 1.6 : 0.35, d: d * CELL });
+      G.nBuild++;
+    }, x0, z0, x1, z1);
+    byKey.forEach(pack => {
+      if (pack.boxes.length) addMesh(buildGeomBoxes(pack.boxes), new T3.MeshLambertMaterial({ color: wallCol(pack.ty) }), dest);
+      if (pack.roofs.length) addMesh(buildGeomBoxes(pack.roofs), new T3.MeshLambertMaterial({ color: roofCol(pack.ty) }), dest);
+    });
+  }
+
+  function refreshNear() {
+    if (!G.active || !mapL || !group) return;
+    const px = (typeof P !== 'undefined' && P) ? P.x : 0;
+    const pz = (typeof P !== 'undefined' && P) ? P.z : 0;
+    const tx = Math.floor(px / (CELL * TS));
+    const tz = Math.floor(pz / (CELL * TS));
+    const key = tx + ',' + tz;
+    if (key === lastTile) return;
+    lastTile = key;
+    if (nearGroup) {
+      group.remove(nearGroup);
+      nearGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    }
+    nearGroup = new THREE.Group();
+    nearGroup.name = 'gtaNear';
+    const x0 = Math.max(0, (tx - TILER) * TS);
+    const z0 = Math.max(0, (tz - TILER) * TS);
+    const x1 = Math.min(NX, (tx + TILER + 1) * TS);
+    const z1 = Math.min(NZ, (tz + TILER + 1) * TS);
+    G.nBuild = 0; G.nRoad = 0;
+    meshRegion(x0, z0, x1, z1, nearGroup);
+    group.add(nearGroup);
+  }
+
   function buildCity(C) {
-    N = C.N;
-    const L = C.L, Lh = L.h, Ls = L.s, Lbh = L.bh, Lbt = L.bt, Lwl = L.wl;
-    ground = new Uint16Array(N * N);
-    bH = new Uint8Array(N * N);
-    bG = new Uint16Array(N * N);
+    NX = C.NX || C.N; NZ = C.NZ || C.N;
+    const L = C.L, Lh = L.h, Ls = L.s, Lbh = L.bh, Lwl = L.wl;
+    mapL = L;
+    ground = new Uint16Array(NX * NZ);
+    bH = new Uint8Array(NX * NZ);
+    bG = new Uint16Array(NX * NZ);
     surf = Ls;
-    for (let i = 0; i < N * N; i++) {
+    for (let i = 0; i < NX * NZ; i++) {
       const g = Math.max(1, Math.round(elevM(Lh[i])));
       ground[i] = g;
       if (Lbh[i]) bH[i] = Math.max(1, Math.round(bhM(Lbh[i])));
@@ -545,92 +635,50 @@
     group = new T3.Group();
     group.name = 'GlenTheftAutoCity';
 
-    const terr = buildGrid(N, 2, (x, z) => ground[z * N + x], (x, z) => colOf(Ls[z * N + x]), 0);
+    // whole-map terrain at 16 m, cheap enough for a 2 GB phone; streets stay 4 m in the near tiles
+    const terr = buildGrid(NX, NZ, 4, (x, z) => ground[z * NX + x], (x, z) => colOf(Ls[z * NX + x]), 0);
     addMesh(terr, new T3.MeshLambertMaterial({ vertexColors: true }), group);
 
-    // roads / paths / rail as slightly raised quads (greedy)
-    function surfaceBoxes(pred, yOff) {
-      const boxes = [];
-      const vis = new Uint8Array(N * N);
-      greedy(N, (x0, z0, x, z) => {
-        const i = z * N + x, j = z0 * N + x0;
-        return pred(Ls[i]) && !bH[i] && ground[i] === ground[j];
-      }, vis, (x, z, w, d) => {
-        boxes.push({ x: x * CELL, y: ground[z * N + x] + yOff, z: z * CELL, w: w * CELL, h: 0.08, d: d * CELL });
-      });
-      return boxes;
-    }
-    const roadBoxes = surfaceBoxes(isRoad, 0.06);
-    const pathBoxes = surfaceBoxes(isPath, 0.05);
-    const railBoxes = surfaceBoxes(isRail, 0.05);
-    G.nRoad = roadBoxes.length;
-    if (roadBoxes.length) addMesh(buildGeomBoxes(roadBoxes), new T3.MeshLambertMaterial({ color: 0x2c2c30 }), group);
-    if (pathBoxes.length) addMesh(buildGeomBoxes(pathBoxes), new T3.MeshLambertMaterial({ color: 0x8a8680 }), group);
-    if (railBoxes.length) addMesh(buildGeomBoxes(railBoxes), new T3.MeshLambertMaterial({ color: 0x3a332c }), group);
-
-    // water
+    // whole-map water at 8 m (the Clyde is a landmark from far away)
     const waterBoxes = [];
-    const wvis = new Uint8Array(N * N);
-    greedy(N, (x0, z0, x, z) => isWater(Ls[z * N + x]) && isWater(Ls[z0 * N + x0]), wvis, (x, z, w, d) => {
-      const i = z * N + x;
+    const wvis = new Uint8Array(NX * NZ);
+    greedy(NX, NZ, (x0, z0, x, z) => isWater(Ls[z * NX + x]) && isWater(Ls[z0 * NX + x0]) && (x % 2 === 0) && (z % 2 === 0), wvis, (x, z, w, d) => {
+      const i = z * NX + x;
       const wl = Lwl ? Math.max(ground[i] - 1, Math.round(elevM(Lwl[i]))) : ground[i] - 0.4;
-      waterBoxes.push({ x: x * CELL, y: wl - 0.6, z: z * CELL, w: w * CELL, h: 0.8, d: d * CELL });
+      waterBoxes.push({ x: x * CELL, y: wl - 0.6, z: z * CELL, w: Math.max(2, w) * CELL, h: 0.8, d: Math.max(2, d) * CELL });
     });
     if (waterBoxes.length) {
       addMesh(buildGeomBoxes(waterBoxes), new T3.MeshPhongMaterial({ color: 0x2a6a88, transparent: true, opacity: 0.82, shininess: 40 }), group);
     }
 
-    // buildings: greedy per (type, height, ground)
-    const byKey = new Map();
-    const visB = new Uint8Array(N * N);
-    greedy(N, (x0, z0, x, z) => {
-      const i = z * N + x, j = z0 * N + x0;
-      return bH[i] && bH[i] === bH[j] && ground[i] === ground[j] && (Lbt[i] & 15) === (Lbt[j] & 15);
-    }, visB, (x, z, w, d) => {
-      const i = z * N + x, ty = Lbt[i] | 0, key = (ty & 15) + ',' + (bH[i] > 12 ? 1 : 0);
-      let arr = byKey.get(key); if (!arr) { arr = { ty, boxes: [], roofs: [] }; byKey.set(key, arr); }
-      const y0 = ground[i], h = bH[i];
-      arr.boxes.push({ x: x * CELL, y: y0, z: z * CELL, w: w * CELL, h: h, d: d * CELL });
-      arr.roofs.push({ x: x * CELL, y: y0 + h, z: z * CELL, w: w * CELL, h: (Lbt[i] & 16) ? 1.6 : 0.35, d: d * CELL });
-      G.nBuild++;
-    });
-    byKey.forEach(pack => {
-      if (pack.boxes.length) addMesh(buildGeomBoxes(pack.boxes), new T3.MeshLambertMaterial({ color: wallCol(pack.ty) }), group);
-      if (pack.roofs.length) addMesh(buildGeomBoxes(pack.roofs), new T3.MeshLambertMaterial({ color: roofCol(pack.ty) }), group);
-    });
-
-    // trees (simple)
     const trees = C.trees || [];
     const tMat = new T3.MeshLambertMaterial({ color: 0x2d5a28 });
     const trMat = new T3.MeshLambertMaterial({ color: 0x5a3a1c });
     const tGeo = new T3.ConeGeometry(2.2, 6.5, 6);
     const trGeo = new T3.CylinderGeometry(0.28, 0.38, 2.2, 5);
+    const treeGroup = new T3.Group(); treeGroup.name = 'gtaTrees';
     let tc = 0;
-    for (let i = 0; i + 1 < trees.length && tc < 1800; i += 2) {
+    for (let i = 0; i + 1 < trees.length && tc < 2200; i += 2) {
       const x = trees[i], z = trees[i + 1];
-      if (x < 0 || z < 0 || x >= N || z >= N) continue;
-      if (bH[z * N + x] || isRoad(Ls[z * N + x]) || isWater(Ls[z * N + x])) continue;
-      const y = ground[z * N + x];
+      if (x < 0 || z < 0 || x >= NX || z >= NZ) continue;
+      if (bH[z * NX + x] || isRoad(Ls[z * NX + x]) || isWater(Ls[z * NX + x])) continue;
+      const y = ground[z * NX + x];
       const trunk = new T3.Mesh(trGeo, trMat); trunk.position.set(x * CELL + 2, y + 1.1, z * CELL + 2);
       const cone = new T3.Mesh(tGeo, tMat); cone.position.set(x * CELL + 2, y + 5.2, z * CELL + 2);
-      group.add(trunk, cone); tc++;
+      treeGroup.add(trunk, cone); tc++;
     }
     G.nTree = tc;
+    group.add(treeGroup);
 
-    // place labels for recognisable spots (skip repeats of the same street name except first)
     const seen = new Set();
-    const want = /Shopping Centre|Great Western Road|River Clyde|Forth and Clyde Canal|Dalmuir Park|Duntocher|Clydebank$|Dalmuir$|Antonine Wall|Roman Road|Kilbowie|Faifley|Erskine|Drumry|Mountblow/;
+    const want = /Shopping Centre|Great Western Road|River Clyde|Forth and Clyde Canal|Dalmuir Park|Duntocher|Clydebank$|Dalmuir$|Antonine Wall|Roman Road|Kilbowie|Faifley|Erskine|Drumry|Mountblow|George Square|Broomielaw|Glasgow Central|Buchanan Street|Argyle Street|Sauchiehall Street|Merchant City|Glasgow Cathedral|Glasgow Green|Kelvingrove|Anderston|Finnieston|Partick|Govan|Whiteinch|Yoker|Charing Cross|Saltmarket|High Street|Trongate|St Enoch/;
     (C.places || []).forEach(p => {
       const name = p[0];
       if (!want.test(name)) return;
-      if (name === 'Great Western Road' && seen.has(name) && seen.size) {
-        if (seen.get && false) {}
-      }
-      const key = name === 'Great Western Road' || name === 'Forth and Clyde Canal' || name === 'Antonine Wall' ? name + '@' + p[1] + ',' + p[2] : name;
-      if (seen.has(name) && name !== 'Great Western Road' && name !== 'Forth and Clyde Canal' && name !== 'Antonine Wall') return;
-      if (name === 'Great Western Road' && seen.has('gwr') && Math.abs((seen.gwrX || 0) - p[1]) < 80) return;
+      if (seen.has(name) && name !== 'Great Western Road' && name !== 'Forth and Clyde Canal' && name !== 'Antonine Wall' && name !== 'River Clyde' && name !== 'Argyle Street' && name !== 'Sauchiehall Street') return;
+      if ((name === 'Great Western Road' || name === 'Argyle Street' || name === 'Sauchiehall Street') && seen.has(name + 'x') && Math.abs((seen[name + 'X'] || 0) - p[1]) < 120) return;
       seen.add(name);
-      if (name === 'Great Western Road') { seen.gwrX = p[1]; seen.add('gwr'); }
+      if (name === 'Great Western Road' || name === 'Argyle Street' || name === 'Sauchiehall Street') { seen[name + 'X'] = p[1]; seen.add(name + 'x'); }
       const lab = makeLabel(name);
       const y = heightAt(p[1] * CELL, p[2] * CELL) + 16;
       lab.position.set(p[1] * CELL, y, p[2] * CELL);
@@ -644,7 +692,12 @@
     const sun = new T3.DirectionalLight(0xfff0d0, 0.85);
     sun.position.set(80, 160, 40);
     group.add(hemi, sun);
+    try {
+      scene.fog = new T3.Fog(0x8aa3b8, 280, 1100);
+    } catch (_) {}
     scene.add(group);
+    lastTile = '';
+    refreshNear();
   }
 
   function faceLabels() {
@@ -659,10 +712,9 @@
       if (G.active) { enterPlay(); return; }
       G.choice = 'gta';
       if (typeof showScreen === 'function') showScreen('gta-load');
-      setLoad(8, 'Loading Clydebank');
+      setLoad(8, 'Loading Clydebank and Glasgow');
       await new Promise(r => setTimeout(r, 40));
-      if (typeof cityLoad !== 'function') throw new Error('cityLoad missing');
-      const C = await cityLoad();
+      const C = await gtaLoad();
       setLoad(35, 'Raising the streets');
       await new Promise(r => setTimeout(r, 20));
       if (!readyTHREE()) throw new Error('THREE not ready');
@@ -677,11 +729,13 @@
       const road = nearestRoad(shop[1], shop[2]);
       const x = road[0] * CELL + 2, z = road[1] * CELL + 2, y = heightAt(x, z);
       let yaw = 0;
-      if (isRoad(surf[road[1] * N + Math.min(N - 1, road[0] + 1)])) yaw = Math.PI / 2;
+      if (isRoad(surf[road[1] * NX + Math.min(NX - 1, road[0] + 1)])) yaw = Math.PI / 2;
       G.spawn = { x, y, z, yaw, place: shop[0] };
       placeCar(x, y, z, yaw);
       placePlayer(x + 3.5, y, z + 1.2, yaw);
       G.active = 1; G.ready = 1;
+      lastTile = '';
+      try { refreshNear(); } catch (_) {}
       enterPlay();
       setLoad(100, 'Ready');
       setTimeout(stopLoad, 400);
@@ -693,6 +747,26 @@
     }
   }
 
+  function clearHands() {
+    try { selId = 0; heldId = -1; } catch (_) {}
+    try { if (typeof setHeld === 'function') setHeld(0); } catch (_) {}
+    try { if (typeof inv !== 'undefined' && inv && typeof T !== 'undefined' && T.DIRT != null) inv[T.DIRT] = 0; } catch (_) {}
+    try {
+      const el = $('itemName');
+      if (el) { el.textContent = ''; el.style.display = 'none'; }
+    } catch (_) {}
+    try {
+      if (typeof camera !== 'undefined' && camera && camera.children) {
+        for (let i = 0; i < camera.children.length; i++) camera.children[i].visible = false;
+      }
+    } catch (_) {}
+    try {
+      if (typeof scene !== 'undefined' && scene) scene.traverse(o => {
+        if (o.userData && (o.userData.fpArm1259 || o.userData.fpVm1259 || o.userData.fpGrip1259)) o.visible = false;
+      });
+    } catch (_) {}
+  }
+
   function enterPlay() {
     try { started = true; paused = false; dead = false; menuOpen = false; } catch (_) {}
     try { if (typeof showScreen === 'function') showScreen('none'); } catch (_) {}
@@ -700,6 +774,7 @@
     try { if (typeof food !== 'undefined') food = 20; } catch (_) {}
     try { if (typeof weather !== 'undefined' && weather) weather.type = 'clear'; } catch (_) {}
     hideVoxels();
+    clearHands();
     setPlaceHud(G.spawn && G.spawn.place || 'Clydebank');
     setHint('WASD move · F enter / exit car · mouse look');
     try { if (!document.pointerLockElement && typeof canvas !== 'undefined' && canvas && !((typeof touchMode !== 'undefined') && touchMode)) canvas.requestPointerLock(); } catch (_) {}
@@ -714,6 +789,8 @@
     const w = function () {
       if (G.active) {
         try { faceLabels(); } catch (_) {}
+        try { refreshNear(); } catch (_) {}
+        try { clearHands(); } catch (_) {}
         try { if (typeof food !== 'undefined') food = 20; } catch (_) {}
         try { setPlaceHud(); } catch (_) {}
       }
