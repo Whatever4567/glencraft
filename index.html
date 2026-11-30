@@ -13894,7 +13894,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.207';
+const GAME_VERSION = '1.2.208';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65224,6 +65224,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v":"v1.2.208","d":"2026-11-30","notes":"The game-select screen now appears on a fresh load: if Glencraft had already opened its title menu before GlenTheftAuto could hook it, you are sent to Choose a game (Glencraft and GlenTheftAuto side by side). Off: window.__noGTA1524 = 1."},
 {"v":"v1.2.207","d":"2026-11-30","notes":["The first-person hand in a gun pose is warmer and closer to the bare-hand skin tone, and the jagged steps across the back of the hand are softened. Tools and the claymore now have a linen sleeve on the forearm instead of a bare stump. A small known cost on the phone walk test versus the previous live build: js95 was +3.4 / +2.8 / +0.5 ms in three paired runs, all still under 60.2. Off: window.__noMdlJag, window.__noMdlShade or window.__noMdlArm."]},
 {"v":"v1.2.206","d":"2026-11-30","notes":["Sharper, more natural surfaces for the pool-room tiles (pearl mosaic, pearl, ivory, pool and rose tiles, and the round ceiling light), farmland, glow grass, sand, sandstone and peat: seamless 1024 px maps (phones and TVs load at 512), matched to each block's colours so every block still looks like itself. The tiles keep their layout and colours with glazed faces, bevels and grout; the pool tile keeps its water light; glow grass keeps its glow and cyan sparkles. Originals are kept. Off: window.__noTexSweep1 = 1, or a per-block flag."]},
 {"v":"v1.2.205","d":"2026-11-30","notes":"GlenTheftAuto is a second game on the same engine: pick it beside Glencraft, then a simple original menu, then a free-roam 3D city of Clydebank and Glasgow (real street layout from OpenStreetMap, placeholder buildings, one car, no missions). Off: window.__noGTA1524 = 1."},
@@ -117531,7 +117532,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   }
   try { if (!install()) { let n = 0; const iv = setInterval(() => { if (install() || ++n > 120) clearInterval(iv); }, 500); } } catch (e) { ERR('install', e); }
 })(typeof window !== 'undefined' ? window : this);
-/* ===================== GLX-GTA1524 (v1.2.205): GlenTheftAuto, a second game on the Glencraft engine =====================
+/* ===================== GLX-GTA1524 (v1.2.208): GlenTheftAuto, a second game on the Glencraft engine =====================
    Game-select screen, then an original GlenTheftAuto menu, then a smooth (non-voxel) free-roam
    city from world/gta-clyde-glasgow.bin.gz (© OpenStreetMap contributors, ODbL; elevation:
    AWS Terrain Tiles). 4 m cells along the Clyde from Clydebank to Glasgow city centre
@@ -118366,10 +118367,26 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   };
   G.clearCam = function () { G.lockCam = null; };
 
+  // If the title menu is already on screen, hookShowScreen alone will not
+  // move the player: it only wraps later showScreen('title') calls, and the
+  // main game already opened the title before this IIFE ran. Replay title
+  // once the hook and #scr-pick exist so the hook can send them to pick.
+  // Never pull someone out of a world (screen === 'none') or off loading /
+  // create / worlds / settings.
+  function catchTitleIfWaiting() {
+    if (W.__noGTA1524 || G.choice) return false;
+    if (typeof showScreen !== 'function' || !showScreen.__gta1524) return false;
+    if (!$('scr-pick')) return false;
+    if (typeof screen === 'undefined' || screen !== 'title') return false;
+    try { showScreen('title'); } catch (e) { G.err = String(e); return false; }
+    return true;
+  }
+
   function boot() {
     injectUI();
     hookShowScreen();
     hookKeys();
+    catchTitleIfWaiting();
     if (autoGta && typeof showScreen === 'function' && typeof screen !== 'undefined' && (screen === 'title' || screen === 'pick' || screen === 'boot')) {
       G.choice = 'gta'; startCity();
     }
@@ -118378,10 +118395,20 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { try { boot(); } catch (e) { G.err = String(e); } });
   else try { boot(); } catch (e) { G.err = String(e); }
   // showScreen is defined later in this file; retry until it exists
-  let n = 0;
+  let n = 0, caught = 0;
   const iv = setInterval(() => {
-    try { injectUI(); hookShowScreen(); hookKeys(); } catch (e) { G.err = String(e); }
-    if ((typeof showScreen === 'function' && showScreen.__gta1524 && $('scr-pick')) || ++n > 200) clearInterval(iv);
+    try {
+      injectUI();
+      hookShowScreen();
+      hookKeys();
+      if (!caught && typeof showScreen === 'function' && showScreen.__gta1524 && $('scr-pick')) {
+        catchTitleIfWaiting();
+        caught = 1;
+        clearInterval(iv);
+        return;
+      }
+    } catch (e) { G.err = String(e); }
+    if (++n > 200) clearInterval(iv);
   }, 50);
 })(typeof window !== 'undefined' ? window : this);
 
