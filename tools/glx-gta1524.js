@@ -1,4 +1,4 @@
-/* ===================== GLX-GTA1524 (v1.2.211): GlenTheftAuto, a second game on the Glencraft engine =====================
+/* ===================== GLX-GTA1524 (v1.2.212): GlenTheftAuto, a second game on the Glencraft engine =====================
    Game-select screen, then an original GlenTheftAuto menu, then a smooth (non-voxel) free-roam
    city from world/gta-clyde-glasgow.bin.gz (© OpenStreetMap contributors, ODbL; elevation:
    AWS Terrain Tiles). 4 m cells along the Clyde from Clydebank to Glasgow city centre
@@ -40,13 +40,15 @@
     '#scr-pick{background:radial-gradient(120% 90% at 50% 30%,#1a2838 0%,#07090d 72%);padding:24px 16px}',
     '#scr-gta{background:radial-gradient(90% 80% at 50% 20%,#2a3a4a 0%,#0a0c10 70%);padding:20px 16px}',
     '#scr-gta-load{background:#05060a;padding:0}',
-    '.gtaPickRow{display:flex;gap:28px;flex-wrap:wrap;justify-content:center;align-items:stretch;width:min(980px,96vw)}',
-    '.gtaCard{appearance:none;border:1px solid rgba(255,220,160,.28);background:rgba(8,12,18,.72);color:#f4efe6;border-radius:18px;padding:18px 18px 22px;width:min(420px,90vw);cursor:pointer;text-align:center;font:inherit;display:flex;flex-direction:column;align-items:center;gap:10px;box-shadow:0 18px 40px rgba(0,0,0,.45)}',
-    '.gtaCard:hover,.gtaCard:focus{border-color:#e8c56a;transform:translateY(-2px)}',
-    '.gtaCard img{width:100%;height:auto;border-radius:10px;display:block}',
-    '.gtaCard b{font-size:clamp(22px,3vw,32px);letter-spacing:.08em;text-transform:uppercase}',
-    '.gtaCard small{opacity:.8;font-size:14px;letter-spacing:.04em}',
-    '.gtaTitle{font:900 clamp(20px,2.4vw,28px)/1.2 system-ui,sans-serif;color:#f3ead0;letter-spacing:.18em;text-transform:uppercase;margin:0 0 22px}',
+    '.gtaPickRow{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;align-items:stretch;width:min(560px,94vw)}',
+    '.gtaCard{appearance:none;border:2px solid rgba(255,220,160,.28);background:rgba(8,12,18,.82);color:#f4efe6;border-radius:12px;padding:10px 12px 12px;width:min(250px,90vw);min-height:48px;cursor:pointer;text-align:center;font:inherit;display:flex;flex-direction:column;align-items:center;gap:6px;box-shadow:0 8px 18px rgba(0,0,0,.4)}',
+    '.gtaCard:hover,.gtaCard:focus,.gtaCard.focus,.gtaCard:focus-visible{border-color:#e8c56a;outline:2px solid var(--acc,#e8c56a);outline-offset:2px}',
+    '.gtaCard img{width:auto;height:64px;max-width:100%;object-fit:contain;border-radius:6px;display:block}',
+    '.gtaCard b{font-size:clamp(15px,2.2vw,18px);letter-spacing:.06em;text-transform:uppercase}',
+    '.gtaCard small{opacity:.8;font-size:12px;letter-spacing:.04em}',
+    '@media (max-width:520px){.gtaPickRow{flex-direction:column;align-items:stretch;width:min(360px,94vw)}.gtaCard{width:100%;flex-direction:row;text-align:left;padding:10px 14px;gap:12px}.gtaCard img{height:48px;width:48px;object-fit:cover;flex:0 0 48px}}',
+    '.gtaTitle{font:900 clamp(18px,2.2vw,24px)/1.2 system-ui,sans-serif;color:#f3ead0;letter-spacing:.18em;text-transform:uppercase;margin:0 0 16px}',
+    'html.noGTA1524 #scr-pick{display:none!important;opacity:0!important}',
     '#scr-gta .gtaLogo{width:min(720px,92vw);height:auto;margin:0 0 28px;filter:drop-shadow(0 10px 18px rgba(0,0,0,.55))}',
     '.gtaMenuCol{display:flex;flex-direction:column;gap:12px;width:min(420px,86vw)}',
     '.gtaBtn{appearance:none;border:1px solid rgba(255,220,160,.35);background:linear-gradient(180deg,#3a2a14,#1a1208);color:#f6e6c0;font:800 20px/1.2 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;padding:16px 18px;border-radius:10px;cursor:pointer}',
@@ -112,16 +114,51 @@
     hud.id = 'gtaHud';
     hud.innerHTML = '<div id="gtaHudPlace">Clydebank</div><div id="gtaHudHint">WASD move · F enter / exit car · mouse look</div>';
     document.body.appendChild(hud);
-    $('gtaPickGlen').addEventListener('click', () => { G.choice = 'glen'; if (typeof showScreen === 'function') showScreen('title'); });
-    $('gtaPickGta').addEventListener('click', () => { G.choice = 'gta'; if (typeof showScreen === 'function') showScreen('gta'); });
-    $('gtaBack').addEventListener('click', () => { G.choice = null; if (typeof showScreen === 'function') showScreen('pick'); });
-    $('gtaStart').addEventListener('click', () => { startCity(); });
+    bindPickClicks();
     } // end first-time menu inject
+    bindPickClicks();
+    showPickIfIdle();
     injectGtaPause();
     injectMiniMap();
     ensureGlenPauseSwitch();
     hookSetPause();
     hookPad();
+  }
+
+  function bindPickClicks() {
+    const glen = $('gtaPickGlen'), gta = $('gtaPickGta'), back = $('gtaBack'), start = $('gtaStart');
+    if (glen && !glen.__gtaBound) {
+      glen.__gtaBound = 1;
+      glen.addEventListener('click', () => { G.choice = 'glen'; if (typeof showScreen === 'function') showScreen('title'); try { if (typeof playMusic === 'function') playMusic(); } catch (_) {} });
+    }
+    if (gta && !gta.__gtaBound) {
+      gta.__gtaBound = 1;
+      gta.addEventListener('click', () => { G.choice = 'gta'; if (typeof showScreen === 'function') showScreen('gta'); });
+    }
+    if (back && !back.__gtaBound) {
+      back.__gtaBound = 1;
+      back.addEventListener('click', () => { G.choice = null; if (typeof showScreen === 'function') showScreen('pick'); });
+    }
+    if (start && !start.__gtaBound) {
+      start.__gtaBound = 1;
+      start.addEventListener('click', () => { startCity(); });
+    }
+  }
+
+  function showPickIfIdle() {
+    if (W.__noGTA1524 || G.choice) return false;
+    if (!$('menu') || !$('scr-pick')) return false;
+    if (typeof showScreen === 'function') {
+      if (typeof screen !== 'undefined' && screen !== 'boot' && screen !== 'title' && screen !== 'pick') return false;
+      try { showScreen('pick'); return true; } catch (_) {}
+    }
+    try {
+      const boot = $('scr-boot'), title = $('scr-title'), pick = $('scr-pick');
+      if (boot) boot.classList.remove('on');
+      if (title) title.classList.remove('on');
+      if (pick) pick.classList.add('on');
+    } catch (_) {}
+    return true;
   }
 
   function hideGlenPause() {
@@ -328,7 +365,7 @@
     if (typeof showScreen !== 'function' || showScreen.__gta1524) return false;
     const orig = showScreen;
     const wrapped = function (name) {
-      if (!W.__noGTA1524 && name === 'title' && !G.choice) {
+      if (!W.__noGTA1524 && !G.choice && (name === 'title' || name === 'boot')) {
         if (autoGta) { G.choice = 'gta'; startCity(); return; }
         name = 'pick';
       }
@@ -1271,12 +1308,7 @@
   // Never pull someone out of a world (screen === 'none') or off loading /
   // create / worlds / settings.
   function catchTitleIfWaiting() {
-    if (W.__noGTA1524 || G.choice) return false;
-    if (typeof showScreen !== 'function' || !showScreen.__gta1524) return false;
-    if (!$('scr-pick')) return false;
-    if (typeof screen === 'undefined' || screen !== 'title') return false;
-    try { showScreen('title'); } catch (e) { G.err = String(e); return false; }
-    return true;
+    return showPickIfIdle();
   }
 
   function boot() {
@@ -1302,11 +1334,13 @@
       hookSetPause();
       hookPad();
       hookKeys();
-      if (!caught && typeof showScreen === 'function' && showScreen.__gta1524 && $('scr-pick')) {
-        catchTitleIfWaiting();
-        caught = 1;
-        clearInterval(iv);
-        return;
+      if (!caught && $('scr-pick') && !G.choice && !W.__noGTA1524) {
+        showPickIfIdle();
+        if (typeof showScreen === 'function' && showScreen.__gta1524) {
+          caught = 1;
+          clearInterval(iv);
+          return;
+        }
       }
     } catch (e) { G.err = String(e); }
     if (++n > 200) clearInterval(iv);
