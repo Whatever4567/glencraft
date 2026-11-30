@@ -1,4 +1,4 @@
-/* GLX-MDLARM part 2 (Modelz, local preview): a linen sleeve on the RIGHT forearm for sword and tool poses, so the
+/* GLX-MDLARM part 2 (v1.2.207, Modelz): a linen sleeve on the RIGHT forearm for sword and tool poses, so the
    glove's skin forearm no longer ends in a bare cut-off stump (1285's cuff discard). Agreed with Animations:
    - parented to the glove skeleton's forearm bone (forearm.R), so it follows every Hand / Switch / Punch / Gait layer;
      no offsets of its own (static bone-space geometry, built once from the glove's own bind-pose forearm radius);

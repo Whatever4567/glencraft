@@ -1,4 +1,4 @@
-/* GLX-MDLSHADE (Modelz, local preview): first-person finger shade match. In gun and tool poses we mostly see the
+/* GLX-MDLSHADE (v1.2.207, Modelz): first-person finger shade match. In gun and tool poses we mostly see the
    fingers' undersides at grazing angles, where the v1.2.191 skin picks up a pale, bluish-grey sheen (Fresnel specular
    plus the cool sky part of the ambient light), so the gun hand reads paler and greyer than the empty hand.
    Material only, on the existing GLX-MDLHAND skin material (same shared material, one extra uniform, one recompile at

@@ -1,4 +1,4 @@
-/* GLX-MDLARM (Modelz, local preview): a shaped first-person forearm instead of the plain straight tube.
+/* GLX-MDLARM (v1.2.207, Modelz): a shaped first-person forearm instead of the plain straight tube.
    GLX-FIX1279's Forearm1279 (the forearm drawn with guns, tools and other held items) is an open 18-sided cone
    (r 0.031 -> 0.04, 0.42 long, 6 rings), so it reads as a stiff pipe. This swaps ONLY its geometry for one shared,
    smooth, tapered forearm built once at load: same top at y = 0, same 0.42 length down -y (so 1347/1360's scale.y
@@ -46,7 +46,7 @@
   try { setInterval(sync, 500); } catch (e) { ERR('install', e); }
 })(typeof window !== 'undefined' ? window : this);
 
-/* GLX-MDLARM part 2 (Modelz, local preview): a linen sleeve on the RIGHT forearm for sword and tool poses, so the
+/* GLX-MDLARM part 2 (v1.2.207, Modelz): a linen sleeve on the RIGHT forearm for sword and tool poses, so the
    glove's skin forearm no longer ends in a bare cut-off stump (1285's cuff discard). Agreed with Animations:
    - parented to the glove skeleton's forearm bone (forearm.R), so it follows every Hand / Switch / Punch / Gait layer;
      no offsets of its own (static bone-space geometry, built once from the glove's own bind-pose forearm radius);
@@ -138,7 +138,7 @@
   try { setInterval(sync, 250); } catch (e) { ERR('install', e); }
 })(typeof window !== 'undefined' ? window : this);
 
-/* GLX-MDLSHADE (Modelz, local preview): first-person finger shade match. In gun and tool poses we mostly see the
+/* GLX-MDLSHADE (v1.2.207, Modelz): first-person finger shade match. In gun and tool poses we mostly see the
    fingers' undersides at grazing angles, where the v1.2.191 skin picks up a pale, bluish-grey sheen (Fresnel specular
    plus the cool sky part of the ambient light), so the gun hand reads paler and greyer than the empty hand.
    Material only, on the existing GLX-MDLHAND skin material (same shared material, one extra uniform, one recompile at
@@ -203,7 +203,7 @@
   try { setInterval(sync, 250); } catch (e) { ERR('install', e); }
 })(typeof window !== 'undefined' ? window : this);
 
-/* GLX-MDLJAG (Modelz, local preview): kills the jagged pixel stairs across the back of the first-person pistol
+/* GLX-MDLJAG (v1.2.207, Modelz): kills the jagged pixel stairs across the back of the first-person pistol
    (and any other grazing view of the glove). Cause: the v1.2.191 skin's screen-space derivative bump
    (dFdx/dFdy of a height field) goes unstable when the surface is nearly edge-on to the camera, which is exactly
    the pistol's "back of the hand" view. The stairs were already there before the 1.2.194 subdivision, and they

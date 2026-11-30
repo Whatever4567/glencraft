@@ -1,4 +1,4 @@
-/* GLX-MDLARM (Modelz, local preview): a shaped first-person forearm instead of the plain straight tube.
+/* GLX-MDLARM (v1.2.207, Modelz): a shaped first-person forearm instead of the plain straight tube.
    GLX-FIX1279's Forearm1279 (the forearm drawn with guns, tools and other held items) is an open 18-sided cone
    (r 0.031 -> 0.04, 0.42 long, 6 rings), so it reads as a stiff pipe. This swaps ONLY its geometry for one shared,
    smooth, tapered forearm built once at load: same top at y = 0, same 0.42 length down -y (so 1347/1360's scale.y

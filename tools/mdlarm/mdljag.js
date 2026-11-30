@@ -1,4 +1,4 @@
-/* GLX-MDLJAG (Modelz, local preview): kills the jagged pixel stairs across the back of the first-person pistol
+/* GLX-MDLJAG (v1.2.207, Modelz): kills the jagged pixel stairs across the back of the first-person pistol
    (and any other grazing view of the glove). Cause: the v1.2.191 skin's screen-space derivative bump
    (dFdx/dFdy of a height field) goes unstable when the surface is nearly edge-on to the camera, which is exactly
    the pistol's "back of the hand" view. The stairs were already there before the 1.2.194 subdivision, and they
