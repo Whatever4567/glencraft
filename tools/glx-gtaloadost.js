@@ -194,7 +194,8 @@
     const inGta = !!(G && (G.choice === 'gta' || G.active));
     U.duck = (inGta || gtaContext()) ? 1 : 0;
     if (name === 'gta' || onLoad || (inGta && !onLoad && name !== 'gta-load')) preload();
-    if (onLoad || onGtaMenu) {
+    // Firth in Grey plays only on the GlenTheftAuto loading screen, not the play or pause menus.
+    if (onLoad) {
       if (!want || U.state === 'idle' || U.state === 'fading' || U.state === 'blocked') startTheme();
     } else if (want || (audio && !audio.paused) || U.state === 'playing') {
       stopTheme(false);
@@ -247,24 +248,8 @@
     U.duck = gtaContext() ? 1 : 0;
     if (loadScreenOn()) {
       if (!want || (audio && audio.paused && U.state !== 'blocked')) startTheme();
-    } else {
-      let onMenu = lastScreen === 'gta';
-      try {
-        const m = document.getElementById('scr-gta');
-        const pz = document.getElementById('gtaPause');
-        if ((m && m.classList.contains('on')) || (pz && pz.classList.contains('on'))) onMenu = 1;
-      } catch (_) {}
-      if (onMenu) {
-        if (!want || (audio && audio.paused && U.state !== 'blocked')) startTheme();
-      } else if (want && lastScreen !== 'gta-load') {
-        let G = null;
-        try { G = WIN.__gta1524; } catch (_) {}
-        if (G && G.active && !loadScreenOn()) stopTheme(false);
-        else if (!gtaContext() || (G && G.active)) {
-          if (G && G.active && !loadScreenOn()) stopTheme(false);
-          else if (!gtaContext()) stopTheme(false);
-        }
-      }
+    } else if (want || U.state === 'playing') {
+      stopTheme(false);
     }
   }, 200); } catch (e) { U.err = String(e); }
 

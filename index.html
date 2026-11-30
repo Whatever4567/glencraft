@@ -13923,7 +13923,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.216';
+const GAME_VERSION = '1.2.217';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65254,6 +65254,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v":"v1.2.217","d":"2026-11-30","notes":"In GlenTheftAuto, Y and F enter or leave the car, and the Glencraft inventory stays closed. Pressing Play shows the GTA loading screen and plays Firth in Grey; that theme no longer starts on the play or pause menus. Off: window.__noGTA1524 = 1, or window.__noGtaLoadOst = 1 (or ?nogtaloadost) for the loading theme only."},
 {"v":"v1.2.216","d":"2026-11-30","notes":"Choose a game now plays an original menu tune. It stops as soon as you pick Glencraft or GlenTheftAuto. The Glencraft soundtrack and the GTA loading theme stay off this screen. Off: window.__noPickTune = 1 (or ?nopicktune)."},
 {"v":"v1.2.215","d":"2026-11-30","notes":"Choose a game stays upright and tappable in portrait on a phone. The \"Rotate your phone\" overlay no longer covers the select screen or the GlenTheftAuto play menu, so the GlenTheftAuto card can open its own play menu without locking the phone to landscape first. Picking Glencraft still opens the normal title and music. Off: window.__noGTA1524 = 1."},
 {"v":"v1.2.214","d":"2026-11-30","notes":"An original night piece, Afterheat, now plays on the sand island at night, and on the Choose a game screen before you pick Glencraft or GlenTheftAuto. Daytime sand keeps its existing music. Afterheat fades out when you choose a game, so the Glencraft title music and the GlenTheftAuto loading theme can take over. Off: window.__noSandNightOst = 1 (night) or window.__noPickOst = 1 (Choose a game)."},
@@ -118188,7 +118189,9 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       if (c.yBtn && c.yBtn.__gta1524) return true;
       const prev = c.yBtn;
       const yb = function () {
-        if (G.active && !G.paused && !paused) return true;
+        // Consume Y whenever GlenTheftAuto is the active game so Glencraft
+        // inventory / crafting never opens on pad Y. pollPadCar still toggles the car.
+        if (G.active) return true;
         return prev ? prev.apply(this, arguments) : false;
       };
       yb.__gta1524 = 1;
@@ -118670,15 +118673,48 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   function setHint(s) { const el = $('gtaHudHint'); if (el) el.textContent = s; }
 
   function hookKeys() {
+    if (hookKeys._on) return;
+    hookKeys._on = 1;
     document.addEventListener('keydown', (e) => {
       if (!G.active) return;
-      if (e.code === 'KeyF' || e.code === 'KeyE') {
-        if (e.code === 'KeyF' || (e.code === 'KeyE' && !e.repeat)) {
-          if (e.code === 'KeyF') toggleCar();
-        }
-        if (e.code === 'KeyE') { e.stopImmediatePropagation(); e.preventDefault(); }
+      if (e.code === 'KeyF' || e.code === 'KeyY') {
+        if (!e.repeat) toggleCar();
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        return;
+      }
+      if (e.code === 'KeyE') {
+        e.stopImmediatePropagation();
+        e.preventDefault();
       }
     }, true);
+  }
+
+  function hookOpenMenu() {
+    if (typeof openMenu !== 'function' || openMenu.__gta1524) return true;
+    const orig = openMenu;
+    const wrapped = function (open) {
+      try { if (open && G.active) return; } catch (_) {}
+      return orig.apply(this, arguments);
+    };
+    wrapped.__gta1524 = 1;
+    try { openMenu = wrapped; } catch (_) {}
+    try { W.openMenu = wrapped; } catch (_) {}
+    return true;
+  }
+
+  function hookTouchY() {
+    const b = document.querySelector('[data-testid="touch-y-button"]') || document.getElementById('bY');
+    if (!b || b.__gta1524y) return false;
+    b.__gta1524y = 1;
+    const go = (e) => {
+      if (!G.active) return;
+      try { e.preventDefault(); e.stopImmediatePropagation(); } catch (_) {}
+      try { if (!e.repeat) toggleCar(); } catch (_) {}
+    };
+    b.addEventListener('pointerdown', go, true);
+    b.addEventListener('click', go, true);
+    return true;
   }
 
   function hookCamera() {
@@ -119170,7 +119206,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     hookShowScreen();
     hookSetPause();
     hookPad();
-    hookKeys();
+    hookKeys(); hookOpenMenu(); hookTouchY();
     hookLandscapeForPick();
     catchTitleIfWaiting();
     if (autoGta && typeof showScreen === 'function' && typeof screen !== 'undefined' && (screen === 'title' || screen === 'pick' || screen === 'boot')) {
@@ -119188,7 +119224,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       hookShowScreen();
       hookSetPause();
       hookPad();
-      hookKeys();
+      hookKeys(); hookOpenMenu(); hookTouchY();
       hookLandscapeForPick();
       if (!caught && $('scr-pick') && !G.choice && !W.__noGTA1524) {
         showPickIfIdle();
@@ -119400,7 +119436,8 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     const inGta = !!(G && (G.choice === 'gta' || G.active));
     U.duck = (inGta || gtaContext()) ? 1 : 0;
     if (name === 'gta' || onLoad || (inGta && !onLoad && name !== 'gta-load')) preload();
-    if (onLoad || onGtaMenu) {
+    // Firth in Grey plays only on the GlenTheftAuto loading screen, not the play or pause menus.
+    if (onLoad) {
       if (!want || U.state === 'idle' || U.state === 'fading' || U.state === 'blocked') startTheme();
     } else if (want || (audio && !audio.paused) || U.state === 'playing') {
       stopTheme(false);
@@ -119453,24 +119490,8 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     U.duck = gtaContext() ? 1 : 0;
     if (loadScreenOn()) {
       if (!want || (audio && audio.paused && U.state !== 'blocked')) startTheme();
-    } else {
-      let onMenu = lastScreen === 'gta';
-      try {
-        const m = document.getElementById('scr-gta');
-        const pz = document.getElementById('gtaPause');
-        if ((m && m.classList.contains('on')) || (pz && pz.classList.contains('on'))) onMenu = 1;
-      } catch (_) {}
-      if (onMenu) {
-        if (!want || (audio && audio.paused && U.state !== 'blocked')) startTheme();
-      } else if (want && lastScreen !== 'gta-load') {
-        let G = null;
-        try { G = WIN.__gta1524; } catch (_) {}
-        if (G && G.active && !loadScreenOn()) stopTheme(false);
-        else if (!gtaContext() || (G && G.active)) {
-          if (G && G.active && !loadScreenOn()) stopTheme(false);
-          else if (!gtaContext()) stopTheme(false);
-        }
-      }
+    } else if (want || U.state === 'playing') {
+      stopTheme(false);
     }
   }, 200); } catch (e) { U.err = String(e); }
 
