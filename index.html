@@ -13894,7 +13894,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.200';
+const GAME_VERSION = '1.2.203';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65224,6 +65224,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v":"v1.2.203","d":"2026-11-30","notes":["The eleven Glencraft soundtrack songs have been rebuilt from each song's own original audio, so each one stays one piece of music rather than jumping between other tracks, and remastered to sit closer to the original Glencraft theme: warmer, less harsh, no added drums or new instruments. The five cave and Nether pieces are remastered in the same family and keep their own mood.","Off: window.__noMainOstWarm = 1 (or ?nomainostwarm) to hear the previous soundtrack files. The soundtrack can still be turned off with window.__noMainOst = 1 or ?nomainost."]},
 {"v":"v1.2.200","d":"2026-11-29","notes":"Taking a hit now reads on the body: in first person the view kicks and rolls with the blow, then a short spring settles it; in third person the torso and head flinch the same way. Off: window.__noAniHurt = 1."},
 {"v":"v1.2.199","d":"2026-11-29","notes":"Dying now looks like it: in first person the view drops to the ground and rolls onto its side; in third person your body topples sideways onto the open side (never through a wall), lands with a small bounce and lies still until you respawn. Off: window.__noAniDeath = 1."},
 {"v":"v1.2.195","d":"2026-11-29","notes":["Photo surfaces for moss, cobblestone, house bricks, castle stone bricks, blackstone, gravel, dirt, heather, lava, magma, flowstone, hanging moss and hellrock: Frankie Maxwell's own photos, made to tile, lightly graded toward each block's current colours, pre-sharpened, 1024 px (phones and TVs load at 512). Written into the current maps so earlier painters cannot swap them back; originals are kept. Castle stone bricks keep the photo's colours (the older shade match does not retint them). Dirt is only the dirt block — grass sides and grass blades do not shift. Lava keeps its flow shader, scroll and glow; magma keeps its unlit glow. A mossy cobblestone photo is stored as an asset only — the game has no mossy cobble block. Off: window.__noUserTex = 1, or a per-block flag."]},
@@ -104525,7 +104526,9 @@ try {
    restarting. It fades out and waits in caves and Agartha (own cave pieces), the Nether (own piece) and the sand
    island / Egypt (GLX-C258 desert tune), then comes back where it left off.
    Streamed with plain <audio> elements (never decoded into memory), one file loaded at a time, nothing preloaded.
-   Turn off: window.__noMainOst = 1 before load (or ?nomainost). The old modes (Calm, Classic, Hardcore, Album)
+   Each song is rebuilt from its own original audio and remastered toward the original Glencraft theme (v1.2.203,
+   files in music/main-warm/). Off: window.__noMainOstWarm = 1 (or ?nomainostwarm) uses the previous files in music/main/.
+   Turn off the soundtrack: window.__noMainOst = 1 before load (or ?nomainost). The old modes (Calm, Classic, Hardcore, Album)
    and the menu theme are untouched when it is off. Launch handover: window.__noMainOstLaunch = 1 keeps the old
    menu theme on the title screen and starts the main soundtrack when the world loads instead. */
 (function mainOst(WIN) {
@@ -104538,8 +104541,11 @@ try {
     return;
   }
   U.on = 1;
-  const BASE = 'music/main/';
-  const MAIN = /*MAIN_LIST*/[{"id":"glencraft_theme","file":"01_glencraft_theme.ogg","title":"Glencraft Theme","dur":699},{"id":"highland_mist","file":"02_highland_mist.ogg","title":"Highland Mist","dur":712},{"id":"glen_dawn","file":"03_glen_dawn.ogg","title":"Glen Dawn","dur":714},{"id":"loch_night","file":"04_loch_night.ogg","title":"Loch Night","dur":717},{"id":"heather_air","file":"05_heather_air.ogg","title":"Heather Air","dur":719},{"id":"under_the_glen","file":"06_under_the_glen.ogg","title":"Under the Glen","dur":721},{"id":"old_pine","file":"07_old_pine.ogg","title":"Old Pine","dur":716},{"id":"skye_embers","file":"08_skye_embers.ogg","title":"Skye Embers","dur":718},{"id":"stone_and_peat","file":"09_stone_and_peat.ogg","title":"Stone and Peat","dur":705},{"id":"cairn","file":"10_cairn.ogg","title":"Cairn","dur":715},{"id":"ember_sea","file":"11_ember_sea.ogg","title":"Ember Sea","dur":715}]/*END*/;
+  // v1.2.203 default: warmer, one-song remasters in music/main-warm/.
+  // window.__noMainOstWarm = 1 (or ?nomainostwarm) uses the previous files in music/main/.
+  const WARM = !(WIN.__noMainOstWarm || (typeof location !== 'undefined' && /[?&]nomainostwarm\b/.test(location.search)));
+  const BASE = WARM ? 'music/main-warm/' : 'music/main/';
+  const MAIN = /*MAIN_LIST*/[{"id":"glencraft_theme","file":"01_glencraft_theme.ogg","title":"Glencraft Theme","dur":776},{"id":"highland_mist","file":"02_highland_mist.ogg","title":"Highland Mist","dur":752},{"id":"glen_dawn","file":"03_glen_dawn.ogg","title":"Glen Dawn","dur":729},{"id":"loch_night","file":"04_loch_night.ogg","title":"Loch Night","dur":752},{"id":"heather_air","file":"05_heather_air.ogg","title":"Heather Air","dur":706},{"id":"under_the_glen","file":"06_under_the_glen.ogg","title":"Under the Glen","dur":729},{"id":"old_pine","file":"07_old_pine.ogg","title":"Old Pine","dur":706},{"id":"skye_embers","file":"08_skye_embers.ogg","title":"Skye Embers","dur":729},{"id":"stone_and_peat","file":"09_stone_and_peat.ogg","title":"Stone and Peat","dur":711},{"id":"cairn","file":"10_cairn.ogg","title":"Cairn","dur":729},{"id":"ember_sea","file":"11_ember_sea.ogg","title":"Ember Sea","dur":755}]/*END*/;
   const CAVES = /*CAVE_LIST*/{"cave1": "cave_deep.ogg", "blue": "cave_blue.ogg", "purple": "cave_purple.ogg", "agartha": "cave_agartha.ogg", "hell": "cave_hell.ogg"}/*END*/;
   const GAP_MIN = 180, GAP_MAX = 240;          // silence between songs, seconds
   const CAVE_GAP_MIN = 75, CAVE_GAP_MAX = 150; // silence between cave pieces
