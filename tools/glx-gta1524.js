@@ -407,7 +407,9 @@
       if (c.yBtn && c.yBtn.__gta1524) return true;
       const prev = c.yBtn;
       const yb = function () {
-        if (G.active && !G.paused && !paused) return true;
+        // Consume Y whenever GlenTheftAuto is the active game so Glencraft
+        // inventory / crafting never opens on pad Y. pollPadCar still toggles the car.
+        if (G.active) return true;
         return prev ? prev.apply(this, arguments) : false;
       };
       yb.__gta1524 = 1;
@@ -889,15 +891,48 @@
   function setHint(s) { const el = $('gtaHudHint'); if (el) el.textContent = s; }
 
   function hookKeys() {
+    if (hookKeys._on) return;
+    hookKeys._on = 1;
     document.addEventListener('keydown', (e) => {
       if (!G.active) return;
-      if (e.code === 'KeyF' || e.code === 'KeyE') {
-        if (e.code === 'KeyF' || (e.code === 'KeyE' && !e.repeat)) {
-          if (e.code === 'KeyF') toggleCar();
-        }
-        if (e.code === 'KeyE') { e.stopImmediatePropagation(); e.preventDefault(); }
+      if (e.code === 'KeyF' || e.code === 'KeyY') {
+        if (!e.repeat) toggleCar();
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        return;
+      }
+      if (e.code === 'KeyE') {
+        e.stopImmediatePropagation();
+        e.preventDefault();
       }
     }, true);
+  }
+
+  function hookOpenMenu() {
+    if (typeof openMenu !== 'function' || openMenu.__gta1524) return true;
+    const orig = openMenu;
+    const wrapped = function (open) {
+      try { if (open && G.active) return; } catch (_) {}
+      return orig.apply(this, arguments);
+    };
+    wrapped.__gta1524 = 1;
+    try { openMenu = wrapped; } catch (_) {}
+    try { W.openMenu = wrapped; } catch (_) {}
+    return true;
+  }
+
+  function hookTouchY() {
+    const b = document.querySelector('[data-testid="touch-y-button"]') || document.getElementById('bY');
+    if (!b || b.__gta1524y) return false;
+    b.__gta1524y = 1;
+    const go = (e) => {
+      if (!G.active) return;
+      try { e.preventDefault(); e.stopImmediatePropagation(); } catch (_) {}
+      try { if (!e.repeat) toggleCar(); } catch (_) {}
+    };
+    b.addEventListener('pointerdown', go, true);
+    b.addEventListener('click', go, true);
+    return true;
   }
 
   function hookCamera() {
@@ -1389,7 +1424,7 @@
     hookShowScreen();
     hookSetPause();
     hookPad();
-    hookKeys();
+    hookKeys(); hookOpenMenu(); hookTouchY();
     hookLandscapeForPick();
     catchTitleIfWaiting();
     if (autoGta && typeof showScreen === 'function' && typeof screen !== 'undefined' && (screen === 'title' || screen === 'pick' || screen === 'boot')) {
@@ -1407,7 +1442,7 @@
       hookShowScreen();
       hookSetPause();
       hookPad();
-      hookKeys();
+      hookKeys(); hookOpenMenu(); hookTouchY();
       hookLandscapeForPick();
       if (!caught && $('scr-pick') && !G.choice && !W.__noGTA1524) {
         showPickIfIdle();
