@@ -12,8 +12,10 @@ const ver = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8'))
 let k = 0;
 const ok = (c, l) => { assert.ok(c, l); console.log('ok ' + (++k) + ' ' + l); };
 
-ok(ver === '1.2.209', 'version.json is 1.2.209 (got ' + ver + ')');
-ok(html.includes("const GAME_VERSION = '1.2.209';"), 'GAME_VERSION is 1.2.209');
+ok(/^1\.2\.\d+$/.test(ver) && html.includes("const GAME_VERSION = '" + ver + "';"),
+  'version.json and GAME_VERSION agree (' + ver + ')');
+ok(html.includes('music/gta/firth_in_grey.ogg') && ver >= '1.2.209',
+  'Firth in Grey shipped in 1.2.209 and is still present (' + ver + ')');
 ok(html.includes('window.__noGtaLoadOst') && html.includes('nogtaloadost'),
   'off switch window.__noGtaLoadOst and ?nogtaloadost are in index.html');
 ok(tool.includes('window.__noGtaLoadOst') || tool.includes('__noGtaLoadOst'),
@@ -44,7 +46,7 @@ ok(html.includes("if (WIN.__gtaLoadOst && typeof WIN.__gtaLoadOst.shouldDuck ===
 const notesStart = html.indexOf('window.PATCH_NOTES = [');
 ok(notesStart > 0, 'PATCH_NOTES present');
 const n0 = html.indexOf('{"v":"v1.2.209"', notesStart);
-ok(n0 > 0 && n0 - notesStart < 500, 'PATCH_NOTES opens with v1.2.209');
+ok(n0 > 0, 'PATCH_NOTES still includes v1.2.209');
 const n1 = html.indexOf('},', n0) + 2;
 ok(!/haggis|food|sausage|pie\b|bread|meat|stew/i.test(html.slice(n0, n1)), '1.2.209 notes have no food words');
 ok(/loading/i.test(html.slice(n0, n1)) && /__noGtaLoadOst/.test(html.slice(n0, n1)),

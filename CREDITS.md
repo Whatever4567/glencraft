@@ -724,3 +724,6 @@ Built by `tools/audio-source/main-remix/` with open-source tools: **librosa** (I
 
 ## Texture sweep batch 2 (GLX-TEXSWEEP2, v1.2.210)
 - `assets/tex/<key>-sw2.webp` (1024 px, seamless): stone, deepslate, mud, podzol_top, podzol_side, mossblk, ds_cobble, darkstone, hbedrock, soulsand, concrete and kerb, graded from CC0 Poly Haven scans (ground_grey, rock_08, dark_rock_02, brown_mud_03, brown_mud_dry, forrest_ground_03, forest_leaves_03, mossy_rock, concrete_floor_02). Deep slate keeps the current wavy beds; dark stone cobble keeps the current rounded stones. All CC0 (https://polyhaven.com/license). Built by `tools/tex-polish-source/make_texsweep2.py`; details in `tools/tex-polish-source/SOURCES.md`.
+
+## Afterheat (GLX-SANDNIGHTOST, v1.2.214)
+- `music/sand/afterheat.ogg`: an original 3-minute eerie night bed for Sand Island (night only) and the Choose a game screen, synthesised for Glencraft (slow drones and pads, sparse high chimes, a low pulse and a short dissonant motif). No third-party samples or soundfonts. Built by `tools/audio-source/sand-night/compose_afterheat.py` (numpy / scipy, seeded). Mastered to about -18 LUFS, under -1 dBTP, encoded as Opus in OGG. Daytime sand keeps the existing desert tune (`assets/music/desert2.ogg`). Off: `window.__noSandNightOst` (night) and `window.__noPickOst` (Choose a game).
