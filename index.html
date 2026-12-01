@@ -120856,8 +120856,10 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
         const prev = U.spawnR;
         U.spawnR = 8;
         let n = 0;
+        U._inDisc = 1;
+        U._genWrite = 1;
         try { n = f0.apply(this, arguments); }
-        finally { U.spawnR = prev; }
+        finally { U.spawnR = prev; U._inDisc = 0; U._genWrite = 0; }
         const dt = performance.now() - t0;
         noteHeavy('fillSpawnDisc8', dt);
         U.discTiny = 1;
@@ -121130,6 +121132,14 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
         cav.set(U._latCav);
         tun.set(U._latTun);
         U.latApplied = 1;
+        U.latDone = 1;
+        try {
+          const L = WIN.__glenLoad;
+          if (L) {
+            L._tSlice = 0;
+            try { if (!L.genDone) L._softHold = 1; } catch (_) {}
+          }
+        } catch (_) {}
         return 'done';
       }
       if (U.worker && !U.latDone) {
@@ -121356,7 +121366,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
      far from the player. Edits stay in the page/RLE. Terrain uses the
      same column recipe as generate() so the blocks are identical. */
   const PS = 16;
-  function pageKey(px, pz) { return ((px + 32768) << 16) | (pz + 32768); }
+  function pageKey(px, pz) { return (((px + 32768) << 16) | (pz + 32768)) >>> 0; }
 
   function rlePack(src) {
     const out = [];
@@ -121441,7 +121451,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       Pgr.ht.delete(colHtKey(x, z));
     }
     function getI(i) { const c = xyzOf(i); return getXYZ(c[0], c[1], c[2], 1); }
-    function setI(i, v) { const c = xyzOf(i); setXYZ(c[0], c[1], c[2], v, true); }
+    function setI(i, v) { const c = xyzOf(i); setXYZ(c[0], c[1], c[2], v, !U._genWrite); }
     function evictFar() {
       try {
         if (typeof P === 'undefined' || !P) return;
@@ -121588,20 +121598,34 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       }
     }
     /* apply recorded ore streaks that land in this page */
-    const ore = U.oreEdits;
-    if (ore && ore.length) {
-      const x1 = x0 + PS, z1 = z0 + PS;
-      for (let i = 0; i + 3 < ore.length; i += 4) {
-        const x = ore[i], y = ore[i + 1], z = ore[i + 2], oreB = ore[i + 3];
-        if (x < x0 || z < z0 || x >= x1 || z >= z1 || y < 0 || y >= H_) continue;
-        const lx = x - x0, lz = z - z0;
-        const cur = p[(lx * H_ + y) * PS + lz];
-        if (cur === T.STONE || cur === T.DEEPSLATE) p[(lx * H_ + y) * PS + lz] = oreB;
-      }
-    }
+    applyPackedToPage(U.oreByPage, px, pz, function (x, y, z, oreB) {
+      if (y < 0 || y >= H_) return;
+      const lx = x - x0, lz = z - z0;
+      if (lx < 0 || lz < 0 || lx >= PS || lz >= PS) return;
+      const cur = p[(lx * H_ + y) * PS + lz];
+      if (cur === T.STONE || cur === T.DEEPSLATE) p[(lx * H_ + y) * PS + lz] = oreB;
+    });
     U.pager.mats++;
   }
 
+  function pageKeyOf(x, z) { return pageKey(x >> 4, z >> 4); }
+  function addToPageMap(map, x, y, z, b) {
+    const k = pageKeyOf(x, z);
+    let a = map.get(k);
+    if (!a) { a = []; map.set(k, a); }
+    a.push(x, y, z, b);
+  }
+  function packPageMap(map) {
+    const out = new Map();
+    map.forEach(function (a, k) { out.set(k, Int32Array.from(a)); });
+    return out;
+  }
+  function applyPackedToPage(packed, px, pz, put) {
+    if (!packed) return;
+    const arr = packed.get(pageKey(px, pz));
+    if (!arr) return;
+    for (let i = 0; i + 3 < arr.length; i += 4) put(arr[i], arr[i + 1], arr[i + 2], arr[i + 3]);
+  }
   function recordOres(rnd) {
     if (U.oreEdits || !rnd) return;
     const A = W * D / 1000;
@@ -121613,26 +121637,80 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       [T.REDORE, Math.round(A * 6), 2, 18, 2],
       [T.DIAMONDORE, Math.round(A * 9), 2, 16, 1.4]
     ];
-    const out = [];
+    const by = new Map();
     for (let k = 0; k < veinJobs.length; k++) {
       const job = veinJobs[k], ore = job[0], n = job[1], y0 = job[2], y1 = job[3], r = job[4];
       for (let i = 0; i < n; i++) {
         let x = Math.floor(rnd() * W), z = Math.floor(rnd() * D), y = y0 + Math.floor(rnd() * (y1 - y0));
         const len = 3 + Math.floor(rnd() * (r * 3));
         for (let kk = 0; kk < len; kk++) {
-          out.push(x, y, z, ore);
+          addToPageMap(by, x, y, z, ore);
           x += Math.floor(rnd() * 3) - 1;
           y += Math.floor(rnd() * 3) - 1;
           z += Math.floor(rnd() * 3) - 1;
         }
       }
     }
-    U.oreEdits = out;
+    U.oreByPage = packPageMap(by);
+    U.oreEdits = 1;
     const lochMax = WIN.__g12 ? 0 : Math.round(A * 0.6);
     const lochs = [];
     for (let n = 0; n < lochMax; n++) lochs.push(Math.floor(rnd() * W), Math.floor(rnd() * D));
     U.lochs = lochs;
     noteHeavy('recordOres', 0);
+  }
+  function makeTri() {
+    const SX = Math.ceil(W / 4) + 1, SY = Math.ceil(H / 4) + 1, SZ = Math.ceil(D / 4) + 1;
+    return function (A, x, y, z) {
+      const fx = x / 4, fy = y / 4, fz = z / 4, i = Math.floor(fx), j = Math.floor(fy), k = Math.floor(fz);
+      const u = fx - i, v = fy - j, w = fz - k;
+      const at = (a, b, c) => A[((i + a) * SY + (j + b)) * SZ + (k + c)];
+      const Lerp = (a, b, t) => a + (b - a) * t;
+      return Lerp(Lerp(Lerp(at(0, 0, 0), at(1, 0, 0), u), Lerp(at(0, 1, 0), at(1, 1, 0), u), v), Lerp(Lerp(at(0, 0, 1), at(1, 0, 1), u), Lerp(at(0, 1, 1), at(1, 1, 1), u), v), w);
+    };
+  }
+  function applyOresToLive() {
+    const Pgr = U.pager;
+    if (!Pgr || !U.oreByPage) return;
+    Pgr.pages.forEach(function (p, k) {
+      const px = ((k >>> 16) - 32768), pz = ((k & 65535) - 32768);
+      applyPackedToPage(U.oreByPage, px, pz, function (x, y, z, ore) {
+        if (y < 0 || y >= Pgr.H) return;
+        const lx = x - (px << 4), lz = z - (pz << 4);
+        if (lx < 0 || lz < 0 || lx >= 16 || lz >= 16) return;
+        const i = (lx * Pgr.H + y) * 16 + lz;
+        const b = p[i];
+        if (b === T.STONE || b === T.DEEPSLATE) p[i] = ore;
+      });
+    });
+  }
+  function finishLazy() {
+    if (U.lazyDone) return;
+    const L = WIN.__glenLoad;
+    if (L && L._g9) {
+      U.stash = {rnd: L._g9.rnd, hash: L._g9.hash, cav: L._g9.cav, tun: L._g9.tun, tri: L._g9.tri};
+    }
+    if (U.stash && !U.stash.tri && U.stash.cav) U.stash.tri = makeTri();
+    const t0 = performance.now();
+    try { if (U.stash && U.stash.rnd) recordOres(U.stash.rnd); } catch (e) { ERR('ores', e); }
+    try { applyOresToLive(); } catch (e) { ERR('oreLive', e); }
+    U.lazyReady = 1;
+    U.lazyDone = 1;
+    if (L) {
+      L.genX = W;
+      L.genDone = 1;
+    }
+    try {
+      if (L && typeof L.skipPost === 'function' && !L.skipPost.__boot219) {
+        const s0 = L.skipPost;
+        L.skipPost = function (n) {
+          if (U.pager && U.lazyDone) return true;
+          return s0.apply(this, arguments);
+        };
+        L.skipPost.__boot219 = 1;
+      }
+    } catch (e) { ERR('skipPost', e); }
+    noteHeavy('lazyStopCols', performance.now() - t0);
   }
 
   /* Refuse a dense 764 MB (or 537 MB shrink) allocation. */
@@ -121708,18 +121786,12 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       const L = WIN.__glenLoad;
       try {
         if (typeof W === 'number' && W >= 1600 && !U.pager) installPager();
+        if (U.lazyDone) return;
         if (L && L._g9 && (L._g9.hash || L._g9.rnd)) {
           U.stash = {rnd: L._g9.rnd, hash: L._g9.hash, cav: L._g9.cav, tun: L._g9.tun, tri: L._g9.tri};
         }
         if (U.discTiny && L && L._g9 && L._g9.phase === 'cols' && !U.lazyDone) {
-          if (L._g9) U.stash = {rnd: L._g9.rnd, hash: L._g9.hash, cav: L._g9.cav, tun: L._g9.tun, tri: L._g9.tri};
-          try { if (U.stash && U.stash.rnd) recordOres(U.stash.rnd); } catch (e) { ERR('ores', e); }
-          U.lazyReady = 1;
-          U.lazyDone = 1;
-          L.genX = W;
-          L.genDone = 1;
-          L._g9 = null;
-          noteHeavy('lazyStopCols', 0);
+          finishLazy();
           return;
         }
       } catch (e) { ERR('lazy', e); }
