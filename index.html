@@ -13923,7 +13923,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.219';
+const GAME_VERSION = '1.2.220';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -43978,7 +43978,11 @@ body.inmenu #tplHint,body.inmenu #itemName{visibility:hidden!important}`;
   const pend = new Set(), cells = new Set();
   const cid = (x, z) => Math.floor(x / CH) * 64 + Math.floor(z / CH);
   const ok = () => { try { return !!(started && current && !DIM.cur && !cityGen && !paused); } catch (_) { return false; } };
-  const topY = (x, z) => { const b0 = x * H * D + z; for (let y = H - 2; y > 0; y--) { const b = world[b0 + y * D]; if (b && b !== T.TORCH && PLANT[b] !== 1) return y; } return 0; };
+  const topY = (x, z) => { try { if (typeof W === 'number' && U && (U._htW !== W || U._htD !== D || !U._ht)) { U._ht = new Int16Array(W * D); U._ht.fill(-1); U._htW = W; U._htD = D; } } catch (_) {}
+    if (U && U._ht && x >= 0 && z >= 0 && x < W && z < D) { const i = x * D + z; if (U._ht[i] >= 0) return U._ht[i]; }
+    const b0 = x * H * D + z; let y; for (y = H - 2; y > 0; y--) { const b = world[b0 + y * D]; if (b && b !== T.TORCH && PLANT[b] !== 1) break; } if (y < 0) y = 0;
+    try { if (U && U._ht && x >= 0 && z >= 0 && x < W && z < D) U._ht[x * D + z] = y; } catch (_) {}
+    return y; };
   function canLie(x, y, z) { const i = (x * H + y) * D + z, b = world[i], a = world[i + D]; if (a !== T.AIR) return false;
     if (!b || b === T.WATER || b === T.LAVA || b === T.FIRE || b === T.GLASS || ENT[b] || (IS_STAIR && IS_STAIR[b]) || b === T.ICE) return false;
     if (placedSet && placedSet.has(i)) return false; return solid(x, y, z); }
@@ -43988,7 +43992,7 @@ body.inmenu #tplHint,body.inmenu #itemName{visibility:hidden!important}`;
   // snowcaps on the highest tops (made once per world, never melt) - real layers now
   function makeCaps() { const t0 = performance.now(), cy = capLine(); let n = 0;
     for (let x = 1; x < W - 1; x++) for (let z = 1; z < D - 1; z++) { const t = topY(x, z); if (t + 1 < cy || t >= H - 2) continue; const j = (((x * 73856093) ^ (z * 19349663)) >>> 0) % 7; if (t + 1 < cy + (j < 2 ? 0 : j - 2) * 0.5) continue; if (canLie(x, t, z)) { put(x, t + 1, z); n++; } }
-    U.caps = n; U.capMs = Math.round(performance.now() - t0); current.c203caps = 1; }
+    U.caps = n; U.capMs = Math.round(performance.now() - t0); current.c203caps = 1; try { U._ht = null; } catch (_) {} }
   // existing snow cells (loaded worlds): found a few chunks at a time
   let scanQ = null;
   function scanStep() { if (!scanQ) return; const t0 = performance.now(); while (scanQ.length && performance.now() - t0 < 3) { const id = scanQ.pop(), x0 = Math.floor(id / 64) * CH, z0 = (id % 64) * CH;
@@ -45465,7 +45469,7 @@ function make42(E) {
         for (const v of [-4, 4]) { const [x, z] = L(-5, v); if (wall(x, hy + 2, z)) ok++; }
         { const [x, z] = L(6, 0); if (air(x, hy + 1, z)) ok++; }
         if (ok >= 11) return {cx, cy, cz, hy, fx, fz, rx, rz, L}; } return null; }
-    function find() { try { if (typeof DIM !== 'undefined' && DIM.cur === 'egypt' && window.__egPyr) { const e = __egPyr(); if (e && e.L) return e; } } catch (_) {} const R = 160, x0 = MT_C[0], z0 = MT_C[1], ys = SEA + 18, ye = Math.min(H - 2, SEA + 45);
+    function find() { try { if (typeof DIM !== 'undefined' && DIM.cur === 'egypt' && window.__egPyr) { const e = __egPyr(); if (e && e.L) return e; } } catch (_) {} if (typeof DIM === 'undefined' || DIM.cur !== 'egypt') return null; const R = 160, x0 = MT_C[0], z0 = MT_C[1], ys = SEA + 18, ye = Math.min(H - 2, SEA + 45);
       for (let x = Math.max(1, x0 - R); x < Math.min(W - 1, x0 + R); x++) for (let z = Math.max(1, z0 - R); z < Math.min(D - 1, z0 + R); z++)
         for (let y = ys; y < ye; y++) if (world[idx(x, y, z)] === T.GOLDBLOCK && world[idx(x, y - 1, z)] === T.SANDSTONE && world[idx(x, y + 1, z)] === 0) { const o = orient(x, y, z); if (o) return o; }
       return null; }
@@ -50199,7 +50203,7 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
 // (t655u) no bedrock floor or edge wall on Earth: the natural bedrock becomes deepslate and the packed snow rim comes down, so you can dig out of the bottom or walk off any side
 (function c317b() { let done = null; setInterval(() => { try { if (typeof started === 'undefined' || !started || DIM.cur || !__ukHome() || (done === world && world[idx(3, 0, 3)] !== T.HBEDROCK && world[idx(W - 4, 0, D - 4)] !== T.HBEDROCK) || (window.__c105 && __c105.phase === 'gen')) return; done = world;
     const HB = T.HBEDROCK, BR = T.BEDROCK, DS = T.DEEPSLATE || T.STONE, PK = T.PACKSNOW; let n = 0;
-    for (let i = 0; i < world.length; i++) { const b = world[i]; if (b === HB || (BR && b === BR)) { world[i] = DS; n++; } }
+    for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) { const i = idx(x, 0, z); const b = world[i]; if (b === HB || (BR && b === BR)) { world[i] = DS; n++; } }
     if (PK) for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) { if (x > 2 && z > 2 && x < W - 3 && z < D - 3) continue; for (let y = H - 1; y > 0; y--) { const i = idx(x, y, z), b = world[i]; if (b === PK) { world[i] = 0; n++; } else if (b) break; } }
     __c317.unbed = n; if (n) dirtyAll = true; } catch (e) { __c317.err = __c317.err || 'unbed ' + e; } }, 1000); })();
 // keep your spot in space across a save and reload (the old loader puts anyone off the map back at spawn)
@@ -65254,6 +65258,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v":"v1.2.220","d":"2026-12-01","notes":"Glencraft: starter toasts stay quiet (items kept), tools are on the hotbar right away, large saves use the sliced autosave, snow-cap height is cached, Egypt hall search only runs in Egypt, bedrock cleanup no longer walks the whole map, and lighting scans near you instead of every block."},
 {"v":"v1.2.219","d":"2026-12-01","notes":"GlenTheftAuto's Clydebank–Glasgow streets now have procedural sandstone tenement facades, shop fronts, roofs and chimneys, road kerbs, pavements and markings, and instanced lamps, bins, bus stops, traffic lights, railings, trees and parked cars. Tarmac is a neutral mid-dark grey and pavements a lighter grey, so both stay distinct from the grass. The sky is a brighter overcast. Distance fog is lighter so the town stays readable from the jetpack. The existing OpenStreetMap layout is unchanged. Off: window.__noGtaDetail = 1 (or ?nogtadetail)."},
 {"v":"v1.2.218","d":"2026-12-01","notes":"GlenTheftAuto driving now uses RT to accelerate, LT to brake or reverse, and the left stick to steer (W/S and A/D or the arrows on a keyboard; on a phone, on-screen Accel and Brake when you are in the car). An early-beta jetpack is given to you at the start of GlenTheftAuto so you can fly over Clydebank: A or RT (or Space, or the jump / Up button) goes up, LT (or C, or on-screen Down) goes down, and the left stick moves you. J or the Jetpack button turns it off and on. Off: window.__noGTA1524 = 1, or window.__noGtaJetpack = 1 (or ?nojetpack) for the jetpack only."},
 {"v":"v1.2.217","d":"2026-11-30","notes":"In GlenTheftAuto, Y and F enter or leave the car, and the Glencraft inventory stays closed. Pressing Play shows the GTA loading screen and plays Firth in Grey; that theme no longer starts on the play or pause menus. Off: window.__noGTA1524 = 1, or window.__noGtaLoadOst = 1 (or ?nogtaloadost) for the loading theme only."},
@@ -122068,4 +122073,249 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </body>
+
+<script id="glx-boot220">
+/* GLX-BOOT220 (v1.2.220): dense-world lag fixes for Glencraft.
+   No pager. Off: window.__noBoot220 = 1, or ?noboot220. */
+(function (WIN) {
+  if (!WIN) return;
+  const qp = function (k) {
+    try { return new URLSearchParams(WIN.location.search).has(k); } catch (_) { return false; }
+  };
+  if (WIN.__noBoot220 || qp('noboot220')) { WIN.__boot220 = {off: 1}; return; }
+  const U = WIN.__boot220 = {on: 1, quiet: 0, given: 0, err: null, htW: 0, htD: 0, ht: null, heavy: []};
+  const ERR = function (k, e) { try { U.err = U.err || (k + ': ' + (e && e.message || e)); } catch (_) {} };
+  function inGta() {
+    try { const G = WIN.__gta1524; return !!(G && (G.choice === 'gta' || G.active)); } catch (_) { return false; }
+  }
+  function noteHeavy(n, dt) {
+    try { if (U.heavy.length < 32) U.heavy.push([n, Math.round(dt)]); } catch (_) {}
+  }
+
+  /* Silence automatic grant / arrival toasts (keep real pickups and warnings). */
+  const GRANT = [
+    /^You start with a Purple crystal pickaxe/,
+    /^A Bag of Everything is in your inventory/,
+    /^You have a Golden Jetpack/,
+    /^Starter chests by the spawn/,
+    /: you have \d+$/,
+    /^Welcome to your new world!/,
+    /^Find a tree and hold MINE/,
+    /^Welcome back to /,
+    /^New world ready!/,
+    /^Brand new world!/
+  ];
+  try {
+    const t0 = (typeof toast === 'function') ? toast : null;
+    if (t0 && !t0.__boot220) {
+      const w = function (m) {
+        if (typeof m === 'string' && GRANT.some(function (r) { return r.test(m); })) { U.quiet++; return; }
+        return t0.apply(this, arguments);
+      };
+      w.__boot220 = 1;
+      try { for (const k in t0) w[k] = t0[k]; } catch (_) {}
+      toast = w;
+      try { WIN.toast = w; } catch (_) {}
+    }
+  } catch (e) { ERR('toast', e); }
+
+  /* Tools / hotbar immediately (do not wait for started). */
+  function grantTools() {
+    if (U.given || inGta()) return !!U.given;
+    try {
+      if (typeof addItem !== 'function') return false;
+      const PICK = 761, JET = 291;
+      try { if (typeof NAMES !== 'undefined' && NAMES[PICK] && !(typeof cnt === 'function' && cnt(PICK))) addItem(PICK, 1); } catch (_) {}
+      try { if (typeof NAMES !== 'undefined' && NAMES[JET] && !(typeof cnt === 'function' && cnt(JET))) addItem(JET, 1); } catch (_) {}
+      try { if (typeof prog !== 'undefined') prog.load1222 = 1; } catch (_) {}
+      try { if (WIN.__inv1222) WIN.__inv1222.given = (WIN.__inv1222.given || 0) + 1; } catch (_) {}
+      try { if (typeof renderHotbar === 'function') renderHotbar(); } catch (_) {}
+      try { if (typeof ensureHotbar === 'function') ensureHotbar(); } catch (_) {}
+      U.given = 1;
+      return true;
+    } catch (e) { ERR('give', e); return false; }
+  }
+  U.grantTools = grantTools;
+
+  /* Force large saveWorld / rleEncode onto C59 sliced autosaveAsync.
+     enterWorld's 5 s saveWorld() used the unsliced encoder because world
+     is Uint16, not Uint8. */
+  try {
+    if (typeof rleEncode === 'function' && !rleEncode.__boot220) {
+      const re0 = rleEncode;
+      rleEncode = function (a) {
+        const t0 = performance.now();
+        try {
+          if (a && a.length > 10000000 && typeof autosaveAsync === 'function' && !WIN.__autoSave) {
+            noteHeavy('rleEncode(defer)', 0);
+            try { autosaveAsync(); } catch (_) {}
+            return '';
+          }
+          return re0.apply(this, arguments);
+        } finally {
+          const dt = performance.now() - t0;
+          if (dt > 8) noteHeavy('rleEncode', dt);
+        }
+      };
+      rleEncode.__boot220 = 1;
+    }
+  } catch (e) { ERR('rle', e); }
+  try {
+    if (typeof saveWorld === 'function' && !saveWorld.__boot220) {
+      const sw0 = saveWorld;
+      saveWorld = function (quiet) {
+        try {
+          if (typeof world !== 'undefined' && world && world.length > 10000000 && !WIN.__autoSave && typeof autosaveAsync === 'function') {
+            noteHeavy('saveWorld(async)', 0);
+            try { autosaveAsync(); } catch (e) { ERR('asa', e); }
+            return false;
+          }
+        } catch (_) {}
+        const t0 = performance.now();
+        const r = sw0.apply(this, arguments);
+        const dt = performance.now() - t0;
+        if (dt > 8) noteHeavy('saveWorld', dt);
+        return r;
+      };
+      saveWorld.__boot220 = 1;
+    }
+  } catch (e) { ERR('sw', e); }
+
+  /* Cache groundTop / solidTop so placeDecor and similar column walks
+     do not rescan the same column. Identical results. */
+  function htKeyOk(x, z) {
+    return typeof W === 'number' && typeof D === 'number' && x >= 0 && z >= 0 && x < W && z < D;
+  }
+  function htArr(kind) {
+    if (typeof W !== 'number' || typeof D !== 'number') return null;
+    if (U.htW !== W || U.htD !== D || !U[kind]) {
+      U.htW = W; U.htD = D;
+      U.gt = new Int16Array(W * D); U.gt.fill(-1);
+      U.st = new Int16Array(W * D); U.st.fill(-1);
+    }
+    return U[kind];
+  }
+  try {
+    if (typeof groundTop === 'function' && !groundTop.__boot220) {
+      const g0 = groundTop;
+      groundTop = function (x, z) {
+        const xi = x | 0, zi = z | 0;
+        const arr = htArr('gt');
+        if (arr && htKeyOk(xi, zi)) {
+          const i = xi * D + zi;
+          if (arr[i] >= 0) return arr[i];
+          const y = g0.apply(this, arguments);
+          arr[i] = y | 0;
+          return y;
+        }
+        return g0.apply(this, arguments);
+      };
+      groundTop.__boot220 = 1;
+      try { WIN.groundTop = groundTop; } catch (_) {}
+    }
+  } catch (e) { ERR('gt', e); }
+  try {
+    if (typeof solidTop === 'function' && !solidTop.__boot220) {
+      const s0 = solidTop;
+      solidTop = function (x, z) {
+        const xi = x | 0, zi = z | 0;
+        const arr = htArr('st');
+        if (arr && htKeyOk(xi, zi)) {
+          const i = xi * D + zi;
+          if (arr[i] >= 0) return arr[i];
+          const y = s0.apply(this, arguments);
+          arr[i] = y | 0;
+          return y;
+        }
+        return s0.apply(this, arguments);
+      };
+      solidTop.__boot220 = 1;
+      try { WIN.solidTop = solidTop; } catch (_) {}
+    }
+  } catch (e) { ERR('st', e); }
+
+  /* A later setB in the same column must drop the cached top. */
+  try {
+    if (typeof setB === 'function' && !setB.__boot220) {
+      const sb0 = setB;
+      setB = function (x, y, z, b) {
+        const r = sb0.apply(this, arguments);
+        try {
+          const xi = x | 0, zi = z | 0;
+          if (U.gt && htKeyOk(xi, zi)) {
+            const i = xi * D + zi;
+            U.gt[i] = -1;
+            if (U.st) U.st[i] = -1;
+          }
+        } catch (_) {}
+        return r;
+      };
+      setB.__boot220 = 1;
+      try { WIN.setB = setB; } catch (_) {}
+    }
+  } catch (e) { ERR('setB', e); }
+
+  /* scanLights: do not walk W*H*D (382M). Scan around the player within
+     view distance; the 500ms enterWorld interval refreshes as you move.
+     Does not change blocks. */
+  try {
+    if (typeof scanLights === 'function' && !scanLights.__boot220) {
+      const sl0 = scanLights;
+      scanLights = function () {
+        try {
+          if (typeof W === 'number' && W >= 1600 && typeof world !== 'undefined' && world && world.length > 10000000 && typeof lightSrc !== 'undefined' && lightSrc) {
+            const t0 = performance.now();
+            lightSrc.clear();
+            let keep = 8;
+            try { if (typeof SET !== 'undefined' && SET.rdist) keep = (SET.rdist | 0) + 2; } catch (_) {}
+            if (keep < 4) keep = 4;
+            const ch = (typeof CH === 'number' && CH) || 16;
+            let px = 0, pz = 0;
+            try { if (typeof P !== 'undefined' && P) { px = P.x | 0; pz = P.z | 0; } } catch (_) {}
+            const R = keep * ch;
+            const x0 = Math.max(0, px - R), x1 = Math.min(W, px + R + 1);
+            const z0 = Math.max(0, pz - R), z1 = Math.min(D, pz + R + 1);
+            for (let x = x0; x < x1; x++) for (let y = 0; y < H; y++) {
+              const b0 = (x * H + y) * D;
+              for (let z = z0; z < z1; z++) {
+                const b = world[b0 + z];
+                if (b === T.TORCH || b === 161 || b === 216) lightSrc.set((x * 4096 + z) * 256 + y, [x + .5, y + (b === T.TORCH ? .7 : .5), z + .5, b]);
+              }
+            }
+            try { if (typeof farGlow !== 'undefined' && farGlow) farGlow.userData.dirty = true; } catch (_) {}
+            noteHeavy('scanLights(near)', performance.now() - t0);
+            return;
+          }
+        } catch (e) { ERR('sl', e); }
+        return sl0.apply(this, arguments);
+      };
+      scanLights.__boot220 = 1;
+      try { WIN.scanLights = scanLights; } catch (_) {}
+    }
+  } catch (e) { ERR('scanLights', e); }
+
+  /* Kick grantTools as soon as inventory exists, and on enterWorld. */
+  try {
+    if (typeof enterWorld === 'function' && !enterWorld.__boot220) {
+      const ew0 = enterWorld;
+      enterWorld = function () {
+        try { grantTools(); } catch (_) {}
+        const r = ew0.apply(this, arguments);
+        try { grantTools(); } catch (_) {}
+        return r;
+      };
+      enterWorld.__boot220 = 1;
+      try { WIN.enterWorld = enterWorld; } catch (_) {}
+    }
+  } catch (e) { ERR('ew', e); }
+
+  let _gN = 0;
+  const tickGive = function () {
+    if (U.given || inGta() || _gN++ > 240) return;
+    try { if (grantTools()) return; } catch (_) {}
+    try { WIN.setTimeout(tickGive, 250); } catch (_) { setTimeout(tickGive, 250); }
+  };
+  try { tickGive(); } catch (_) {}
+})(typeof window !== 'undefined' ? window : this);
+</script>
 </html>
