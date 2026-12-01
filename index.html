@@ -120717,7 +120717,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   const U = WIN.__boot219 = {
     version: 'boot-219', on: 0, err: null, entered: 0, enterMs: 0, given: 0,
     quiet: 0, stage: 1, worker: 0, latDone: 0, latWait: 0, slices: 0,
-    mobQ: [], spawnR: 40, hitches: 0, longMax: 0, firstFrameMs: 0
+    mobQ: [], spawnR: 16, hitches: 0, longMax: 0, firstFrameMs: 0, heavy: [], softKept: 0, slbFought: 0
   };
   const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && (e.stack || e.message) || e).slice(0, 240); };
   if (WIN.__noBoot219 || qp('noboot219')) { U.off = 1; return; }
@@ -120745,6 +120745,125 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     } catch (e) { ERR('slice', e); }
   }
   capSlice();
+
+  /* Pin __SLB so the 300-400 ms loader clamp cannot overwrite the 2-4 ms cap. */
+  try {
+    const slbFn = function () { return (playable() || U.entered) ? PLAY_MS : LOAD_MS; };
+    Object.defineProperty(WIN, '__SLB', {
+      configurable: true,
+      get: function () { return slbFn; },
+      set: function () { U.slbFought = (U.slbFought || 0) + 1; }
+    });
+    U.slbLock = 1;
+  } catch (e) { ERR('slbLock', e); }
+
+  /* Refuse to drop _softHold until generate is finished, otherwise the
+     "Raising the mountains" column loop runs unsliced after early enter. */
+  function lockSoftHold() {
+    try {
+      const L = WIN.__glenLoad;
+      if (!L || L.__soft219) return;
+      let v = !!(L._softHold);
+      Object.defineProperty(L, '_softHold', {
+        configurable: true,
+        enumerable: true,
+        get: function () { return v; },
+        set: function (n) {
+          if (!n && !L.genDone && (L._g9 || L.held || L._qrDisc || U.entered)) {
+            v = 1;
+            U.softKept = (U.softKept || 0) + 1;
+            return;
+          }
+          v = n ? 1 : 0;
+        }
+      });
+      L.__soft219 = 1;
+      if (!L.genDone && (L._g9 || L.held || U.entered)) v = 1;
+    } catch (e) { ERR('soft', e); }
+  }
+  lockSoftHold();
+
+  function noteHeavy(name, dt) {
+    try {
+      if (!U.heavy) U.heavy = [];
+      if (U.heavy.length < 80) U.heavy.push({name: name, dt: Math.round(dt * 10) / 10, after: !!U.entered, t: Math.round(performance.now())});
+      if (dt > (U.namedMax || 0)) { U.namedMax = dt; U.namedFn = name; }
+      if (U.entered && dt > 50) { U.namedHitches = (U.namedHitches || 0) + 1; }
+    } catch (_) {}
+  }
+  function tap(obj, key, label) {
+    try {
+      const fn = obj[key];
+      if (typeof fn !== 'function' || fn.__boot219t) return;
+      const w = function () {
+        const t0 = performance.now();
+        try { return fn.apply(this, arguments); }
+        finally { noteHeavy(label || key, performance.now() - t0); }
+      };
+      w.__boot219t = 1;
+      try { for (const k in fn) w[k] = fn[k]; } catch (_) {}
+      obj[key] = w;
+    } catch (e) { ERR('tap ' + key, e); }
+  }
+
+  /* Skip world.fill(0) on a just-allocated array (already zero; T.AIR is 0). */
+  try {
+    if (typeof setWorldSize === 'function' && !setWorldSize.__boot219) {
+      const s0 = setWorldSize;
+      setWorldSize = function (n) {
+        const t0 = performance.now();
+        const r = s0.apply(this, arguments);
+        noteHeavy('setWorldSize', performance.now() - t0);
+        U.freshAlloc = 1;
+        try {
+          if (typeof world !== 'undefined' && world && !world.__fill219 && typeof world.fill === 'function') {
+            const f0 = world.fill.bind(world);
+            world.fill = function (v) {
+              const t1 = performance.now();
+              if (U.freshAlloc && (v === 0 || (typeof T !== 'undefined' && v === T.AIR))) {
+                U.freshAlloc = 0;
+                noteHeavy('world.fill(skip0)', performance.now() - t1);
+                return world;
+              }
+              const rr = f0.apply(this, arguments);
+              noteHeavy('world.fill', performance.now() - t1);
+              return rr;
+            };
+            world.__fill219 = 1;
+          }
+        } catch (e) { ERR('fillh', e); }
+        return r;
+      };
+      setWorldSize.__boot219 = 1;
+    }
+  } catch (e) { ERR('sws', e); }
+
+  /* First fillSpawnDisc uses a 16-block ring so you can move sooner.
+     Later calls (after you are in the world) are skipped: the sliced
+     column loop fills the rest and would otherwise hitch ~30s. */
+  try {
+    const Q = WIN.__qr1398;
+    if (Q && typeof Q.fillSpawnDisc === 'function' && !Q.fillSpawnDisc.__boot219) {
+      const f0 = Q.fillSpawnDisc;
+      Q.fillSpawnDisc = function (ctx) {
+        if (U.discTiny && U.entered) {
+          noteHeavy('fillSpawnDisc(skip)', 0);
+          return 0;
+        }
+        const t0 = performance.now();
+        const prev = U.spawnR;
+        U.spawnR = U.discTiny ? 16 : 16;
+        let n = 0;
+        try { n = f0.apply(this, arguments); }
+        finally { U.spawnR = prev; }
+        const dt = performance.now() - t0;
+        noteHeavy(U.discTiny ? 'fillSpawnDisc' : 'fillSpawnDisc16', dt);
+        U.discTiny = 1;
+        return n;
+      };
+      Q.fillSpawnDisc.__boot219 = 1;
+    }
+  } catch (e) { ERR('disc', e); }
 
   /* ---- silence automatic grant / arrival toasts (keep real pickups and warnings) ---- */
   const GRANT = [
@@ -121099,6 +121218,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   function tick(now) {
     requestAnimationFrame(tick);
     capSlice();
+    lockSoftHold();
     if (!U.entered) {
       try {
         if (playSized() && typeof rebuild === 'function' && ((typeof dirtyAll !== 'undefined' && dirtyAll) || (typeof dirtyCh !== 'undefined' && dirtyCh && dirtyCh.size))) rebuild(4);
@@ -121122,7 +121242,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       const g0 = L.generate;
       L.generate = function () {
         capSlice();
-        U.spawnR = 40;
+        U.spawnR = 16;
         return g0.apply(this, arguments);
       };
       L.generate.__boot219cap = 1;
