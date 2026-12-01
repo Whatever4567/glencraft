@@ -21211,8 +21211,9 @@ function generate() {
         throw __L.YIELD;
       }
     }
-    if (window.__boot219 && window.__boot219.lazyDone) {
+    if (window.__boot219 && window.__boot219.on && window.__boot219.discTiny) {
       if (__L) { __L.genDone = 1; __L._g9 = null; }
+      try { if (typeof window.__boot219.finishLazy === 'function') window.__boot219.finishLazy(); } catch (_) {}
       return;
     }
     let __tLat = performance.now();
@@ -120896,13 +120897,14 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
            can run without waiting on the 433-wide lattice. */
         try {
           if (U.on && typeof W === 'number' && W >= 1600 && !U.lazyDone) {
-            const SX = Math.ceil(W / 4) + 1, SY = Math.ceil(H / 4) + 1, SZ = Math.ceil(D / 4) + 1;
-            const cav = ctx && ctx.cav, tun = ctx && ctx.tun;
-            if (cav && tun) startLatWorker(cav, tun, SX, SY, SZ);
             if (ctx && (ctx.hash || ctx.rnd)) {
-              U.stash = {rnd: ctx.rnd, hash: ctx.hash, cav: cav, tun: tun, tri: ctx.tri};
+              U.stash = {rnd: ctx.rnd, hash: ctx.hash, cav: ctx.cav, tun: ctx.tun, tri: ctx.tri};
             }
             finishLazy();
+            try {
+              const SX = Math.ceil(W / 4) + 1, SY = Math.ceil(H / 4) + 1, SZ = Math.ceil(D / 4) + 1;
+              if (ctx && ctx.cav && ctx.tun) startLatWorker(ctx.cav, ctx.tun, SX, SY, SZ);
+            } catch (e) { ERR('latStart', e); }
             const L = WIN.__glenLoad;
             if (L && L.YIELD) throw L.YIELD;
           }
