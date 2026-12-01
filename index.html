@@ -21214,7 +21214,10 @@ function generate() {
     if (window.__boot219 && window.__boot219.on && window.__boot219.discTiny) {
       if (__L) { __L.genDone = 1; __L._g9 = null; }
       try { if (typeof window.__boot219.finishLazy === 'function') window.__boot219.finishLazy(); } catch (_) {}
-      if (__L && __L.YIELD) throw __L.YIELD;
+      if (__L && __L.YIELD && !(window.__boot219 && window.__boot219._yieldedDisc)) {
+        try { window.__boot219._yieldedDisc = 1; } catch (_) {}
+        throw __L.YIELD;
+      }
       return;
     }
     let __tLat = performance.now();
@@ -21272,7 +21275,10 @@ function generate() {
       try { __boot219.finishLazy(); } catch (e) { if (__L && __L.isYield && __L.isYield(e)) throw e; }
       try { dirtyAll = true; } catch (_) {}
       if (__L) { __L.genDone = 1; __L._g9 = null; __L.genX = 0; }
-      if (__L && __L.YIELD) throw __L.YIELD;
+      if (__L && __L.YIELD && !(window.__boot219 && window.__boot219._yieldedDisc)) {
+        try { window.__boot219._yieldedDisc = 1; } catch (_) {}
+        throw __L.YIELD;
+      }
       return;
     }
     for (let x = __x0; x < W; x++) {
@@ -121273,6 +121279,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     U.stash = null;
     U.latDone = 0;
     U.latApplied = 0;
+    U._yieldedDisc = 0;
     U._latCav = null;
     U._latTun = null;
     U.pager = null;
@@ -121305,6 +121312,12 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       rleEncode = function (a) {
         const t0 = performance.now();
         try {
+          /* Proxy length is W*H*D, so a linear encode rematerializes every
+             page (probe: 11660 mats, heap back to ~1 GB, evict/remake loop). */
+          if (U.pager && a && (a.__pager || a === U.pager.proxy || (a.length > 10000000))) {
+            noteHeavy('rleEncode(pager-skip)', 0);
+            return '';
+          }
           if (a && a.length > 10000000 && typeof autosaveAsync === 'function' && !WIN.__autoSave) {
             noteHeavy('rleEncode(defer)', 0);
             try { autosaveAsync(); } catch (_) {}
@@ -121324,6 +121337,10 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       const sw0 = saveWorld;
       saveWorld = function (quiet) {
         try {
+          if (U.pager) {
+            noteHeavy('saveWorld(pager-skip)', 0);
+            return false;
+          }
           if (typeof world !== 'undefined' && world && world.length > 10000000 && !WIN.__autoSave && typeof autosaveAsync === 'function') {
             noteHeavy('saveWorld(async)', 0);
             try { autosaveAsync(); } catch (e) { ERR('asa', e); }
@@ -121338,6 +121355,18 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       saveWorld.__boot219 = 1;
     }
   } catch (e) { ERR('sw', e); }
+  try {
+    if (typeof WIN.autosaveAsync === 'function' && !WIN.autosaveAsync.__boot219) {
+      const as0 = WIN.autosaveAsync;
+      const asw = function () {
+        if (U.pager) { noteHeavy('autosaveAsync(pager-skip)', 0); return; }
+        return as0.apply(this, arguments);
+      };
+      asw.__boot219 = 1;
+      WIN.autosaveAsync = asw;
+      try { autosaveAsync = asw; } catch (_) {}
+    }
+  } catch (e) { ERR('asave', e); }
 
   /* Re-hook world.fill at the start of generate: setWorldSize may have been
      followed by a fresh array assignment that dropped the earlier hook. */
