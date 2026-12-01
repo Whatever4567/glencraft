@@ -121482,6 +121482,12 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       const as0 = WIN.autosaveAsync;
       const asw = function () {
         if (U.pager) {
+          const now = performance.now();
+          if (U.entered && U.enterMs && now - U.enterMs < 15000) {
+            noteHeavy('autosaveAsync(defer)', 0);
+            try { setTimeout(function () { try { if (typeof saveWorld === 'function') saveWorld(true); } catch (e) { ERR('asaP', e); } }, 16000); } catch (_) {}
+            return;
+          }
           noteHeavy('autosaveAsync(pager)', 0);
           try { if (typeof saveWorld === 'function') saveWorld(true); } catch (e) { ERR('asaP', e); }
           return;
@@ -122189,7 +122195,11 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
           } catch (e) { ERR('bldg', e); }
           U._buildGen = 0;
         }
-        return b0.apply(this, arguments);
+        const t0 = performance.now();
+        const r = b0.apply(this, arguments);
+        const dt = performance.now() - t0;
+        if (dt > 8) noteHeavy('buildChunk', dt);
+        return r;
       };
       buildChunk.__boot219pg = 1;
     }
@@ -122427,20 +122437,34 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       rebuild = function (budget) {
         /* Cap from the spawn disc / enter, not only after started flips.
            enterWorld still calls rebuild(150) while started is false. */
-        if (U.on && U.pager && (U.entered || U.discTiny || U.lazyDone || (typeof started !== 'undefined' && started))) {
+        if (U.on && U.pager) {
           const cap = 8;
           if (!budget || budget > cap) budget = cap;
         }
         const t0 = performance.now();
         const r = r0.call(this, budget);
         const dt = performance.now() - t0;
-        if (dt > 8)
+        if (dt > 8) noteHeavy('rebuild', dt);
         return r;
       };
       rebuild.__boot219bud = 1;
     }
   } catch (e) { ERR('rebuild', e); }
 
+  /* caveCull calls lightRegion (54x54xH proxy flood) for every meshed
+     chunk just so addAO can light it again. Skip the first pass; the
+     mesh still gets AO/light from addAO, caves stay in the mesh. */
+  try {
+    if (typeof WIN.__caveCull === 'function' && !WIN.__caveCull.__boot219) {
+      const cc = WIN.__caveCull;
+      WIN.__caveCull = function (cx, cz) {
+        if (U.pager) return null;
+        return cc.apply(this, arguments);
+      };
+      WIN.__caveCull.__boot219 = 1;
+      try { window.__caveCull = WIN.__caveCull; } catch (_) {}
+    }
+  } catch (e) { ERR('cull', e); }
 
   /* scanLights walks every block in W*H*D (382M on 2x). PY1415b only slices
      when started && __glenLoad.playYield1415; early enter never sets that,
