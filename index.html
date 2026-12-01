@@ -121921,6 +121921,28 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       L.generate.__boot219cap = 1;
     }
   } catch (e) { ERR('genh', e); }
+
+  /* carveLocal used R=156 around spawn and tops() walked ~100k columns
+     through the proxy (millions of gets) on the Create click. Keep the
+     first carve to the spawn ring. */
+  try {
+    const hookCarve = function () {
+      const C = WIN.__c274;
+      if (!C || typeof C.carveAround !== 'function' || C.carveAround.__boot219) return !!(C && C.carveAround);
+      const ca = C.carveAround;
+      C.carveAround = function (cx, cz, R) {
+        const cap = Math.max(16, (U.spawnR | 0) + 8);
+        return ca.call(this, cx, cz, Math.min(R | 0 || cap, cap));
+      };
+      C.carveAround.__boot219 = 1;
+      return true;
+    };
+    if (!hookCarve()) {
+      const t = setInterval(function () { if (hookCarve()) clearInterval(t); }, 100);
+      setTimeout(function () { clearInterval(t); }, 20000);
+    }
+  } catch (e) { ERR('carve', e); }
+
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </body>
