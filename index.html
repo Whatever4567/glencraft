@@ -44056,7 +44056,7 @@ body.inmenu #tplHint,body.inmenu #itemName{visibility:hidden!important}`;
   function makeCaps() { const t0 = performance.now(), cy = capLine(); let n = 0;
     const visit = function (x, z) {
       const Pgr = window.__boot219 && __boot219.pager;
-      const t = (Pgr && typeof Pgr.cachedTop === 'function') ? Pgr.cachedTop(x, z) : topY(x, z);
+      let t = 0; try { if (typeof g9height === 'function') t = Math.max(0, (g9height(x, z).h | 0) - 1); else t = topY(x, z); } catch (_) { t = topY(x, z); }
       if (t + 1 < cy || t >= H - 2) return;
       const j = (((x * 73856093) ^ (z * 19349663)) >>> 0) % 7; if (t + 1 < cy + (j < 2 ? 0 : j - 2) * 0.5) return;
       if (canLie(x, t, z)) { put(x, t + 1, z); n++; }
@@ -44077,7 +44077,7 @@ body.inmenu #tplHint,body.inmenu #itemName{visibility:hidden!important}`;
     U.caps = n; U.capMs = Math.round(performance.now() - t0); current.c203caps = 1; }
   U.applyCap = function (x, z) {
     if (!U.capY) return 0;
-    const t = (window.__boot219 && __boot219.pager && typeof __boot219.pager.cachedTop === 'function') ? __boot219.pager.cachedTop(x, z) : topY(x, z);
+    let t = 0; try { if (typeof g9height === 'function') t = Math.max(0, (g9height(x, z).h | 0) - 1); else t = topY(x, z); } catch (_) { t = topY(x, z); }
     if (t + 1 < U.capY || t >= H - 2) return 0;
     const j = (((x * 73856093) ^ (z * 19349663)) >>> 0) % 7; if (t + 1 < U.capY + (j < 2 ? 0 : j - 2) * 0.5) return 0;
     if (canLie(x, t, z)) { put(x, t + 1, z); return 1; } return 0;
@@ -121420,8 +121420,9 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
           /* Proxy length is W*H*D, so a linear encode rematerializes every
              page (probe: 11660 mats, heap back to ~1 GB, evict/remake loop). */
           if (U.pager && a && (a.__pager || a === U.pager.proxy || (a.length > 10000000))) {
-            noteHeavy('rleEncode(pager-skip)', 0);
-            return '';
+            const packed = packPagerWorld();
+            noteHeavy('rleEncode(pager)', packed ? packed.length : 0);
+            return packed;
           }
           if (a && a.length > 10000000 && typeof autosaveAsync === 'function' && !WIN.__autoSave) {
             noteHeavy('rleEncode(defer)', 0);
@@ -121438,15 +121439,31 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     }
   } catch (e) { ERR('rle', e); }
   try {
+    if (typeof rleDecode === 'function' && !rleDecode.__boot219) {
+      const rd0 = rleDecode;
+      rleDecode = function (b64, target) {
+        if (typeof b64 === 'string' && b64.indexOf('p219:') === 0) {
+          unpackPagerWorld(b64);
+          return target;
+        }
+        if (U.pager && typeof b64 === 'string' && b64.length > 0) {
+          /* An old dense 2x save would rematerialise every page through the
+             proxy. Refuse it; land will regenerate, edits from p219 saves
+             still restore. */
+          noteHeavy('rleDecode(skip-dense)', b64.length);
+          return target;
+        }
+        return rd0.apply(this, arguments);
+      };
+      rleDecode.__boot219 = 1;
+    }
+  } catch (e) { ERR('rld', e); }
+  try {
     if (typeof saveWorld === 'function' && !saveWorld.__boot219) {
       const sw0 = saveWorld;
       saveWorld = function (quiet) {
         try {
-          if (U.pager) {
-            noteHeavy('saveWorld(pager-skip)', 0);
-            return false;
-          }
-          if (typeof world !== 'undefined' && world && world.length > 10000000 && !WIN.__autoSave && typeof autosaveAsync === 'function') {
+          if (typeof world !== 'undefined' && world && world.length > 10000000 && !U.pager && !WIN.__autoSave && typeof autosaveAsync === 'function') {
             noteHeavy('saveWorld(async)', 0);
             try { autosaveAsync(); } catch (e) { ERR('asa', e); }
             return false;
@@ -121464,7 +121481,11 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     if (typeof WIN.autosaveAsync === 'function' && !WIN.autosaveAsync.__boot219) {
       const as0 = WIN.autosaveAsync;
       const asw = function () {
-        if (U.pager) { noteHeavy('autosaveAsync(pager-skip)', 0); return; }
+        if (U.pager) {
+          noteHeavy('autosaveAsync(pager)', 0);
+          try { if (typeof saveWorld === 'function') saveWorld(true); } catch (e) { ERR('asaP', e); }
+          return;
+        }
         return as0.apply(this, arguments);
       };
       asw.__boot219 = 1;
@@ -121591,6 +121612,71 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     return dest;
   }
 
+  function u16ToB64(u16) {
+    const u = new Uint8Array(u16.buffer, u16.byteOffset, u16.byteLength);
+    let s = '';
+    for (let j = 0; j < u.length; j += 0x8000) s += String.fromCharCode.apply(null, u.subarray(j, j + 0x8000));
+    return btoa(s);
+  }
+  function b64ToU16(s) {
+    const bin = atob(s);
+    const u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return new Uint16Array(u.buffer);
+  }
+  /* Compact pager save: RLE of every known page (live + evicted) plus the
+     edit-key set. A 2x world is a few hundred KB, not 764 MB, and player
+     edits ride in the page bytes so they come back on reload. */
+  function packPagerWorld() {
+    const Pgr = U.pager;
+    if (!Pgr) return 'p219:';
+    const keys = [], packs = [];
+    try {
+      Pgr.pages.forEach(function (p, k) {
+        keys.push(k >>> 0);
+        packs.push(u16ToB64(rlePack(p)));
+      });
+      Pgr.rle.forEach(function (r, k) {
+        if (Pgr.pages.has(k)) return;
+        keys.push(k >>> 0);
+        packs.push(u16ToB64(r));
+      });
+    } catch (e) { ERR('packP', e); }
+    const edited = [];
+    try { Pgr.edited.forEach(function (k) { edited.push(k >>> 0); }); } catch (_) {}
+    const rec = {v: 1, W: Pgr.W, H: Pgr.H, D: Pgr.D, k: keys, p: packs, e: edited};
+    try { if (typeof gSeed !== 'undefined') rec.seed = gSeed; } catch (_) {}
+    return 'p219:' + btoa(JSON.stringify(rec));
+  }
+  function unpackPagerWorld(s) {
+    if (!s || typeof s !== 'string' || s.indexOf('p219:') !== 0) return 0;
+    let rec;
+    try { rec = JSON.parse(atob(s.slice(5))); } catch (e) { ERR('unpP', e); return 0; }
+    if (!rec || rec.v !== 1 || !rec.k || !rec.p) return 0;
+    try { if (typeof rec.W === 'number' && rec.W >= 1600) installPager(); } catch (e) { ERR('unpI', e); }
+    const Pgr = U.pager;
+    if (!Pgr) return 0;
+    try { if (rec.H && rec.H !== Pgr.H && typeof Pgr.setH === 'function') Pgr.setH(rec.H); } catch (_) {}
+    let n = 0;
+    for (let i = 0; i < rec.k.length; i++) {
+      try {
+        const k = rec.k[i] >>> 0;
+        const r = b64ToU16(rec.p[i]);
+        if (Pgr.pages.has(k)) Pgr.pages.delete(k);
+        Pgr.rle.set(k, r);
+        n++;
+      } catch (e) { ERR('unpK', e); }
+    }
+    if (rec.e) rec.e.forEach(function (k) { try { Pgr.edited.add(k >>> 0); } catch (_) {} });
+    U._restored = n;
+    U.lazyReady = 1;
+    U.lazyDone = 1;
+    noteHeavy('unpackPager', n);
+    return n;
+  }
+  U.packPagerWorld = packPagerWorld;
+  U.unpackPagerWorld = unpackPagerWorld;
+
   function installPager() {
     if (U.pager && U.pager.W === W && U.pager.H === H && U.pager.D === D) return U.pager;
     const Pgr = {
@@ -121678,11 +121764,17 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       }
       const px = x >> 4, pz = z >> 4;
       const k = pageKey(px, pz);
-      if (gen && !Pgr.pages.has(k) && !Pgr.rle.has(k) && !nearPlayer(px, pz)) {
+      const have = Pgr.pages.has(k) || Pgr.rle.has(k);
+      /* Only the spawn disc, explicit gen writes, or the chunk being
+         meshed may create pages. Lighting, caveCull, makeCaps and mob
+         ticks used to pull in the whole rdist+1 disk (200+ pages) in
+         one unsliced turn - the 5.9s hitch after ENTER. */
+      const allowGen = !!(U._inDisc || U._genWrite || U._buildGen);
+      if (!have && (!gen || !allowGen || !nearPlayer(px, pz))) {
         Pgr.farSkip = (Pgr.farSkip || 0) + 1;
         return 0;
       }
-      const p = ensurePage(px, pz, gen !== 0);
+      const p = ensurePage(px, pz, !have && allowGen);
       const lx = x - (px << 4), lz = z - (pz << 4);
       return p[(lx * Pgr.H + y) * PS + lz];
     }
@@ -121724,7 +121816,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       if (Pgr.ht.has(ck)) return Pgr.ht.get(ck);
       let y;
       for (y = Pgr.H - 1; y >= 0; y--) {
-        const b = getXYZ(x, y, z, 1);
+        const b = getXYZ(x, y, z, 0);
         if (!b || b === 0) continue;
         let solidish = true;
         try {
@@ -122079,6 +122171,29 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       setWorldSize.__boot219 = 1;
     }
   } catch (e) { ERR('swsPage', e); }
+
+  /* Pre-materialise only the 16x16 pages of the chunk being built, then
+     clear _buildGen so cave/light walks cannot pull in the 54-block margin. */
+  try {
+    if (typeof buildChunk === 'function' && !buildChunk.__boot219pg) {
+      const b0 = buildChunk;
+      buildChunk = function (cx, cz) {
+        if (U.pager && U.lazyReady) {
+          const ch = (typeof CH === 'number' && CH) || 16;
+          const x0 = cx * ch, z0 = cz * ch, x1 = x0 + ch, z1 = z0 + ch;
+          U._buildGen = 1;
+          try {
+            const px0 = Math.max(0, x0) >> 4, pz0 = Math.max(0, z0) >> 4;
+            const px1 = (Math.max(0, Math.min(W, x1) - 1)) >> 4, pz1 = (Math.max(0, Math.min(D, z1) - 1)) >> 4;
+            for (let px = px0; px <= px1; px++) for (let pz = pz0; pz <= pz1; pz++) U.pager.ensurePage(px, pz, 1);
+          } catch (e) { ERR('bldg', e); }
+          U._buildGen = 0;
+        }
+        return b0.apply(this, arguments);
+      };
+      buildChunk.__boot219pg = 1;
+    }
+  } catch (e) { ERR('bcPg', e); }
 
   /* Cheap expand/shrink: only reindex resident pages, never copy 764 MB. */
   try {
