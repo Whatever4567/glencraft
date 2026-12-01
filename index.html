@@ -34060,7 +34060,7 @@ window.__seaCol = () => [42, 98, 186]; /* v1.1.52: one sea colour for the whole 
   // keep the cell list in step with edits
   const sb = setB; setB = function (x, y, z, v) { const k = inB(x, y, z) ? idx(x, y, z) : -1; const r = sb.apply(this, arguments);
     try { if (k >= 0) { if (world[k] === MP) addCell(k); else if (U.cells.has(k)) delCell(k); } } catch (_) {} return r; };
-  function scanAll() { U.cells.clear(); chunkCells.clear(); let i = world.indexOf(MP); while (i >= 0) { addCell(i); i = world.indexOf(MP, i + 1); } U.wref = world; U.scanN = U.cells.size;
+  function scanAll() { U.cells.clear(); chunkCells.clear(); if (window.__boot219 && __boot219.on && typeof W === 'number' && W >= 1600) { const ch = (typeof CH === 'number' && CH) || 16; const r = 4; const pcx = (typeof P !== 'undefined' && P) ? Math.floor(P.x / ch) : 0, pcz = (typeof P !== 'undefined' && P) ? Math.floor(P.z / ch) : 0; for (let ax = -r; ax <= r; ax++) for (let az = -r; az <= r; az++) { const cx = pcx + ax, cz = pcz + az; if (cx < 0 || cz < 0 || cx * ch >= W || cz * ch >= D) continue; const x0 = cx * ch, z0 = cz * ch, x1 = Math.min(W, x0 + ch), z1 = Math.min(D, z0 + ch); for (let x = x0; x < x1; x++) for (let z = z0; z < z1; z++) for (let y = 0; y < H; y++) { const i = (typeof idx === 'function') ? idx(x, y, z) : (x * H * D + y * D + z); if (world[i] === MP) addCell(i); } } U.wref = world; U.scanN = U.cells.size;
     for (const id of chunkCells.keys()) { const cx = Math.floor(id / 64), cz = id % 64; markDirty(cx * CH + 1, cz * CH + 1); } }
   function clusters() { const seen = new Set(), out = [];
     for (const k of U.cells) { if (seen.has(k)) continue; const q = [k], cells = []; seen.add(k);
@@ -121306,6 +121306,45 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       autosaveAsync.__boot219 = 1;
     }
   } catch (e) { ERR('asa2', e); }
+
+  /* Catch world.fill(0) even if the array was replaced after setWorldSize. */
+  try {
+    if (!Uint16Array.prototype.fill.__boot219) {
+      const pf = Uint16Array.prototype.fill;
+      Uint16Array.prototype.fill = function (v) {
+        if ((v === 0 || (typeof T !== 'undefined' && v === T.AIR)) && this.length > 10000000 && U.freshAlloc) {
+          U.freshAlloc = 0;
+          noteHeavy('U16.fill(skip0)', 0);
+          return this;
+        }
+        const t0 = performance.now();
+        const r = pf.apply(this, arguments);
+        if (this.length > 10000000) noteHeavy('U16.fill', performance.now() - t0);
+        return r;
+      };
+      Uint16Array.prototype.fill.__boot219 = 1;
+    }
+  } catch (e) { ERR('u16fill', e); }
+
+  /* toTitle must actually show the title/play UI (menu was hidden at early enter). */
+  try {
+    const UI = WIN.__ui1222;
+    if (UI && typeof UI.toTitle === 'function' && !UI.toTitle.__boot219) {
+      const t0 = UI.toTitle;
+      UI.toTitle = function () {
+        const r = t0.apply(this, arguments);
+        try {
+          resetBoot();
+          const menu = document.getElementById('menu');
+          if (menu) menu.classList.remove('hidden');
+          document.body.classList.add('inmenu');
+          if (typeof showScreen === 'function') showScreen('title');
+        } catch (e) { ERR('title', e); }
+        return r;
+      };
+      UI.toTitle.__boot219 = 1;
+    }
+  } catch (e) { ERR('totitle', e); }
 
   /* ---- one rAF scheduler (not a new setInterval) ---- */
   let acc = 0, last = 0;

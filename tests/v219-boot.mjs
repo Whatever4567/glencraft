@@ -33,6 +33,8 @@ ok(src.includes('lockSoftHold') && src.includes('softKept') && src.includes('wor
   'pins _softHold until generate is done and skips a redundant world.fill(0)');
 ok(src.includes('rleEncode(defer)') && src.includes('autosaveAsync') && html.includes('world.length > 10000000'),
   'defers unsliced rleEncode(world) and skips huge cleanTrees');
+ok(src.includes('U16.fill(skip0)') && src.includes('toTitle') && html.includes('scanAll') && html.includes('W >= 1600'),
+  'skips huge zero-fill, restores the title on leave, and limits scanAll to nearby chunks');
 ok(src.includes('grantTools') && src.includes('761') && src.includes('renderHotbar'),
   'starter tools are granted without waiting for started');
 ok(src.includes('GRANT') && src.includes('You start with a Purple crystal pickaxe'),
