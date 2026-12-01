@@ -121879,7 +121879,22 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
               if (L && L.YIELD) throw L.YIELD;
             }
           }
-          return gh0.apply(this, arguments);
+          const r = gh0.apply(this, arguments);
+          try {
+            const A = WIN.__c341, V = WIN.__v1308;
+            if (r && A && V && typeof V.isScaled === 'function' && V.isScaled()) {
+              const ht = (!WIN.__noMap1430 && typeof A.hT0 === 'function') ? A.hT0 : A.hT;
+              if (typeof ht === 'function') {
+                const h = ht(x, z), g = h[0] | 0;
+                const sea = (typeof SEA === 'number' ? SEA : 31);
+                const capH = (typeof H === 'number' ? H : 90) - 2;
+                r.h = Math.max(2, Math.min(capH, sea + g - 1));
+                r.loch = g <= 0;
+                if (g <= 2 && h[2] != null && h[2] < 0.62) r.sand = 1;
+              }
+            }
+          } catch (_) {}
+          return r;
         };
         g9height.__boot219stop = 1;
       }
@@ -121974,6 +121989,38 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       setTimeout(function () { clearInterval(t); }, 20000);
     }
   } catch (e) { ERR('carve', e); }
+
+
+  /* c341.migrate -> unsliced scot() walks the whole 2x map through the
+     pager as soon as genDone, before started, and freezes Create. The
+     g9height hook already applies the UK heights when a page is made. */
+  try {
+    const hookScot = function () {
+      const A = WIN.__c341;
+      if (!A) return false;
+      if (typeof A.migrate === 'function' && !A.migrate.__boot219) {
+        const m0 = A.migrate;
+        A.migrate = function () {
+          if (U.on && U.pager) { try { A.done = 1; } catch (_) {} return; }
+          return m0.apply(this, arguments);
+        };
+        A.migrate.__boot219 = 1;
+      }
+      if (typeof A.scot === 'function' && !A.scot.__boot219) {
+        const s0 = A.scot;
+        A.scot = function () {
+          if (U.on && U.pager) { try { A.done = 1; } catch (_) {} return; }
+          return s0.apply(this, arguments);
+        };
+        A.scot.__boot219 = 1;
+      }
+      return !!(A.migrate && A.migrate.__boot219);
+    };
+    if (!hookScot()) {
+      const t = setInterval(function () { if (hookScot()) clearInterval(t); }, 100);
+      setTimeout(function () { clearInterval(t); }, 20000);
+    }
+  } catch (e) { ERR('scot', e); }
 
 })(typeof window !== 'undefined' ? window : this);
 </script>
