@@ -120888,6 +120888,25 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
         const dt = performance.now() - t0;
         noteHeavy('fillSpawnDisc8', dt);
         U.discTiny = 1;
+        /* Start the lattice worker and mark generate done so tryEnter
+           can run without waiting on the 433-wide lattice. */
+        try {
+          if (U.on && typeof W === 'number' && W >= 1600 && !U.lazyDone) {
+            const SX = Math.ceil(W / 4) + 1, SY = Math.ceil(H / 4) + 1, SZ = Math.ceil(D / 4) + 1;
+            const cav = ctx && ctx.cav, tun = ctx && ctx.tun;
+            if (cav && tun) startLatWorker(cav, tun, SX, SY, SZ);
+            if (ctx && (ctx.hash || ctx.rnd)) {
+              U.stash = {rnd: ctx.rnd, hash: ctx.hash, cav: cav, tun: tun, tri: ctx.tri};
+            }
+            finishLazy();
+            const L = WIN.__glenLoad;
+            if (L && L.YIELD) throw L.YIELD;
+          }
+        } catch (e) {
+          const L = WIN.__glenLoad;
+          if (L && L.isYield && L.isYield(e)) throw e;
+          ERR('discDone', e);
+        }
         return n;
       };
       Q.fillSpawnDisc.__boot219 = 1;
@@ -120995,11 +121014,11 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   function enteringWorld() {
     try {
       if (typeof screen === 'string' && screen !== 'loading' && screen !== 'none') return false;
-      if (typeof started !== 'undefined' && !started && !(WIN.__glenLoad && __glenLoad.held)) return false;
-      if (typeof screen !== 'undefined' && screen === 'loading') return true;
-      if (want2x() && WIN.__glenLoad && __glenLoad.held) return true;
       const L = WIN.__glenLoad;
-      if (L && L.held) return true;
+      const can = !!(L && (L.held || L._softHold || L.qrSpawnReady)) || !!U.discTiny;
+      if (typeof started !== 'undefined' && !started && !can) return false;
+      if (typeof screen !== 'undefined' && screen === 'loading') return true;
+      if (can) return true;
     } catch (_) {}
     return false;
   }
