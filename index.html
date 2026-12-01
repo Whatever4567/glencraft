@@ -27594,7 +27594,10 @@ var GFX = SET.gfx || (PERF ? 'fast' : 'fancy');
         const wx = LX0 + nx, wz = LZ0 + nz, wv = (wx < 0 || wz < 0 || wx >= W || wz >= D) ? 0 : world[(wx * H + ny) * D + wz]; if (wv !== 0 && !chunkST[wv]) continue; const l2 = l - LATT[wv]; if (l2 <= 0 || A[ci] >= l2) continue; if (useTop && ny > LTOP[nx * RS + nz]) continue; A[ci] = l2; LQ[qn++] = ci; } } }
   function lightRegion(cx, cz) { if (LH !== H) { LH = H; LSKY = new Uint8Array(RS * RS * H); LBLK = new Uint8Array(RS * RS * H); LQ = new Int32Array(RS * RS * H * 2); } const _t = [performance.now()]; LX0 = cx * CH - LM; LZ0 = cz * CH - LM; LSKY.fill(0); LBLK.fill(0);
     for (let rx = 0; rx < RS; rx++) for (let rz = 0; rz < RS; rz++) { const x = LX0 + rx, z = LZ0 + rz; let t = -1;
-      if (x >= 0 && z >= 0 && x < W && z < D) { const b0 = (x * H) * D + z; for (let y = H - 1; y >= 0; y--) { const v = world[b0 + y * D]; if (v !== 0 && !chunkST[v]) { t = y; break; } } }
+      if (x >= 0 && z >= 0 && x < W && z < D) {
+        try { if (window.__boot219 && __boot219.pager && typeof __boot219.pager.cachedTop === 'function') { t = __boot219.pager.cachedTop(x, z); if (t < 0) t = -1; } } catch (_) { t = -1; }
+        if (t < 0) { const b0 = (x * H) * D + z; for (let y = H - 1; y >= 0; y--) { const v = world[b0 + y * D]; if (v !== 0 && !chunkST[v]) { t = y; break; } } }
+      }
       LTOP[rx * RS + rz] = t; const o = (rx * RS + rz) * H; for (let y = t + 1; y < H; y++) LSKY[o + y] = 15; }
     _t.push(performance.now());
     // skylight seeds: covered air next to an open column
@@ -34086,7 +34089,19 @@ window.__seaCol = () => [42, 98, 186]; /* v1.1.52: one sea colour for the whole 
   // keep the cell list in step with edits
   const sb = setB; setB = function (x, y, z, v) { const k = inB(x, y, z) ? idx(x, y, z) : -1; const r = sb.apply(this, arguments);
     try { if (k >= 0) { if (world[k] === MP) addCell(k); else if (U.cells.has(k)) delCell(k); } } catch (_) {} return r; };
-  function scanAll() { U.cells.clear(); chunkCells.clear(); if (window.__boot219 && __boot219.on && typeof W === 'number' && W >= 1600) { const ch = (typeof CH === 'number' && CH) || 16; const r = 4; const pcx = (typeof P !== 'undefined' && P) ? Math.floor(P.x / ch) : 0, pcz = (typeof P !== 'undefined' && P) ? Math.floor(P.z / ch) : 0; for (let ax = -r; ax <= r; ax++) for (let az = -r; az <= r; az++) { const cx = pcx + ax, cz = pcz + az; if (cx < 0 || cz < 0 || cx * ch >= W || cz * ch >= D) continue; const x0 = cx * ch, z0 = cz * ch, x1 = Math.min(W, x0 + ch), z1 = Math.min(D, z0 + ch); for (let x = x0; x < x1; x++) for (let z = z0; z < z1; z++) for (let y = 0; y < H; y++) { const i = (typeof idx === 'function') ? idx(x, y, z) : (x * H * D + y * D + z); if (world[i] === MP) addCell(i); } } U.wref = world; U.scanN = U.cells.size;
+  function scanAll() { U.cells.clear(); chunkCells.clear(); if (window.__boot219 && __boot219.pager && __boot219.pager.pages) {
+    /* v1.2.219: scan only pages already in memory. The old r=4 volume walk
+       called world[i] with gen and materialised ~200 pages (the 6.4s hitch). */
+    const Pgr = __boot219.pager, PS = 16, H_ = Pgr.H;
+    Pgr.pages.forEach(function (p, k) {
+      const px = ((k >>> 16) - 32768), pz = ((k & 65535) - 32768);
+      for (let i = 0; i < p.length; i++) if (p[i] === MP) {
+        const lz = i % PS, t = (i - lz) / PS, y = t % H_, lx = (t - y) / H_;
+        const x = (px << 4) + lx, z = (pz << 4) + lz;
+        addCell((typeof idx === 'function') ? idx(x, y, z) : ((x * H + y) * D + z));
+      }
+    });
+    U.wref = world; U.scanN = U.cells.size;
     for (const id of chunkCells.keys()) { const cx = Math.floor(id / 64), cz = id % 64; markDirty(cx * CH + 1, cz * CH + 1); } return; }
     let i = world.indexOf(MP); while (i >= 0) { addCell(i); i = world.indexOf(MP, i + 1); } U.wref = world; U.scanN = U.cells.size;
     for (const id of chunkCells.keys()) { const cx = Math.floor(id / 64), cz = id % 64; markDirty(cx * CH + 1, cz * CH + 1); } }
@@ -61549,7 +61564,14 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
     for (const c of cols) { const [x, z] = c.split(',').map(Number); try { markDirty(x, z); } catch (_) {} } U.carved = n; }
   let lastW = null;
   setInterval(() => { try { if (typeof started === 'undefined' || !started || DIM.cur) return;
-      if (world !== lastW) { lastW = world; const t0 = performance.now(); const K = 'glen_mtn_' + (typeof current !== 'undefined' && current ? current.id : 'x'); let m = null; try { m = JSON.parse(localStorage.getItem(K) || 'null'); } catch (_) {} if (m && m.v !== 2) { const t = topOf(m.x + 20, m.z); if (world[idx(m.x + 20, t[0] + 1, m.z)] === T.WATER || world[idx(m.x, m.F + 2, m.z)] === T.WATER) m = null; else m.v = 2; } if (!m) { m = find(); if (m) m.v = 2; if (m) try { localStorage.setItem(K, JSON.stringify(m)); } catch (_) {} } U.M = m; if (m) { carve(m); for (const ms of [4000, 12000, 30000, 60000]) setTimeout(() => { try { if (U.M === m && world === lastW) carve(m); } catch (e) { ERR('re', e); } }, ms); } U.ms = Math.round(performance.now() - t0); }
+      if (world !== lastW) { lastW = world; const t0 = performance.now(); const K = 'glen_mtn_' + (typeof current !== 'undefined' && current ? current.id : 'x'); let m = null; try { m = JSON.parse(localStorage.getItem(K) || 'null'); } catch (_) {} if (m && m.v !== 2) { const t = topOf(m.x + 20, m.z); if (world[idx(m.x + 20, t[0] + 1, m.z)] === T.WATER || world[idx(m.x, m.F + 2, m.z)] === T.WATER) m = null; else m.v = 2; } if (!m) { m = find(); if (m) m.v = 2; if (m) try { localStorage.setItem(K, JSON.stringify(m)); } catch (_) {} } U.M = m; U._carvePend = !!(m); U.ms = Math.round(performance.now() - t0); }
+      /* v1.2.219: carve only when the hill is in range so a far find() does not
+         materialise hundreds of pages on the first tick after enter. */
+      if (U._carvePend && U.M && typeof P !== 'undefined' && P) {
+        const m = U.M, ch = (typeof CH === 'number' && CH) || 26;
+        const near = !(window.__boot219 && __boot219.pager) || Math.hypot(P.x - m.x, P.z - m.z) < ((typeof SET !== 'undefined' && SET.rdist ? SET.rdist : 3) + 8) * ch;
+        if (near) { U._carvePend = 0; try { carve(m); } catch (e) { ERR('carve', e); } for (const ms of [4000, 12000, 30000, 60000]) setTimeout(() => { try { if (U.M === m && world === lastW) carve(m); } catch (e) { ERR('re', e); } }, ms); }
+      }
       const M = U.M; if (M && !paused && !dead) { if (Math.abs(P.x - M.x - 0.5) < 1.6 && Math.abs(P.z - M.z - 0.5) < 1.6 && Math.abs(P.y - M.F) < 1.6) { U.pad = (U.pad || 0) + 1;
         if (U.pad === 5 && window.__c332 && __c332.toCity()) { U.sent++; try { toast('Down through the mountain to Agartha'); } catch (_) {} } } else U.pad = 0; } } catch (e) { ERR('tick', e); } }, 200);
 })();
