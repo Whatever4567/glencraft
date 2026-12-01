@@ -34061,6 +34061,8 @@ window.__seaCol = () => [42, 98, 186]; /* v1.1.52: one sea colour for the whole 
   const sb = setB; setB = function (x, y, z, v) { const k = inB(x, y, z) ? idx(x, y, z) : -1; const r = sb.apply(this, arguments);
     try { if (k >= 0) { if (world[k] === MP) addCell(k); else if (U.cells.has(k)) delCell(k); } } catch (_) {} return r; };
   function scanAll() { U.cells.clear(); chunkCells.clear(); if (window.__boot219 && __boot219.on && typeof W === 'number' && W >= 1600) { const ch = (typeof CH === 'number' && CH) || 16; const r = 4; const pcx = (typeof P !== 'undefined' && P) ? Math.floor(P.x / ch) : 0, pcz = (typeof P !== 'undefined' && P) ? Math.floor(P.z / ch) : 0; for (let ax = -r; ax <= r; ax++) for (let az = -r; az <= r; az++) { const cx = pcx + ax, cz = pcz + az; if (cx < 0 || cz < 0 || cx * ch >= W || cz * ch >= D) continue; const x0 = cx * ch, z0 = cz * ch, x1 = Math.min(W, x0 + ch), z1 = Math.min(D, z0 + ch); for (let x = x0; x < x1; x++) for (let z = z0; z < z1; z++) for (let y = 0; y < H; y++) { const i = (typeof idx === 'function') ? idx(x, y, z) : (x * H * D + y * D + z); if (world[i] === MP) addCell(i); } } U.wref = world; U.scanN = U.cells.size;
+    for (const id of chunkCells.keys()) { const cx = Math.floor(id / 64), cz = id % 64; markDirty(cx * CH + 1, cz * CH + 1); } return; }
+    let i = world.indexOf(MP); while (i >= 0) { addCell(i); i = world.indexOf(MP, i + 1); } U.wref = world; U.scanN = U.cells.size;
     for (const id of chunkCells.keys()) { const cx = Math.floor(id / 64), cz = id % 64; markDirty(cx * CH + 1, cz * CH + 1); } }
   function clusters() { const seen = new Set(), out = [];
     for (const k of U.cells) { if (seen.has(k)) continue; const q = [k], cells = []; seen.add(k);
