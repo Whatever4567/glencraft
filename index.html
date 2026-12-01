@@ -122163,6 +122163,25 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     }
   } catch (e) { ERR('scot', e); }
 
+
+  /* After early enter, rebuild() is sometimes called with no budget and
+     meshes the whole stream radius in one turn (beacon: last rebuild
+     after started=true never returned, 15s+ hitch). Always cap the
+     budget once the pager world is playable. */
+  try {
+    if (typeof rebuild === 'function' && !rebuild.__boot219bud) {
+      const r0 = rebuild;
+      rebuild = function (budget) {
+        if (U.on && U.pager && (U.entered || (typeof started !== 'undefined' && started))) {
+          const cap = 8;
+          if (!budget || budget > cap) budget = cap;
+        }
+        return r0.call(this, budget);
+      };
+      rebuild.__boot219bud = 1;
+    }
+  } catch (e) { ERR('rebuild', e); }
+
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </body>
