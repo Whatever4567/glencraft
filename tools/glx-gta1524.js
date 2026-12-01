@@ -1,4 +1,4 @@
-/* ===================== GLX-GTA1524 (v1.2.221): GlenTheftAuto, a second game on the Glencraft engine =====================
+/* ===================== GLX-GTA1524 (v1.2.222): GlenTheftAuto, a second game on the Glencraft engine =====================
    Game-select screen, then an original GlenTheftAuto menu, then a smooth (non-voxel) free-roam
    city from world/gta-clyde-glasgow.bin.gz (© OpenStreetMap contributors, ODbL; elevation:
    AWS Terrain Tiles). 4 m cells along the Clyde from Clydebank to Glasgow city centre
@@ -25,6 +25,10 @@
    chooseQuality logic. Soundtrack packs, world save, reset, teleport and
    other Glencraft-only world options stay off this menu. A gamepad can
    move through it and close it. Off: window.__noGTA1524 = 1.
+   v1.2.222: buildings are the real OSM footprints from world/gta-buildings.bin.gz (exact
+   outlines and courtyards, real heights from height= / building:levels, gabled / hipped
+   roofs on simple plans) on one shared, per-building tinted facade kit. Collision uses the
+   same footprints. Off: window.__noGtaSculpt = 1 (or ?nogtasculpt).
    Stats / helpers: window.__gta1524. */
 (function (W) {
   if (W.__noGTA1524) return;
@@ -50,6 +54,7 @@
   const autoGta = qs.get('gta') === '1' || qs.get('gta') === 'true';
   if (qs.get('nojetpack') === '1' || qs.get('nojetpack') === 'true') W.__noGtaJetpack = 1;
   if (qs.get('nogtadetail') === '1' || qs.get('nogtadetail') === 'true') W.__noGtaDetail = 1;
+  if (qs.get('nogtasculpt') === '1' || qs.get('nogtasculpt') === 'true') W.__noGtaSculpt = 1;
 
   function $(id) { return document.getElementById(id); }
   function readyTHREE() { return typeof THREE !== 'undefined' && typeof scene !== 'undefined' && scene; }
@@ -2453,6 +2458,280 @@
     return { dressed: dressed, plazas: packed.plazas, boxes: boxes };
   }
 
+
+  // ---- v1.2.222: real OSM building footprints (world/gta-buildings.bin.gz) ----
+  // Exact polygon outlines with real heights (height= / building:levels) where OSM has them,
+  // type defaults otherwise, gabled/hipped roofs, one shared facade kit tinted per building.
+  // Off: window.__noGtaSculpt = 1 (or ?nogtasculpt) falls back to the 4 m raster boxes.
+  G.bldSource = 'world/gta-buildings.bin.gz';
+  function sculptOn() { return !W.__noGtaSculpt && !!G._bld; }
+  function bldLoad() {
+    if (W.__noGtaSculpt) return Promise.resolve(null);
+    if (G._bldP) return G._bldP;
+    G._bldP = fetch(G.bldSource).then(r => { if (!r.ok) throw new Error('buildings ' + r.status); return r.arrayBuffer(); }).then(async ab => {
+      let buf = new Uint8Array(ab);
+      if (buf[0] === 0x1f && buf[1] === 0x8b) buf = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+      const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+      const hl = dv.getUint32(0, true);
+      const hdr = JSON.parse(new TextDecoder().decode(buf.subarray(4, 4 + hl)));
+      let o = 4 + hl;
+      const ol = dv.getUint32(o, true); o += 4;
+      const offs = new Uint32Array(ol / 4);
+      for (let i = 0; i < offs.length; i++) offs[i] = dv.getUint32(o + i * 4, true);
+      o += ol;
+      hdr.offs = offs;
+      hdr.dv = new DataView(buf.buffer, buf.byteOffset + o, buf.byteLength - o);
+      hdr.cache = new Map();
+      G._bld = hdr; G.nBldReal = hdr.n;
+      return hdr;
+    }).catch(e => { console.warn('GTA buildings failed', e); G._bld = null; return null; });
+    return G._bldP;
+  }
+  function bldTile(ti, noCache) {
+    const B = G._bld; if (!B || ti < 0 || ti >= B.offs.length - 1) return [];
+    let arr = B.cache.get(ti); if (arr) return arr;
+    arr = [];
+    const dv = B.dv, q = B.q; let o = B.offs[ti]; const end = B.offs[ti + 1];
+    while (o < end) {
+      const b = { cls: dv.getUint8(o), roof: dv.getUint8(o + 1), flags: dv.getUint8(o + 2), h: dv.getUint16(o + 4, true) / 10, mh: dv.getUint16(o + 6, true) / 10,
+        col: [dv.getUint8(o + 8), dv.getUint8(o + 9), dv.getUint8(o + 10)], rings: [], id: ti * 4096 + arr.length };
+      const nr = dv.getUint8(o + 3);
+      o += 12;
+      for (let r = 0; r < nr; r++) {
+        const n = dv.getUint16(o, true); let x = dv.getUint16(o + 2, true), z = dv.getUint16(o + 4, true); o += 6;
+        const p = new Float32Array(n * 2); p[0] = x * q; p[1] = z * q;
+        for (let i = 1; i < n; i++) { x += dv.getInt16(o, true); z += dv.getInt16(o + 2, true); o += 4; p[i * 2] = x * q; p[i * 2 + 1] = z * q; }
+        b.rings.push(p);
+      }
+      arr.push(b);
+    }
+    if (!noCache) { if (B.cache.size > 200) B.cache.clear(); B.cache.set(ti, arr); }
+    return arr;
+  }
+  function bldBase(b) {
+    const p = b.rings[0]; let m = 1e9;
+    for (let i = 0; i < p.length; i += 2) m = Math.min(m, heightAt(p[i], p[i + 1]));
+    return m;
+  }
+  // Collision / minimap: rasterise the real footprints into bH (cell centres, even-odd, holes respected).
+  function rasterBuildings() {
+    const B = G._bld; if (!B || !bH) return;
+    bH.fill(0);
+    const xs = [];
+    let n = 0;
+    for (let ti = 0; ti < B.offs.length - 1; ti++) {
+      const arr = bldTile(ti, true);
+      for (let k = 0; k < arr.length; k++) {
+        const b = arr[k]; if (b.mh > 2.5) continue;
+        const o = b.rings[0];
+        let zmin = 1e9, zmax = -1e9;
+        for (let i = 1; i < o.length; i += 2) { if (o[i] < zmin) zmin = o[i]; if (o[i] > zmax) zmax = o[i]; }
+        const h = Math.max(1, Math.min(255, Math.round(b.h)));
+        const iz0 = Math.max(0, Math.ceil(zmin / CELL - 0.5)), iz1 = Math.min(NZ - 1, Math.floor(zmax / CELL - 0.5));
+        for (let iz = iz0; iz <= iz1; iz++) {
+          const cz = (iz + 0.5) * CELL; xs.length = 0;
+          for (let r = 0; r < b.rings.length; r++) {
+            const p = b.rings[r], m = p.length;
+            for (let i = 0; i < m; i += 2) {
+              const j = (i + 2) % m, za = p[i + 1], zb = p[j + 1];
+              if ((za <= cz) !== (zb <= cz)) xs.push(p[i] + (cz - za) / (zb - za) * (p[j] - p[i]));
+            }
+          }
+          xs.sort((a, c) => a - c);
+          for (let i = 0; i + 1 < xs.length; i += 2) {
+            const ix0 = Math.max(0, Math.ceil(xs[i] / CELL - 0.5)), ix1 = Math.min(NX - 1, Math.floor(xs[i + 1] / CELL - 0.5));
+            for (let ix = ix0; ix <= ix1; ix++) { const c = iz * NX + ix; if (h > bH[c]) bH[c] = h; }
+          }
+        }
+        n++;
+      }
+    }
+    G.nBldRaster = n;
+  }
+  // Shared kit: five facade families, tinted per building through vertex colours.
+  const KIT_FAM = { 0: 'sand', 1: 'red', 2: 'harl', 3: 'brick', 4: 'grey', 5: 'shed', 6: 'sand', 7: 'harl', 8: 'shed', 9: 'sand' };
+  const KIT_BASE = { sand: [214, 198, 170], red: [150, 104, 86], harl: [238, 236, 230], brick: [140, 96, 76], grey: [184, 186, 188], shed: [255, 255, 255] };
+  function kitMats() {
+    if (G._kit) return G._kit;
+    const T3 = THREE;
+    const mk = (map) => new T3.MeshLambertMaterial({ map: map || null, color: 0xffffff, vertexColors: true });
+    G._kit = {
+      wall: {
+        sand: mk(makeFacadeTex(KIT_BASE.sand, 1.1)), red: mk(makeFacadeTex(KIT_BASE.red, 2.3)),
+        harl: mk(makeFacadeTex(KIT_BASE.harl, 6.1)), brick: mk(makeFacadeTex(KIT_BASE.brick, 4.9)),
+        grey: mk(makeFacadeTex(KIT_BASE.grey, 3.7)), shed: mk(null)
+      },
+      roofPitch: new T3.MeshLambertMaterial({ color: 0x3a3e46, vertexColors: true }),
+      roofFlat: new T3.MeshLambertMaterial({ color: 0x303236, vertexColors: true })
+    };
+    return G._kit;
+  }
+  // Minimum-area bounding rectangle of a footprint; returns its 4 corners when the footprint
+  // fills >= 80% of it (so long tenement blocks with small jogs still get a pitched roof).
+  function bldRect(o) {
+    const n = o.length / 2; if (n < 4) return null;
+    let area = 0;
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; area += o[i * 2] * o[j * 2 + 1] - o[j * 2] * o[i * 2 + 1]; }
+    area = Math.abs(area) / 2;
+    let best = null;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, ex = o[j * 2] - o[i * 2], ez = o[j * 2 + 1] - o[i * 2 + 1], L = Math.hypot(ex, ez);
+      if (L < 0.5) continue;
+      const ux = ex / L, uz = ez / L;
+      let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9;
+      for (let k = 0; k < n; k++) {
+        const a = o[k * 2] * ux + o[k * 2 + 1] * uz, c = -o[k * 2] * uz + o[k * 2 + 1] * ux;
+        if (a < a0) a0 = a; if (a > a1) a1 = a; if (c < b0) b0 = c; if (c > b1) b1 = c;
+      }
+      const ar = (a1 - a0) * (b1 - b0);
+      if (!best || ar < best.ar) best = { ar, ux, uz, a0, a1, b0, b1 };
+    }
+    if (!best || area < best.ar * 0.8) return null;
+    const { ux, uz, a0, a1, b0, b1 } = best, P2 = (a, c) => [a * ux - c * uz, a * uz + c * ux];
+    return [].concat(P2(a0, b0), P2(a1, b0), P2(a1, b1), P2(a0, b1));
+  }
+  function meshPolyBuildings(x0, z0, x1, z1, dest) {
+    const T3 = THREE, kit = kitMats(), dm = makeDetailMats();
+    const packs = {}, roofP = { p: [], c: [] }, roofF = { p: [], c: [] }, shopP = { p: [], uv: [] };
+    const chims = [];
+    G._polyChims = chims;
+    const ptx = Math.floor(((typeof P !== 'undefined' && P) ? P.x : 0) / (CELL * TS));
+    const ptz = Math.floor(((typeof P !== 'undefined' && P) ? P.z : 0) / (CELL * TS));
+    const B = G._bld, tw = B.tilesX;
+    const tx0 = Math.floor(x0 / TS), tx1 = Math.ceil(x1 / TS), tz0 = Math.floor(z0 / TS), tz1 = Math.ceil(z1 / TS);
+    let nB = 0, nReal = 0;
+    function tri(dst, ax, ay, az, bx, by, bz, cx, cy, cz, wx, wy, wz, r, g, bl, uvs) {
+      const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const flip = nx * wx + ny * wy + nz * wz < 0;
+      if (flip) dst.p.push(ax, ay, az, cx, cy, cz, bx, by, bz); else dst.p.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+      if (dst.c) for (let k = 0; k < 3; k++) dst.c.push(r, g, bl);
+      if (dst.uv && uvs) { if (flip) dst.uv.push(uvs[0], uvs[1], uvs[4], uvs[5], uvs[2], uvs[3]); else dst.uv.push(uvs[0], uvs[1], uvs[2], uvs[3], uvs[4], uvs[5]); }
+    }
+    function quad(dst, a, b, c, d, w, col, uv) {
+      // a,b,c,d corners [x,y,z] in order around the quad; uv 8 numbers matching
+      tri(dst, a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], w[0], w[1], w[2], col[0], col[1], col[2], uv && [uv[0], uv[1], uv[2], uv[3], uv[4], uv[5]]);
+      tri(dst, a[0], a[1], a[2], c[0], c[1], c[2], d[0], d[1], d[2], w[0], w[1], w[2], col[0], col[1], col[2], uv && [uv[0], uv[1], uv[4], uv[5], uv[6], uv[7]]);
+    }
+    for (let tz = tz0; tz < tz1; tz++) for (let tx = tx0; tx < tx1; tx++) {
+      if (tx < 0 || tz < 0 || tx >= tw || tz >= B.tilesZ) continue;
+      const near = Math.max(Math.abs(tx - ptx), Math.abs(tz - ptz)) <= 1;
+      const arr = bldTile(tz * tw + tx);
+      for (let k = 0; k < arr.length; k++) {
+        const b = arr[k];
+        const fam = (b.flags & 2) ? 'harl' : (KIT_FAM[b.cls] || 'sand');
+        const base = KIT_BASE[fam], j = 0.92 + hash01(b.id & 4095, b.id >> 12, 41) * 0.1;
+        const col = [Math.min(1, b.col[0] / base[0] * j), Math.min(1, b.col[1] / base[1] * j), Math.min(1, b.col[2] / base[2] * j)];
+        let pk = packs[fam]; if (!pk) pk = packs[fam] = { p: [], c: [], uv: [] };
+        const g0 = bldBase(b), y0 = g0 - 0.6 + (b.mh > 2.5 ? b.mh + 0.6 : 0), top = g0 + Math.max(2.5, b.h);
+        const o = b.rings[0], n = o.length / 2;
+        // roof form: gabled / hipped on near-rectangles, flat elsewhere
+        let ridge = null;
+        const rect = (b.roof && b.rings.length === 1) ? bldRect(o) : null;
+        if (rect) {
+          const o = rect;
+          const L0 = Math.hypot(o[2] - o[0], o[3] - o[1]), L1 = Math.hypot(o[4] - o[2], o[5] - o[3]);
+          const s = L0 >= L1 ? 0 : 1, sh = Math.min(L0, L1), lg = Math.max(L0, L1);
+          if (sh > 3 && sh < 24) {
+            const P0 = s ? 1 : 0; // ridge parallel to edge P0->P0+1
+            const pi = i => [o[((P0 + i) % 4) * 2], o[((P0 + i) % 4) * 2 + 1]];
+            const A = pi(0), Bp = pi(1), Cp = pi(2), D = pi(3);
+            const m1 = [(Bp[0] + Cp[0]) / 2, (Bp[1] + Cp[1]) / 2], m2 = [(D[0] + A[0]) / 2, (D[1] + A[1]) / 2];
+            const rh = Math.min(sh * 0.42, 4.5);
+            let r1 = m1, r2 = m2;
+            if (b.roof >= 2 && lg > sh) {
+              const t = (sh / 2) / lg;
+              r1 = [m1[0] + (m2[0] - m1[0]) * t, m1[1] + (m2[1] - m1[1]) * t];
+              r2 = [m2[0] + (m1[0] - m2[0]) * t, m2[1] + (m1[1] - m2[1]) * t];
+            }
+            ridge = { A, B: Bp, C: Cp, D, r1, r2, m1, m2, rh, hip: b.roof >= 2, sh };
+          }
+        }
+        const wallTop = ridge ? top - ridge.rh : top;
+        // walls (all rings); ground floor shop fronts on road-facing tenement / retail edges
+        for (let r = 0; r < b.rings.length; r++) {
+          const p = b.rings[r], m = p.length / 2; let u = 0;
+          for (let i = 0; i < m; i++) {
+            const ax = p[i * 2], az = p[i * 2 + 1], bx = p[((i + 1) % m) * 2], bz = p[((i + 1) % m) * 2 + 1];
+            const L = Math.hypot(bx - ax, bz - az); if (L < 0.05) continue;
+            const nx = (bz - az) / L, nz = -(bx - ax) / L;
+            const v1 = (wallTop - g0) / 12, v0 = (y0 - g0) / 12, u1 = u + L / 12;
+            quad(pk, [ax, y0, az], [bx, y0, bz], [bx, wallTop, bz], [ax, wallTop, az], [nx, 0, nz], col, [u, v0, u1, v0, u1, v1, u, v1]);
+            if (near && r === 0 && L > 4 && (b.cls === 0 || b.cls === 1 || b.cls === 4) && b.h >= 5.5) {
+              const mx = (ax + bx) / 2, mz = (az + bz) / 2;
+              let road = false;
+              for (let d = 3; d <= 11 && !road; d += 4) {
+                const ix = Math.floor((mx + nx * d) / CELL), iz = Math.floor((mz + nz * d) / CELL);
+                if (cellRoad(ix, iz)) road = true;
+              }
+              if (road) {
+                const ox = nx * 0.07, oz = nz * 0.07, sy = g0 + 3.2;
+                quad(shopP, [ax + ox, g0 - 0.3, az + oz], [bx + ox, g0 - 0.3, bz + oz], [bx + ox, sy, bz + oz], [ax + ox, sy, az + oz], [nx, 0, nz], [1, 1, 1], [0, 0, L / 8, 0, L / 8, 1, 0, 1]);
+              }
+            }
+            u = u1;
+          }
+        }
+        if (ridge) {
+          const R = ridge, yT = wallTop, yR = top;
+          const A = [R.A[0], yT, R.A[1]], Bq = [R.B[0], yT, R.B[1]], Cq = [R.C[0], yT, R.C[1]], D = [R.D[0], yT, R.D[1]];
+          const r1 = [R.r1[0], yR, R.r1[1]], r2 = [R.r2[0], yR, R.r2[1]];
+          const rc = [0.9 + hash01(b.id & 4095, 3, 7) * 0.1, 0.9, 0.92];
+          const cx = (R.A[0] + R.C[0]) / 2, cz = (R.A[1] + R.C[1]) / 2;
+          const up = (P1, P2) => { const mx = (P1[0] + P2[0]) / 2 - cx, mz = (P1[2] + P2[2]) / 2 - cz; return [mx, Math.hypot(mx, mz) * 1.2 + 0.1, mz]; };
+          // long slopes A-B side and C-D side
+          quad(roofP, A, Bq, r1, r2, up(A, Bq), rc);
+          quad(roofP, Cq, D, r2, r1, up(Cq, D), rc);
+          if (R.hip) {
+            tri(roofP, Bq[0], Bq[1], Bq[2], Cq[0], Cq[1], Cq[2], r1[0], r1[1], r1[2], ...up(Bq, Cq), rc[0], rc[1], rc[2]);
+            tri(roofP, D[0], D[1], D[2], A[0], A[1], A[2], r2[0], r2[1], r2[2], ...up(D, A), rc[0], rc[1], rc[2]);
+          } else {
+            const m1 = [R.m1[0], yR, R.m1[1]], m2 = [R.m2[0], yR, R.m2[1]];
+            const g1 = up(Bq, Cq), g2 = up(D, A);
+            const lB = Math.hypot(Cq[0] - Bq[0], Cq[2] - Bq[2]) / 12;
+            tri(pk, Bq[0], Bq[1], Bq[2], Cq[0], Cq[1], Cq[2], m1[0], m1[1], m1[2], g1[0], 0, g1[2], col[0], col[1], col[2], [0, (yT - g0) / 12, lB, (yT - g0) / 12, lB / 2, (yR - g0) / 12]);
+            tri(pk, D[0], D[1], D[2], A[0], A[1], A[2], m2[0], m2[1], m2[2], g2[0], 0, g2[2], col[0], col[1], col[2], [0, (yT - g0) / 12, lB, (yT - g0) / 12, lB / 2, (yR - g0) / 12]);
+            // chimney stacks on gable ends of tenements and houses
+            if (near && chims.length < 350 && (b.cls <= 3) && R.sh > 5) {
+              const t = 0.1;
+              chims.push({ x: m1[0] + (m2[0] - m1[0]) * t, y: yR + 0.4, z: m1[2] + (m2[2] - m1[2]) * t });
+              chims.push({ x: m2[0] + (m1[0] - m2[0]) * t, y: yR + 0.4, z: m2[2] + (m1[2] - m2[2]) * t });
+            }
+          }
+        } else {
+          // flat roof: triangulated footprint (holes kept)
+          const contour = [], holes = [];
+          for (let i = 0; i < o.length; i += 2) contour.push(new T3.Vector2(o[i], o[i + 1]));
+          for (let r = 1; r < b.rings.length; r++) { const h = [], p = b.rings[r]; for (let i = 0; i < p.length; i += 2) h.push(new T3.Vector2(p[i], p[i + 1])); holes.push(h); }
+          let faces = null;
+          try { faces = T3.ShapeUtils.triangulateShape(contour, holes); } catch (_) { faces = null; }
+          if (faces) {
+            const all = contour.concat(...holes), rc = [0.85 + hash01(b.id & 4095, 5, 9) * 0.15, 0.86, 0.88];
+            for (let f = 0; f < faces.length; f++) {
+              const a = all[faces[f][0]], c = all[faces[f][1]], d = all[faces[f][2]];
+              tri(roofF, a.x, top, a.y, c.x, top, c.y, d.x, top, d.y, 0, 1, 0, rc[0], rc[1], rc[2]);
+            }
+          }
+        }
+        nB++; if (b.flags & 1) nReal++;
+      }
+    }
+    function emit(pack, mat, uvOn) {
+      if (!pack.p.length) return;
+      const g = new T3.BufferGeometry();
+      g.setAttribute('position', new T3.Float32BufferAttribute(pack.p, 3));
+      if (pack.c) g.setAttribute('color', new T3.Float32BufferAttribute(pack.c, 3));
+      if (uvOn && pack.uv && pack.uv.length) g.setAttribute('uv', new T3.Float32BufferAttribute(pack.uv, 2));
+      g.computeVertexNormals();
+      addMesh(g, mat, dest);
+    }
+    Object.keys(packs).forEach(f => emit(packs[f], kit.wall[f], f !== 'shed'));
+    roofP.uv = null; emit(roofP, kit.roofPitch, false);
+    emit(roofF, kit.roofFlat, false);
+    shopP.c = null; emit(shopP, dm.shop, true);
+    G.nBuild = nB; G.nBuildRealH = nReal;
+  }
+
   function meshRegion(x0, z0, x1, z1, dest) {
     const T3 = THREE, L = mapL, Lbt = L.bt, Ls = surf;
     const vis = new Uint8Array(NX * NZ);
@@ -2481,6 +2760,9 @@
     if (railBoxes.length) addMesh(buildGeomBoxes(railBoxes), fancy ? dm.rail : new T3.MeshLambertMaterial({ color: 0x3a332c }), dest);
     const byKey = new Map();
     const allBuild = [];
+    G._polyChims = null;
+    if (sculptOn()) { try { meshPolyBuildings(x0, z0, x1, z1, dest); } catch (e) { console.warn('GTA sculpt mesh', e); } }
+    else {
     vis.fill(0);
     greedy(NX, NZ, (ax, az, x, z) => {
       const i = z * NX + x, j = az * NX + ax;
@@ -2502,6 +2784,7 @@
       if (pack.boxes.length) addMesh(buildGeomBoxes(pack.boxes, { u: 12, v: 12 }), wallMat, dest);
       if (pack.roofs.length) addMesh(buildGeomBoxes(pack.roofs, { u: 4, v: 4 }), roofMat, dest);
     });
+    }
     if (fancy) dressRegion(x0, z0, x1, z1, dest, allBuild, roadBoxes, dm);
   }
 
@@ -2776,6 +3059,7 @@
     addInstanced(G._geo.lightPost, steel, lights, dest, 80);
     G.nLight = addInstanced(G._geo.lightHead, reds, lightH, dest, 80);
     G.nRail = addInstanced(G._geo.rail, railMat, rails, dest, 500);
+    if (G._polyChims) for (let k = 0; k < G._polyChims.length && chims.length < 350; k++) chims.push(G._polyChims[k]);
     G.nChimney = addInstanced(G._geo.chimney, chimMat, chims, dest, 350);
     G.nParked = addInstanced(G._geo.carBody, carMat, cars, dest, 280);
     addInstanced(G._geo.carCabin, cabinMat, cabins, dest, 280);
@@ -2845,6 +3129,7 @@
       ground[i] = g;
       if (Lbh[i]) bH[i] = Math.max(1, Math.round(bhM(Lbh[i])));
     }
+    if (sculptOn()) { try { rasterBuildings(); } catch (e) { console.warn('GTA sculpt raster', e); } }
     G.places = (C.places || []).slice();
     const T3 = THREE;
     group = new T3.Group();
@@ -2942,6 +3227,7 @@
       setLoad(8, 'Loading Clydebank and Glasgow');
       await new Promise(r => setTimeout(r, 40));
       const C = await gtaLoad();
+      try { await bldLoad(); } catch (_) {}
       setLoad(35, 'Raising the streets');
       await new Promise(r => setTimeout(r, 20));
       if (!readyTHREE()) throw new Error('THREE not ready');
