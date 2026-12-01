@@ -552,12 +552,12 @@
 
   function colOf(s) {
     switch (s & 127) {
-      case 1: return [0x3d, 0x6b, 0x32];
+      case 1: return [0x5a, 0x8a, 0x48];
       case 2: case 3: return [0x2a, 0x2a, 0x2c];
       case 4: case 20: return [0x8a, 0x86, 0x80];
       case 5: case 6: return [0x2a, 0x5a, 0x7a];
-      case 7: return [0x2d, 0x4a, 0x28];
-      case 8: case 23: return [0x4a, 0x7a, 0x38];
+      case 7: return [0x46, 0x68, 0x3c];
+      case 8: case 23: return [0x62, 0x94, 0x4a];
       case 9: case 17: return [0xc2, 0xb2, 0x80];
       case 10: return [0x5a, 0x6a, 0x52];
       case 11: case 16: case 22: return [0x5c, 0x5c, 0x58];
@@ -658,6 +658,79 @@
   }
 
   function detailOn() { return !W.__noGtaDetail; }
+
+  function applyGtaFog() {
+    if (!detailOn() || !G.active) return;
+    try {
+      if (typeof CYCLE === 'number' && CYCLE > 0) dayClock = CYCLE * 0.22;
+      if (typeof weather !== 'undefined' && weather) { weather.type = 'clear'; weather.dark = 0; }
+    } catch (_) {}
+    if (typeof scene === 'undefined' || !scene) return;
+    const near = 720, far = 2800, col = 0xc8d4dc;
+    try {
+      if (!scene.fog) scene.fog = new THREE.Fog(col, near, far);
+      else { scene.fog.near = near; scene.fog.far = far; try { scene.fog.color.setHex(col); } catch (_) {} }
+      try { if (scene.background && scene.background.setHex) scene.background.setHex(col); } catch (_) {}
+    } catch (_) {}
+    try {
+      if (typeof camera !== 'undefined' && camera && camera.far < 3500) {
+        camera.far = 4000;
+        if (camera.updateProjectionMatrix) camera.updateProjectionMatrix();
+      }
+    } catch (_) {}
+    try { if (typeof hemi !== 'undefined' && hemi) hemi.intensity = Math.max(hemi.intensity || 0, 0.9); } catch (_) {}
+    try { if (typeof sunL !== 'undefined' && sunL) sunL.intensity = Math.max(sunL.intensity || 0, 0.8); } catch (_) {}
+    try { if (typeof renderer !== 'undefined' && renderer && renderer.setClearColor) renderer.setClearColor(col, 1); } catch (_) {}
+    lockGtaFog();
+  }
+
+  // Later Glencraft / AGU wraps keep writing fog.far = 150. Keep the getters
+  // pinned while GlenTheftAuto is active so the draw and the tests both see the long fog.
+  function lockGtaFog() {
+    if (typeof scene === 'undefined' || !scene || !scene.fog || scene.fog.__gtaLock) return;
+    const fog = scene.fog;
+    let near = 720, far = 2800;
+    try {
+      Object.defineProperty(fog, 'near', {
+        configurable: true, enumerable: true,
+        get() { return (G.active && detailOn()) ? 720 : near; },
+        set(v) { near = +v; }
+      });
+      Object.defineProperty(fog, 'far', {
+        configurable: true, enumerable: true,
+        get() { return (G.active && detailOn()) ? 2800 : far; },
+        set(v) { far = +v; }
+      });
+      fog.__gtaLock = 1;
+    } catch (_) {}
+  }
+
+  function hookLateFog() {
+    if (typeof renderer === 'undefined' || !renderer || typeof renderer.render !== 'function') return;
+    if (renderer.render.__gtaFogLate) return;
+    const pr = renderer.render;
+    const w = function () {
+      try { if (G.active) applyGtaFog(); } catch (_) {}
+      return pr.apply(this, arguments);
+    };
+    w.__gtaFogLate = 1;
+    try { if (pr.__gta1524) w.__gta1524 = pr.__gta1524; } catch (_) {}
+    renderer.render = w;
+  }
+
+  function hookUpdateSky() {
+    if (typeof updateSky !== 'function' || updateSky.__gtaFog) return true;
+    const orig = updateSky;
+    const wrapped = function () {
+      const r = orig.apply(this, arguments);
+      try { if (G.active) applyGtaFog(); } catch (_) {}
+      return r;
+    };
+    wrapped.__gtaFog = 1;
+    try { updateSky = wrapped; } catch (_) {}
+    try { W.updateSky = wrapped; } catch (_) {}
+    return true;
+  }
 
   function hash01(x, z, s) {
     let n = ((x | 0) * 374761393 + (z | 0) * 668265263 + ((s || 0) | 0) * 1274126177) | 0;
@@ -826,9 +899,10 @@
     const shop = makeShopTex();
     const asphalt = makeTileTex([44, 44, 48], '#222', 0, 11);
     const pave = makeTileTex([150, 146, 140], 'rgba(90,90,90,0.45)', 1, 22);
-    const slate = makeRoofTex([58, 58, 68]);
-    const clay = makeRoofTex([106, 58, 50]);
+    const slate = makeRoofTex([132, 136, 144]);
+    const clay = makeRoofTex([176, 92, 78]);
     const mk = (map, col) => new T3.MeshLambertMaterial({ map: map, color: col || 0xffffff });
+    const mkRoof = (map, em) => new T3.MeshLambertMaterial({ map: map, color: 0xffffff, emissive: em });
     G._dm = {
       wall: {
         1: mk(blond), 2: mk(blond, 0xf0e8dc), 6: mk(blond, 0xe8d8c0), 9: mk(blond, 0xfff6ea),
@@ -840,8 +914,8 @@
       road: mk(asphalt),
       path: mk(pave),
       rail: new T3.MeshLambertMaterial({ color: 0x3a332c }),
-      roofSlate: mk(slate),
-      roofClay: mk(clay),
+      roofSlate: mkRoof(slate, 0x222228),
+      roofClay: mkRoof(clay, 0x2a1410),
       kerb: new T3.MeshLambertMaterial({ color: 0xc8c4bc }),
       mark: new T3.MeshLambertMaterial({ color: 0xe8e0b0 }),
       markStop: new T3.MeshLambertMaterial({ color: 0xf2f2f0 })
@@ -872,8 +946,13 @@
       s.set(o.sx || 1, o.sy || 1, o.sz || 1);
       m.compose(p, q, s);
       mesh.setMatrixAt(i, m);
+      if (o.col != null && mesh.setColorAt) {
+        if (!addInstanced._c) addInstanced._c = new THREE.Color();
+        mesh.setColorAt(i, addInstanced._c.setHex(o.col));
+      }
     }
     mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     dest.add(mesh);
     return n;
   }
@@ -881,12 +960,12 @@
   function makeLampGeo() {
     if (G._geo && G._geo.lamp) return G._geo.lamp;
     const T3 = THREE;
-    const g = new T3.CylinderGeometry(0.07, 0.09, 4.4, 6);
+    const g = new T3.CylinderGeometry(0.12, 0.15, 4.6, 6);
     // bake a simple lamp as one cylinder; head added as second instanced mesh
     g.userData.shared = 1;
     G._geo = G._geo || {};
     G._geo.lamp = g;
-    G._geo.lampHead = new T3.BoxGeometry(0.55, 0.16, 0.28);
+    G._geo.lampHead = new T3.BoxGeometry(0.9, 0.24, 0.5);
     G._geo.lampHead.userData.shared = 1;
     G._geo.bin = new T3.BoxGeometry(0.42, 0.7, 0.42);
     G._geo.bin.userData.shared = 1;
@@ -919,7 +998,25 @@
     const bb = C.bbox, lat = 55.8964, lon = -4.4093;
     const fx = (lon - bb[1]) / (bb[3] - bb[1]), fz = (bb[2] - lat) / (bb[2] - bb[0]);
     if (fx < 0 || fx > 1 || fz < 0 || fz > 1) return;
-    const x = fx * NX * CELL, z = fz * NZ * CELL, y = heightAt(x, z);
+    let x = fx * NX * CELL, z = fz * NZ * CELL, y = heightAt(x, z);
+    const ix0 = Math.max(0, Math.min(NX - 1, Math.round(x / CELL)));
+    const iz0 = Math.max(0, Math.min(NZ - 1, Math.round(z / CELL)));
+    if (!ground || cellWater(ix0, iz0) || y < 3) {
+      let best = null, bestD = 1e9;
+      for (let r = 1; r <= 70 && !best; r++) {
+        for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+          const ix = ix0 + dx, iz = iz0 + dz;
+          if (ix < 0 || iz < 0 || ix >= NX || iz >= NZ) continue;
+          if (cellWater(ix, iz) || (surf && isRoad(surf[iz * NX + ix]))) continue;
+          const yy = ground ? ground[iz * NX + ix] : 0;
+          if (yy < 3) continue;
+          const d = dx * dx + dz * dz;
+          if (d < bestD) { bestD = d; best = { ix: ix, iz: iz, yy: yy }; }
+        }
+      }
+      if (best) { x = best.ix * CELL + 2; z = best.iz * CELL + 2; y = best.yy; }
+    }
     const T3 = THREE, g = new T3.Group();
     g.name = 'TitanCrane';
     const steel = new T3.MeshLambertMaterial({ color: 0x9a6a28 });
@@ -1161,6 +1258,8 @@
     placePlayer(x, y, z, opts && opts.yaw);
     if (opts && opts.car !== false) placeCar(x + 6, y, z + 2, opts && opts.yaw);
     setPlaceHud(p[0]);
+    lastTile = '';
+    try { refreshNear(); } catch (_) {}
     return { name: p[0], x, y, z };
   }
 
@@ -1564,7 +1663,47 @@
     const rails = [], chims = [], cars = [], cabins = [], trunks = [], canopies = [];
     const dirs = [[1, 0, 0], [-1, 0, Math.PI], [0, 1, Math.PI / 2], [0, -1, -Math.PI / 2]];
 
-    // Kerbs, extra pavement, markings, and street furniture along road edges
+    // Run-length kerbs and pavement along road borders (one box per run, phone-safe).
+    function emitKerbRuns(alongX, sign) {
+      if (alongX) {
+        for (let z = z0; z < z1; z++) {
+          let x = x0;
+          while (x < x1) {
+            while (x < x1 && !(cellRoad(x, z) && !cellRoad(x, z + sign))) x++;
+            if (x >= x1) break;
+            const xS = x, y = ground[z * NX + x];
+            while (x < x1 && cellRoad(x, z) && !cellRoad(x, z + sign) && ground[z * NX + x] === y) x++;
+            const w = (x - xS) * CELL;
+            const wz = z * CELL + (sign > 0 ? CELL - 0.22 : 0);
+            kerbs.push({ x: xS * CELL, y: y + 0.1, z: wz, w: w, h: 0.16, d: 0.22 });
+            const nz = z + sign;
+            if (!cellBld(xS, nz) && !cellWater(xS, nz) && !(nz >= 0 && nz < NZ && isPath(Ls[nz * NX + xS]))) {
+              pavs.push({ x: xS * CELL, y: y + 0.05, z: z * CELL + (sign > 0 ? CELL : -1.7), w: w, h: 0.07, d: 1.7 });
+            }
+          }
+        }
+      } else {
+        for (let x = x0; x < x1; x++) {
+          let z = z0;
+          while (z < z1) {
+            while (z < z1 && !(cellRoad(x, z) && !cellRoad(x + sign, z))) z++;
+            if (z >= z1) break;
+            const zS = z, y = ground[z * NX + x];
+            while (z < z1 && cellRoad(x, z) && !cellRoad(x + sign, z) && ground[z * NX + x] === y) z++;
+            const d = (z - zS) * CELL;
+            const wx = x * CELL + (sign > 0 ? CELL - 0.22 : 0);
+            kerbs.push({ x: wx, y: y + 0.1, z: zS * CELL, w: 0.22, h: 0.16, d: d });
+            const nx = x + sign;
+            if (!cellBld(nx, zS) && !cellWater(nx, zS) && !(nx >= 0 && nx < NX && isPath(Ls[zS * NX + nx]))) {
+              pavs.push({ x: x * CELL + (sign > 0 ? CELL : -1.7), y: y + 0.05, z: zS * CELL, w: 1.7, h: 0.07, d: d });
+            }
+          }
+        }
+      }
+    }
+    emitKerbRuns(1, 1); emitKerbRuns(1, -1); emitKerbRuns(0, 1); emitKerbRuns(0, -1);
+
+    // Lamps, bins, bus stops, parked cars still walk the road edges, but only every few cells.
     for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
       if (!cellRoad(x, z)) continue;
       const i = z * NX + x, y = ground[i];
@@ -1573,31 +1712,26 @@
         const dx = dirs[d][0], dz = dirs[d][1], ry = dirs[d][2];
         const nx = x + dx, nz = z + dz;
         if (cellRoad(nx, nz)) continue;
-        // kerb along this edge, just inside the road cell
-        const alongX = dz !== 0;
-        if (alongX) kerbs.push({ x: wx, y: y + 0.1, z: wz + (dz > 0 ? CELL - 0.22 : 0), w: CELL, h: 0.16, d: 0.22 });
-        else kerbs.push({ x: wx + (dx > 0 ? CELL - 0.22 : 0), y: y + 0.1, z: wz, w: 0.22, h: 0.16, d: CELL });
-        // pavement outside the kerb when the neighbour is open ground
-        if (!cellBld(nx, nz) && !cellWater(nx, nz) && !isPath(Ls[Math.max(0, Math.min(NZ - 1, nz)) * NX + Math.max(0, Math.min(NX - 1, nx))])) {
-          if (alongX) pavs.push({ x: wx, y: y + 0.05, z: wz + (dz > 0 ? CELL : -1.7), w: CELL, h: 0.07, d: 1.7 });
-          else pavs.push({ x: wx + (dx > 0 ? CELL : -1.7), y: y + 0.05, z: wz, w: 1.7, h: 0.07, d: CELL });
-        }
-        const edgeKey = x * 4 + d;
         const h = hash01(x, z, 11 + d);
         const midX = wx + CELL * 0.5 + dx * 1.7, midZ = wz + CELL * 0.5 + dz * 1.7, midY = y;
-        if (h > 0.82 && lamps.length < 700 && (x + z) % 6 === 0) {
+        if (h > 0.72 && lamps.length < 500 && (x + z) % 6 === 0) {
           lamps.push({ x: midX, y: midY + 2.2, z: midZ, ry: ry });
           lampHeads.push({ x: midX + Math.sin(ry) * 0.15, y: midY + 4.35, z: midZ + Math.cos(ry) * 0.15, ry: ry });
-        } else if (h > 0.74 && h <= 0.82 && bins.length < 220 && (x + z) % 5 === 1) {
+        } else if (h > 0.64 && h <= 0.72 && bins.length < 160 && (x + z) % 6 === 1) {
           bins.push({ x: midX, y: midY + 0.4, z: midZ, ry: ry });
-        } else if (h > 0.965 && busP.length < 40 && (x % 14 === 0)) {
+        } else if (h > 0.965 && busP.length < 28 && (x % 16 === 0)) {
           busP.push({ x: midX, y: midY + 1.6, z: midZ, ry: ry });
           busS.push({ x: midX + Math.sin(ry) * 0.2, y: midY + 2.4, z: midZ + Math.cos(ry) * 0.2, ry: ry });
         }
-        // parked cars on the edge, offset off the carriageway
-        if (h > 0.12 && h < 0.22 && cars.length < 280 && (x + z) % 7 === 2 && !cellBld(nx, nz)) {
+        if (h > 0.32 && h < 0.5 && canopies.length < 900 && (x + z) % 10 === 3 && !cellBld(nx, nz) && !cellWater(nx, nz)) {
+          const tx = midX + dx * 1.4, tz = midZ + dz * 1.4, sc = 0.7 + h * 0.5;
+          trunks.push({ x: tx, y: midY + 1.2 * sc, z: tz, sy: sc, sx: sc, sz: sc });
+          canopies.push({ x: tx, y: midY + 3.6 * sc, z: tz, sx: sc, sy: sc, sz: sc });
+        }
+        if (h > 0.10 && h < 0.28 && cars.length < 280 && (x + z) % 7 === 2 && !cellBld(nx, nz)) {
           const cx = wx + CELL * 0.5 + dx * 2.4, cz = wz + CELL * 0.5 + dz * 2.4;
-          cars.push({ x: cx, y: midY + 0.5, z: cz, ry: ry + Math.PI / 2 });
+          const col = [0x8a1c1c, 0x1c3a6a, 0xc8c8cc, 0x1c1c1c, 0x2a5a38, 0xb8a030][(x + z + d) % 6];
+          cars.push({ x: cx, y: midY + 0.5, z: cz, ry: ry + Math.PI / 2, col: col });
           cabins.push({ x: cx, y: midY + 1.05, z: cz, ry: ry + Math.PI / 2 });
         }
       }
@@ -1639,25 +1773,68 @@
       }
     }
 
-    // Shop fronts on road-facing building walls, chimneys on pitched / large roofs
+    // Parked cars along the edges of wide bays / car parks, leaving a centre aisle
+    for (let i = 0; i < roadBoxes.length && cars.length < 280; i++) {
+      const b = roadBoxes[i], short = Math.min(b.w, b.d);
+      if (short < 16) continue;
+      const alongX = b.w >= b.d;
+      const edges = alongX ? [b.z + 2.8, b.z + b.d - 2.8] : [b.x + 2.8, b.x + b.w - 2.8];
+      const ry = alongX ? 0 : Math.PI / 2;
+      for (let e = 0; e < edges.length && cars.length < 280; e++) {
+        if (alongX) {
+          for (let x = b.x + 3; x + 4 < b.x + b.w && cars.length < 280; x += 6.2) {
+            if (hash01(x | 0, edges[e] | 0, 19) < 0.2) continue;
+            const y = heightAt(x, edges[e]);
+            const col = [0x8a1c1c, 0x1c3a6a, 0xc8c8cc, 0x1c1c1c, 0x2a5a38, 0xb8a030][(x | 0) % 6];
+            cars.push({ x: x, y: y + 0.5, z: edges[e], ry: ry, col: col });
+            cabins.push({ x: x, y: y + 1.05, z: edges[e], ry: ry });
+          }
+        } else {
+          for (let z = b.z + 3; z + 4 < b.z + b.d && cars.length < 280; z += 6.2) {
+            if (hash01(edges[e] | 0, z | 0, 19) < 0.2) continue;
+            const y = heightAt(edges[e], z);
+            const col = [0x8a1c1c, 0x1c3a6a, 0xc8c8cc, 0x1c1c1c, 0x2a5a38, 0xb8a030][(z | 0) % 6];
+            cars.push({ x: edges[e], y: y + 0.5, z: z, ry: ry, col: col });
+            cabins.push({ x: edges[e], y: y + 1.05, z: z, ry: ry });
+          }
+        }
+      }
+    }
+
+    // Shop fronts on road-facing walls (look up to 3 cells out past pavement)
     for (let i = 0; i < buildings.length; i++) {
       const b = buildings[i];
       if (b.h >= 5.5) {
         for (let d = 0; d < 4; d++) {
           const dx = dirs[d][0], dz = dirs[d][1];
-          // a cell just outside the footprint
-          const ox = b.cx + (dx > 0 ? b.cw : dx < 0 ? -1 : 0);
-          const oz = b.cz + (dz > 0 ? b.cd : dz < 0 ? -1 : 0);
           let facesRoad = false;
           if (dx !== 0) {
-            const xx = dx > 0 ? b.cx + b.cw : b.cx - 1;
-            for (let zz = b.cz; zz < b.cz + b.cd; zz++) if (cellRoad(xx, zz)) { facesRoad = true; break; }
+            const xx0 = dx > 0 ? b.cx + b.cw : b.cx - 1;
+            for (let step = 0; step < 3 && !facesRoad; step++) {
+              const xx = xx0 + dx * step;
+              for (let zz = b.cz; zz < b.cz + b.cd; zz++) if (cellRoad(xx, zz)) { facesRoad = true; break; }
+            }
           } else {
-            const zz = dz > 0 ? b.cz + b.cd : b.cz - 1;
-            for (let xx = b.cx; xx < b.cx + b.cw; xx++) if (cellRoad(xx, zz)) { facesRoad = true; break; }
+            const zz0 = dz > 0 ? b.cz + b.cd : b.cz - 1;
+            for (let step = 0; step < 3 && !facesRoad; step++) {
+              const zz = zz0 + dz * step;
+              for (let xx = b.cx; xx < b.cx + b.cw; xx++) if (cellRoad(xx, zz)) { facesRoad = true; break; }
+            }
+          }
+          // large retail footprints also get courtyard shop fronts
+          if (!facesRoad && b.w * b.d > 400) {
+            let blocked = false;
+            if (dx !== 0) {
+              const xx = dx > 0 ? b.cx + b.cw : b.cx - 1;
+              for (let zz = b.cz; zz < b.cz + b.cd; zz++) if (cellBld(xx, zz) || cellWater(xx, zz)) { blocked = true; break; }
+            } else {
+              const zz = dz > 0 ? b.cz + b.cd : b.cz - 1;
+              for (let xx = b.cx; xx < b.cx + b.cw; xx++) if (cellBld(xx, zz) || cellWater(xx, zz)) { blocked = true; break; }
+            }
+            if (!blocked) facesRoad = true;
           }
           if (!facesRoad) continue;
-          const depth = 0.14, ht = Math.min(3.3, b.h * 0.55);
+          const depth = 0.32, ht = Math.min(3.4, Math.max(3.0, b.h * 0.45));
           if (dx !== 0) {
             shops.push({
               x: dx > 0 ? b.x + b.w : b.x - depth, y: b.y, z: b.z,
@@ -1699,6 +1876,8 @@
       }
     }
 
+    if (kerbs.length > 8000) kerbs.length = 8000;
+    if (pavs.length > 6000) pavs.length = 6000;
     if (kerbs.length) addMesh(buildGeomBoxes(kerbs, { u: 2, v: 1 }), dm.kerb, dest);
     if (pavs.length) addMesh(buildGeomBoxes(pavs, { u: 4, v: 4 }), dm.path, dest);
     if (marks.length) addMesh(buildGeomBoxes(marks), dm.mark, dest);
@@ -1706,14 +1885,14 @@
 
     const steel = new THREE.MeshLambertMaterial({ color: 0x6a7076 });
     const black = new THREE.MeshLambertMaterial({ color: 0x222226 });
-    const lampMat = new THREE.MeshLambertMaterial({ color: 0xc8c4b0 });
+    const lampMat = new THREE.MeshLambertMaterial({ color: 0xfff4d0, emissive: 0x665522 });
     const binMat = new THREE.MeshLambertMaterial({ color: 0x2c4a38 });
     const busMat = new THREE.MeshLambertMaterial({ color: 0xc0b8a0 });
-    const reds = new THREE.MeshLambertMaterial({ color: 0x8a2a1c });
+    const reds = new THREE.MeshLambertMaterial({ color: 0x8a2a1c, emissive: 0x3a0808 });
     const railMat = new THREE.MeshLambertMaterial({ color: 0x7a8088 });
-    const chimMat = new THREE.MeshLambertMaterial({ color: 0x6a5044 });
+    const chimMat = new THREE.MeshLambertMaterial({ color: 0x8a5a48 });
     const trunkMat = new THREE.MeshLambertMaterial({ color: 0x5a3a1c });
-    const leafMat = new THREE.MeshLambertMaterial({ color: 0x2d5a28 });
+    const leafMat = new THREE.MeshLambertMaterial({ color: 0x3a7a34 });
     const carCols = [0x8a1c1c, 0x1c3a6a, 0xc8c8cc, 0x1c1c1c, 0x2a5a38, 0xb8a030];
     const carMat = new THREE.MeshLambertMaterial({ color: 0x3a4a5a });
     const cabinMat = new THREE.MeshLambertMaterial({ color: 0x1c1c22 });
@@ -1817,7 +1996,7 @@
       addInstanced(G._geo.treeTrunk, trunkMat, farTrunks, treeGroup, 350);
       tc = addInstanced(G._geo.treeCanopy, leafMat, farCanopies, treeGroup, 350);
     } else {
-      const tMat = new T3.MeshLambertMaterial({ color: 0x2d5a28 });
+      const tMat = new T3.MeshLambertMaterial({ color: 0x3a7a34 });
       const trMat = new T3.MeshLambertMaterial({ color: 0x5a3a1c });
       const tGeo = new T3.ConeGeometry(2.2, 6.5, 6);
       const trGeo = new T3.CylinderGeometry(0.28, 0.38, 2.2, 5);
@@ -1839,9 +2018,9 @@
     carMesh = makeCar();
     group.add(carMesh);
     try { if (jpMesh && jpMesh.parent !== group) group.add(jpMesh); } catch (_) {}
-    const hemi = new T3.HemisphereLight(0xe8d8c0, 0x3a4a30, 0.85);
-    const sun = new T3.DirectionalLight(0xfff0d0, 0.95);
-    sun.position.set(80, 160, 40);
+    const hemi = new T3.HemisphereLight(0xe8e4d8, 0x4a5a40, 1.15);
+    const sun = new T3.DirectionalLight(0xfff6e4, 1.15);
+    sun.position.set(80, 220, 40);
     group.add(hemi, sun);
     try {
       // Lighter, longer fog so streets stay readable from a jetpack (was 280–1100).
@@ -1933,6 +2112,7 @@
     clearHands();
     setPlaceHud(G.spawn && G.spawn.place || 'Clydebank');
     try { if (typeof P !== 'undefined') W.P = P; } catch (_) {}
+    try { hookUpdateSky(); hookLateFog(); applyGtaFog(); } catch (_) {}
     giveJetpack();
     syncHint();
     syncTouchPad();
@@ -1956,6 +2136,7 @@
         try { if (G.paused) drawPauseMap(); else drawMiniMap(); } catch (_) {}
         try { updateJetpackMesh(); } catch (_) {}
         try { syncTouchPad(); } catch (_) {}
+        try { hookUpdateSky(); hookLateFog(); applyGtaFog(); } catch (_) {}
       }
       return pr.apply(this, arguments);
     };
@@ -2198,6 +2379,8 @@
       hookKeys(); hookOpenMenu(); hookTouchY();
       hookLandscapeForPick();
       injectTouchDrive();
+      hookUpdateSky();
+      hookLateFog();
       if (!caught && $('scr-pick') && !G.choice && !W.__noGTA1524) {
         showPickIfIdle();
         if (typeof showScreen === 'function' && showScreen.__gta1524) {
