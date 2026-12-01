@@ -121941,11 +121941,9 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   /* Evict far pages once per second-ish from the rAF tick (throttled). */
   U._evictT = 0;
   const evictTick = function (now) {
-    if (U._needOres && U.stash && U.stash.rnd) {
-      U._needOres = 0;
-      try { recordOres(U.stash.rnd); } catch (e) { ERR('ores', e); }
-      try { applyOresToLive(); } catch (e) { ERR('oreLive', e); }
-    }
+    /* recordOres of the full 2x vein list is a long sync job; do not
+       run it on the first tick after enter (it wedged the 1x profile
+       after a 4.4s first playable frame). A sliced pass can follow. */
     if (!U.pager || !U.entered) return;
     if (now - (U._evictT || 0) < 1000) return;
     U._evictT = now;
