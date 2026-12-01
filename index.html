@@ -121536,7 +121536,10 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       try { if (typeof P !== 'undefined' && P) { x = P.x; z = P.z; } } catch (_) {}
       if (x == null) return true;
       const ch = (typeof CH === 'number' && CH) || 16;
-      const keep = 12;
+      /* Only auto-generate land you can see. keep=12 (evict radius)
+         let a post-disc scanner remake ~1500 pages (1M+ g9height, 13s+
+         unsliced) around spawn. rdist is 3; 4 chunks is enough margin. */
+      const keep = 4;
       const pcx = Math.floor(x / ch), pcz = Math.floor(z / ch);
       const cx = (px * PS / ch) | 0, cz = (pz * PS / ch) | 0;
       return Math.abs(cx - pcx) <= keep && Math.abs(cz - pcz) <= keep;
