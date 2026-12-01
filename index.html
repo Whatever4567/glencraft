@@ -122272,6 +122272,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     try {
       if (typeof g9height === 'function' && !g9height.__boot219stop) {
         const gh0 = g9height;
+        const hMemo = new Map();
         g9height = function (x, z) {
           if (U.on && U.discTiny && !U.lazyDone && !U._inDisc && !U._finishing) {
             const L = WIN.__glenLoad;
@@ -122283,7 +122284,11 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
               if (L && L.YIELD) throw L.YIELD;
             }
           }
-          const r = gh0.apply(this, arguments);
+          const ix = x | 0, iz = z | 0;
+          const ck = (ix * 4096 + iz) >>> 0;
+          if (ix === x && iz === z && hMemo.has(ck)) return hMemo.get(ck);
+          const r0 = gh0.apply(this, arguments);
+          const r = r0 ? {h: r0.h, loch: r0.loch, sand: r0.sand, glen: r0.glen, mar: r0.mar} : r0;
           try {
             const A = WIN.__c341, V = WIN.__v1308;
             if (r && A && V && typeof V.isScaled === 'function' && V.isScaled()) {
@@ -122298,6 +122303,10 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
               }
             }
           } catch (_) {}
+          if (r && ix === x && iz === z) {
+            hMemo.set(ck, r);
+            if (hMemo.size > 250000) hMemo.clear();
+          }
           return r;
         };
         g9height.__boot219stop = 1;
