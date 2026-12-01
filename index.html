@@ -121732,8 +121732,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     }
     if (U.stash && !U.stash.tri && U.stash.cav) U.stash.tri = makeTri();
     const t0 = performance.now();
-    try { if (U.stash && U.stash.rnd) recordOres(U.stash.rnd); } catch (e) { ERR('ores', e); }
-    try { applyOresToLive(); } catch (e) { ERR('oreLive', e); }
+    U._needOres = 1;
     U.lazyReady = 1;
     U.lazyDone = 1;
     if (L) {
@@ -121846,6 +121845,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       const inner = (typeof __glenGen9 === 'function') ? __glenGen9 : gPrev;
       const resumeWrap = function () {
         const L = WIN.__glenLoad;
+        pinHold();
         try {
           if (typeof W === 'number' && W >= 1600 && !U.pager) installPager();
           if (U.lazyDone) return;
@@ -121901,6 +121901,11 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   /* Evict far pages once per second-ish from the rAF tick (throttled). */
   U._evictT = 0;
   const evictTick = function (now) {
+    if (U._needOres && U.stash && U.stash.rnd) {
+      U._needOres = 0;
+      try { recordOres(U.stash.rnd); } catch (e) { ERR('ores', e); }
+      try { applyOresToLive(); } catch (e) { ERR('oreLive', e); }
+    }
     if (!U.pager || !U.entered) return;
     if (now - (U._evictT || 0) < 1000) return;
     U._evictT = now;
