@@ -1,4 +1,4 @@
-/* ===================== GLX-GTA1524 (v1.2.219): GlenTheftAuto, a second game on the Glencraft engine =====================
+/* ===================== GLX-GTA1524 (v1.2.221): GlenTheftAuto, a second game on the Glencraft engine =====================
    Game-select screen, then an original GlenTheftAuto menu, then a smooth (non-voxel) free-roam
    city from world/gta-clyde-glasgow.bin.gz (© OpenStreetMap contributors, ODbL; elevation:
    AWS Terrain Tiles). 4 m cells along the Clyde from Clydebank to Glasgow city centre
@@ -17,6 +17,14 @@
    near tiles. Roads read as neutral grey tarmac and pavements, and the sky is a brighter overcast. Fog is lighter so the town stays readable from a jetpack. The OSM
    layout in world/gta-clyde-glasgow.bin.gz is unchanged. Off: window.__noGtaDetail = 1
    (or ?nogtadetail).
+   v1.2.221: The GlenTheftAuto pause keeps its own look (city map, Resume,
+   Switch to Glencraft, Quit to menu) and adds the useful settings from
+   Glencraft — look and controller sensitivity, touch look speed, head
+   bobbing, sound and music volume, field of view, and Phone / 4K graphics —
+   styled as GTA controls, wired to the same SET / saveSet / applySet /
+   chooseQuality logic. Soundtrack packs, world save, reset, teleport and
+   other Glencraft-only world options stay off this menu. A gamepad can
+   move through it and close it. Off: window.__noGTA1524 = 1.
    Stats / helpers: window.__gta1524. */
 (function (W) {
   if (W.__noGTA1524) return;
@@ -86,13 +94,29 @@
     '#gtaMini canvas,#gtaMiniCanvas{display:block!important;position:absolute!important;inset:auto!important;left:0!important;top:0!important;right:auto!important;bottom:auto!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important}',
     '#gtaPause{display:none;position:fixed;inset:0;z-index:200;flex-direction:column;align-items:center;justify-content:flex-start;padding:18px 16px 24px;box-sizing:border-box;background:radial-gradient(90% 80% at 50% 10%,#2a3a4a 0%,#0a0c10 72%);overflow:auto}',
     '#gtaPause.on{display:flex}',
-    '#gtaPause .gtaPauseLogo{width:min(280px,46vw);height:auto;margin:4px 0 8px;filter:drop-shadow(0 8px 14px rgba(0,0,0,.5))}',
+    '#gtaPause .gtaPauseLogo{flex:0 0 auto;width:min(280px,46vw);height:auto;margin:4px 0 8px;filter:drop-shadow(0 8px 14px rgba(0,0,0,.5))}',
     '#gtaPause .gtaTitle{margin-bottom:10px}',
-    '#gtaMapWrap{position:relative;width:min(860px,92vw);height:min(48vh,420px);background:#0a1210;border:1px solid rgba(232,197,106,.4);border-radius:8px;overflow:hidden;touch-action:none;cursor:grab}',
+    '#gtaMapWrap{position:relative;flex:0 0 auto;width:min(860px,92vw);height:min(48vh,420px);background:#0a1210;border:1px solid rgba(232,197,106,.4);border-radius:8px;overflow:hidden;touch-action:none;cursor:grab}',
     '#gtaMapWrap canvas,#gtaMapCanvas{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important}',
-    '#gtaMapTools{display:flex;gap:8px;margin:8px 0 12px}',
+    '#gtaMapTools{display:flex;flex:0 0 auto;gap:8px;margin:8px 0 12px}',
     '#gtaMapTools .gtaBtn{padding:8px 14px;font-size:16px;letter-spacing:.08em}',
-    '#gtaPause .gtaMenuCol{width:min(420px,86vw)}',
+    '#gtaPause .gtaMenuCol{flex:0 0 auto;width:min(420px,86vw)}',
+    '#gtaSet{flex:0 0 auto;width:min(520px,92vw);margin:14px 0 8px;display:flex;flex-direction:column;gap:10px}',
+    '#gtaSetTabs{display:flex;gap:8px;flex-wrap:wrap}',
+    '#gtaSetTabs .gtaBtn{flex:1;padding:10px 12px;font-size:14px;letter-spacing:.08em;min-height:44px}',
+    '#gtaSetTabs .gtaBtn.on{border-color:#f0d078;background:linear-gradient(180deg,#5a3e1a,#2a1a0c);color:#fff6d8}',
+    '.gtaSetPane{display:none;flex-direction:column;gap:8px}',
+    '.gtaSetPane.on{display:flex}',
+    '.gtaSetRow{display:flex;flex-direction:column;gap:4px;color:#f3ead0;font:600 14px/1.3 system-ui,sans-serif}',
+    '.gtaSetRow>span{display:flex;justify-content:space-between;align-items:baseline;letter-spacing:.06em;text-transform:uppercase}',
+    '.gtaSetRow b{font-weight:800;color:#f0d078}',
+    '.gtaSetRow input[type=range]{width:100%;min-height:44px;accent-color:#e8c56a}',
+    '.gtaSeg{display:flex;flex-wrap:wrap;gap:8px}',
+    '.gtaSeg .gtaBtn{padding:10px 12px;font-size:14px;letter-spacing:.08em;min-height:44px;min-width:64px}',
+    '.gtaSeg .gtaBtn.on{border-color:#f0d078;background:linear-gradient(180deg,#5a3e1a,#2a1a0c);color:#fff6d8}',
+    '.gtaHint{margin:6px 0 0;color:#c8c0b4;font:13px/1.45 system-ui,sans-serif;text-align:center;max-width:520px}',
+    '#gtaPause .gtaBtn.focus{outline:2px solid #f0d078;outline-offset:2px;border-color:#f0d078}',
+    '.gtaSetRow.focus{outline:2px solid #f0d078;outline-offset:2px;border-radius:8px}',
     '#gtaPad{display:none;position:fixed;right:10px;bottom:16px;z-index:50;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}',
     'body.gta1524 #gtaPad.show{display:flex;pointer-events:auto}',
     '.gtaPadBtn{appearance:none;min-width:74px;min-height:52px;padding:8px 12px;border-radius:12px;border:1px solid rgba(232,197,106,.7);background:rgba(12,14,18,.72);color:#f3ead0;font:800 13px/1.15 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;pointer-events:auto;-webkit-user-select:none;user-select:none;touch-action:none}',
@@ -214,6 +238,7 @@
     injectMiniMap();
     ensureGlenPauseSwitch();
     hookSetPause();
+    hookPadPause();
     hookPad();
   }
 
@@ -347,6 +372,40 @@
       '<button type="button" class="gtaBtn" id="gtaResume" data-testid="gta-pause-resume">Resume</button>' +
       '<button type="button" class="gtaBtn" id="gtaSwitchGlen" data-testid="gta-pause-switch-glencraft">Switch to Glencraft</button>' +
       '<button type="button" class="gtaBtn back" id="gtaQuitMenu" data-testid="gta-pause-quit">Quit to menu</button>' +
+      '</div>' +
+      '<div id="gtaSet" data-testid="gta-pause-settings">' +
+      '<div class="gtaTitle">Settings</div>' +
+      '<div id="gtaSetTabs">' +
+      '<button type="button" class="gtaBtn on" data-tab="controls" data-testid="gta-settings-tab-controls">Controls</button>' +
+      '<button type="button" class="gtaBtn" data-tab="audio" data-testid="gta-settings-tab-audio">Audio</button>' +
+      '<button type="button" class="gtaBtn" data-tab="video" data-testid="gta-settings-tab-video">Graphics</button>' +
+      '</div>' +
+      '<div class="gtaSetPane on" data-tab="controls">' +
+      '<label class="gtaSetRow" data-k="sens"><span>Look sensitivity (touch / mouse)<b id="gtaSensV"></b></span>' +
+      '<input type="range" id="gtaSens" min="0.3" max="5" step="0.1" data-testid="gta-settings-look-sensitivity"></label>' +
+      '<label class="gtaSetRow" data-k="pad"><span>Controller sensitivity<b id="gtaPadV"></b></span>' +
+      '<input type="range" id="gtaPadSens" min="0.3" max="5" step="0.1" data-testid="gta-settings-controller-sensitivity"></label>' +
+      '<div class="gtaSetRow"><span>Touch look speed</span><div class="gtaSeg" id="gtaTlSeg">' +
+      [0.5, 0.75, 1, 1.5, 2].map(v => '<button type="button" class="gtaBtn" data-v="' + v + '" data-testid="gta-settings-tlook-' + v + '">' + v + 'x</button>').join('') +
+      '</div></div>' +
+      '<div class="gtaSetRow"><span>Head bobbing</span><div class="gtaSeg" id="gtaBobSeg">' +
+      '<button type="button" class="gtaBtn" data-bob="1" data-testid="gta-settings-bob-on">On</button>' +
+      '<button type="button" class="gtaBtn" data-bob="0" data-testid="gta-settings-bob-off">Off</button></div></div>' +
+      '</div>' +
+      '<div class="gtaSetPane" data-tab="audio">' +
+      '<label class="gtaSetRow" data-k="sfx"><span>Sound effects volume<b id="gtaSfxV"></b></span>' +
+      '<input type="range" id="gtaSfxVol" min="0" max="1" step="0.05" data-testid="gta-settings-sfx-volume"></label>' +
+      '<label class="gtaSetRow" data-k="music"><span>Music volume<b id="gtaMusV"></b></span>' +
+      '<input type="range" id="gtaMusVol" min="0" max="1" step="0.05" data-testid="gta-settings-music-volume"></label>' +
+      '</div>' +
+      '<div class="gtaSetPane" data-tab="video">' +
+      '<label class="gtaSetRow" data-k="fov"><span>Field of view<b id="gtaFovV"></b></span>' +
+      '<input type="range" id="gtaFov" min="60" max="100" step="1" data-testid="gta-settings-fov"></label>' +
+      '<div class="gtaSetRow"><span>Graphics</span><div class="gtaSeg" id="gtaQSeg">' +
+      '<button type="button" class="gtaBtn" data-q="phone" data-testid="gta-settings-quality-phone">Phone</button>' +
+      '<button type="button" class="gtaBtn" data-q="4k" data-testid="gta-settings-quality-4k">4K UHD</button></div></div>' +
+      '</div>' +
+      '<p class="gtaHint" id="gtaPauseHint" data-testid="gta-pause-hint">Start or B resumes. D-pad moves, A selects, left/right adjusts sliders. Y or F enter the car. RT accelerates, LT brakes. A, RT or Space for the jetpack.</p>' +
       '</div>';
     (document.body || document.documentElement).appendChild(ov);
     $('gtaResume').addEventListener('click', () => gtaSetPause(false));
@@ -355,7 +414,171 @@
     $('gtaMapZoomIn').addEventListener('click', () => { mapView.z = Math.min(12, mapView.z * 1.4); drawPauseMap(); });
     $('gtaMapZoomOut').addEventListener('click', () => { mapView.z = Math.max(0.6, mapView.z / 1.4); drawPauseMap(); });
     hookPauseMapInput();
+    bindGtaSettings();
   }
+
+  const GTA_SLIDERS = [
+    ['gtaSens', 'sens', 'gtaSensV', v => Number(v).toFixed(1)],
+    ['gtaPadSens', 'pad', 'gtaPadV', v => Number(v).toFixed(1)],
+    ['gtaSfxVol', 'sfx', 'gtaSfxV', v => Math.round(v * 100) + '%'],
+    ['gtaMusVol', 'music', 'gtaMusV', v => Math.round(v * 100) + '%'],
+    ['gtaFov', 'fov', 'gtaFovV', v => Math.round(v) + '\u00b0']
+  ];
+  let gtaFocus = 0;
+  let gtaSetTab = 'controls';
+
+  function gtaHasSet() {
+    return typeof SET !== 'undefined' && SET;
+  }
+
+  function gtaShowTab(k) {
+    gtaSetTab = k || 'controls';
+    const ov = $('gtaSet');
+    if (!ov) return;
+    ov.querySelectorAll('#gtaSetTabs .gtaBtn').forEach(b => b.classList.toggle('on', b.dataset.tab === gtaSetTab));
+    ov.querySelectorAll('.gtaSetPane').forEach(p => p.classList.toggle('on', p.dataset.tab === gtaSetTab));
+  }
+
+  function gtaSyncSettings() {
+    if (!gtaHasSet()) return;
+    GTA_SLIDERS.forEach(([el, k, lab, fmt]) => {
+      const input = $(el), out = $(lab);
+      if (!input) return;
+      const v = SET[k];
+      if (v == null) return;
+      input.value = v;
+      if (out) out.textContent = fmt(v);
+    });
+    const tlook = (SET.tlook == null ? 1 : Number(SET.tlook));
+    document.querySelectorAll('#gtaTlSeg .gtaBtn').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === tlook));
+    document.querySelectorAll('#gtaBobSeg .gtaBtn').forEach(b => b.classList.toggle('on', Number(b.dataset.bob) === Number(SET.bob)));
+    let q = '4k';
+    try { if (typeof QUALITY !== 'undefined' && QUALITY) q = QUALITY; } catch (_) {}
+    document.querySelectorAll('#gtaQSeg .gtaBtn').forEach(b => b.classList.toggle('on', b.dataset.q === q));
+    gtaShowTab(gtaSetTab);
+  }
+
+  function gtaApplySet() {
+    try { if (typeof applySet === 'function') applySet(); } catch (_) {}
+    try { if (typeof saveSet === 'function') saveSet(); } catch (_) {}
+    try {
+      if (typeof camera !== 'undefined' && camera && SET && SET.fov) {
+        camera.fov = SET.fov;
+        if (camera.updateProjectionMatrix) camera.updateProjectionMatrix();
+      }
+    } catch (_) {}
+  }
+
+  function bindGtaSettings() {
+    if (bindGtaSettings._on) return;
+    const box = $('gtaSet');
+    if (!box) return;
+    bindGtaSettings._on = 1;
+    GTA_SLIDERS.forEach(([el, k, lab, fmt]) => {
+      const input = $(el);
+      if (!input || input.__gtaSet) return;
+      input.__gtaSet = 1;
+      input.addEventListener('input', () => {
+        if (!gtaHasSet()) return;
+        SET[k] = Number(input.value);
+        const out = $(lab);
+        if (out) out.textContent = fmt(SET[k]);
+        gtaApplySet();
+      });
+    });
+    document.querySelectorAll('#gtaTlSeg .gtaBtn').forEach(b => {
+      if (b.__gtaSet) return;
+      b.__gtaSet = 1;
+      b.addEventListener('click', () => {
+        if (!gtaHasSet()) return;
+        SET.tlook = Number(b.dataset.v);
+        try { if (typeof saveSet === 'function') saveSet(); } catch (_) {}
+        gtaSyncSettings();
+      });
+    });
+    document.querySelectorAll('#gtaBobSeg .gtaBtn').forEach(b => {
+      if (b.__gtaSet) return;
+      b.__gtaSet = 1;
+      b.addEventListener('click', () => {
+        if (!gtaHasSet()) return;
+        SET.bob = Number(b.dataset.bob);
+        try { if (typeof saveSet === 'function') saveSet(); } catch (_) {}
+        gtaSyncSettings();
+      });
+    });
+    document.querySelectorAll('#gtaQSeg .gtaBtn').forEach(b => {
+      if (b.__gtaSet) return;
+      b.__gtaSet = 1;
+      b.addEventListener('click', () => {
+        const q = b.dataset.q;
+        try {
+          if (typeof chooseQuality === 'function') return chooseQuality(q);
+        } catch (_) {}
+        try { localStorage.setItem('glen_q', q); } catch (_) {}
+        try { location.reload(); } catch (_) {}
+      });
+    });
+    box.querySelectorAll('#gtaSetTabs .gtaBtn').forEach(b => {
+      if (b.__gtaSet) return;
+      b.__gtaSet = 1;
+      b.addEventListener('click', ev => { ev.preventDefault(); gtaShowTab(b.dataset.tab); gtaRefocus(); });
+    });
+    gtaSyncSettings();
+  }
+
+  function gtaPauseItems() {
+    const ov = $('gtaPause');
+    if (!ov) return [];
+    return [...ov.querySelectorAll('button, input')].filter(el => {
+      const pane = el.closest('.gtaSetPane');
+      if (pane && !pane.classList.contains('on')) return false;
+      return true;
+    });
+  }
+
+  function gtaRefocus() {
+    const items = gtaPauseItems();
+    if (!items.length) return;
+    if (gtaFocus < 0) gtaFocus = 0;
+    if (gtaFocus >= items.length) gtaFocus = items.length - 1;
+    items.forEach((el, i) => {
+      const on = i === gtaFocus;
+      if (el.tagName === 'INPUT') {
+        const row = el.closest('.gtaSetRow');
+        if (row) row.classList.toggle('focus', on);
+      } else el.classList.toggle('focus', on);
+    });
+    try { items[gtaFocus].scrollIntoView({ block: 'nearest' }); } catch (_) {}
+  }
+
+  function gtaPadPause(dir, adj, act) {
+    const items = gtaPauseItems();
+    if (!items.length) return;
+    if (dir) { gtaFocus = (gtaFocus + dir + items.length) % items.length; gtaRefocus(); }
+    const el = items[gtaFocus];
+    if (!el) return;
+    if (adj && el.tagName === 'INPUT') {
+      try { if (adj > 0) el.stepUp(2); else el.stepDown(2); } catch (_) {}
+      el.dispatchEvent(new Event('input'));
+    }
+    if (act && el.tagName === 'BUTTON') el.click();
+  }
+
+  function hookPadPause() {
+    if (typeof padPause !== 'function' || padPause.__gta1524) return false;
+    const orig = padPause;
+    const wrapped = function (dir, adj, act) {
+      if (!W.__noGTA1524 && G.active && (G.paused || (typeof paused !== 'undefined' && paused))) {
+        return gtaPadPause(dir, adj, act);
+      }
+      return orig.apply(this, arguments);
+    };
+    wrapped.__gta1524 = 1;
+    W.padPause = wrapped;
+    try { padPause = wrapped; } catch (_) {}
+    return true;
+  }
+
 
   function injectMiniMap() {
     if ($('gtaMini')) return;
@@ -428,6 +651,7 @@
     if (on) {
       try { if (document.pointerLockElement) document.exitPointerLock(); } catch (_) {}
       try { menuOpen = false; } catch (_) {}
+      try { bindGtaSettings(); gtaSyncSettings(); gtaFocus = 0; gtaRefocus(); } catch (_) {}
       centerMapOnPlayer();
       drawPauseMap();
       try { requestAnimationFrame(() => { centerMapOnPlayer(); drawPauseMap(); }); } catch (_) {}
@@ -3026,6 +3250,7 @@
     injectUI();
     hookShowScreen();
     hookSetPause();
+    hookPadPause();
     hookPad();
     hookKeys(); hookOpenMenu(); hookTouchY();
     hookLandscapeForPick();
@@ -3044,6 +3269,7 @@
       injectUI();
       hookShowScreen();
       hookSetPause();
+      hookPadPause();
       hookPad();
       hookKeys(); hookOpenMenu(); hookTouchY();
       hookLandscapeForPick();
