@@ -40214,7 +40214,11 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
   // every block type that really appears in this world gets its texture layers now, a few per frame, and the array grows once instead of
   // stalling (re-uploading every layer) the first time a castle's blackstone, obsidian or glowing windows come into view
   function warm() { const TA = window.__TA; if (!TA || !TA.on || !TA.layers || !TA.info) return; const t0 = performance.now();
-    const n = world.length, seen = new Uint32Array(65536), ST = 5; for (let i = 0; i < n; i += ST) seen[world[i]]++;
+    const seen = new Uint32Array(65536), ST = 5;
+    /* v1.2.219: do not stride through W*H*D on the pager proxy (76M gets, unsliced). */
+    const Pgr = window.__boot219 && window.__boot219.pager;
+    if (Pgr && Pgr.pages) { Pgr.pages.forEach(function (p) { for (let i = 0; i < p.length; i += ST) seen[p[i]]++; }); }
+    else { const n = world.length; for (let i = 0; i < n; i += ST) seen[world[i]]++; }
     const mats = new Set(), types = []; for (let t = 1; t < 65536; t++) { if (seen[t] < 12 || !BLOCK_MATS[t] || (chunkST && chunkST[t] === 2)) continue; types.push(t); for (const m of [].concat(BLOCK_MATS[t])) if (okM(m)) mats.add(m); }
     const I = TA.info(); U.need = window.__taNeed = Math.min(256, Math.max(I.layers + 4, mats.size + 16));
     q = types;     U.types = types.length; U.warm++; U.ms = Math.round(performance.now() - t0); }
