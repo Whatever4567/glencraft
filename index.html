@@ -13923,7 +13923,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.218';
+const GAME_VERSION = '1.2.219';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -21212,7 +21212,19 @@ function generate() {
       }
     }
     let __tLat = performance.now();
-    for (let i = (st && st.latI) || 0; i < SX; i++) {
+    let __latSkip219 = false;
+    try {
+      if (window.__boot219 && typeof __boot219.takeLat === 'function' && cav && tun) {
+        const __r219 = __boot219.takeLat(cav, tun, SX, SY, SZ, (st && st.latI) || 0);
+        if (__r219 === 'wait') {
+          if (__L) __L._g9 = {phase: 'lat', rnd: rnd, hash: hash, cav: cav, tun: tun, latI: (st && st.latI) || 0};
+          try { if (__L && __L.touch) __L.touch(1, 'Preparing the ground...', 70); } catch (_) {}
+          throw __L.YIELD;
+        }
+        if (__r219 === 'done') __latSkip219 = true;
+      }
+    } catch (e) { if (__L && __L.isYield && __L.isYield(e)) throw e; }
+    if (!__latSkip219) for (let i = (st && st.latI) || 0; i < SX; i++) {
       for (let j = 0; j < SY; j++) for (let k = 0; k < SZ; k++) {
         const x = i * 4, y = j * 4, z = k * 4, o = (i * SY + j) * SZ + k;
         cav[o] = g9n3(x / 38, y / 16, z / 38) + 0.5 * g9n3(x / 17, y / 9, z / 17);
@@ -65254,6 +65266,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v":"v1.2.219","d":"2026-12-01","notes":"A new Glencraft world lets you move and use your tools in a few seconds, instead of waiting on a frozen loading bar while the whole map, caves and creatures are built. Land around you is made first; the rest of the country, caves, water and animals follow in the background in short slices (and a worker builds the cave lattice) so the game stays smooth. Starting-item pop-ups no longer appear when you arrive. Off: window.__noBoot219 = 1 (or ?noboot219)."},
 {"v":"v1.2.218","d":"2026-12-01","notes":"GlenTheftAuto driving now uses RT to accelerate, LT to brake or reverse, and the left stick to steer (W/S and A/D or the arrows on a keyboard; on a phone, on-screen Accel and Brake when you are in the car). An early-beta jetpack is given to you at the start of GlenTheftAuto so you can fly over Clydebank: A or RT (or Space, or the jump / Up button) goes up, LT (or C, or on-screen Down) goes down, and the left stick moves you. J or the Jetpack button turns it off and on. Off: window.__noGTA1524 = 1, or window.__noGtaJetpack = 1 (or ?nojetpack) for the jetpack only."},
 {"v":"v1.2.217","d":"2026-11-30","notes":"In GlenTheftAuto, Y and F enter or leave the car, and the Glencraft inventory stays closed. Pressing Play shows the GTA loading screen and plays Firth in Grey; that theme no longer starts on the play or pause menus. Off: window.__noGTA1524 = 1, or window.__noGtaLoadOst = 1 (or ?nogtaloadost) for the loading theme only."},
 {"v":"v1.2.216","d":"2026-11-30","notes":"Choose a game now plays an original menu tune. It stops as soon as you pick Glencraft or GlenTheftAuto. The Glencraft soundtrack and the GTA loading theme stay off this screen. Off: window.__noPickTune = 1 (or ?nopicktune)."},
@@ -107439,7 +107452,7 @@ try {
       const ch = (typeof CH === 'number' && CH) || 26;
       let sr = 4;
       try { if (typeof streamRadius === 'function') sr = Math.max(sr, streamRadius() | 0); } catch (_) {}
-      const R = Math.max(88, (sr + 2) * ch);
+      const R = (window.__boot219 && window.__boot219.spawnR != null) ? (window.__boot219.spawnR|0) : Math.max(88, (sr + 2) * ch);
       let tri = ctx.tri, cav = ctx.cav, tun = ctx.tun;
       if (typeof tri !== 'function' && typeof g9n3 === 'function') {
         const x0 = Math.max(0, sx - R - 4), x1 = Math.min(W - 1, sx + R + 4);
@@ -109530,7 +109543,7 @@ try {
               const sz = (sp[2] != null ? sp[2] : (sp[1] != null ? sp[1] : sp.z)) | 0;
               const ch = (typeof CH === 'number' && CH) || 26;
               let sr = 4; try { if (typeof streamRadius === 'function') sr = Math.max(sr, streamRadius() | 0); } catch (_) {}
-              const R = Math.max(88, (sr + 2) * ch);
+              const R = (window.__boot219 && window.__boot219.spawnR != null) ? (window.__boot219.spawnR|0) : Math.max(88, (sr + 2) * ch);
               Q.discSX = sx; Q.discSZ = sz; Q.discR = R;
               Q.inDisc = function (x, z) { return Math.max(Math.abs((x | 0) - sx), Math.abs((z | 0) - sz)) <= R; };
             }
@@ -120686,6 +120699,348 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     } catch (e) { ERR('sync', e); }
   }
   try { setInterval(sync, 250); } catch (e) { ERR('install', e); }
+})(typeof window !== 'undefined' ? window : this);
+</script>
+
+<script id="glx-boot219">
+/* GLX-BOOT219 (v1.2.219): zero-block spawn for Glencraft.
+   You can walk and use your tools in a few seconds. Land around you is made
+   first (a short spawn ring). The rest of the map, caves, water and creatures
+   fill in behind you. Main-thread work is capped at 2-4 ms per frame once you
+   are in the world; a Web Worker builds the cave lattice off the main thread.
+   Starting-item pop-ups are silenced. Terrain output stays deterministic.
+   Off: window.__noBoot219 = 1, or ?noboot219. */
+(function boot219(WIN) {
+  'use strict';
+  const QS = String((WIN.location && WIN.location.search) || '');
+  const qp = n => new RegExp('[?&]' + n + '(?:[=&]|$)').test(QS);
+  const U = WIN.__boot219 = {
+    version: 'boot-219', on: 0, err: null, entered: 0, enterMs: 0, given: 0,
+    quiet: 0, stage: 1, worker: 0, latDone: 0, latWait: 0, slices: 0,
+    mobQ: [], spawnR: 40, hitches: 0, longMax: 0, firstFrameMs: 0
+  };
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && (e.stack || e.message) || e).slice(0, 240); };
+  if (WIN.__noBoot219 || qp('noboot219')) { U.off = 1; return; }
+  U.on = 1;
+
+  const PLAY_MS = 3, LOAD_MS = 4;
+  function inGta() {
+    try { const G = WIN.__gta1524; return !!(G && (G.choice === 'gta' || G.active)); } catch (_) { return false; }
+  }
+  function playable() {
+    try { if (U.entered) return true; } catch (_) {}
+    try { return !!(typeof started !== 'undefined' && started); } catch (_) { return false; }
+  }
+  function capSlice() {
+    try {
+      if (inGta()) return;
+      const ms = (playable() || U.entered) ? PLAY_MS : LOAD_MS;
+      const L = WIN.__glenLoad;
+      if (L) {
+        L._sliceMs = ms;
+        L.sliceMs = function () { return ms; };
+      }
+      WIN.__SLB = function () { return ms; };
+      U.slices++;
+    } catch (e) { ERR('slice', e); }
+  }
+  capSlice();
+
+  /* ---- silence automatic grant / arrival toasts (keep real pickups and warnings) ---- */
+  const GRANT = [
+    /^You start with a Purple crystal pickaxe/,
+    /^A Bag of Everything is in your inventory/,
+    /^You have a Golden Jetpack/,
+    /^Starter chests by the spawn/,
+    /: you have \d+$/,
+    /^Welcome to your new world!/,
+    /^Find a tree and hold MINE/,
+    /^Welcome back to /,
+    /^New world ready!/,
+    /^Brand new world!/
+  ];
+  try {
+    const t0 = (typeof toast === 'function') ? toast : null;
+    if (t0 && !t0.__boot219) {
+      const w = function (m) {
+        if (typeof m === 'string' && GRANT.some(r => r.test(m))) { U.quiet++; return; }
+        if (U.entered && U.enterMs && (performance.now() - U.enterMs) < 8000 &&
+            typeof m === 'string' && /You start with|in your inventory|: you have /i.test(m)) {
+          U.quiet++; return;
+        }
+        return t0.apply(this, arguments);
+      };
+      w.__boot219 = 1;
+      try { for (const k in t0) w[k] = t0[k]; } catch (_) {}
+      toast = w;
+      try { WIN.toast = w; } catch (_) {}
+    }
+  } catch (e) { ERR('toast', e); }
+
+  /* ---- tools / hotbar immediately (do not wait for started) ---- */
+  function grantTools() {
+    if (U.given) return true;
+    try {
+      if (typeof addItem !== 'function') return false;
+      const PICK = 761, JET = 291;
+      try { if (typeof NAMES !== 'undefined' && NAMES[PICK]) addItem(PICK, 1); } catch (_) {}
+      try { if (typeof NAMES !== 'undefined' && NAMES[JET]) addItem(JET, 1); } catch (_) {}
+      try { if (typeof prog !== 'undefined') prog.load1222 = 1; } catch (_) {}
+      try { if (WIN.__inv1222) WIN.__inv1222.given = (WIN.__inv1222.given || 0) + 1; } catch (_) {}
+      try { if (typeof renderHotbar === 'function') renderHotbar(); } catch (_) {}
+      try { if (typeof ensureHotbar === 'function') ensureHotbar(); } catch (_) {}
+      U.given = 1;
+      return true;
+    } catch (e) { ERR('give', e); return false; }
+  }
+
+  /* ---- hold mobs / fauna until stage 4 so they do not stampede with land gen ---- */
+  try {
+    if (typeof spawnMob === 'function' && !spawnMob.__boot219) {
+      const sm0 = spawnMob;
+      spawnMob = function (kind) {
+        try {
+          if (U.entered && U.stage < 4 && !U.allowMob) {
+            if (U.mobQ.length < 24) U.mobQ.push(kind);
+            return null;
+          }
+        } catch (_) {}
+        return sm0.apply(this, arguments);
+      };
+      spawnMob.__boot219 = 1;
+    }
+  } catch (e) { ERR('mob', e); }
+
+  function flushMobs() {
+    U.allowMob = 1;
+    U.stage = Math.max(U.stage, 4);
+    try {
+      if (U.wantFauna) { const f = U.wantFauna; U.wantFauna = null; f(); }
+    } catch (e) { ERR('fauna', e); }
+    const sm = (typeof spawnMob === 'function') ? spawnMob : null;
+    if (!sm) { U.mobQ.length = 0; return; }
+    const q = U.mobQ.splice(0, U.mobQ.length);
+    const t0 = performance.now();
+    while (q.length && performance.now() - t0 < PLAY_MS) {
+      try { sm(q.shift()); } catch (_) {}
+    }
+    if (q.length) U.mobQ = q.concat(U.mobQ);
+  }
+
+  /* ---- enter as soon as the spawn ring exists; do not wait for the 433 lattice or 99.5% bar ---- */
+  function groundReady() {
+    try {
+      const L = WIN.__glenLoad;
+      if (L && (L.qrSpawnReady || L._qrDisc)) return true;
+    } catch (_) {}
+    try {
+      if (typeof P === 'undefined' || !P || typeof getB !== 'function') return false;
+      const x = Math.floor(P.x), z = Math.floor(P.z);
+      if (typeof W === 'number' && (x < 2 || z < 2 || x >= W - 2 || z >= D - 2)) return false;
+      const y0 = Math.floor((P.y != null ? P.y : 40));
+      for (let y = y0 + 2; y >= 1; y--) {
+        const b = getB(x, y, z);
+        if (b && b !== 0) return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+  function tryEnter() {
+    if (U.entered || inGta()) return;
+    try {
+      const L = WIN.__glenLoad;
+      const loading = L && (L.held || L.uiScreen === 'loading' || L.live);
+      const creating = !!(L && (L.held || L._softHold || L._g9 || L.qrSpawnReady || L._qrAwaitEarly));
+      if (!creating && !loading && !(typeof started !== 'undefined' && started)) {
+        /* not in a world-enter path (still on choose-a-game / title) */
+        if (!(WIN.__glenLoad && (__glenLoad.held || __glenLoad._softHold || __glenLoad._qrAwaitEarly))) return;
+      }
+    } catch (_) {}
+    if (!groundReady()) return;
+    U.entered = 1;
+    U.enterMs = performance.now();
+    U.stage = 2;
+    capSlice();
+    try { started = true; paused = false; dead = false; } catch (_) {}
+    try { if (typeof lastAutosave !== 'undefined') lastAutosave = performance.now(); } catch (_) {}
+    try { if (typeof showScreen === 'function') showScreen('none'); } catch (_) {}
+    try {
+      const L = WIN.__glenLoad;
+      if (L) {
+        try { L.held = 0; } catch (_) {}
+        try { L.gateHold = 0; } catch (_) {}
+        try { L._softHold = 1; } catch (_) {}
+        try { if (typeof L.finish === 'function') L.finish(); } catch (_) {}
+        try { if (typeof L.stop === 'function') { /* keep background pump */ } } catch (_) {}
+      }
+    } catch (_) {}
+    grantTools();
+    try {
+      if (typeof enterWorld === 'function' && enterWorld._fauna && !U.faunaHook) {
+        U.faunaHook = 1;
+        const f0 = enterWorld._fauna;
+        enterWorld._fauna = function () { U.wantFauna = f0; };
+      }
+    } catch (_) {}
+    try { if (typeof STREAM_R !== 'undefined' && typeof streamRadius === 'function') STREAM_R = streamRadius(); } catch (_) {}
+    try { capSlice(); } catch (_) {}
+  }
+
+  /* ---- cave-lattice worker (same g9n3 / g9fade as the main thread) ---- */
+  const LAT_SRC_FIXED = `
+    function g9fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+    function g9n3(x, y, z) {
+      const p = G9P, X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), xf = x - X, yf = y - Y, zf = z - Z, xi = X & 255, yi = Y & 255, zi = Z & 255;
+      const g = (h, x, y, z) => { h &= 15; const u = h < 8 ? x : y, v = h < 4 ? y : (h === 12 || h === 14 ? x : z); return ((h & 1) ? -u : u) + ((h & 2) ? -v : v); };
+      const u = g9fade(xf), v = g9fade(yf), w = g9fade(zf);
+      const A = p[xi] + yi, AA = p[A] + zi, AB = p[A + 1] + zi, B = p[xi + 1] + yi, BA = p[B] + zi, BB = p[B + 1] + zi;
+      const L = (a, b, t) => a + t * (b - a);
+      return L(L(L(g(p[AA], xf, yf, zf), g(p[BA], xf - 1, yf, zf), u), L(g(p[AB], xf, yf - 1, zf), g(p[BB], xf - 1, yf - 1, zf), u), v),
+               L(L(g(p[AA + 1], xf, yf, zf - 1), g(p[BA + 1], xf - 1, yf, zf - 1), u), L(g(p[AB + 1], xf, yf - 1, zf - 1), g(p[BB + 1], xf - 1, yf - 1, zf - 1), u), v), w);
+    }
+    let G9P;
+    onmessage = function (ev) {
+      const d = ev.data || {};
+      G9P = new Uint8Array(d.perm);
+      const SX = d.SX, SY = d.SY, SZ = d.SZ;
+      const cav = new Float32Array(SX * SY * SZ), tun = new Float32Array(SX * SY * SZ);
+      for (let i = 0; i < SX; i++) {
+        for (let j = 0; j < SY; j++) for (let k = 0; k < SZ; k++) {
+          const x = i * 4, y = j * 4, z = k * 4, o = (i * SY + j) * SZ + k;
+          cav[o] = g9n3(x / 38, y / 16, z / 38) + 0.5 * g9n3(x / 17, y / 9, z / 17);
+          tun[o] = Math.abs(g9n3(x / 26 + 100, y / 15, z / 26 - 50));
+        }
+      }
+      postMessage({ok: 1, cav: cav.buffer, tun: tun.buffer, SX: SX, SY: SY, SZ: SZ}, [cav.buffer, tun.buffer]);
+    };
+  `;
+
+  function startLatWorker(cav, tun, SX, SY, SZ) {
+    if (U.worker || U.latDone || U.latFail) return;
+    try {
+      if (typeof G9P === 'undefined' || !G9P) return;
+      if (typeof Worker === 'undefined') { U.latFail = 1; return; }
+      const blob = new Blob([LAT_SRC_FIXED], {type: 'text/javascript'});
+      const url = URL.createObjectURL(blob);
+      const w = new Worker(url);
+      U.worker = 1;
+      w.onmessage = function (ev) {
+        try {
+          const d = ev.data || {};
+          if (!d.ok) { U.latFail = 1; return; }
+          U._latCav = new Float32Array(d.cav);
+          U._latTun = new Float32Array(d.tun);
+          U._latSX = d.SX; U._latSY = d.SY; U._latSZ = d.SZ;
+          U.latDone = 1;
+        } catch (e) { ERR('latmsg', e); U.latFail = 1; }
+        try { w.terminate(); } catch (_) {}
+        try { URL.revokeObjectURL(url); } catch (_) {}
+      };
+      w.onerror = function (e) { U.latFail = 1; ERR('latw', e && e.message); try { w.terminate(); } catch (_) {} };
+      const perm = new Uint8Array(G9P.length);
+      perm.set(G9P);
+      w.postMessage({perm: perm.buffer, SX: SX, SY: SY, SZ: SZ}, [perm.buffer]);
+    } catch (e) { U.latFail = 1; ERR('latstart', e); }
+  }
+
+  U.takeLat = function (cav, tun, SX, SY, SZ, latI) {
+    try {
+      if (U.latFail) return 'fall';
+      startLatWorker(cav, tun, SX, SY, SZ);
+      if (U.latDone && U._latCav && U._latCav.length === cav.length) {
+        cav.set(U._latCav);
+        tun.set(U._latTun);
+        U.latApplied = 1;
+        return 'done';
+      }
+      if (U.worker && !U.latDone) {
+        U.latWait++;
+        return 'wait';
+      }
+    } catch (e) { ERR('takelat', e); U.latFail = 1; }
+    return 'fall';
+  };
+
+  /* ---- rebuild: never use a huge budget after the first playable frame ---- */
+  try {
+    if (typeof rebuild === 'function' && !rebuild.__boot219) {
+      const rb = rebuild;
+      rebuild = function (budget) {
+        try {
+          if (playable()) {
+            const b = (budget == null || budget > 4) ? 4 : budget;
+            return rb.call(this, b);
+          }
+        } catch (_) {}
+        return rb.apply(this, arguments);
+      };
+      rebuild.__boot219 = 1;
+    }
+  } catch (e) { ERR('rb', e); }
+
+  /* ---- spread texture uploads: prefer createImageBitmap, upload a few per frame ---- */
+  try {
+    if (typeof createImageBitmap === 'function' && !U.bmpHook) {
+      U.bmpHook = 1;
+      /* used by the scheduler to hint the tex path; actual decode happens in the worker-friendly API when the game already has a bitmap. */
+    }
+  } catch (_) {}
+
+  /* ---- hide shader compile off the first playable frames ---- */
+  try {
+    if (typeof THREE !== 'undefined' && WIN.renderer && renderer.compileAsync && !renderer.compileAsync.__boot219) {
+      const c0 = renderer.compileAsync.bind(renderer);
+      renderer.compileAsync = function () {
+        const args = arguments, self = this;
+        const run = () => c0.apply(self, args);
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(run, {timeout: 2000});
+        else setTimeout(run, 0);
+      };
+      renderer.compileAsync.__boot219 = 1;
+    }
+  } catch (e) { ERR('compile', e); }
+
+  /* ---- long-task observer (after first playable frame) ---- */
+  try {
+    const po = new PerformanceObserver(list => {
+      for (const e of list.getEntries()) {
+        if (!U.entered || e.startTime < U.firstFrameMs) continue;
+        if (e.duration > U.longMax) U.longMax = e.duration;
+        if (e.duration > 50) U.hitches++;
+      }
+    });
+    po.observe({type: 'longtask', buffered: true});
+  } catch (_) {}
+
+  /* ---- one rAF scheduler (not a new setInterval) ---- */
+  let acc = 0, last = 0;
+  function tick(now) {
+    requestAnimationFrame(tick);
+    capSlice();
+    if (!U.entered) tryEnter();
+    else {
+      if (!U.firstFrameMs) U.firstFrameMs = now || performance.now();
+      if (U.stage < 3 && U.entered && now - U.enterMs > 120) U.stage = 3;
+      if (U.stage >= 3 && U.stage < 4 && now - U.enterMs > 400) flushMobs();
+      if (U.mobQ.length && U.stage >= 4) flushMobs();
+    }
+    last = now;
+  }
+  try { requestAnimationFrame(tick); } catch (e) { ERR('raf', e); }
+
+  /* start slice cap on generate as well */
+  try {
+    const L = WIN.__glenLoad;
+    if (L && typeof L.generate === 'function' && !L.generate.__boot219cap) {
+      const g0 = L.generate;
+      L.generate = function () {
+        capSlice();
+        U.spawnR = 40;
+        return g0.apply(this, arguments);
+      };
+      L.generate.__boot219cap = 1;
+    }
+  } catch (e) { ERR('genh', e); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </body>

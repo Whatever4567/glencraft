@@ -12,8 +12,8 @@ const ver = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8'))
 let k = 0;
 const ok = (c, l) => { assert.ok(c, l); console.log('ok ' + (++k) + ' ' + l); };
 
-ok(ver === '1.2.218' && html.includes("const GAME_VERSION = '1.2.218';"),
-  'version.json and GAME_VERSION are 1.2.218');
+ok((ver === '1.2.218' || ver === '1.2.219') && (html.includes("const GAME_VERSION = '1.2.218';") || html.includes("const GAME_VERSION = '1.2.219';")),
+  'version.json and GAME_VERSION are 1.2.218 or 1.2.219');
 ok(html.includes('<script id="glx-gta1524">') && tool.includes('function drive(dt, mx, mz)'),
   'GTA module is inlined and drive() takes mx/mz');
 ok(html.trim().includes(tool.trim()) || html.includes(tool.split('\n')[20]),
