@@ -121530,9 +121530,25 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       const x = (t - y) / H_;
       return [x | 0, y | 0, z | 0];
     }
+    function nearPlayer(px, pz) {
+      if (U._inDisc || U._genWrite) return true;
+      let x = null, z = null;
+      try { if (typeof P !== 'undefined' && P) { x = P.x; z = P.z; } } catch (_) {}
+      if (x == null) return true;
+      const ch = (typeof CH === 'number' && CH) || 16;
+      const keep = 12;
+      const pcx = Math.floor(x / ch), pcz = Math.floor(z / ch);
+      const cx = (px * PS / ch) | 0, cz = (pz * PS / ch) | 0;
+      return Math.abs(cx - pcx) <= keep && Math.abs(cz - pcz) <= keep;
+    }
     function getXYZ(x, y, z, gen) {
       if (x < 0 || z < 0 || y < 0 || x >= Pgr.W || z >= Pgr.D || y >= Pgr.H) return 0;
       const px = x >> 4, pz = z >> 4;
+      const k = pageKey(px, pz);
+      if (gen && !Pgr.pages.has(k) && !Pgr.rle.has(k) && !nearPlayer(px, pz)) {
+        Pgr.farSkip = (Pgr.farSkip || 0) + 1;
+        return 0;
+      }
       const p = ensurePage(px, pz, gen !== 0);
       const lx = x - (px << 4), lz = z - (pz << 4);
       return p[(lx * Pgr.H + y) * PS + lz];
@@ -121661,6 +121677,16 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
 
   function materializePage(px, pz, p) {
     const hash = U.stash && U.stash.hash, tri = U.stash && U.stash.tri, cav = U.stash && U.stash.cav, tun = U.stash && U.stash.tun;
+    if (U.pager) {
+      U.pager.mats = (U.pager.mats || 0) + 1;
+      const m = U.pager.mats;
+      if (m === 8 || m === 32 || m === 128 || m === 512 || m === 2048 || (m % 4096) === 0) {
+        let stk = '';
+        try { stk = (new Error()).stack.split('\n').slice(2, 8).map(function (l) { return l.trim(); }).join(' || ').slice(0, 280); } catch (_) {}
+        noteHeavy('mat' + m, 0);
+        U.matStack = stk;
+      }
+    }
     if (typeof g9height !== 'function') return;
     const H_ = (U.pager && U.pager.H) || H;
     const x0 = px << 4, z0 = pz << 4;
@@ -121701,7 +121727,6 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       const cur = p[(lx * H_ + y) * PS + lz];
       if (cur === T.STONE || cur === T.DEEPSLATE) p[(lx * H_ + y) * PS + lz] = oreB;
     });
-    U.pager.mats++;
   }
 
   function pageKeyOf(x, z) { return pageKey(x >> 4, z >> 4); }
