@@ -84,7 +84,7 @@ page.on('pageerror', e => console.log('PAGEERROR', String(e.stack || e).slice(0,
 
 async function boot() {
   await page.goto(url, {waitUntil: 'domcontentloaded', timeout: 180000});
-  await page.waitForFunction(() => typeof screen !== 'undefined' && screen === 'title', null, {timeout: 180000});
+  await page.waitForFunction(() => typeof generate === 'function' && typeof T !== 'undefined', {timeout: 180000});
   try {
     await page.evaluate(async () => {
       try {
