@@ -23502,6 +23502,7 @@ setInterval(() => bgmTick(), 1000);
 /* ===================== GLX-E1 (v0.9.10): builds survive Reset Terrain, Teleport to my builds, Restore backup list ===================== */
 var buildAreas = null;
 function solidTop(x, z) {   // highest natural/solid block, ignoring trees and plants
+  try { if (window.__boot219 && __boot219.pager && typeof __boot219.pager.cachedTop === 'function') { const t = __boot219.pager.cachedTop(x | 0, z | 0); if (t > 0) return t; } } catch (_) {}
   for (let y = H - 2; y > 0; y--) { const b = getB(x, y, z); if (b !== T.AIR && !LEAFY[b] && !LOGGY[b] && b !== T.WATER && !PLANT[b]) return y; }
   return 1;
 }
@@ -34655,8 +34656,10 @@ window.__seaCol = () => [42, 98, 186]; /* v1.1.52: one sea colour for the whole 
     try { if (window.__c118) window.__c118.wref = null; } catch (_) {}
     U.log.push('mud ' + n); return n; }
   function rubies() { const R = rng((gSeed | 0) + 7771 || 99), want = Math.round(W * D / 3200); let v = 0, n = 0, tries = 0;
+    const g9 = !!(window.__boot219 && __boot219.pager && typeof g9height === 'function');
     while (v < want && tries++ < want * 60) { const x = 2 + Math.floor(R() * (W - 4)), z = 2 + Math.floor(R() * (D - 4)); let top = 0;
-      for (let y = H - 2; y > SEA; y--) { const b = world[idx(x, y, z)]; if (b && b !== T.WATER && !(LEAFY && LEAFY[b]) && !(PLANT && PLANT[b] === 1)) { top = y; break; } }
+      if (g9) { try { top = Math.max(0, (g9height(x, z).h | 0) - 1); } catch (_) { top = 0; } }
+      else { for (let y = H - 2; y > SEA; y--) { const b = world[idx(x, y, z)]; if (b && b !== T.WATER && !(LEAFY && LEAFY[b]) && !(PLANT && PLANT[b] === 1)) { top = y; break; } } }
       if (top < SEA + 20) continue;
       let y = R() < 0.5 ? top - 1 - Math.floor(R() * 5) : SEA + 4 + Math.floor(R() * Math.max(1, top - SEA - 10)), cx = x, cz = z, put = 0;
       for (let k = 0, L = 2 + Math.floor(R() * 4); k < L; k++) { if (inB(cx, y, cz)) { const i = idx(cx, y, cz); if (world[i] === T.STONE && !isPlaced(i)) { world[i] = T.RUBYORE; put++; markDirty(cx, cz); } }
@@ -44026,12 +44029,44 @@ body.inmenu #tplHint,body.inmenu #itemName{visibility:hidden!important}`;
     if (!b || b === T.WATER || b === T.LAVA || b === T.FIRE || b === T.GLASS || ENT[b] || (IS_STAIR && IS_STAIR[b]) || b === T.ICE) return false;
     if (placedSet && placedSet.has(i)) return false; return solid(x, y, z); }
   function put(x, y, z) { try { const E = window.__c273; if (E && E.on() && E.edgeQ(x, z) > E.RE() - E.WS - 12) return; } catch (_) {} /* v1.0.93: no thin snow layers by the ice wall - solid blocks only */ const i = (x * H + y) * D + z; world[i] = SN; cells.add(i); pend.add(cid(x, z)); U.placed++; }
-  function capLine() { if (U.capY) return U.capY; const hs = []; for (let x = 2; x < W - 2; x += 6) for (let z = 2; z < D - 2; z += 6) { const t = topY(x, z); if (t > SEA + 2) hs.push(t); }
+  function capLine() { if (U.capY) return U.capY; const hs = [];
+    /* v1.2.219: do not walk the paged world. g9height matches generated tops. */
+    const useG9 = !!(window.__boot219 && __boot219.pager && typeof g9height === 'function');
+    for (let x = 2; x < W - 2; x += 6) for (let z = 2; z < D - 2; z += 6) {
+      let t = 0; try { t = useG9 ? (g9height(x, z).h | 0) : topY(x, z); } catch (_) { t = topY(x, z); }
+      if (t > SEA + 2) hs.push(t);
+    }
     hs.sort((a, b) => a - b); return U.capY = hs.length > 200 ? Math.max(SEA + 30, hs[Math.floor(hs.length * 0.97)]) : H; }
   // snowcaps on the highest tops (made once per world, never melt) - real layers now
   function makeCaps() { const t0 = performance.now(), cy = capLine(); let n = 0;
-    for (let x = 1; x < W - 1; x++) for (let z = 1; z < D - 1; z++) { const t = topY(x, z); if (t + 1 < cy || t >= H - 2) continue; const j = (((x * 73856093) ^ (z * 19349663)) >>> 0) % 7; if (t + 1 < cy + (j < 2 ? 0 : j - 2) * 0.5) continue; if (canLie(x, t, z)) { put(x, t + 1, z); n++; } }
+    const visit = function (x, z) {
+      const Pgr = window.__boot219 && __boot219.pager;
+      const t = (Pgr && typeof Pgr.cachedTop === 'function') ? Pgr.cachedTop(x, z) : topY(x, z);
+      if (t + 1 < cy || t >= H - 2) return;
+      const j = (((x * 73856093) ^ (z * 19349663)) >>> 0) % 7; if (t + 1 < cy + (j < 2 ? 0 : j - 2) * 0.5) return;
+      if (canLie(x, t, z)) { put(x, t + 1, z); n++; }
+    };
+    const Pgr = window.__boot219 && __boot219.pager;
+    if (Pgr && Pgr.pages) {
+      Pgr.pages.forEach(function (p, k) {
+        const px = ((k >>> 16) - 32768), pz = ((k & 65535) - 32768);
+        for (let lx = 0; lx < 16; lx++) for (let lz = 0; lz < 16; lz++) {
+          const x = (px << 4) + lx, z = (pz << 4) + lz;
+          if (x < 1 || z < 1 || x >= W - 1 || z >= D - 1) continue;
+          visit(x, z);
+        }
+      });
+    } else {
+      for (let x = 1; x < W - 1; x++) for (let z = 1; z < D - 1; z++) visit(x, z);
+    }
     U.caps = n; U.capMs = Math.round(performance.now() - t0); current.c203caps = 1; }
+  U.applyCap = function (x, z) {
+    if (!U.capY) return 0;
+    const t = (window.__boot219 && __boot219.pager && typeof __boot219.pager.cachedTop === 'function') ? __boot219.pager.cachedTop(x, z) : topY(x, z);
+    if (t + 1 < U.capY || t >= H - 2) return 0;
+    const j = (((x * 73856093) ^ (z * 19349663)) >>> 0) % 7; if (t + 1 < U.capY + (j < 2 ? 0 : j - 2) * 0.5) return 0;
+    if (canLie(x, t, z)) { put(x, t + 1, z); return 1; } return 0;
+  };
   // existing snow cells (loaded worlds): found a few chunks at a time
   let scanQ = null;
   function scanStep() { if (!scanQ) return; const t0 = performance.now(); while (scanQ.length && performance.now() - t0 < 3) { const id = scanQ.pop(), x0 = Math.floor(id / 64) * CH, z0 = (id % 64) * CH;
@@ -44899,7 +44934,7 @@ function make42(E) {
   function run() { const t = performance.now(); chs = new Set(); try { if (window.__c229 && __c229.build) __c229.build(put); else carve(); } catch (e) { ERR('carve', e); } try { roads(); } catch (e) { ERR('roads', e); }
     // v1.0.47: trees cut by the roads (and bridges) lose their floating tops - the same tidy as the bridges, run along every road segment
     try { const C = window.__c113, T5 = window.__c155 && __c155.tidy; if (C && T5 && U.segs && U.segs.length) { const real = C.bridges; C.bridges = U.segs.concat(real || []); try { U.tidy = T5({}); } finally { C.bridges = real; } } } catch (e) { ERR('tidy', e); }
-    try { for (const id of chs) if (chunkObjs.has(id)) dirtyCh.add(id); } catch (_) {} try { dirtyAll = true; } catch (_) {}
+    try { for (const id of chs) if (chunkObjs.has(id)) dirtyCh.add(id); } catch (_) {} try { if (!(window.__boot219 && __boot219.pager)) dirtyAll = true; } catch (_) {}
     try { if (typeof g9cols !== 'undefined') for (const id of chs) { const cx = Math.floor(id / 64), cz = id % 64; for (let x = cx * CH; x < cx * CH + CH; x++) for (let z = cz * CH; z < cz * CH + CH; z++) if (inB(x, 2, z)) g9cols[(x * D + z) * 2] = gtop(x, z) + 1; } } catch (_) {}
     U.ms = Math.round(performance.now() - t); U.done = 1; if (current) current.c219 = 1; }
   U.run = run;
@@ -49306,7 +49341,9 @@ void main(){ vec3 d = normalize(vP); float y = clamp(d.y, 0.0, 1.0);
   const FY = 300, SPACE = 1000, VMAX = 260, VWARP = 700;
   const L = (c, e) => new THREE.MeshLambertMaterial({color: c, emissive: e || 0x000000});
   const B = c => new THREE.MeshBasicMaterial({color: c});
-  U.topAt = (x, z) => { x = Math.floor(x); z = Math.floor(z); if (x < 0 || z < 0 || x >= W || z >= D) return 0; for (let y = H - 1; y > 0; y--) { const b = world[idx(x, y, z)]; if (b && b !== T.WATER && !(typeof PLANT !== 'undefined' && PLANT[b]) && b !== T.LEAVES) return y + 1; if (b === T.WATER) return y + 1; } return 1; };
+  U.topAt = (x, z) => { x = Math.floor(x); z = Math.floor(z); if (x < 0 || z < 0 || x >= W || z >= D) return 0;
+    try { if (window.__boot219 && __boot219.pager && typeof __boot219.pager.cachedTop === 'function') { const t = __boot219.pager.cachedTop(x, z); return t > 0 ? t + 1 : 1; } } catch (_) {}
+    for (let y = H - 1; y > 0; y--) { const b = world[idx(x, y, z)]; if (b && b !== T.WATER && !(typeof PLANT !== 'undefined' && PLANT[b]) && b !== T.LEAVES) return y + 1; if (b === T.WATER) return y + 1; } return 1; };
   // ---------- the rocket ----------
   function rocket() { const g = new THREE.Group(), w = L(0xeef0f2, 0x202020), r = L(0xc8202a, 0x300000), bl = L(0x1f4fa8, 0x081830);
     const body = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.4, 10, 18), w); body.position.y = 6; g.add(body);
@@ -51144,7 +51181,11 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
   try { const gen = generate; generate = function () {if (window.__glenLoad && __glenLoad.skipPost && __glenLoad.skipPost(47)) return gen.apply(this, arguments);  const r = gen.apply(this, arguments); U.gen = 1; U.busy = 0; { if (window.__glenLoad && __glenLoad.markPost) __glenLoad.markPost(47); return r; } }; } catch (e) { ERR('g', e); }
   try { const ser = serialize; serialize = function () { const d = ser.apply(this, arguments); try { if (d && !DIM.cur && U.done) d.c341 = 1; } catch (_) {} return d; }; } catch (e) { ERR('s', e); }
   try { const ap = applySave; applySave = function (d) { const r = ap.apply(this, arguments); if (d && !d.dim) { U.done = d.c341 ? 1 : 0; U.gen = 0; } return r; }; } catch (e) { ERR('a', e); }
-  async function migrate() { U.busy = 1; try { const id = current.id, d0 = (U.gen && !window.__noPY1415) ? null : serialize(); if (d0) delete d0.c341;   /* t1415: d0 is only the backup of an older world; a fresh world skips the extra full save */
+  async function migrate() {
+    /* v1.2.219: UK heights already come from the g9height hook on each page. The
+       local setInterval calls this closure, not the hooked U.migrate. */
+    if (window.__boot219 && __boot219.pager) { try { U.done = 1; U.busy = 0; } catch (_) {} return; }
+    U.busy = 1; try { const id = current.id, d0 = (U.gen && !window.__noPY1415) ? null : serialize(); if (d0) delete d0.c341;   /* t1415: d0 is only the backup of an older world; a fresh world skips the extra full save */
       if (!U.gen) try { await idbPut('worlds', 'backup_' + id + '_scotland_' + Date.now().toString(36), Object.assign({}, d0, {backupOf: id, backedUp: Date.now()})); } catch (e) { ERR('bk', e); return; }
       if (!elig() || marked()) return; try { if (window.__v1308 && __v1308.preScot) __v1308.preScot(); } catch (_) {}
       /* t1415 (GLX-PY1415): reshape in small slices with a frame between them, so you keep moving (scot() itself is unchanged). */
@@ -61467,7 +61508,17 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
   const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && e.stack || e).slice(0, 300); };
   const HRX = 30, HRY = 13, TW = 4, TH = 7;
   const LAMP = () => T.GLOWROCK || T.LAMP, HS = (x, y, z) => (((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) >>> 0) % 997;
-  function topOf(x, z) { for (let y = H - 1; y > 0; y--) { const b = world[idx(x, y, z)]; if (b && b !== T.WATER && b !== T.LEAVES) return [y, b]; } return [0, 0]; }
+  function topOf(x, z) {
+    /* v1.2.219: find() samples the whole map; do not walk paged columns. */
+    try {
+      if (window.__boot219 && __boot219.pager && typeof g9height === 'function') {
+        const c = g9height(x, z), h = c.h | 0;
+        let b = T.GRASS; if (h <= SEA) b = T.SAND; else if (h >= SEA + 30) b = T.STONE;
+        return [Math.max(0, h - 1), b];
+      }
+    } catch (_) {}
+    for (let y = H - 1; y > 0; y--) { const b = world[idx(x, y, z)]; if (b && b !== T.WATER && b !== T.LEAVES) return [y, b]; } return [0, 0];
+  }
   const OKT = () => new Set([T.GRASS, T.STONE, T.SNOW, T.PACKSNOW, T.DIRT, T.GRAVEL, T.COBBLE, T.MOSSY, T.ANDESITE, T.GRANITE].filter(Boolean));
   const NB = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
   const PTS = [[0, 0], [14, 0], [-14, 0], [0, 14], [0, -14], [22, 22], [-22, -22], [22, -22], [-22, 22]];
@@ -61570,7 +61621,7 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
   function step() { if (!job) return; const t0 = performance.now(); let n = 0;
     while (job.x < W && performance.now() - t0 < 6) { for (let z = job.z0; z < D; z++) n += column(job.x, z, job.full); job.x++; }
     job.n += n; if (job.x >= W) { const k = job.key; try { localStorage.setItem(k, '1'); } catch (_) {} U.runs++; U.last = job.n; U.busy = 0; job = null; if (n || U.last) { try { dirtyAll = true; } catch (_) {} } } }
-  setInterval(() => { try { if (typeof started === 'undefined' || !started || DIM.cur || typeof current === 'undefined' || !current || !window.__c320 || !__c320.flat) return;
+  setInterval(() => { try { if (window.__boot219 && __boot219.pager) return; if (typeof started === 'undefined' || !started || DIM.cur || typeof current === 'undefined' || !current || !window.__c320 || !__c320.flat) return;
       if (job) { step(); return; } if (world === lastW) return; if (window.__c341 && !__c341.done) return; lastW = world;
       const key = 'glxsea1:' + current.id; let done = null; try { done = localStorage.getItem(key); } catch (_) {} if (done) { fresh = false; return; }
       job = {x: 0, z0: (window.__c307 && __c307.z0) || 0, full: fresh, key, n: 0}; fresh = false; U.busy = 1; } catch (e) { ERR('tick', e); } }, 60);
@@ -120783,6 +120834,8 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && (e.stack || e.message) || e).slice(0, 240); };
   if (WIN.__noBoot219 || qp('noboot219')) { U.off = 1; return; }
   U.on = 1;
+  try { U.dbg = /(?:\?|&)dbg219=1(?:&|$)/.test(String(location.search||'')) || !!WIN.__dbg219; } catch (_) { U.dbg = 0; }
+  const _dbgB = function (m) { if (!U.dbg) return; try { const x = new XMLHttpRequest(); x.open('GET', 'http://127.0.0.1:8821/b?m=' + encodeURIComponent(String(m).slice(0, 1800)) + '&t=' + Math.round(performance.now()), false); x.send(null); } catch (_) {} };
 
   const PLAY_MS = 3, LOAD_MS = 4;
   function inGta() {
@@ -121576,6 +121629,31 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     }
     function getXYZ(x, y, z, gen) {
       if (x < 0 || z < 0 || y < 0 || x >= Pgr.W || z >= Pgr.D || y >= Pgr.H) return 0;
+      if (U.dbg) {
+        Pgr.gets = (Pgr.gets || 0) + 1;
+        if ((Pgr.gets % 100000) === 1) {
+          let site = 'unknown';
+          try {
+            const st = (new Error()).stack.split('\n');
+            const sites = [];
+            for (let i = 2; i < st.length && sites.length < 4; i++) {
+              const m = st[i].match(/at ([^\s(]+).*:(\d+):(\d+)/);
+              if (!m) continue;
+              const nm = m[1];
+              if (nm === 'getXYZ' || nm === 'getI' || nm === 'setXYZ' || nm === 'setI' || nm === 'Object.get' || nm === 'Object.set' || nm === 'getB' || nm === 'setB' || nm === 'cachedTop' || nm === 'groundTop') continue;
+              sites.push(nm + '@' + m[2]);
+            }
+            site = sites.join('>') || 'unknown';
+          } catch (_) {}
+          Pgr.sites = Pgr.sites || Object.create(null);
+          Pgr.sites[site] = (Pgr.sites[site] || 0) + 100000;
+        }
+        if ((Pgr.gets % 2000000) === 1) {
+          const sites = Pgr.sites || {};
+          const top = Object.keys(sites).map(function (k) { return [sites[k], k]; }).sort(function (a, b) { return b[0] - a[0]; }).slice(0, 10);
+          _dbgB('gets=' + Pgr.gets + ' live=' + Pgr.live + ' far=' + (Pgr.farSkip||0) + ' mats=' + (Pgr.mats||0) + ' ent=' + (U.entered||0) + ' top=' + top.map(function (x) { return x[1] + ':' + x[0]; }).join(','));
+        }
+      }
       const px = x >> 4, pz = z >> 4;
       const k = pageKey(px, pz);
       if (gen && !Pgr.pages.has(k) && !Pgr.rle.has(k) && !nearPlayer(px, pz)) {
@@ -121760,6 +121838,16 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       const cur = p[(lx * H_ + y) * PS + lz];
       if (cur === T.STONE || cur === T.DEEPSLATE) p[(lx * H_ + y) * PS + lz] = oreB;
     });
+    try {
+      const C = WIN.__c203;
+      if (C && typeof C.applyCap === 'function' && typeof current !== 'undefined' && current && current.c203caps) {
+        for (let lx = 0; lx < PS; lx++) for (let lz = 0; lz < PS; lz++) {
+          const x = x0 + lx, z = z0 + lz;
+          if (x < 1 || z < 1 || x >= W - 1 || z >= D - 1) continue;
+          C.applyCap(x, z);
+        }
+      }
+    } catch (e) { ERR('capPg', e); }
   }
 
   function pageKeyOf(x, z) { return pageKey(x >> 4, z >> 4); }
