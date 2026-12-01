@@ -121209,6 +121209,18 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     U.given = 0;
     U.wantFauna = null;
     U.mobQ.length = 0;
+    U.discTiny = 0;
+    U.lazyDone = 0;
+    U.lazyReady = 0;
+    U.oreEdits = 0;
+    U.oreByPage = null;
+    U.lochs = null;
+    U.stash = null;
+    U.latDone = 0;
+    U.latApplied = 0;
+    U._latCav = null;
+    U._latTun = null;
+    U.pager = null;
     try {
       const V = WIN.__v1312;
       if (V) { V.spawnReady = 0; V.pendingNone = 0; V.hold = 0; V.meshTries = 0; V.meshT0 = 0; }
@@ -121798,6 +121810,27 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       return gPrev.apply(this, arguments);
     };
     generate.__boot219fill = 1;
+    /* Resume slices call __glenGen9 / __glenLoad._gen9, not the wrapper chain. */
+    try {
+      const inner = (typeof __glenGen9 === 'function') ? __glenGen9 : gPrev;
+      const resumeWrap = function () {
+        const L = WIN.__glenLoad;
+        try {
+          if (typeof W === 'number' && W >= 1600 && !U.pager) installPager();
+          if (U.lazyDone) return;
+          if (L && L._g9 && (L._g9.hash || L._g9.rnd)) {
+            U.stash = {rnd: L._g9.rnd, hash: L._g9.hash, cav: L._g9.cav, tun: L._g9.tun, tri: L._g9.tri};
+          }
+          if (U.discTiny && L && L._g9 && L._g9.phase === 'cols' && !U.lazyDone) {
+            finishLazy();
+            return;
+          }
+        } catch (e) { ERR('lazy9', e); }
+        return inner.apply(this, arguments);
+      };
+      try { __glenGen9 = resumeWrap; } catch (_) {}
+      try { if (WIN.__glenLoad) WIN.__glenLoad._gen9 = resumeWrap; } catch (_) {}
+    } catch (e) { ERR('gen9hook', e); }
   } catch (e) { ERR('genPage', e); }
 
   /* Limit groundTop / solid walks: cache column tops. */
