@@ -120800,6 +120800,14 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     } catch (e) { ERR('soft', e); }
   }
   lockSoftHold();
+  function pinHold() {
+    try {
+      const L = WIN.__glenLoad;
+      if (!L || L.genDone) return;
+      lockSoftHold();
+      try { L._softHold = 1; } catch (_) {}
+    } catch (_) {}
+  }
 
   function noteHeavy(name, dt) {
     try {
@@ -120872,6 +120880,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
         const prev = U.spawnR;
         U.spawnR = 8;
         let n = 0;
+        pinHold();
         U._inDisc = 1;
         U._genWrite = 1;
         try { n = f0.apply(this, arguments); }
@@ -121129,6 +121138,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
           U._latTun = new Float32Array(d.tun);
           U._latSX = d.SX; U._latSY = d.SY; U._latSZ = d.SZ;
           U.latDone = 1;
+        pinHold();
         } catch (e) { ERR('latmsg', e); U.latFail = 1; }
         try { w.terminate(); } catch (_) {}
         try { URL.revokeObjectURL(url); } catch (_) {}
@@ -121149,6 +121159,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
         tun.set(U._latTun);
         U.latApplied = 1;
         U.latDone = 1;
+        pinHold();
         try {
           const L = WIN.__glenLoad;
           if (L) {
@@ -121160,6 +121171,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       }
       if (U.worker && !U.latDone) {
         U.latWait++;
+        pinHold();
         return 'wait';
       }
     } catch (e) { ERR('takelat', e); U.latFail = 1; }
@@ -121814,6 +121826,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     const gPrev = generate;
     generate = function () {
       const L = WIN.__glenLoad;
+      pinHold();
       try {
         if (typeof W === 'number' && W >= 1600 && !U.pager) installPager();
         if (U.lazyDone) return;
