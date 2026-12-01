@@ -47567,11 +47567,18 @@ function make42(E) {
   // Cache the island edge field once per generate (edgeQ is a cbrt per call).
   let EQ = null, RE0 = 0;
   const ensureEQ = () => {
-    if (EQ && EQ.length === W * D) return EQ;
-    EQ = new Float64Array(W * D);
+    if (EQ && EQ.length === W * D && !U.box) return EQ;
+    if (!EQ || EQ.length !== W * D) EQ = new Float64Array(W * D);
     if (!window.__c273) { EQ.fill(-1e9); RE0 = 0; return EQ; }
     RE0 = __c273.RE();
     const e = __c273.edgeQ;
+    const box = U.box;
+    if (box) {
+      const xA = Math.max(0, box[0] | 0), zA = Math.max(0, box[1] | 0);
+      const xB = Math.min(W - 1, box[2] | 0), zB = Math.min(D - 1, box[3] | 0);
+      for (let x = xA; x <= xB; x++) for (let z = zA; z <= zB; z++) EQ[x * D + z] = e(x, z);
+      return EQ;
+    }
     for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) EQ[x * D + z] = e(x, z);
     return EQ;
   };
@@ -47599,7 +47606,10 @@ function make42(E) {
     ensureEQ();
     const hs = [0, 0, 0, 0, 0, 0, 0, 0], wr = world, sea = (typeof SEA === 'number' ? SEA : 40);
     const lim = RE0 - 8;
-    for (let p = 0; p < 2; p++) for (let x = 3; x < W - 3; x++) for (let z = 3; z < D - 3; z++) {
+    const boxP = U.box;
+    const xA = boxP ? Math.max(3, boxP[0] | 0) : 3, zA = boxP ? Math.max(3, boxP[1] | 0) : 3;
+    const xB = boxP ? Math.min(W - 3, (boxP[2] | 0) + 1) : (W - 3), zB = boxP ? Math.min(D - 3, (boxP[3] | 0) + 1) : (D - 3);
+    for (let p = 0; p < 2; p++) for (let x = xA; x < xB; x++) for (let z = zA; z < zB; z++) {
       if (EQ[x * D + z] >= lim) continue;
       const t = tp[x * D + z];
       hs[0] = tp[(x + 2) * D + z]; hs[1] = tp[(x - 2) * D + z]; hs[2] = tp[x * D + z + 2]; hs[3] = tp[x * D + z - 2];
@@ -109488,7 +109498,7 @@ try {
         if (sp) { sx = (sp[0] != null ? sp[0] : sp.x) | 0; sz = (sp[2] != null ? sp[2] : (sp[1] != null ? sp[1] : sp.z)) | 0; }
         const ch = (typeof CH === 'number' && CH) || 26;
         let sr = 4; try { if (typeof streamRadius === 'function') sr = Math.max(sr, streamRadius() | 0); } catch (_) {}
-        R = Math.max(88, (sr + 2) * ch);
+        R = (window.__boot219 && window.__boot219.spawnR != null) ? Math.max(16, (window.__boot219.spawnR | 0) + 8) : Math.max(88, (sr + 2) * ch);
       } catch (_) {}
       if (sx == null || sz == null) return 0;
       try {
