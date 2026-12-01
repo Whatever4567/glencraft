@@ -120828,11 +120828,32 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   }
 
   /* ---- enter as soon as the spawn ring exists; do not wait for the 433 lattice or 99.5% bar ---- */
-  function groundReady() {
+  function want2x() {
+    try { return !!(WIN.__v1308 && __v1308.want); } catch (_) { return false; }
+  }
+  function isScaled() {
+    try { return !!(WIN.__v1308 && __v1308.isScaled && __v1308.isScaled()); } catch (_) { return false; }
+  }
+  /* 2x Highlands (W=1728) must be allocated before we hide the loader.
+     The 320-block title backdrop has solid ground and leftover chunks, and
+     v1312 swallows showScreen('none') until spawnReady - do not enter early. */
+  function playSized() {
     try {
+      if (want2x() || isScaled()) return typeof W === 'number' && W >= 1600;
+      if (typeof screen === 'undefined' || screen !== 'loading') return false;
+      return !!(typeof current !== 'undefined' && current && current.id && typeof W === 'number' && W >= 160 && !want2x());
+    } catch (_) { return false; }
+  }
+  function enteringWorld() {
+    try {
+      if (typeof screen !== 'undefined' && screen === 'loading') return true;
+      if (want2x()) return true;
       const L = WIN.__glenLoad;
-      if (L && (L.qrSpawnReady || L._qrDisc)) return true;
+      if (L && (L.held || L._softHold || L._qrAwaitEarly || L._g9 || L.qrSpawnReady)) return true;
     } catch (_) {}
+    return false;
+  }
+  function solidGround() {
     try {
       if (typeof P === 'undefined' || !P || typeof getB !== 'function') return false;
       const x = Math.floor(P.x), z = Math.floor(P.z);
@@ -120845,17 +120866,62 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     } catch (_) {}
     return false;
   }
-  function tryEnter() {
-    if (U.entered || inGta()) return;
+  function nearMesh() {
     try {
-      const L = WIN.__glenLoad;
-      const loading = L && (L.held || L.uiScreen === 'loading' || L.live);
-      const creating = !!(L && (L.held || L._softHold || L._g9 || L.qrSpawnReady || L._qrAwaitEarly));
-      if (!creating && !loading && !(typeof started !== 'undefined' && started)) {
-        /* not in a world-enter path (still on choose-a-game / title) */
-        if (!(WIN.__glenLoad && (__glenLoad.held || __glenLoad._softHold || __glenLoad._qrAwaitEarly))) return;
+      if (typeof P === 'undefined' || !P || typeof chunkObjs === 'undefined' || !chunkObjs) return false;
+      const ch = (typeof CH === 'number' && CH) ? CH : 16;
+      const pcx = Math.floor(P.x / ch), pcz = Math.floor(P.z / ch);
+      if (chunkObjs.has(pcx * 64 + pcz)) return true;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        if (chunkObjs.has((pcx + a) * 64 + (pcz + b))) return true;
       }
     } catch (_) {}
+    return false;
+  }
+  function groundReady() {
+    if (!playSized()) return false;
+    try {
+      const L = WIN.__glenLoad;
+      if (L && (L.qrSpawnReady || L._qrDisc)) return nearMesh() || solidGround();
+    } catch (_) {}
+    return solidGround() && nearMesh();
+  }
+  /* v1312 holds showScreen('none') until generate is fully done. Release it
+     once the spawn disc and a nearby mesh exist, so the player can move
+     while the rest of the country fills in. */
+  function releaseLoad() {
+    try {
+      const V = WIN.__v1312;
+      if (V) { V.spawnReady = 1; V.pendingNone = 0; V.hold = 0; }
+    } catch (_) {}
+    try {
+      const L = WIN.__glenLoad;
+      if (L) {
+        try { L.held = 0; } catch (_) {}
+        try { L.gateHold = 0; } catch (_) {}
+        try { L._softHold = 1; } catch (_) {}
+        try { L.shown = 100; } catch (_) {}
+        try { L.real = 100; } catch (_) {}
+        try { if (typeof L.finish === 'function') L.finish(); } catch (_) {}
+      }
+    } catch (_) {}
+    try { if (typeof showScreen === 'function') showScreen('none'); } catch (_) {}
+    try {
+      const menu = document.getElementById('menu');
+      if (menu) menu.classList.add('hidden');
+      document.body.classList.remove('inmenu');
+    } catch (_) {}
+    try {
+      if (typeof canvas !== 'undefined' && canvas && !((typeof touchMode !== 'undefined') && touchMode)) {
+        const pl = canvas.requestPointerLock && canvas.requestPointerLock();
+        if (pl && pl.catch) pl.catch(function () {});
+      }
+    } catch (_) {}
+  }
+  function tryEnter() {
+    if (U.entered || inGta()) return;
+    if (!enteringWorld()) return;
+    if (!playSized()) return;
     if (!groundReady()) return;
     U.entered = 1;
     U.enterMs = performance.now();
@@ -120863,17 +120929,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     capSlice();
     try { started = true; paused = false; dead = false; } catch (_) {}
     try { if (typeof lastAutosave !== 'undefined') lastAutosave = performance.now(); } catch (_) {}
-    try { if (typeof showScreen === 'function') showScreen('none'); } catch (_) {}
-    try {
-      const L = WIN.__glenLoad;
-      if (L) {
-        try { L.held = 0; } catch (_) {}
-        try { L.gateHold = 0; } catch (_) {}
-        try { L._softHold = 1; } catch (_) {}
-        try { if (typeof L.finish === 'function') L.finish(); } catch (_) {}
-        try { if (typeof L.stop === 'function') { /* keep background pump */ } } catch (_) {}
-      }
-    } catch (_) {}
+    releaseLoad();
     grantTools();
     try {
       if (typeof enterWorld === 'function' && enterWorld._fauna && !U.faunaHook) {
@@ -121017,7 +121073,12 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   function tick(now) {
     requestAnimationFrame(tick);
     capSlice();
-    if (!U.entered) tryEnter();
+    if (!U.entered) {
+      try {
+        if (playSized() && typeof rebuild === 'function' && ((typeof dirtyAll !== 'undefined' && dirtyAll) || (typeof dirtyCh !== 'undefined' && dirtyCh && dirtyCh.size))) rebuild(4);
+      } catch (_) {}
+      tryEnter();
+    }
     else {
       if (!U.firstFrameMs) U.firstFrameMs = now || performance.now();
       if (U.stage < 3 && U.entered && now - U.enterMs > 120) U.stage = 3;

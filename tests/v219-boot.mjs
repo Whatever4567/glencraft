@@ -25,6 +25,8 @@ ok(src.includes('__boot219') && src.includes('takeLat') && src.includes('PLAY_MS
   'state object, lattice worker hook and 3 ms play slice');
 ok(src.includes('new Worker') && src.includes('postMessage') && src.includes('cav.buffer') && src.includes('[cav.buffer, tun.buffer]'),
   'cave lattice uses a Worker with transferable buffers');
+ok(src.includes('spawnReady') && src.includes('W >= 1600') && src.includes('releaseLoad'),
+  'waits for the 2x world and releases the v1312 load hold');
 ok(src.includes('grantTools') && src.includes('761') && src.includes('renderHotbar'),
   'starter tools are granted without waiting for started');
 ok(src.includes('GRANT') && src.includes('You start with a Purple crystal pickaxe'),
