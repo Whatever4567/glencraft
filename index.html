@@ -121771,6 +121771,15 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       const px = x >> 4, pz = z >> 4;
       const k = pageKey(px, pz);
       const have = Pgr.pages.has(k) || Pgr.rle.has(k);
+      if (U._recFeat) {
+        const fk = (x * 4096 + z) * 256 + y;
+        if (U._featCell && U._featCell.has(fk)) return U._featCell.get(fk);
+        if (have) {
+          const p = ensurePage(px, pz, false);
+          return p[((x - (px << 4)) * Pgr.H + y) * PS + (z - (pz << 4))];
+        }
+        return U.synthBlock ? U.synthBlock(x, y, z) : 0;
+      }
       /* Only the spawn disc, explicit gen writes, or the chunk being
          meshed may create pages. Lighting, caveCull, makeCaps and mob
          ticks used to pull in the whole rdist+1 disk (200+ pages) in
@@ -121787,6 +121796,18 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     function setXYZ(x, y, z, v, isEdit) {
       if (x < 0 || z < 0 || y < 0 || x >= Pgr.W || z >= Pgr.D || y >= Pgr.H) return;
       const px = x >> 4, pz = z >> 4;
+      if (U._recFeat) {
+        const fk = (x * 4096 + z) * 256 + y;
+        if (!U._featCell) U._featCell = new Map();
+        U._featCell.set(fk, v);
+        if (!U._featMap) U._featMap = new Map();
+        const pk = pageKey(px, pz);
+        let a = U._featMap.get(pk);
+        if (!a) { a = []; U._featMap.set(pk, a); }
+        a.push(x, y, z, v);
+        Pgr.ht.delete(colHtKey(x, z));
+        return;
+      }
       const p = ensurePage(px, pz, false);
       const lx = x - (px << 4), lz = z - (pz << 4);
       p[(lx * Pgr.H + y) * PS + lz] = v;
@@ -121968,6 +121989,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
         }
       }
     } catch (e) { ERR('capPg', e); }
+    try { if (U.featByPage) applyFeatToPage(px, pz, p); } catch (e) { ERR('featPg', e); }
   }
 
   function pageKeyOf(x, z) { return pageKey(x >> 4, z >> 4); }
@@ -122021,6 +122043,237 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     U.lochs = lochs;
     noteHeavy('recordOres', 0);
   }
+
+  /* One-cell terrain matching materializePage (column recipe + caves +
+     ores + cap), used while official plant()/placePools run in record
+     mode so they can read the world without creating pages. */
+  /* Cheap column recipe: g9cols / _ghH first so official plant()'s
+     built scan (y = h-3 .. h+24, ~80M reads) hits air/water in a
+     few loads and never reruns fbm/steep/tri. Cache top/sub/roof
+     per column (ground pass reads above the surface first). Caves
+     only below roof (built scan does not overlap). Ores skipped
+     here; setW/soil checks do not need them. */
+  function synthBlock(x, y, z) {
+    const H_ = (U.pager && U.pager.H) || H;
+    if (y < 0 || y >= H_) return 0;
+    if (U._sbX !== x || U._sbZ !== z || U._sbH == null) {
+      let h, kind = -1, c = null;
+      const cols = (typeof g9cols !== 'undefined') ? g9cols : null;
+      if (cols && x >= 0 && z >= 0 && x < W && z < D) {
+        const ci = (x * D + z) * 2;
+        h = cols[ci] | 0;
+        kind = cols[ci + 1] | 0;
+      } else if (U._ghH && U._ghW === W && x >= 0 && z >= 0 && x < W && z < D && U._ghH[x * D + z] !== -32768) {
+        h = U._ghH[x * D + z];
+      } else {
+        if (typeof g9height !== 'function') return 0;
+        c = g9height(x, z);
+        h = c.h | 0;
+      }
+      const hash = U.stash && U.stash.hash, tri = U.stash && U.stash.tri, cav = U.stash && U.stash.cav, tun = U.stash && U.stash.tun;
+      let top = T.GRASS, sub = T.DIRT;
+      if (kind === 5) { top = hash ? (hash(x, 1, z) < 0.5 ? T.SAND : T.DIRT) : T.SAND; sub = T.SAND; }
+      else if (kind === 4) { top = T.SAND; sub = T.SAND; }
+      else if (kind === 3) { top = T.STONE; sub = T.STONE; }
+      else if (kind === 2) { top = hash && hash(x, 2, z) < 0.6 ? T.PEAT : T.MUD; }
+      else if (kind === 1) { top = WIN.__trees2 ? T.GRASS : T.HEATHER; }
+      else if (kind !== 0) {
+        if (!c) {
+          if (typeof g9height !== 'function') return 0;
+          c = g9height(x, z);
+          h = c.h | 0;
+        }
+        const heath = (typeof g9fbm === 'function') ? g9fbm(x / 40 + 7, z / 40 - 3, 2) : 0;
+        const bog = (typeof g9fbm === 'function') ? g9fbm(x / 33 - 21, z / 33 + 9, 2) : 0;
+        let steep = false;
+        try { steep = Math.abs(g9height(x + 1, z).h - h) + Math.abs(g9height(x, z + 1).h - h) >= 4; } catch (_) {}
+        if (h <= SEA) { top = hash ? (hash(x, 1, z) < 0.5 ? T.SAND : T.DIRT) : T.SAND; sub = T.SAND; }
+        else if ((h <= SEA + 1 && c.glen > 0.4) || (c.sand && h <= SEA + 4)) { top = T.SAND; sub = T.SAND; }
+        else if (h >= SEA + 30 || (steep && h >= SEA + 14)) { top = T.STONE; sub = T.STONE; }
+        else if ((c.glen > 0.6 && bog > 0.18) || (c.mar && bog > -0.03)) { top = hash && hash(x, 2, z) < 0.6 ? T.PEAT : T.MUD; }
+        else if (heath > 0.08 && h > SEA + 5) { top = WIN.__trees2 ? T.GRASS : T.HEATHER; }
+      }
+      U._sbX = x; U._sbZ = z; U._sbH = h;
+      U._sbTop = top; U._sbSub = sub;
+      U._sbTri = (tri && cav && tun && !WIN.__g12) ? tri : null;
+      U._sbCav = cav; U._sbTun = tun;
+      U._sbRoof = h - (h <= SEA + 1 ? 9 : 6);
+    }
+    const h = U._sbH;
+    if (y >= h) return (y <= SEA) ? T.WATER : 0;
+    let b = y === h - 1 ? U._sbTop : y >= h - 4 ? U._sbSub : (y < 14 ? T.DEEPSLATE : T.STONE);
+    if (y === 0) b = T.DEEPSLATE;
+    if (U._sbTri && y >= 3 && y < U._sbRoof) {
+      const depthK = y < 20 ? 0.0 : (y - 20) / 60;
+      const d = U._sbTri(U._sbCav, x, y, z), t = U._sbTri(U._sbTun, x, y, z);
+      if (d > 0.36 + depthK * 0.35 || (t < 0.045 && y > 8)) b = y <= 6 ? T.LAVA : T.AIR;
+    }
+    return b;
+  }
+
+  U.synthBlock = synthBlock;
+
+  function columnKind(x, z) {
+    const c = g9height(x, z), h = c.h | 0;
+    const hash = U.stash && U.stash.hash;
+    const heath = (typeof g9fbm === 'function') ? g9fbm(x / 40 + 7, z / 40 - 3, 2) : 0;
+    const bog = (typeof g9fbm === 'function') ? g9fbm(x / 33 - 21, z / 33 + 9, 2) : 0;
+    let kind = 0, steep = false;
+    try {
+      const cols = (typeof g9cols !== 'undefined') ? g9cols : null;
+      let h1 = h, h2 = h;
+      if (U._ghH && x + 1 < W && U._ghH[(x + 1) * D + z] !== -32768) h1 = U._ghH[(x + 1) * D + z];
+      else if (cols && x + 1 < W) h1 = cols[((x + 1) * D + z) * 2];
+      if (U._ghH && z + 1 < D && U._ghH[x * D + z + 1] !== -32768) h2 = U._ghH[x * D + z + 1];
+      else if (cols && z + 1 < D) h2 = cols[(x * D + z + 1) * 2];
+      steep = Math.abs(h1 - h) + Math.abs(h2 - h) >= 4;
+    } catch (_) {}
+    if (h <= SEA) kind = 5;
+    else if ((h <= SEA + 1 && c.glen > 0.4) || (c.sand && h <= SEA + 4)) kind = 4;
+    else if (h >= SEA + 30 || (steep && h >= SEA + 14)) kind = 3;
+    else if ((c.glen > 0.6 && bog > 0.18) || (c.mar && bog > -0.03)) kind = 2;
+    else if (heath > 0.08 && h > SEA + 5) kind = 1;
+    return [h, kind];
+  }
+
+  function applyFeatToPage(px, pz, p) {
+    applyPackedToPage(U.featByPage, px, pz, function (x, y, z, b) {
+      if (y < 0 || y >= ((U.pager && U.pager.H) || H)) return;
+      const lx = x - (px << 4), lz = z - (pz << 4);
+      if (lx < 0 || lz < 0 || lx >= PS || lz >= PS) return;
+      p[(lx * ((U.pager && U.pager.H) || H) + y) * PS + lz] = b;
+    });
+  }
+  function applyFeatToLive() {
+    const Pgr = U.pager;
+    if (!Pgr || !U.featByPage) return;
+    Pgr.pages.forEach(function (p, k) {
+      const px = ((k >>> 16) - 32768), pz = ((k & 65535) - 32768);
+      applyFeatToPage(px, pz, p);
+    });
+    try { Pgr.ht.clear(); } catch (_) {}
+    try {
+      if (typeof markDirty === 'function' && typeof CH === 'number') {
+        Pgr.pages.forEach(function (p, k) {
+          const px = ((k >>> 16) - 32768), pz = ((k & 65535) - 32768);
+          markDirty((px << 4) + 1, (pz << 4) + 1);
+        });
+      }
+    } catch (_) {}
+  }
+
+  /* Official plant()/placePools once, writes recorded per page, never
+     materialising the 2x map. g9cols is filled first so plant sees the
+     same heights/kinds. Sliced after the first playable frame. */
+  function featStep() {
+    if (U.featReady || !U.pager || !U.lazyDone) return;
+    const t0 = performance.now();
+    const L = WIN.__glenLoad;
+    try {
+      if (!U._featPhase) {
+        U._featPhase = 'cols';
+        U._featX = 0;
+        if (!U._featMap) U._featMap = new Map();
+        if (!U._featCell) U._featCell = new Map();
+        try { if (typeof g9cols === 'undefined' || !g9cols) g9cols = new Int16Array(W * D * 2); } catch (e) { ERR('g9c', e); }
+        if (U.stash && U.stash.rnd && !U.oreEdits) try { recordOres(U.stash.rnd); } catch (e) { ERR('oresF', e); }
+      }
+      if (U._featPhase === 'cols') {
+        const cols = (typeof g9cols !== 'undefined') ? g9cols : null;
+        if (!cols || typeof g9height !== 'function') { U._featPhase = 'plant'; }
+        else {
+          while (U._featX < W && performance.now() - t0 < 8) {
+            const x = U._featX;
+            for (let z = 0; z < D; z++) cols[(x * D + z) * 2] = g9height(x, z).h | 0;
+            for (let z = 0; z < D; z++) {
+              const hk = columnKind(x, z);
+              cols[(x * D + z) * 2] = hk[0];
+              cols[(x * D + z) * 2 + 1] = hk[1];
+            }
+            U._featX++;
+          }
+          if (U._featX < W) return;
+          U._featPhase = 'plant';
+          noteHeavy('featCols', performance.now() - t0);
+        }
+      }
+      if (U._featPhase === 'plant') {
+        try {
+          if (typeof g9top === 'function' && !g9top.__boot219feat) {
+            const t0g = g9top;
+            g9top = function (x, z) {
+              if (U._recFeat && typeof g9cols !== 'undefined' && g9cols && x >= 0 && z >= 0 && x < W && z < D) {
+                const h = g9cols[(x * D + z) * 2] | 0;
+                return h > 0 ? h - 1 : 0;
+              }
+              return t0g.apply(this, arguments);
+            };
+            g9top.__boot219feat = 1;
+            try { WIN.g9top = g9top; } catch (_) {}
+          }
+        } catch (e) { ERR('g9t', e); }
+        U._recFeat = 1;
+        let held0 = 0, soft0 = 0;
+        try {
+          if (L) { held0 = L.held; soft0 = L._softHold; L._softHold = 1; }
+          const api = WIN.__c80api;
+          const seed = ((typeof gSeed !== 'undefined' ? gSeed : 1) ^ 0x7ee5) >>> 0;
+          if (api && typeof api.plant === 'function') api.plant(seed);
+          else if (typeof plant === 'function') plant(seed);
+          U._featPhase = 'pools';
+        } catch (e) {
+          U._recFeat = 0;
+          if (L && L.isYield && L.isYield(e)) {
+            try {
+              const pst = L._loop && L._loop.plant;
+              /* Official built scan is ~80M world[] reads for structure
+                 blocks. synth terrain never has those, and skipPost has
+                 not recorded castles, so built[] would stay empty.
+                 Jump the cursor to W after the first yield. */
+              if (pst && pst.phase === 'built') pst.x = (typeof W === 'number' ? W : 99999);
+            } catch (_) {}
+            U._recFeat = 0;
+            try { if (L) L._softHold = soft0; } catch (_) {}
+            return;
+          }
+          ERR('plantRec', e);
+          U._featPhase = 'pools';
+        }
+        try { if (L) L._softHold = soft0; } catch (_) {}
+        U._recFeat = 0;
+        if (U._featPhase === 'plant') return;
+      }
+      if (U._featPhase === 'pools') {
+        U._recFeat = 1;
+        let soft0 = 0;
+        try {
+          if (L) { soft0 = L._softHold; L._softHold = 1; L._deferPools = 0; }
+          const pools = (WIN.__c118 && WIN.__c118.placePools) || WIN.placePools;
+          if (typeof pools === 'function') pools(7, null);
+          U._featPhase = 'apply';
+        } catch (e) {
+          U._recFeat = 0;
+          if (L && L.isYield && L.isYield(e)) { try { if (L) L._softHold = soft0; } catch (_) {} return; }
+          ERR('poolRec', e);
+          U._featPhase = 'apply';
+        }
+        try { if (L) L._softHold = soft0; } catch (_) {}
+        U._recFeat = 0;
+        if (U._featPhase === 'pools') return;
+      }
+      if (U._featPhase === 'apply') {
+        U.featByPage = packPageMap(U._featMap || new Map());
+        applyFeatToLive();
+        U.featReady = 1;
+        U._featN = (U._featMap && U._featMap.size) || 0;
+        noteHeavy('featReady', U._featN);
+        U._featPhase = 'done';
+      }
+    } catch (e) { ERR('feat', e); U._recFeat = 0; }
+  }
+  U.kickFeat = function () { if (!U.featReady) featStep(); };
+  U.featStep = featStep;
+
   function makeTri() {
     const SX = Math.ceil(W / 4) + 1, SY = Math.ceil(H / 4) + 1, SZ = Math.ceil(D / 4) + 1;
     return function (A, x, y, z) {
@@ -122062,6 +122315,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       L.genDone = 1;
     }
     hookSkipPosts();
+    try { if (U.stash && U.stash.rnd && !U.oreEdits) recordOres(U.stash.rnd); } catch (e) { ERR('oresFL', e); }
     noteHeavy('lazyStopCols', performance.now() - t0);
     U.finishLazy = finishLazy;
   }
@@ -122114,6 +122368,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
         if (typeof fn !== 'function' || fn.__boot219) continue;
         const n0 = n, f0 = fn;
         const wrap = function () {
+          if (U._recFeat) return f0.apply(this, arguments);
           if (U.on && U.pager && (U.lazyDone || U.discTiny)) {
             noteHeavy(n0 + '(skip)', 0);
             return 0;
@@ -122272,7 +122527,18 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     try {
       if (typeof g9height === 'function' && !g9height.__boot219stop) {
         const gh0 = g9height;
-        const hMemo = new Map();
+        function ghCache() {
+          if (U._ghH && U._ghW === W && U._ghD === D) return;
+          try {
+            const n = W * D;
+            U._ghH = new Int16Array(n);
+            U._ghH.fill(-32768);
+            U._ghGlen = new Float32Array(n);
+            U._ghMar = new Float32Array(n);
+            U._ghF = new Uint8Array(n);
+            U._ghW = W; U._ghD = D;
+          } catch (e) { ERR('ghC', e); }
+        }
         g9height = function (x, z) {
           if (U.on && U.discTiny && !U.lazyDone && !U._inDisc && !U._finishing) {
             const L = WIN.__glenLoad;
@@ -122285,8 +122551,15 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
             }
           }
           const ix = x | 0, iz = z | 0;
-          const ck = (ix * 4096 + iz) >>> 0;
-          if (ix === x && iz === z && hMemo.has(ck)) return hMemo.get(ck);
+          if (ix === x && iz === z && typeof W === 'number') {
+            ghCache();
+            if (U._ghH && ix >= 0 && iz >= 0 && ix < W && iz < D) {
+              const i = ix * D + iz;
+              if (U._ghH[i] !== -32768) {
+                return {h: U._ghH[i], loch: !!(U._ghF[i] & 1), sand: !!(U._ghF[i] & 2), glen: U._ghGlen[i], mar: U._ghMar[i]};
+              }
+            }
+          }
           const r0 = gh0.apply(this, arguments);
           const r = r0 ? {h: r0.h, loch: r0.loch, sand: r0.sand, glen: r0.glen, mar: r0.mar} : r0;
           try {
@@ -122303,9 +122576,12 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
               }
             }
           } catch (_) {}
-          if (r && ix === x && iz === z) {
-            hMemo.set(ck, r);
-            if (hMemo.size > 250000) hMemo.clear();
+          if (r && ix === x && iz === z && U._ghH && ix >= 0 && iz >= 0 && ix < W && iz < D) {
+            const i = ix * D + iz;
+            U._ghH[i] = r.h | 0;
+            U._ghGlen[i] = +r.glen || 0;
+            U._ghMar[i] = +r.mar || 0;
+            U._ghF[i] = (r.loch ? 1 : 0) | (r.sand ? 2 : 0);
           }
           return r;
         };
@@ -122348,6 +122624,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     capSlice();
     lockSoftHold();
     evictTick(now);
+    try { if (!U.featReady && (U.lazyDone || U.entered)) featStep(); } catch (e) { ERR('featT', e); }
     if (!U.entered) {
       try {
         if (playSized() && typeof rebuild === 'function' && ((typeof dirtyAll !== 'undefined' && dirtyAll) || (typeof dirtyCh !== 'undefined' && dirtyCh && dirtyCh.size))) rebuild(4);
@@ -122554,7 +122831,14 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     if (typeof placeDecor === 'function' && !placeDecor.__boot219) {
       const d0 = placeDecor;
       placeDecor = function () {
-        if (U.on && U.pager) return placeDecorPaged();
+        /* 2x highland decor is the seeded plant() ground pass. The
+           original placeDecor uses Math.random() and cannot hash-match
+           ?noboot219. Run official placeDecor only when recording, or
+           skip it so we do not sprinkle a second random layer. */
+        if (U.on && U.pager) {
+          if (U._recFeat) return d0.apply(this, arguments);
+          return;
+        }
         return d0.apply(this, arguments);
       };
       placeDecor.__boot219 = 1;
