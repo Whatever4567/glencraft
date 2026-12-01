@@ -121941,6 +121941,10 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       if (!C || typeof C.carveAround !== 'function' || C.carveAround.__boot219) return !!(C && C.carveAround);
       const ca = C.carveAround;
       C.carveAround = function (cx, cz, R) {
+        /* The unsliced local carve plants a full-map worm/ravine job
+           (noYield) and would materialize every page. GEN9 already
+           put caves in the spawn disc; regional c274 is deferred. */
+        if (U.pager) return 0;
         const cap = Math.max(16, (U.spawnR | 0) + 8);
         return ca.call(this, cx, cz, Math.min(R | 0 || cap, cap));
       };
