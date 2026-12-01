@@ -21262,6 +21262,12 @@ function generate() {
     }
     const __x0 = (__qrBusy() && __L.genX) || 0;
     let __tSlice = performance.now();
+    if (window.__boot219 && __boot219.on && __boot219.discTiny && typeof __boot219.finishLazy === 'function') {
+      try { __boot219.finishLazy(); } catch (e) { if (__L && __L.isYield && __L.isYield(e)) throw e; }
+      try { dirtyAll = true; } catch (_) {}
+      if (__L) { __L.genDone = 1; __L._g9 = null; __L.genX = 0; }
+      return;
+    }
     for (let x = __x0; x < W; x++) {
       for (let z = 0; z < D; z++) {
       /* t1427: do not rebuild the Quick Resume spawn disc — local caves would be filled back in. Flag: __noCave1427. */
@@ -121723,7 +121729,9 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       }
     } catch (e) { ERR('skipPost', e); }
     noteHeavy('lazyStopCols', performance.now() - t0);
+    U.finishLazy = finishLazy;
   }
+  U.finishLazy = finishLazy;
 
   /* Refuse a dense 764 MB (or 537 MB shrink) allocation. */
   try {
