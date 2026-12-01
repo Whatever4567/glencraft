@@ -45530,7 +45530,7 @@ function make42(E) {
       U.murals = grp.children.length; }
     let lastWorld = null, t = 0;
     const us = updateSky; updateSky = function (dt) { const r = us.apply(this, arguments); try { if (U.art) U.art.visible = !!((window.__c246b && __c246b.done) || (current && (localStorage.getItem('glen_met_' + current.id) || (current.c246 && current.c246.met)))); } catch (_) {}
-      try { if (!started || (DIM.cur && DIM.cur !== 'egypt')) { grp.visible = false; return r; } grp.visible = true; if ((t -= dt || 0.016) > 0) return r; t = 4;
+      try { if (!started || typeof DIM === 'undefined' || !DIM || DIM.cur !== 'egypt') { grp.visible = false; return r; } grp.visible = true; if ((t -= dt || 0.016) > 0) return r; t = 4;
         if (world !== lastWorld || !U.pyr) { if (world !== lastWorld) { U.pyr = null; while (grp.children.length) grp.remove(grp.children[0]); } lastWorld = world; U.pyr = find(); if (U.pyr) build(U.pyr); else t = 15; }
         else { const o = U.pyr; if (!o.L) return; const [x, z] = o.L(-0.5, 0); grp.visible = Math.hypot(P.x - x, P.z - z) < 90; }
       } catch (e) { if (!U.err) { U.err = String(e); console.warn('c239', e); } } return r; };
@@ -47402,7 +47402,7 @@ function make42(E) {
         const tx = ld.load('assets/art/user_p' + (k + 1) + '.jpg'); try { tx.colorSpace = THREE.SRGBColorSpace; } catch (_) {}
         const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: tx, color: 0xeeeeee, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4}));
         m.position.set(px + nx * 0.02, y, pz + nz * 0.02); m.rotation.y = fr.rotation.y; m.userData.userArt = k + 1; grp.add(m); U.n++; } } }
-  setInterval(() => { try { if (!started || (DIM.cur && DIM.cur !== 'egypt')) { grp.visible = false; return; }
+  setInterval(() => { try { if (!started || typeof DIM === 'undefined' || !DIM || DIM.cur !== 'egypt') { grp.visible = false; return; }
     const o = window.__c239 && __c239.pyr, k = o ? o.cx + ',' + o.cz + ',' + o.hy : null; if (k !== key || world !== lastW) { key = k; lastW = world; if (o && o.L) build(o); else clear(); }
     if (o && o.L) { const [x, z] = o.L(1, 0); grp.visible = Math.hypot(P.x - x, P.z - z) < 70; } } catch (e) { if (!U.err) U.err = String(e); } }, 1000);
   try { const ew = enterWorld; enterWorld = function () { try { key = null; clear(); } catch (_) {} return ew.apply(this, arguments); }; } catch (e) { U.err = String(e); }
@@ -50250,7 +50250,27 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
     try { const s5 = window.__c305; if (s5) { if (s5.show) { s5.show(false); s5.show = () => {}; } } } catch (e) { ERR('s5', e); } }, 0);
 })();
 // (t655u) no bedrock floor or edge wall on Earth: the natural bedrock becomes deepslate and the packed snow rim comes down, so you can dig out of the bottom or walk off any side
-(function c317b() { let done = null; setInterval(() => { try { if (typeof started === 'undefined' || !started || DIM.cur || !__ukHome() || (done === world && world[idx(3, 0, 3)] !== T.HBEDROCK && world[idx(W - 4, 0, D - 4)] !== T.HBEDROCK) || (window.__c105 && __c105.phase === 'gen')) return; done = world;
+(function c317b() { let done = null; setInterval(() => { try { if (typeof started === 'undefined' || !started || DIM.cur || !__ukHome() || (done === world && world[idx(3, 0, 3)] !== T.HBEDROCK && world[idx(W - 4, 0, D - 4)] !== T.HBEDROCK) || (window.__c105 && __c105.phase === 'gen')) return;
+    /* v1.2.219: the paged world is W*H*D long; walking world.length is 76M
+       proxy gets (the 7.6s post-ENTER hitch). Convert only live pages; new
+       pages apply the same swap in materializePage. */
+    if (window.__boot219 && __boot219.pager && __boot219.pager.pages) {
+      const Pgr = __boot219.pager, HB = T.HBEDROCK, BR = T.BEDROCK, DS = T.DEEPSLATE || T.STONE, PK = T.PACKSNOW;
+      let n = 0;
+      Pgr.pages.forEach(function (p) {
+        for (let i = 0; i < p.length; i++) { const b = p[i]; if (b === HB || (BR && b === BR)) { p[i] = DS; n++; } }
+      });
+      if (PK) Pgr.pages.forEach(function (p, k) {
+        const px = ((k >>> 16) - 32768), pz = ((k & 65535) - 32768);
+        for (let lx = 0; lx < 16; lx++) for (let lz = 0; lz < 16; lz++) {
+          const x = (px << 4) + lx, z = (pz << 4) + lz;
+          if (x > 2 && z > 2 && x < W - 3 && z < D - 3) continue;
+          for (let y = H - 1; y > 0; y--) { const b = p[(lx * Pgr.H + y) * 16 + lz]; if (b === PK) { p[(lx * Pgr.H + y) * 16 + lz] = 0; n++; } else if (b) break; }
+        }
+      });
+      done = world; __c317.unbed = n; return;
+    }
+    done = world;
     const HB = T.HBEDROCK, BR = T.BEDROCK, DS = T.DEEPSLATE || T.STONE, PK = T.PACKSNOW; let n = 0;
     for (let i = 0; i < world.length; i++) { const b = world[i]; if (b === HB || (BR && b === BR)) { world[i] = DS; n++; } }
     if (PK) for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) { if (x > 2 && z > 2 && x < W - 3 && z < D - 3) continue; for (let y = H - 1; y > 0; y--) { const i = idx(x, y, z), b = world[i]; if (b === PK) { world[i] = 0; n++; } else if (b) break; } }
@@ -121546,10 +121566,10 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       try { if (typeof P !== 'undefined' && P) { x = P.x; z = P.z; } } catch (_) {}
       if (x == null) return true;
       const ch = (typeof CH === 'number' && CH) || 16;
-      /* Only auto-generate land you can see. keep=12 (evict radius)
-         let a post-disc scanner remake ~1500 pages (1M+ g9height, 13s+
-         unsliced) around spawn. rdist is 3; 4 chunks is enough margin. */
-      const keep = 4;
+      /* Only auto-generate within view distance + 1 chunk. */
+      let keep = 4;
+      try { if (typeof SET !== 'undefined' && SET.rdist) keep = (SET.rdist | 0) + 1; } catch (_) {}
+      if (keep < 2) keep = 2;
       const pcx = Math.floor(x / ch), pcz = Math.floor(z / ch);
       const cx = (px * PS / ch) | 0, cz = (pz * PS / ch) | 0;
       return Math.abs(cx - pcx) <= keep && Math.abs(cz - pcz) <= keep;
@@ -122079,6 +122099,8 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   let acc = 0, last = 0;
   function tick(now) {
     requestAnimationFrame(tick);
+    if (!U._hbN) U._hbN = 0; U._hbN++;
+    if (U._hbN % 30 === 1)
     capSlice();
     lockSoftHold();
     evictTick(now);
@@ -122178,11 +122200,17 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     if (typeof rebuild === 'function' && !rebuild.__boot219bud) {
       const r0 = rebuild;
       rebuild = function (budget) {
-        if (U.on && U.pager && (U.entered || (typeof started !== 'undefined' && started))) {
+        /* Cap from the spawn disc / enter, not only after started flips.
+           enterWorld still calls rebuild(150) while started is false. */
+        if (U.on && U.pager && (U.entered || U.discTiny || U.lazyDone || (typeof started !== 'undefined' && started))) {
           const cap = 8;
           if (!budget || budget > cap) budget = cap;
         }
-        return r0.call(this, budget);
+        const t0 = performance.now();
+        const r = r0.call(this, budget);
+        const dt = performance.now() - t0;
+        if (dt > 8)
+        return r;
       };
       rebuild.__boot219bud = 1;
     }
@@ -122275,6 +122303,41 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       try { WIN.placeDecor = placeDecor; } catch (_) {}
     }
   } catch (e) { ERR('placeDecor', e); }
+
+
+
+
+  /* c180 U.run (pools + cave lava/streams) walks random columns across
+     the whole 2x map via groundTop after enter. Mark done and apply
+     those features lazily when a page is materialised. */
+  try {
+    const hookC180 = function () {
+      const A = WIN.__c180;
+      if (!A || typeof A.run !== 'function') return false;
+      if (!A.run.__boot219) {
+        const r0 = A.run;
+        A.run = function (force) {
+          if (U.on && U.pager) {
+            noteHeavy('c180.run(skip)', 0);
+            try {
+              A.done = A.done || {};
+              const s = (typeof gSeed !== 'undefined') ? gSeed : 1;
+              A.done.pool = s;
+              A.done.cave = s;
+            } catch (_) {}
+            return;
+          }
+          return r0.apply(this, arguments);
+        };
+        A.run.__boot219 = 1;
+      }
+      return true;
+    };
+    if (!hookC180()) {
+      const t = setInterval(function () { if (hookC180()) clearInterval(t); }, 100);
+      setTimeout(function () { clearInterval(t); }, 20000);
+    }
+  } catch (e) { ERR('c180', e); }
 
 })(typeof window !== 'undefined' ? window : this);
 </script>
