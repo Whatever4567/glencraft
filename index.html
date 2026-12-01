@@ -14433,6 +14433,9 @@ function placeTrees() {
 }
 // wild meadow grass (drops wheat seeds) with Scottish wildflowers
 function placeDecor() {
+  if (window.__boot219 && __boot219.on && __boot219.pager && typeof __boot219.placeDecorPaged === 'function') {
+    return __boot219.placeDecorPaged();
+  }
   for (let x = 1; x < W - 1; x++) for (let z = 1; z < D - 1; z++) {
     const top = groundTop(x, z), g = getB(x, top, z);
     if ((g !== T.GRASS && g !== T.HEATHER) || getB(x, top + 1, z) !== T.AIR) continue;
@@ -122229,6 +122232,49 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       try { WIN.scanLights = scanLights; } catch (_) {}
     }
   } catch (e) { ERR('scanL', e); }
+
+
+  /* enterWorld calls placeDecor() right after generate() returns. The official
+     loop is for (x,z) over the whole W*D map with groundTop/getB per column
+     (~3M unsliced proxy gets) and froze the world after the spawn disc. */
+  function placeDecorPaged() {
+    const Pgr = U.pager;
+    if (!Pgr || !Pgr.pages) return;
+    const t0 = performance.now();
+    try {
+      Pgr.pages.forEach(function (p, k) {
+        const px = ((k >>> 16) - 32768), pz = ((k & 65535) - 32768);
+        for (let lx = 0; lx < 16; lx++) for (let lz = 0; lz < 16; lz++) {
+          const x = (px << 4) + lx, z = (pz << 4) + lz;
+          if (x <= 0 || z <= 0 || x >= W - 1 || z >= D - 1) continue;
+          const top = (typeof groundTop === 'function') ? groundTop(x, z) : 0;
+          const g = (typeof getB === 'function') ? getB(x, top, z) : 0;
+          if ((g !== T.GRASS && g !== T.HEATHER) || getB(x, top + 1, z) !== T.AIR) continue;
+          if (Math.hypot(x - 8.5, z - 8.5) < 1.5) continue;
+          const r = Math.random();
+          if (r < 0.03) setB(x, top + 1, z, T.THISTLE);
+          else if (g !== T.GRASS) continue;
+          else if (r < 0.05) setB(x, top + 1, z, T.DANDELION);
+          else if (r < 0.065) setB(x, top + 1, z, T.DAFFODIL);
+          else if (r < 0.08) setB(x, top + 1, z, T.BLUEBELL);
+          else if (r < 0.24) setB(x, top + 1, z, T.TALLGRASS);
+        }
+      });
+    } catch (e) { ERR('decor', e); }
+    noteHeavy('placeDecor(pager)', performance.now() - t0);
+  }
+  U.placeDecorPaged = placeDecorPaged;
+  try {
+    if (typeof placeDecor === 'function' && !placeDecor.__boot219) {
+      const d0 = placeDecor;
+      placeDecor = function () {
+        if (U.on && U.pager) return placeDecorPaged();
+        return d0.apply(this, arguments);
+      };
+      placeDecor.__boot219 = 1;
+      try { WIN.placeDecor = placeDecor; } catch (_) {}
+    }
+  } catch (e) { ERR('placeDecor', e); }
 
 })(typeof window !== 'undefined' ? window : this);
 </script>
