@@ -65254,7 +65254,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
-{"v":"v1.2.219","d":"2026-12-01","notes":"GlenTheftAuto's Clydebank–Glasgow streets now have procedural sandstone tenement facades, shop fronts, roofs and chimneys, road kerbs, pavements and markings, and instanced lamps, bins, bus stops, traffic lights, railings, trees and parked cars. Distance fog is lighter so the town stays readable from the jetpack. The existing OpenStreetMap layout is unchanged. Off: window.__noGtaDetail = 1 (or ?nogtadetail)."},
+{"v":"v1.2.219","d":"2026-12-01","notes":"GlenTheftAuto's Clydebank–Glasgow streets now have procedural sandstone tenement facades, shop fronts, roofs and chimneys, road kerbs, pavements and markings, and instanced lamps, bins, bus stops, traffic lights, railings, trees and parked cars. Tarmac is a neutral mid-dark grey and pavements a lighter grey, so both stay distinct from the grass. The sky is a brighter overcast. Distance fog is lighter so the town stays readable from the jetpack. The existing OpenStreetMap layout is unchanged. Off: window.__noGtaDetail = 1 (or ?nogtadetail)."},
 {"v":"v1.2.218","d":"2026-12-01","notes":"GlenTheftAuto driving now uses RT to accelerate, LT to brake or reverse, and the left stick to steer (W/S and A/D or the arrows on a keyboard; on a phone, on-screen Accel and Brake when you are in the car). An early-beta jetpack is given to you at the start of GlenTheftAuto so you can fly over Clydebank: A or RT (or Space, or the jump / Up button) goes up, LT (or C, or on-screen Down) goes down, and the left stick moves you. J or the Jetpack button turns it off and on. Off: window.__noGTA1524 = 1, or window.__noGtaJetpack = 1 (or ?nojetpack) for the jetpack only."},
 {"v":"v1.2.217","d":"2026-11-30","notes":"In GlenTheftAuto, Y and F enter or leave the car, and the Glencraft inventory stays closed. Pressing Play shows the GTA loading screen and plays Firth in Grey; that theme no longer starts on the play or pause menus. Off: window.__noGTA1524 = 1, or window.__noGtaLoadOst = 1 (or ?nogtaloadost) for the loading theme only."},
 {"v":"v1.2.216","d":"2026-11-30","notes":"Choose a game now plays an original menu tune. It stops as soon as you pick Glencraft or GlenTheftAuto. The Glencraft soundtrack and the GTA loading theme stay off this screen. Off: window.__noPickTune = 1 (or ?nopicktune)."},
@@ -117798,7 +117798,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
    v1.2.219: Clydebank–Glasgow streets get procedural sandstone facades, shop
    fronts, roofs and chimneys, road kerbs, pavements and markings, and instanced
    lamps, bins, bus stops, traffic lights, railings, trees and parked cars in the
-   near tiles. Fog is lighter so the town stays readable from a jetpack. The OSM
+   near tiles. Roads read as neutral grey tarmac and pavements, and the sky is a brighter overcast. Fog is lighter so the town stays readable from a jetpack. The OSM
    layout in world/gta-clyde-glasgow.bin.gz is unchanged. Off: window.__noGtaDetail = 1
    (or ?nogtadetail).
    Stats / helpers: window.__gta1524. */
@@ -118223,6 +118223,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   function leaveGtaVisuals() {
     G.active = 0;
     G.paused = 0;
+    try { restoreGlenSky(); } catch (_) {}
     try { if (group) group.visible = false; } catch (_) {}
     try { if (typeof blockGroup !== 'undefined' && blockGroup) blockGroup.visible = true; } catch (_) {}
     try { document.body.classList.remove('gta1524', 'gtaPaused'); } catch (_) {}
@@ -118337,14 +118338,14 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   function colOf(s) {
     switch (s & 127) {
       case 1: return [0x5a, 0x8a, 0x48];
-      case 2: case 3: case 11: return [0x62, 0x64, 0x6c];
-      case 4: case 20: return [0xc0, 0xbe, 0xb8];
+      case 2: case 3: case 11: return [0x3e, 0x40, 0x46];
+      case 4: case 20: return [0x9c, 0x9e, 0xa2];
       case 5: case 6: return [0x2a, 0x5a, 0x7a];
       case 7: return [0x46, 0x68, 0x3c];
       case 8: case 23: return [0x62, 0x94, 0x4a];
       case 9: case 17: return [0xc2, 0xb2, 0x80];
       case 10: return [0x5a, 0x6a, 0x52];
-      case 16: case 22: return [0xb8, 0xb6, 0xb0];
+      case 16: case 22: return [0x9c, 0x9e, 0xa2];
       case 12: return [0x3a, 0x33, 0x2c];
       case 13: return [0x4a, 0x6a, 0x3a];
       case 14: case 24: return [0x6e, 0x6a, 0x32];
@@ -118443,6 +118444,200 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
 
   function detailOn() { return !W.__noGtaDetail; }
 
+  const GTA_OVERCAST_VERT = [
+    'varying vec3 vDir;',
+    'void main(){',
+    '  vDir = normalize(position);',
+    '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+    '}'
+  ].join('\n');
+  const GTA_OVERCAST_FRAG = [
+    'uniform vec3 top, hor;',
+    'uniform float dark;',
+    'varying vec3 vDir;',
+    'void main(){',
+    '  vec3 d = normalize(vDir);',
+    '  float h = clamp(d.y, -0.2, 1.0);',
+    '  vec3 c = mix(hor, top, pow(max(h, 0.0), 0.55));',
+    '  gl_FragColor = vec4(c * (1.0 - dark), 1.0);',
+    '}'
+  ].join('\n');
+
+  function findSkyDome() {
+    try { if (typeof skyDome !== 'undefined' && skyDome && skyDome.material) return skyDome; } catch (_) {}
+    if (G._skyDome && G._skyDome.material) return G._skyDome;
+    try {
+      if (typeof scene === 'undefined' || !scene) return null;
+      let found = null;
+      scene.traverse(function (o) {
+        if (found || !o || !o.isMesh || !o.material) return;
+        const mat = o.material;
+        const u = mat.uniforms;
+        if (u && u.top && u.hor && (u.texK || u.sunK) && mat.side === THREE.BackSide) {
+          found = o; G._skyDome = o;
+        }
+      });
+      return found;
+    } catch (_) { return null; }
+  }
+
+  function hideGtaSkyOverlays(hide) {
+    try {
+      if (typeof scene === 'undefined' || !scene) return;
+      scene.traverse(function (o) {
+        if (!o || !(o.isMesh || o.isPoints || o.isSprite)) return;
+        if (o === G._overcast || o.name === 'gtaOvercast' || o.__gtaKeepGeo) return;
+        const n = o.name || '';
+        const mat = o.material;
+        const u = mat && mat.uniforms;
+        // Glen's own skyDome (renderOrder -10, top/hor/sunK) must be hidden too:
+        // after the sunset plate is off it is what paints the street sky black at night.
+        const isGlenDome = !!(u && u.top && u.hor && (u.sunK || u.texK) && !u.uSky &&
+          mat.side === THREE.BackSide && o.renderOrder <= 0);
+        const overlay = isGlenDome || n === 'sky1312-sunset-plate' || n === 'cl1316-cumulus' || n === 'nsky' ||
+          /^sky\d+/.test(n) || /^cl\d+-/.test(n) || /sunset-plate|storm-dome|cumulus/i.test(n) ||
+          !!(u && (u.uSky || u.uCl) && mat.side === THREE.BackSide && o.renderOrder > -30 && o.renderOrder <= 0);
+        if (!overlay) return;
+        if (o.__gtaSkyPrev === undefined) o.__gtaSkyPrev = o.visible;
+        o.visible = hide ? false : o.__gtaSkyPrev;
+        try {
+          if (u && u.uAlpha) {
+            if (o.__gtaSkyPrevAlpha === undefined) o.__gtaSkyPrevAlpha = u.uAlpha.value;
+            u.uAlpha.value = hide ? 0 : o.__gtaSkyPrevAlpha;
+          }
+        } catch (_) {}
+      });
+    } catch (_) {}
+  }
+
+  function ensureGtaSkyDome() {
+    let mesh = G._overcast;
+    if (!mesh) {
+      const mat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        depthTest: false,
+        fog: false,
+        toneMapped: false,
+        uniforms: {
+          top: { value: new THREE.Color(0xd2dbe3) },
+          hor: { value: new THREE.Color(0xe8eef2) },
+          dark: { value: 0 }
+        },
+        vertexShader: GTA_OVERCAST_VERT,
+        fragmentShader: '/* GTA_OVERCAST */\n' + GTA_OVERCAST_FRAG
+      });
+      try { mat.toneMapped = false; } catch (_) {}
+      mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), mat);
+      mesh.frustumCulled = false;
+      // After Glen's skyDome (-10) so we still win if a hide misses one frame;
+      // before world geometry (0) so the city is not covered.
+      mesh.renderOrder = -5;
+      mesh.name = 'gtaOvercast';
+      mesh.__gtaKeepGeo = 1;
+      mesh.onBeforeRender = function (r, sc, cam) {
+        if (!(G.active && detailOn())) { this.visible = false; return; }
+        hideGtaSkyOverlays(true);
+        try { if (cam && cam.position) this.position.copy(cam.position); } catch (_) {}
+        try {
+          if (cam && cam.far < 2500) {
+            cam.far = 4000;
+            if (cam.updateProjectionMatrix) cam.updateProjectionMatrix();
+          }
+          const far = (cam && cam.far) || 4000;
+          const s = Math.min(Math.max(far * 0.35, 200), 1400);
+          this.scale.set(s, s, s);
+          this.visible = true;
+        } catch (_) {}
+        try {
+          if (sc) {
+            if (!G._savedBg) G._savedBg = sc.background;
+            sc.background = (sc.background && sc.background.isColor) ? sc.background : new THREE.Color(0xd8dee4);
+            sc.background.setHex(0xd8dee4);
+          }
+        } catch (_) {}
+        try { if (r && r.setClearColor) r.setClearColor(0xd8dee4, 1); } catch (_) {}
+        try {
+          const u = this.material && this.material.uniforms;
+          if (u) {
+            if (u.top && u.top.value && u.top.value.setHex) u.top.value.setHex(0xd2dbe3);
+            if (u.hor && u.hor.value && u.hor.value.setHex) u.hor.value.setHex(0xe8eef2);
+            if (u.dark) u.dark.value = 0;
+          }
+        } catch (_) {}
+      };
+      try { scene.add(mesh); } catch (_) { return null; }
+      G._overcast = mesh;
+    }
+    mesh.visible = true;
+    return mesh;
+  }
+
+  function applyGtaOvercast() {
+    // Hide Glen's textured sunset plate *and* the built-in skyDome. The plate
+    // was the smudgy reddish street sky; the dome is a dark night gradient that
+    // appeared as a near-black street sky once the plate was hidden.
+    hideGtaSkyOverlays(true);
+    try {
+      const plate = (typeof scene !== 'undefined' && scene && scene.getObjectByName('sky1312-sunset-plate')) || G._skyPlate;
+      if (plate) {
+        G._skyPlate = plate;
+        plate.visible = false;
+        const u = plate.material && plate.material.uniforms;
+        if (u && u.uAlpha) u.uAlpha.value = 0;
+      }
+    } catch (_) {}
+    try {
+      const dome = findSkyDome();
+      if (dome && dome !== G._overcast) {
+        if (dome.__gtaSkyPrev === undefined) dome.__gtaSkyPrev = dome.visible;
+        dome.visible = false;
+        // Drop any earlier shader patch / follow so it cannot cover our dome.
+        try {
+          if (dome.__gtaFollow) { dome.onBeforeRender = null; dome.__gtaFollow = 0; }
+        } catch (_) {}
+        try { dome.scale.setScalar(1); } catch (_) {}
+      }
+    } catch (_) {}
+    try {
+      if (typeof scene !== 'undefined' && scene) {
+        if (!G._savedBg) G._savedBg = scene.background;
+        scene.background = (scene.background && scene.background.isColor)
+          ? scene.background : new THREE.Color(0xd8dee4);
+        scene.background.setHex(0xd8dee4);
+      }
+    } catch (_) {}
+    try { hookLateFog(); } catch (_) {}
+    ensureGtaSkyDome();
+  }
+
+  function restoreGlenSky() {
+    try { if (G._overcast) { scene.remove(G._overcast); G._overcast = null; } } catch (_) {}
+    try {
+      const mesh = G._skyPlate || (typeof scene !== 'undefined' && scene && scene.getObjectByName('sky1312-sunset-plate'));
+      if (mesh && mesh.material && mesh.material.__gtaOrigFrag) {
+        mesh.material.fragmentShader = mesh.material.__gtaOrigFrag;
+        mesh.material.__gtaOrigFrag = null;
+        mesh.material.needsUpdate = true;
+      }
+    } catch (_) {}
+    hideGtaSkyOverlays(false);
+    const mesh = findSkyDome();
+    if (!mesh || !mesh.material) return;
+    const mat = mesh.material;
+    try {
+      if (mat.__gtaOrigFrag) {
+        mat.fragmentShader = mat.__gtaOrigFrag;
+        mat.__gtaOrigFrag = null;
+        if (mat.__gtaOrigVert) { mat.vertexShader = mat.__gtaOrigVert; mat.__gtaOrigVert = null; }
+        mat.needsUpdate = true;
+      }
+      try { mesh.scale.setScalar(1); } catch (_) {}
+      try { if (mesh.__gtaFollow) { mesh.onBeforeRender = null; mesh.__gtaFollow = 0; } } catch (_) {}
+      try { if (typeof scene !== 'undefined' && scene && G._savedBg !== undefined) { scene.background = G._savedBg; G._savedBg = undefined; } } catch (_) {}
+    } catch (_) {}
+  }
+
   function applyGtaFog() {
     if (!detailOn() || !G.active) return;
     try {
@@ -118450,7 +118645,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       if (typeof weather !== 'undefined' && weather) { weather.type = 'clear'; weather.dark = 0; }
     } catch (_) {}
     if (typeof scene === 'undefined' || !scene) return;
-    const near = 720, far = 2800, col = 0xc8d4dc;
+    const near = 720, far = 2800, col = 0xd0d4d8;
     try {
       if (!scene.fog) scene.fog = new THREE.Fog(col, near, far);
       else { scene.fog.near = near; scene.fog.far = far; try { scene.fog.color.setHex(col); } catch (_) {} }
@@ -118462,9 +118657,38 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
         if (camera.updateProjectionMatrix) camera.updateProjectionMatrix();
       }
     } catch (_) {}
-    try { if (typeof hemi !== 'undefined' && hemi) hemi.intensity = Math.max(hemi.intensity || 0, 0.9); } catch (_) {}
-    try { if (typeof sunL !== 'undefined' && sunL) sunL.intensity = Math.max(sunL.intensity || 0, 0.8); } catch (_) {}
+    try {
+      if (typeof hemi !== 'undefined' && hemi) {
+        hemi.color.setHex(0xf2f4f6);
+        if (hemi.groundColor) hemi.groundColor.setHex(0x6e7074);
+        hemi.intensity = 1.0;
+      }
+    } catch (_) {}
+    try {
+      if (typeof sunL !== 'undefined' && sunL) {
+        sunL.color.setHex(0xfff6ee);
+        sunL.intensity = 0.7;
+      }
+    } catch (_) {}
+    try {
+      const su = getSkyUniforms();
+      if (su) {
+        if (su.texK) su.texK.value = 0;
+        if (su.dark) su.dark.value = 0;
+        if (su.sunK) su.sunK.value = 0.12;
+        if (su.nb) su.nb.value = 1;
+        if (su.wts && su.wts.value) {
+          if (su.wts.value.set) su.wts.value.set(1, 0, 0);
+          else { su.wts.value.x = 1; su.wts.value.y = 0; su.wts.value.z = 0; }
+        }
+        if (su.top && su.top.value && su.top.value.setHex) su.top.value.setHex(0xc8d2da);
+        if (su.hor && su.hor.value && su.hor.value.setHex) su.hor.value.setHex(0xe4e8ec);
+        lockGtaSky(su);
+      }
+    } catch (_) {}
+    try { if (G._gtaHemi) { G._gtaHemi.color.setHex(0xf2f4f6); G._gtaHemi.groundColor.setHex(0x6e7074); G._gtaHemi.intensity = 0.95; } } catch (_) {}
     try { if (typeof renderer !== 'undefined' && renderer && renderer.setClearColor) renderer.setClearColor(col, 1); } catch (_) {}
+    try { applyGtaOvercast(); } catch (_) {}
     lockGtaFog();
   }
 
@@ -118486,6 +118710,39 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
         set(v) { far = +v; }
       });
       fog.__gtaLock = 1;
+    } catch (_) {}
+  }
+
+  function getSkyUniforms() {
+    try { if (typeof skyUniforms !== 'undefined' && skyUniforms && skyUniforms.texK) return skyUniforms; } catch (_) {}
+    try {
+      if (G._skyUni && G._skyUni.texK) return G._skyUni;
+      if (typeof scene === 'undefined' || !scene) return null;
+      let found = null;
+      scene.traverse(function (o) {
+        if (found || !o || !o.material) return;
+        const mats = o.material.isMaterial ? [o.material] : (o.material.length ? o.material : []);
+        for (let i = 0; i < mats.length; i++) {
+          const u = mats[i] && mats[i].uniforms;
+          if (u && u.texK && u.top && u.hor) { found = u; G._skyUni = u; return; }
+        }
+      });
+      return found;
+    } catch (_) { return null; }
+  }
+
+  function lockGtaSky(su) {
+    try {
+      su = su || getSkyUniforms();
+      if (!su || !su.texK || su.texK.__gtaLock) return;
+      const u = su.texK;
+      let v = 0;
+      Object.defineProperty(u, 'value', {
+        configurable: true, enumerable: true,
+        get() { return (G.active && detailOn()) ? 0 : v; },
+        set(x) { v = +x; }
+      });
+      u.__gtaLock = 1;
     } catch (_) {}
   }
 
@@ -118638,12 +118895,12 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     const c = document.createElement('canvas');
     c.width = 256; c.height = 256;
     const ctx = c.getContext('2d');
-    fillNoise(ctx, 0, 0, 256, 256, [86, 88, 96], 14, 11);
+    fillNoise(ctx, 0, 0, 256, 256, [122, 124, 130], 10, 11);
     for (let i = 0; i < 500; i++) {
       const x = hash01(i, 11, 1) * 256, y = hash01(i, 11, 2) * 256;
       const l = (hash01(i, 11, 3) - 0.45) * 28;
       const a = 0.28 + hash01(i, 11, 4) * 0.25;
-      ctx.fillStyle = 'rgba(' + Math.round(86 + l) + ',' + Math.round(88 + l) + ',' + Math.round(96 + l) + ',' + a + ')';
+      ctx.fillStyle = 'rgba(' + Math.round(122 + l) + ',' + Math.round(124 + l) + ',' + Math.round(130 + l) + ',' + a + ')';
       ctx.fillRect(x, y, 1 + hash01(i, 5, 11) * 2.2, 1 + hash01(i, 6, 11));
     }
     // faint roller marks
@@ -118700,7 +118957,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     const brick = makeFacadeTex([122, 90, 70], 4.9);
     const shop = makeShopTex();
     const asphalt = makeAsphaltTex();
-    const pave = makeTileTex([186, 184, 178], 'rgba(110,108,102,0.5)', 1, 22);
+    const pave = makeTileTex([200, 202, 208], 'rgba(168,170,176,0.5)', 1, 22);
     const slate = makeRoofTex([132, 136, 144]);
     const clay = makeRoofTex([176, 92, 78]);
     const mk = (map, col) => new T3.MeshLambertMaterial({ map: map, color: col || 0xffffff });
@@ -118713,8 +118970,8 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
         0: mk(blond, 0xe8e0d4)
       },
       shop: mk(shop),
-      road: new T3.MeshPhongMaterial({ map: asphalt, color: 0xffffff, specular: 0x3a3c40, shininess: 16 }),
-      path: new T3.MeshPhongMaterial({ map: pave, color: 0xffffff, specular: 0x2a2a28, shininess: 8 }),
+      road: new T3.MeshBasicMaterial({ map: asphalt, color: 0xffffff }),
+      path: new T3.MeshBasicMaterial({ map: pave, color: 0xffffff }),
       rail: new T3.MeshLambertMaterial({ color: 0x3a332c }),
       roofSlate: mkRoof(slate, 0x222228),
       roofClay: mkRoof(clay, 0x2a1410),
@@ -119352,6 +119609,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     scene.onBeforeRender = function () {
       if (ob) { try { ob.apply(this, arguments); } catch (_) {} }
       if (G.active && arguments[2] === camera) {
+        try { if (detailOn()) applyGtaOvercast(); } catch (_) {}
         try {
           if (G.lockCam) {
             const L = G.lockCam;
@@ -119623,7 +119881,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       uv.push(u, 0, u, 1);
       if (i) {
         const a = base + (i - 1) * 2, b = a + 1, c = base + i * 2, d = c + 1;
-        idx.push(a, b, c, b, d, c);
+        idx.push(a, c, b, b, c, d);
       }
     }
   }
@@ -120211,9 +120469,10 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     carMesh = makeCar();
     group.add(carMesh);
     try { if (jpMesh && jpMesh.parent !== group) group.add(jpMesh); } catch (_) {}
-    const hemi = new T3.HemisphereLight(0xe8e4d8, 0x4a5a40, 1.15);
-    const sun = new T3.DirectionalLight(0xfff6e4, 1.15);
+    const hemi = new T3.HemisphereLight(0xf2f4f6, 0x6e7074, 0.95);
+    const sun = new T3.DirectionalLight(0xfff6ee, 0.7);
     sun.position.set(80, 220, 40);
+    G._gtaHemi = hemi; G._gtaSun = sun;
     group.add(hemi, sun);
     try {
       // Lighter, longer fog so streets stay readable from a jetpack (was 280–1100).
@@ -120334,6 +120593,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       return pr.apply(this, arguments);
     };
     w.__gta1524 = 1;
+    try { if (pr.__gtaFogLate) w.__gtaFogLate = pr.__gtaFogLate; } catch (_) {}
     try { Object.keys(pr).forEach(k => { if (!(k in w)) try { w[k] = pr[k]; } catch (_) {} }); } catch (_) {}
     renderer.render = w;
     labelHooked = 1;
@@ -120574,18 +120834,18 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       injectTouchDrive();
       hookUpdateSky();
       hookLateFog();
+      if (G.active) { try { applyGtaFog(); } catch (_) {} }
       if (!caught && $('scr-pick') && !G.choice && !W.__noGTA1524) {
         showPickIfIdle();
         if (typeof showScreen === 'function' && showScreen.__gta1524) {
           caught = 1;
-          clearInterval(iv);
-          return;
         }
       }
     } catch (e) { G.err = String(e); }
-    if (++n > 200) clearInterval(iv);
+    if (!G.active && ++n > 200 && caught) clearInterval(iv);
   }, 50);
 })(typeof window !== 'undefined' ? window : this);
+
 </script>
 <script id="glx-gtaloadost">
 /* ===================== GLX-GTALOADOST (v1.2.211): original loading theme for GlenTheftAuto =====================
