@@ -21214,6 +21214,7 @@ function generate() {
     if (window.__boot219 && window.__boot219.on && window.__boot219.discTiny) {
       if (__L) { __L.genDone = 1; __L._g9 = null; }
       try { if (typeof window.__boot219.finishLazy === 'function') window.__boot219.finishLazy(); } catch (_) {}
+      if (__L && __L.YIELD) throw __L.YIELD;
       return;
     }
     let __tLat = performance.now();
@@ -21271,6 +21272,7 @@ function generate() {
       try { __boot219.finishLazy(); } catch (e) { if (__L && __L.isYield && __L.isYield(e)) throw e; }
       try { dirtyAll = true; } catch (_) {}
       if (__L) { __L.genDone = 1; __L._g9 = null; __L.genX = 0; }
+      if (__L && __L.YIELD) throw __L.YIELD;
       return;
     }
     for (let x = __x0; x < W; x++) {
@@ -121764,20 +121766,75 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       L.genX = W;
       L.genDone = 1;
     }
+    hookSkipPosts();
+    noteHeavy('lazyStopCols', performance.now() - t0);
+    U.finishLazy = finishLazy;
+  }
+  U.finishLazy = finishLazy;
+
+  /* The loader defers the 50+ generate-wrapper posts (ores, caves,
+     woods, pools, UK land) until after early enter. Those posts walk
+     the whole 2x map and would rematerialize every pager page, which
+     wedged the 1x profile after the first playable frame. Skip them
+     while the pager is the world store; features are applied lazily
+     when a page is made. */
+  function hookSkipPosts() {
+    const L = WIN.__glenLoad;
+    if (!L) return false;
     try {
-      if (L && typeof L.skipPost === 'function' && !L.skipPost.__boot219) {
+      if (typeof L.skipPost === 'function' && !L.skipPost.__boot219) {
         const s0 = L.skipPost;
         L.skipPost = function (n) {
-          if (U.pager && U.lazyDone) return true;
+          if (U.pager && (U.lazyDone || U.discTiny)) return true;
           return s0.apply(this, arguments);
         };
         L.skipPost.__boot219 = 1;
       }
     } catch (e) { ERR('skipPost', e); }
-    noteHeavy('lazyStopCols', performance.now() - t0);
-    U.finishLazy = finishLazy;
+    try {
+      if (typeof L.runDeferredPosts === 'function' && !L.runDeferredPosts.__boot219) {
+        const r0 = L.runDeferredPosts;
+        L.runDeferredPosts = function () {
+          if (U.pager && (U.lazyDone || U.discTiny)) {
+            try {
+              L._deferPosts = 0;
+              L._inPosts1415 = 0;
+              L._softHold = 0;
+              L._postResume = null;
+            } catch (_) {}
+            noteHeavy('skipDeferredPosts', 0);
+            return Promise.resolve();
+          }
+          return r0.apply(this, arguments);
+        };
+        L.runDeferredPosts.__boot219 = 1;
+      }
+    } catch (e) { ERR('deferPosts', e); }
+    try {
+      const names = ['g9Underground', 'diamondBoost', 'placeOreVeins', 'g9PlaceCastles', 'placePools', 'finishScaledSurface', 'cleanTrees', 'castleCellars', 'grassLayers'];
+      for (let i = 0; i < names.length; i++) {
+        const n = names[i];
+        let fn = null;
+        try { fn = WIN[n]; } catch (_) {}
+        if (typeof fn !== 'function' || fn.__boot219) continue;
+        const n0 = n, f0 = fn;
+        const wrap = function () {
+          if (U.on && U.pager && (U.lazyDone || U.discTiny)) {
+            noteHeavy(n0 + '(skip)', 0);
+            return 0;
+          }
+          return f0.apply(this, arguments);
+        };
+        wrap.__boot219 = 1;
+        try { WIN[n] = wrap; } catch (_) {}
+      }
+    } catch (e) { ERR('postHooks', e); }
+    return !!(L.skipPost && L.skipPost.__boot219 && L.runDeferredPosts && L.runDeferredPosts.__boot219);
   }
-  U.finishLazy = finishLazy;
+  if (!hookSkipPosts()) {
+    const tSP = setInterval(function () { if (hookSkipPosts()) clearInterval(tSP); }, 50);
+    setTimeout(function () { clearInterval(tSP); }, 20000);
+  }
 
   /* Refuse a dense 764 MB (or 537 MB shrink) allocation. */
   try {
