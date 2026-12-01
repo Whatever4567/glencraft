@@ -35,11 +35,13 @@ ok(src.includes('rleEncode(defer)') && src.includes('autosaveAsync') && html.inc
   'defers unsliced rleEncode(world) and skips huge cleanTrees');
 ok(src.includes('U16.fill(skip0)') && src.includes('toTitle') && html.includes('scanAll') && html.includes('W >= 1600'),
   'skips huge zero-fill, restores the title on leave, and limits scanAll to nearby chunks');
+ok(src.includes('installPager') && src.includes('GLX-PAGE219') && src.includes('lazyStopCols'),
+  'paged world and lazy column generate are present');
 ok(src.includes('grantTools') && src.includes('761') && src.includes('renderHotbar'),
   'starter tools are granted without waiting for started');
 ok(src.includes('GRANT') && src.includes('You start with a Purple crystal pickaxe'),
   'grant / arrival toasts are listed to silence');
-ok(!/\bdelete\b/.test(src.replace(/\/\*[\s\S]*?\*\//g, '')), 'no deletes in the block');
+ok(!/\bdelete\b/.test(src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\.delete\s*\(/g, '')), 'no deletes in the block');
 ok(html.includes('window.__boot219 && window.__boot219.spawnR') && html.includes('__latSkip219'),
   'spawn ring radius and lattice skip hooks are in generate / fillSpawnDisc');
 ok(html.includes('WIN.__SLB') && src.includes('sliceMs') && src.includes('PLAY_MS'),

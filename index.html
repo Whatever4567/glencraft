@@ -120719,7 +120719,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   const U = WIN.__boot219 = {
     version: 'boot-219', on: 0, err: null, entered: 0, enterMs: 0, given: 0,
     quiet: 0, stage: 1, worker: 0, latDone: 0, latWait: 0, slices: 0,
-    mobQ: [], spawnR: 16, hitches: 0, longMax: 0, firstFrameMs: 0, heavy: [], softKept: 0, slbFought: 0
+    mobQ: [], spawnR: 8, hitches: 0, longMax: 0, firstFrameMs: 0, heavy: [], softKept: 0, slbFought: 0
   };
   const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && (e.stack || e.message) || e).slice(0, 240); };
   if (WIN.__noBoot219 || qp('noboot219')) { U.off = 1; return; }
@@ -120854,12 +120854,12 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
         }
         const t0 = performance.now();
         const prev = U.spawnR;
-        U.spawnR = U.discTiny ? 16 : 16;
+        U.spawnR = 8;
         let n = 0;
         try { n = f0.apply(this, arguments); }
         finally { U.spawnR = prev; }
         const dt = performance.now() - t0;
-        noteHeavy(U.discTiny ? 'fillSpawnDisc' : 'fillSpawnDisc16', dt);
+        noteHeavy('fillSpawnDisc8', dt);
         U.discTiny = 1;
         return n;
       };
@@ -120967,10 +120967,12 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   }
   function enteringWorld() {
     try {
+      if (typeof screen === 'string' && screen !== 'loading' && screen !== 'none') return false;
+      if (typeof started !== 'undefined' && !started && !(WIN.__glenLoad && __glenLoad.held)) return false;
       if (typeof screen !== 'undefined' && screen === 'loading') return true;
-      if (want2x()) return true;
+      if (want2x() && WIN.__glenLoad && __glenLoad.held) return true;
       const L = WIN.__glenLoad;
-      if (L && (L.held || L._softHold || L._qrAwaitEarly || L._g9 || L.qrSpawnReady)) return true;
+      if (L && L.held) return true;
     } catch (_) {}
     return false;
   }
@@ -121348,12 +121350,413 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     }
   } catch (e) { ERR('totitle', e); }
 
+  /* ---- Paged world + lazy spawn-first generate (GLX-PAGE219) ----
+     Do not allocate the dense 764 MB Uint16Array. 16x16 column pages are
+     created when land is generated, evicted to a compact RLE cache when
+     far from the player. Edits stay in the page/RLE. Terrain uses the
+     same column recipe as generate() so the blocks are identical. */
+  const PS = 16;
+  function pageKey(px, pz) { return ((px + 32768) << 16) | (pz + 32768); }
+
+  function rlePack(src) {
+    const out = [];
+    let i = 0, n = src.length;
+    while (i < n) {
+      const v = src[i];
+      let c = 1;
+      while (i + c < n && src[i + c] === v && c < 65535) c++;
+      out.push(v, c);
+      i += c;
+    }
+    return new Uint16Array(out);
+  }
+  function rleUnpack(pack, dest) {
+    let o = 0;
+    for (let i = 0; i + 1 < pack.length; i += 2) {
+      const v = pack[i], c = pack[i + 1];
+      dest.fill(v, o, o + c);
+      o += c;
+    }
+    return dest;
+  }
+
+  function installPager() {
+    if (U.pager && U.pager.W === W && U.pager.H === H && U.pager.D === D) return U.pager;
+    const Pgr = {
+      W: W, H: H, D: D,
+      pages: new Map(),
+      rle: new Map(),
+      ht: new Map(),
+      edited: new Set(),
+      ore: null,
+      lochs: null,
+      live: 0,
+      evicts: 0,
+      mats: 0
+    };
+    function colHtKey(x, z) { return (x * 65536 + z) >>> 0; }
+    function ensurePage(px, pz, doGen) {
+      const k = pageKey(px, pz);
+      let p = Pgr.pages.get(k);
+      if (p) return p;
+      const packed = Pgr.rle.get(k);
+      if (packed) {
+        p = new Uint16Array(PS * Pgr.H * PS);
+        rleUnpack(packed, p);
+        Pgr.rle.delete(k);
+        Pgr.pages.set(k, p);
+        Pgr.live++;
+        return p;
+      }
+      p = new Uint16Array(PS * Pgr.H * PS);
+      Pgr.pages.set(k, p);
+      Pgr.live++;
+      if (doGen && U.lazyReady) {
+        try { materializePage(px, pz, p); } catch (e) { ERR('mat', e); }
+      }
+      return p;
+    }
+    function xyzOf(i) {
+      const D_ = Pgr.D, H_ = Pgr.H;
+      const z = i % D_;
+      const t = (i - z) / D_;
+      const y = t % H_;
+      const x = (t - y) / H_;
+      return [x | 0, y | 0, z | 0];
+    }
+    function getXYZ(x, y, z, gen) {
+      if (x < 0 || z < 0 || y < 0 || x >= Pgr.W || z >= Pgr.D || y >= Pgr.H) return 0;
+      const px = x >> 4, pz = z >> 4;
+      const p = ensurePage(px, pz, gen !== 0);
+      const lx = x - (px << 4), lz = z - (pz << 4);
+      return p[(lx * Pgr.H + y) * PS + lz];
+    }
+    function setXYZ(x, y, z, v, isEdit) {
+      if (x < 0 || z < 0 || y < 0 || x >= Pgr.W || z >= Pgr.D || y >= Pgr.H) return;
+      const px = x >> 4, pz = z >> 4;
+      const p = ensurePage(px, pz, false);
+      const lx = x - (px << 4), lz = z - (pz << 4);
+      p[(lx * Pgr.H + y) * PS + lz] = v;
+      if (isEdit) Pgr.edited.add(pageKey(px, pz));
+      Pgr.ht.delete(colHtKey(x, z));
+    }
+    function getI(i) { const c = xyzOf(i); return getXYZ(c[0], c[1], c[2], 1); }
+    function setI(i, v) { const c = xyzOf(i); setXYZ(c[0], c[1], c[2], v, true); }
+    function evictFar() {
+      try {
+        if (typeof P === 'undefined' || !P) return;
+        const ch = (typeof CH === 'number' && CH) || 16;
+        const evictR = 12;
+        const pcx = Math.floor(P.x / ch), pcz = Math.floor(P.z / ch);
+        const drop = [];
+        Pgr.pages.forEach(function (p, k) {
+          const px = ((k >>> 16) - 32768), pz = ((k & 65535) - 32768);
+          const cx = (px * PS / ch) | 0, cz = (pz * PS / ch) | 0;
+          if (Math.abs(cx - pcx) > evictR || Math.abs(cz - pcz) > evictR) drop.push(k);
+        });
+        for (let i = 0; i < drop.length; i++) {
+          const k = drop[i], p = Pgr.pages.get(k);
+          if (!p) continue;
+          Pgr.rle.set(k, rlePack(p));
+          Pgr.pages.delete(k);
+          Pgr.live--;
+          Pgr.evicts++;
+        }
+      } catch (e) { ERR('evict', e); }
+    }
+    function cachedTop(x, z) {
+      const ck = colHtKey(x, z);
+      if (Pgr.ht.has(ck)) return Pgr.ht.get(ck);
+      let y;
+      for (y = Pgr.H - 1; y >= 0; y--) {
+        const b = getXYZ(x, y, z, 1);
+        if (!b || b === 0) continue;
+        let solidish = true;
+        try {
+          if (b === T.AIR || b === T.WATER || b === T.LAVA || b === T.TORCH) solidish = false;
+          else if (typeof PLANT !== 'undefined' && PLANT[b] === 1) solidish = false;
+        } catch (_) {}
+        if (solidish) break;
+      }
+      if (y < 0) y = 0;
+      Pgr.ht.set(ck, y);
+      return y;
+    }
+    Pgr.ensurePage = ensurePage;
+    Pgr.getXYZ = getXYZ;
+    Pgr.setXYZ = setXYZ;
+    Pgr.getI = getI;
+    Pgr.setI = setI;
+    Pgr.evictFar = evictFar;
+    Pgr.cachedTop = cachedTop;
+    Pgr.setH = function (newH) {
+      if (newH === Pgr.H) return;
+      const oldH = Pgr.H;
+      Pgr.pages.forEach(function (p, k) {
+        const n = new Uint16Array(PS * newH * PS);
+        const copy = Math.min(oldH, newH);
+        for (let lx = 0; lx < PS; lx++) for (let lz = 0; lz < PS; lz++) {
+          for (let y = 0; y < copy; y++) n[(lx * newH + y) * PS + lz] = p[(lx * oldH + y) * PS + lz];
+        }
+        Pgr.pages.set(k, n);
+      });
+      Pgr.H = newH;
+      Pgr.ht.clear();
+      try { H = newH; } catch (_) {}
+    };
+
+    const dummy = new Uint16Array(0);
+    const proxy = new Proxy(dummy, {
+      get: function (t, prop) {
+        if (prop === 'length') return Pgr.W * Pgr.H * Pgr.D;
+        if (prop === 'BYTES_PER_ELEMENT') return 2;
+        if (prop === 'byteLength') return Pgr.W * Pgr.H * Pgr.D * 2;
+        if (prop === 'byteOffset') return 0;
+        if (prop === 'buffer') return dummy.buffer;
+        if (prop === '__pager') return 1;
+        if (prop === 'fill') return function (v) {
+          if (!v) return proxy;
+          Pgr.pages.forEach(function (p) { p.fill(v); });
+          return proxy;
+        };
+        if (prop === 'indexOf') return function (v, from) {
+          /* search only resident pages */
+          from = from || 0;
+          let found = -1;
+          Pgr.pages.forEach(function (p, k) {
+            if (found >= 0) return;
+            const px = ((k >>> 16) - 32768), pz = ((k & 65535) - 32768);
+            for (let lx = 0; lx < PS; lx++) for (let y = 0; y < Pgr.H; y++) for (let lz = 0; lz < PS; lz++) {
+              const x = (px << 4) + lx, z = (pz << 4) + lz;
+              const i = (x * Pgr.H + y) * Pgr.D + z;
+              if (i >= from && p[(lx * Pgr.H + y) * PS + lz] === v) { found = i; return; }
+            }
+          });
+          return found;
+        };
+        if (typeof prop === 'symbol') return t[prop];
+        const n = +prop;
+        if (n === n && prop !== 'NaN' && String(n) === String(prop)) return getI(n);
+        return t[prop];
+      },
+      set: function (t, prop, val) {
+        const n = +prop;
+        if (n === n && String(n) === String(prop)) { setI(n, val); return true; }
+        t[prop] = val;
+        return true;
+      }
+    });
+    Pgr.proxy = proxy;
+    U.pager = Pgr;
+    try { world = proxy; } catch (_) {}
+    try { WIN.world = proxy; } catch (_) {}
+    return Pgr;
+  }
+
+  function materializePage(px, pz, p) {
+    const hash = U.stash && U.stash.hash, tri = U.stash && U.stash.tri, cav = U.stash && U.stash.cav, tun = U.stash && U.stash.tun;
+    if (typeof g9height !== 'function') return;
+    const H_ = (U.pager && U.pager.H) || H;
+    const x0 = px << 4, z0 = pz << 4;
+    for (let lx = 0; lx < PS; lx++) for (let lz = 0; lz < PS; lz++) {
+      const x = x0 + lx, z = z0 + lz;
+      if (x < 0 || z < 0 || x >= W || z >= D) continue;
+      /* same recipe as generate() column loop */
+      const c = g9height(x, z), h = c.h;
+      const heath = g9fbm(x / 40 + 7, z / 40 - 3, 2), bog = g9fbm(x / 33 - 21, z / 33 + 9, 2);
+      let top = T.GRASS, sub = T.DIRT, kind = 0;
+      const steep = Math.abs(g9height(x + 1, z).h - h) + Math.abs(g9height(x, z + 1).h - h) >= 4;
+      if (h <= SEA) { top = hash ? (hash(x, 1, z) < 0.5 ? T.SAND : T.DIRT) : T.SAND; sub = T.SAND; kind = 5; }
+      else if ((h <= SEA + 1 && c.glen > 0.4) || (c.sand && h <= SEA + 4)) { top = T.SAND; sub = T.SAND; kind = 4; }
+      else if (h >= SEA + 30 || (steep && h >= SEA + 14)) { top = T.STONE; sub = T.STONE; kind = 3; }
+      else if ((c.glen > 0.6 && bog > 0.18) || (c.mar && bog > -0.03)) { top = hash && hash(x, 2, z) < 0.6 ? T.PEAT : T.MUD; kind = 2; }
+      else if (heath > 0.08 && h > SEA + 5) { top = WIN.__trees2 ? T.GRASS : T.HEATHER; kind = 1; }
+      try { if (typeof g9cols !== 'undefined' && g9cols) { g9cols[(x * D + z) * 2] = h; g9cols[(x * D + z) * 2 + 1] = kind; } } catch (_) {}
+      for (let y = 0; y < h && y < H_; y++) {
+        let b = y === h - 1 ? top : y >= h - 4 ? sub : (y < 14 ? T.DEEPSLATE : T.STONE);
+        if (y === 0) b = T.DEEPSLATE;
+        p[(lx * H_ + y) * PS + lz] = b;
+      }
+      for (let y = h; y <= SEA && y < H_; y++) p[(lx * H_ + y) * PS + lz] = T.WATER;
+      if (tri && cav && tun && !WIN.__g12) {
+        const roof = h - (h <= SEA + 1 ? 9 : 6);
+        for (let y = 3; y < roof && y < H_; y++) {
+          const depthK = y < 20 ? 0.0 : (y - 20) / 60;
+          const d = tri(cav, x, y, z), t = tri(tun, x, y, z);
+          if (d > 0.36 + depthK * 0.35 || (t < 0.045 && y > 8)) p[(lx * H_ + y) * PS + lz] = y <= 6 ? T.LAVA : T.AIR;
+        }
+      }
+    }
+    /* apply recorded ore streaks that land in this page */
+    const ore = U.oreEdits;
+    if (ore && ore.length) {
+      const x1 = x0 + PS, z1 = z0 + PS;
+      for (let i = 0; i + 3 < ore.length; i += 4) {
+        const x = ore[i], y = ore[i + 1], z = ore[i + 2], oreB = ore[i + 3];
+        if (x < x0 || z < z0 || x >= x1 || z >= z1 || y < 0 || y >= H_) continue;
+        const lx = x - x0, lz = z - z0;
+        const cur = p[(lx * H_ + y) * PS + lz];
+        if (cur === T.STONE || cur === T.DEEPSLATE) p[(lx * H_ + y) * PS + lz] = oreB;
+      }
+    }
+    U.pager.mats++;
+  }
+
+  function recordOres(rnd) {
+    if (U.oreEdits || !rnd) return;
+    const A = W * D / 1000;
+    const veinJobs = [
+      [T.COALORE, Math.round(A * 32), 14, H - 6, 3],
+      [T.COPPERORE, Math.round(A * 16), 18, SEA + 10, 2],
+      [T.IRONORE, Math.round(A * 20), 6, SEA + 4, 2],
+      [T.GOLDORE, Math.round(A * 6), 3, 24, 2],
+      [T.REDORE, Math.round(A * 6), 2, 18, 2],
+      [T.DIAMONDORE, Math.round(A * 9), 2, 16, 1.4]
+    ];
+    const out = [];
+    for (let k = 0; k < veinJobs.length; k++) {
+      const job = veinJobs[k], ore = job[0], n = job[1], y0 = job[2], y1 = job[3], r = job[4];
+      for (let i = 0; i < n; i++) {
+        let x = Math.floor(rnd() * W), z = Math.floor(rnd() * D), y = y0 + Math.floor(rnd() * (y1 - y0));
+        const len = 3 + Math.floor(rnd() * (r * 3));
+        for (let kk = 0; kk < len; kk++) {
+          out.push(x, y, z, ore);
+          x += Math.floor(rnd() * 3) - 1;
+          y += Math.floor(rnd() * 3) - 1;
+          z += Math.floor(rnd() * 3) - 1;
+        }
+      }
+    }
+    U.oreEdits = out;
+    const lochMax = WIN.__g12 ? 0 : Math.round(A * 0.6);
+    const lochs = [];
+    for (let n = 0; n < lochMax; n++) lochs.push(Math.floor(rnd() * W), Math.floor(rnd() * D));
+    U.lochs = lochs;
+    noteHeavy('recordOres', 0);
+  }
+
+  /* Refuse a dense 764 MB (or 537 MB shrink) allocation. */
+  try {
+    if (!WIN.Uint16Array.__boot219) {
+      const UA = WIN.Uint16Array;
+      const G = function Uint16Array(a0, a1, a2) {
+        const bigNum = typeof a0 === 'number' && a0 >= 10000000;
+        const bigBuf = a0 && typeof a0.byteLength === 'number' && a0.byteLength >= 20000000;
+        if ((bigNum || bigBuf) && U.on && !inGta() && typeof W === 'number' && W >= 1600) {
+          noteHeavy('U16.blockedAlloc', 0);
+          const pg = installPager();
+          return pg.proxy;
+        }
+        if (new.target) {
+          if (a2 !== undefined) return new UA(a0, a1, a2);
+          if (a1 !== undefined) return new UA(a0, a1);
+          return new UA(a0);
+        }
+        return UA(a0, a1, a2);
+      };
+      G.prototype = UA.prototype;
+      try { Object.setPrototypeOf(G, UA); } catch (_) {}
+      G.__boot219 = 1;
+      G.__UA = UA;
+      WIN.Uint16Array = G;
+    }
+  } catch (e) { ERR('u16ctor', e); }
+
+  try {
+    if (typeof setWorldSize === 'function') {
+      const sPrev = setWorldSize;
+      setWorldSize = function (n) {
+        if (n >= 1600 && !inGta()) {
+          const t0 = performance.now();
+          try { W = n; D = n; } catch (_) {}
+          try { if (typeof H === 'number' && WIN.__v1308 && H < 128) { /* keep current H; expand hook will grow */ } } catch (_) {}
+          installPager();
+          U.freshAlloc = 1;
+          noteHeavy('setWorldSize(pager)', performance.now() - t0);
+          try { if (WIN.__v1308 && typeof WIN.__v1308.isScaled === 'function') { /* isScaled reads W */ } } catch (_) {}
+          return;
+        }
+        return sPrev.apply(this, arguments);
+      };
+      setWorldSize.__boot219 = 1;
+    }
+  } catch (e) { ERR('swsPage', e); }
+
+  /* Cheap expand/shrink: only reindex resident pages, never copy 764 MB. */
+  try {
+    const V = WIN.__v1308;
+    if (V && typeof V.expandWorldH === 'function' && !V.expandWorldH.__boot219) {
+      const e0 = V.expandWorldH, s0 = V.shrinkWorldH;
+      V.expandWorldH = function (newH) {
+        if (U.pager) { U.pager.setH(newH); try { H = newH; } catch (_) {} return 1; }
+        return e0.apply(this, arguments);
+      };
+      V.expandWorldH.__boot219 = 1;
+      if (typeof s0 === 'function') {
+        V.shrinkWorldH = function (newH) {
+          if (U.pager) { U.pager.setH(newH); try { H = newH; } catch (_) {} return 1; }
+          return s0.apply(this, arguments);
+        };
+      }
+    }
+  } catch (e) { ERR('exp', e); }
+
+  /* After the spawn disc, do not raise the rest of the 1728-wide map. */
+  try {
+    const gPrev = generate;
+    generate = function () {
+      const L = WIN.__glenLoad;
+      try {
+        if (typeof W === 'number' && W >= 1600 && !U.pager) installPager();
+        if (L && L._g9 && (L._g9.hash || L._g9.rnd)) {
+          U.stash = {rnd: L._g9.rnd, hash: L._g9.hash, cav: L._g9.cav, tun: L._g9.tun, tri: L._g9.tri};
+        }
+        if (U.discTiny && L && L._g9 && L._g9.phase === 'cols' && !U.lazyDone) {
+          if (L._g9) U.stash = {rnd: L._g9.rnd, hash: L._g9.hash, cav: L._g9.cav, tun: L._g9.tun, tri: L._g9.tri};
+          try { if (U.stash && U.stash.rnd) recordOres(U.stash.rnd); } catch (e) { ERR('ores', e); }
+          U.lazyReady = 1;
+          U.lazyDone = 1;
+          L.genX = W;
+          L.genDone = 1;
+          L._g9 = null;
+          noteHeavy('lazyStopCols', 0);
+          return;
+        }
+      } catch (e) { ERR('lazy', e); }
+      return gPrev.apply(this, arguments);
+    };
+    generate.__boot219fill = 1;
+  } catch (e) { ERR('genPage', e); }
+
+  /* Limit groundTop / solid walks: cache column tops. */
+  try {
+    if (typeof groundTop === 'function' && !groundTop.__boot219) {
+      const gt0 = groundTop;
+      groundTop = function (x, z) {
+        if (U.pager && typeof x === 'number') return U.pager.cachedTop(x | 0, z | 0);
+        return gt0.apply(this, arguments);
+      };
+      groundTop.__boot219 = 1;
+    }
+  } catch (e) { ERR('gt', e); }
+
+  /* Evict far pages once per second-ish from the rAF tick (throttled). */
+  U._evictT = 0;
+  const evictTick = function (now) {
+    if (!U.pager || !U.entered) return;
+    if (now - (U._evictT || 0) < 1000) return;
+    U._evictT = now;
+    U.pager.evictFar();
+  };
+
+
   /* ---- one rAF scheduler (not a new setInterval) ---- */
   let acc = 0, last = 0;
   function tick(now) {
     requestAnimationFrame(tick);
     capSlice();
     lockSoftHold();
+    evictTick(now);
     if (!U.entered) {
       try {
         if (playSized() && typeof rebuild === 'function' && ((typeof dirtyAll !== 'undefined' && dirtyAll) || (typeof dirtyCh !== 'undefined' && dirtyCh && dirtyCh.size))) rebuild(4);
@@ -121377,7 +121780,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       const g0 = L.generate;
       L.generate = function () {
         capSlice();
-        U.spawnR = 16;
+        U.spawnR = 8;
         return g0.apply(this, arguments);
       };
       L.generate.__boot219cap = 1;
