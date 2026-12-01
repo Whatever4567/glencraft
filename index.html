@@ -50203,7 +50203,7 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
 // (t655u) no bedrock floor or edge wall on Earth: the natural bedrock becomes deepslate and the packed snow rim comes down, so you can dig out of the bottom or walk off any side
 (function c317b() { let done = null; setInterval(() => { try { if (typeof started === 'undefined' || !started || DIM.cur || !__ukHome() || (done === world && world[idx(3, 0, 3)] !== T.HBEDROCK && world[idx(W - 4, 0, D - 4)] !== T.HBEDROCK) || (window.__c105 && __c105.phase === 'gen')) return; done = world;
     const HB = T.HBEDROCK, BR = T.BEDROCK, DS = T.DEEPSLATE || T.STONE, PK = T.PACKSNOW; let n = 0;
-    for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) { const i = idx(x, 0, z); const b = world[i]; if (b === HB || (BR && b === BR)) { world[i] = DS; n++; } }
+    for (let i = 0; i < world.length; i++) { const b = world[i]; if (b === HB || (BR && b === BR)) { world[i] = DS; n++; } }
     if (PK) for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) { if (x > 2 && z > 2 && x < W - 3 && z < D - 3) continue; for (let y = H - 1; y > 0; y--) { const i = idx(x, y, z), b = world[i]; if (b === PK) { world[i] = 0; n++; } else if (b) break; } }
     __c317.unbed = n; if (n) dirtyAll = true; } catch (e) { __c317.err = __c317.err || 'unbed ' + e; } }, 1000); })();
 // keep your spot in space across a save and reload (the old loader puts anyone off the map back at spawn)
@@ -65258,7 +65258,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
-{"v":"v1.2.220","d":"2026-12-01","notes":"Glencraft: starter toasts stay quiet (items kept), tools are on the hotbar right away, large saves use the sliced autosave, snow-cap height is cached, Egypt hall search only runs in Egypt, bedrock cleanup no longer walks the whole map, and lighting scans near you instead of every block."},
+{"v":"v1.2.220","d":"2026-12-01","notes":"Glencraft: starter toasts stay quiet (items kept), tools are on the hotbar right away, large saves use the sliced autosave, snow-cap height is cached, Egypt hall search only runs in Egypt, and lighting scans near you instead of every block."},
 {"v":"v1.2.219","d":"2026-12-01","notes":"GlenTheftAuto's Clydebank–Glasgow streets now have procedural sandstone tenement facades, shop fronts, roofs and chimneys, road kerbs, pavements and markings, and instanced lamps, bins, bus stops, traffic lights, railings, trees and parked cars. Tarmac is a neutral mid-dark grey and pavements a lighter grey, so both stay distinct from the grass. The sky is a brighter overcast. Distance fog is lighter so the town stays readable from the jetpack. The existing OpenStreetMap layout is unchanged. Off: window.__noGtaDetail = 1 (or ?nogtadetail)."},
 {"v":"v1.2.218","d":"2026-12-01","notes":"GlenTheftAuto driving now uses RT to accelerate, LT to brake or reverse, and the left stick to steer (W/S and A/D or the arrows on a keyboard; on a phone, on-screen Accel and Brake when you are in the car). An early-beta jetpack is given to you at the start of GlenTheftAuto so you can fly over Clydebank: A or RT (or Space, or the jump / Up button) goes up, LT (or C, or on-screen Down) goes down, and the left stick moves you. J or the Jetpack button turns it off and on. Off: window.__noGTA1524 = 1, or window.__noGtaJetpack = 1 (or ?nojetpack) for the jetpack only."},
 {"v":"v1.2.217","d":"2026-11-30","notes":"In GlenTheftAuto, Y and F enter or leave the car, and the Glencraft inventory stays closed. Pressing Play shows the GTA loading screen and plays Firth in Grey; that theme no longer starts on the play or pause menus. Off: window.__noGTA1524 = 1, or window.__noGtaLoadOst = 1 (or ?nogtaloadost) for the loading theme only."},
@@ -122180,80 +122180,6 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       saveWorld.__boot220 = 1;
     }
   } catch (e) { ERR('sw', e); }
-
-  /* Cache groundTop / solidTop so placeDecor and similar column walks
-     do not rescan the same column. Identical results. */
-  function htKeyOk(x, z) {
-    return typeof W === 'number' && typeof D === 'number' && x >= 0 && z >= 0 && x < W && z < D;
-  }
-  function htArr(kind) {
-    if (typeof W !== 'number' || typeof D !== 'number') return null;
-    if (U.htW !== W || U.htD !== D || !U[kind]) {
-      U.htW = W; U.htD = D;
-      U.gt = new Int16Array(W * D); U.gt.fill(-1);
-      U.st = new Int16Array(W * D); U.st.fill(-1);
-    }
-    return U[kind];
-  }
-  try {
-    if (typeof groundTop === 'function' && !groundTop.__boot220) {
-      const g0 = groundTop;
-      groundTop = function (x, z) {
-        const xi = x | 0, zi = z | 0;
-        const arr = htArr('gt');
-        if (arr && htKeyOk(xi, zi)) {
-          const i = xi * D + zi;
-          if (arr[i] >= 0) return arr[i];
-          const y = g0.apply(this, arguments);
-          arr[i] = y | 0;
-          return y;
-        }
-        return g0.apply(this, arguments);
-      };
-      groundTop.__boot220 = 1;
-      try { WIN.groundTop = groundTop; } catch (_) {}
-    }
-  } catch (e) { ERR('gt', e); }
-  try {
-    if (typeof solidTop === 'function' && !solidTop.__boot220) {
-      const s0 = solidTop;
-      solidTop = function (x, z) {
-        const xi = x | 0, zi = z | 0;
-        const arr = htArr('st');
-        if (arr && htKeyOk(xi, zi)) {
-          const i = xi * D + zi;
-          if (arr[i] >= 0) return arr[i];
-          const y = s0.apply(this, arguments);
-          arr[i] = y | 0;
-          return y;
-        }
-        return s0.apply(this, arguments);
-      };
-      solidTop.__boot220 = 1;
-      try { WIN.solidTop = solidTop; } catch (_) {}
-    }
-  } catch (e) { ERR('st', e); }
-
-  /* A later setB in the same column must drop the cached top. */
-  try {
-    if (typeof setB === 'function' && !setB.__boot220) {
-      const sb0 = setB;
-      setB = function (x, y, z, b) {
-        const r = sb0.apply(this, arguments);
-        try {
-          const xi = x | 0, zi = z | 0;
-          if (U.gt && htKeyOk(xi, zi)) {
-            const i = xi * D + zi;
-            U.gt[i] = -1;
-            if (U.st) U.st[i] = -1;
-          }
-        } catch (_) {}
-        return r;
-      };
-      setB.__boot220 = 1;
-      try { WIN.setB = setB; } catch (_) {}
-    }
-  } catch (e) { ERR('setB', e); }
 
   /* scanLights: do not walk W*H*D (382M). Scan around the player within
      view distance; the 500ms enterWorld interval refreshes as you move.
