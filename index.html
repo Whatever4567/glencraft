@@ -43562,7 +43562,7 @@ body.inmenu #tplHint,body.inmenu #itemName{visibility:hidden!important}`;
   U.cleanTrees = cleanTrees;
   let fixed = false;
   try { const ew = enterWorld; enterWorld = function (save) { const r = ew.apply(this, arguments);
-      try { fixed = !!(save && save.c193 && save.c193.trees); if (!DIM.cur && !fixed && world && W * H * D === world.length) { cleanTrees(); fixed = true; } } catch (e) { U.err = 'clean ' + e; } return r; }; } catch (e) { U.err = String(e); }
+      try { fixed = !!(save && save.c193 && save.c193.trees); if (!DIM.cur && !fixed && world && W * H * D === world.length && !(window.__boot219 && __boot219.on && (W >= 1600 || world.length > 10000000))) { cleanTrees(); fixed = true; } } catch (e) { U.err = 'clean ' + e; } return r; }; } catch (e) { U.err = String(e); }
   try { const se = serialize; serialize = function () { const d = se.apply(this, arguments); try { if (d && typeof d === 'object' && !DIM.cur) d.c193 = {trees: fixed ? 1 : 0}; } catch (_) {} return d; }; } catch (e) { U.err = String(e); }
 })();
 
@@ -121212,6 +121212,100 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       showScreen.__boot219leave = 1;
     }
   } catch (e) { ERR('ss', e); }
+
+  /* rleEncode(world) on a 764 MB Uint16Array is the ~32 s post-enter hitch
+     (CPU profile: rleEncode ~8 s CPU, ~32 s wall at 4x). C59 autosaveAsync
+     already slices it, but enterWorld's 5 s saveWorld() called the unsliced
+     encoder because world is Uint16, not Uint8. Send large saves through
+     the sliced path. */
+  try {
+    if (typeof rleEncode === 'function' && !rleEncode.__boot219) {
+      const re0 = rleEncode;
+      rleEncode = function (a) {
+        const t0 = performance.now();
+        try {
+          if (a && a.length > 10000000 && typeof autosaveAsync === 'function' && !WIN.__autoSave) {
+            noteHeavy('rleEncode(defer)', 0);
+            try { autosaveAsync(); } catch (_) {}
+            return '';
+          }
+          return re0.apply(this, arguments);
+        } finally {
+          const dt = performance.now() - t0;
+          if (dt > 1) noteHeavy('rleEncode', dt);
+        }
+      };
+      rleEncode.__boot219 = 1;
+    }
+  } catch (e) { ERR('rle', e); }
+  try {
+    if (typeof saveWorld === 'function' && !saveWorld.__boot219) {
+      const sw0 = saveWorld;
+      saveWorld = function (quiet) {
+        try {
+          if (typeof world !== 'undefined' && world && world.length > 10000000 && !WIN.__autoSave && typeof autosaveAsync === 'function') {
+            noteHeavy('saveWorld(async)', 0);
+            try { autosaveAsync(); } catch (e) { ERR('asa', e); }
+            return false;
+          }
+        } catch (_) {}
+        const t0 = performance.now();
+        const r = sw0.apply(this, arguments);
+        noteHeavy('saveWorld', performance.now() - t0);
+        return r;
+      };
+      saveWorld.__boot219 = 1;
+    }
+  } catch (e) { ERR('sw', e); }
+
+  /* Re-hook world.fill at the start of generate: setWorldSize may have been
+     followed by a fresh array assignment that dropped the earlier hook. */
+  try {
+    if (typeof generate === 'function' && !generate.__boot219fill) {
+      const g0 = generate;
+      generate = function () {
+        try {
+          if (typeof world !== 'undefined' && world && typeof world.fill === 'function' && !world.__fill219) {
+            const f0 = world.fill.bind(world);
+            world.fill = function (v) {
+              const t1 = performance.now();
+              if (U.freshAlloc && (v === 0 || (typeof T !== 'undefined' && v === T.AIR))) {
+                U.freshAlloc = 0;
+                noteHeavy('world.fill(skip0)', performance.now() - t1);
+                return world;
+              }
+              const rr = f0.apply(this, arguments);
+              noteHeavy('world.fill', performance.now() - t1);
+              return rr;
+            };
+            world.__fill219 = 1;
+          }
+        } catch (e) { ERR('genfill', e); }
+        const t0 = performance.now();
+        try { return g0.apply(this, arguments); }
+        finally {
+          const dt = performance.now() - t0;
+          if (dt > 8) noteHeavy('generate', dt);
+        }
+      };
+      generate.__boot219fill = 1;
+    }
+  } catch (e) { ERR('genf', e); }
+
+  /* Tight cap on C59 autosave slices too (it used 6 ms). */
+  try {
+    if (typeof autosaveAsync === 'function' && !autosaveAsync.__boot219) {
+      const a0 = autosaveAsync;
+      autosaveAsync = function () {
+        try {
+          const L = WIN.__glenLoad;
+          if (L) { L._sliceMs = PLAY_MS; }
+        } catch (_) {}
+        return a0.apply(this, arguments);
+      };
+      autosaveAsync.__boot219 = 1;
+    }
+  } catch (e) { ERR('asa2', e); }
 
   /* ---- one rAF scheduler (not a new setInterval) ---- */
   let acc = 0, last = 0;

@@ -31,6 +31,8 @@ ok(src.includes('resetBoot') && src.includes('__boot219leave'),
   'leaving a world resets the early-enter flag so a later enter can hide the loader');
 ok(src.includes('lockSoftHold') && src.includes('softKept') && src.includes('world.fill(skip0)'),
   'pins _softHold until generate is done and skips a redundant world.fill(0)');
+ok(src.includes('rleEncode(defer)') && src.includes('autosaveAsync') && src.includes('cleanTrees'),
+  'defers unsliced rleEncode(world) and skips huge cleanTrees');
 ok(src.includes('grantTools') && src.includes('761') && src.includes('renderHotbar'),
   'starter tools are granted without waiting for started');
 ok(src.includes('GRANT') && src.includes('You start with a Purple crystal pickaxe'),
