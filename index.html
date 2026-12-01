@@ -122182,6 +122182,50 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     }
   } catch (e) { ERR('rebuild', e); }
 
+
+  /* scanLights walks every block in W*H*D (382M on 2x). PY1415b only slices
+     when started && __glenLoad.playYield1415; early enter never sets that,
+     so the enterWorld 500ms interval ran the unsliced scan and froze the
+     first playable frames. Count torches from meshed chunk lists only. */
+  function scanLightsPaged() {
+    if (typeof lightSrc === 'undefined' || !lightSrc) return;
+    try { lightSrc.clear(); } catch (_) { return; }
+    const TT = (typeof T !== 'undefined' && T) ? T.TORCH : -1;
+    const kinds = [TT, 161, 216];
+    try {
+      if (typeof chunkLists !== 'undefined' && chunkLists) {
+        chunkLists.forEach(function (lists) {
+          if (!lists) return;
+          for (let k = 0; k < kinds.length; k++) {
+            const t = kinds[k], arr = lists[t];
+            if (!arr) continue;
+            for (let i = 0; i + 2 < arr.length; i += 3) {
+              const x = arr[i], y = arr[i + 1], z = arr[i + 2];
+              try { lightSrc.set((x * 4096 + z) * 256 + y, [x + 0.5, y + (t === TT ? 0.7 : 0.5), z + 0.5, t]); } catch (_) {}
+            }
+          }
+        });
+      }
+    } catch (e) { ERR('lightsCL', e); }
+    try { if (typeof farGlow !== 'undefined' && farGlow) farGlow.userData.dirty = true; } catch (_) {}
+  }
+  try {
+    if (typeof scanLights === 'function' && !scanLights.__boot219) {
+      const sl0 = scanLights;
+      scanLights = function () {
+        if (U.on && U.pager) {
+          const t0 = performance.now();
+          scanLightsPaged();
+          noteHeavy('scanLights(pager)', performance.now() - t0);
+          return;
+        }
+        return sl0.apply(this, arguments);
+      };
+      scanLights.__boot219 = 1;
+      try { WIN.scanLights = scanLights; } catch (_) {}
+    }
+  } catch (e) { ERR('scanL', e); }
+
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </body>
