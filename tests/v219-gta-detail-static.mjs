@@ -23,6 +23,9 @@ ok(tools.includes('userData.shared'), 'shared geometries marked so tile refresh 
 ok(!/world\/clydebank/.test(tools) || tools.includes('gta-clyde-glasgow.bin'), 'reuses the OSM GTA bake');
 ok(inline.includes('function dressRegion') && inline.includes('applyGtaFog'), 'detail pass is inlined in index.html');
 ok(!html.includes('TODO-GTA-DETAIL'), 'no leftover markers');
+ok(tools.includes('function meshRoadRibbons') && tools.includes('function smoothRoadPoly'), 'smooth road ribbons from OSM-bake centerlines');
+ok(tools.includes('function makeAsphaltTex') && tools.includes('[86, 88, 96]'), 'mid-grey asphalt texture');
+ok(tools.includes("buildGeomBoxes(pack.boxes, { u: 12, v: 12 })"), 'facade window UVs stay square on wide walls');
 
 console.log(bad ? ('FAIL ' + bad + '/' + n) : ('ok ' + n + '/' + n + ' v219-gta-detail-static'));
 process.exit(bad ? 1 : 0);

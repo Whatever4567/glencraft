@@ -553,14 +553,14 @@
   function colOf(s) {
     switch (s & 127) {
       case 1: return [0x5a, 0x8a, 0x48];
-      case 2: case 3: return [0x2a, 0x2a, 0x2c];
-      case 4: case 20: return [0x8a, 0x86, 0x80];
+      case 2: case 3: case 11: return [0x62, 0x64, 0x6c];
+      case 4: case 20: return [0xc0, 0xbe, 0xb8];
       case 5: case 6: return [0x2a, 0x5a, 0x7a];
       case 7: return [0x46, 0x68, 0x3c];
       case 8: case 23: return [0x62, 0x94, 0x4a];
       case 9: case 17: return [0xc2, 0xb2, 0x80];
       case 10: return [0x5a, 0x6a, 0x52];
-      case 11: case 16: case 22: return [0x5c, 0x5c, 0x58];
+      case 16: case 22: return [0xb8, 0xb6, 0xb0];
       case 12: return [0x3a, 0x33, 0x2c];
       case 13: return [0x4a, 0x6a, 0x3a];
       case 14: case 24: return [0x6e, 0x6a, 0x32];
@@ -572,7 +572,7 @@
     }
   }
   function isRoad(s) { s = s & 127; return s === 2 || s === 3 || s === 11; }
-  function isPath(s) { s = s & 127; return s === 4 || s === 20; }
+  function isPath(s) { s = s & 127; return s === 4 || s === 16 || s === 20 || s === 22; }
   function isWater(s) { s = s & 127; return s === 5 || s === 6; }
   function isRail(s) { return (s & 127) === 12; }
   function wallCol(ty) {
@@ -850,6 +850,24 @@
     return texFromCanvas(c, 1);
   }
 
+  function makeAsphaltTex() {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    fillNoise(ctx, 0, 0, 256, 256, [86, 88, 96], 14, 11);
+    for (let i = 0; i < 500; i++) {
+      const x = hash01(i, 11, 1) * 256, y = hash01(i, 11, 2) * 256;
+      const l = (hash01(i, 11, 3) - 0.45) * 28;
+      const a = 0.28 + hash01(i, 11, 4) * 0.25;
+      ctx.fillStyle = 'rgba(' + Math.round(86 + l) + ',' + Math.round(88 + l) + ',' + Math.round(96 + l) + ',' + a + ')';
+      ctx.fillRect(x, y, 1 + hash01(i, 5, 11) * 2.2, 1 + hash01(i, 6, 11));
+    }
+    // faint roller marks
+    ctx.fillStyle = 'rgba(255,255,255,0.035)';
+    for (let y = 8; y < 256; y += 32) ctx.fillRect(0, y, 256, 1);
+    return texFromCanvas(c, 1);
+  }
+
   function makeTileTex(rgb, grout, slab, seed) {
     const c = document.createElement('canvas');
     c.width = 256; c.height = 256;
@@ -897,8 +915,8 @@
     const grey = makeFacadeTex([154, 158, 162], 3.7);
     const brick = makeFacadeTex([122, 90, 70], 4.9);
     const shop = makeShopTex();
-    const asphalt = makeTileTex([44, 44, 48], '#222', 0, 11);
-    const pave = makeTileTex([150, 146, 140], 'rgba(90,90,90,0.45)', 1, 22);
+    const asphalt = makeAsphaltTex();
+    const pave = makeTileTex([186, 184, 178], 'rgba(110,108,102,0.5)', 1, 22);
     const slate = makeRoofTex([132, 136, 144]);
     const clay = makeRoofTex([176, 92, 78]);
     const mk = (map, col) => new T3.MeshLambertMaterial({ map: map, color: col || 0xffffff });
@@ -911,8 +929,8 @@
         0: mk(blond, 0xe8e0d4)
       },
       shop: mk(shop),
-      road: mk(asphalt),
-      path: mk(pave),
+      road: new T3.MeshPhongMaterial({ map: asphalt, color: 0xffffff, specular: 0x3a3c40, shininess: 16 }),
+      path: new T3.MeshPhongMaterial({ map: pave, color: 0xffffff, specular: 0x2a2a28, shininess: 8 }),
       rail: new T3.MeshLambertMaterial({ color: 0x3a332c }),
       roofSlate: mkRoof(slate, 0x222228),
       roofClay: mkRoof(clay, 0x2a1410),
@@ -1113,7 +1131,7 @@
     return m;
   }
 
-  let group = null, carMesh = null, ground = null, bH = null, bG = null, surf = null, NX = 0, NZ = 0, mapL = null, nearGroup = null, lastTile = "";
+  let group = null, carMesh = null, ground = null, bH = null, bG = null, surf = null, NX = 0, NZ = 0, mapL = null, nearGroup = null, lastTile = "", farRoadGroup = null, lastFarKey = "";
   let _getB, _setB, _solid, _hurt, _updatePlayer, _groundTop;
 
   function hookPhysics() {
@@ -1592,6 +1610,367 @@
     return G._loading;
   }
 
+  function collectRoadBoxes(x0, z0, x1, z1, step) {
+    step = step || 1;
+    x0 = Math.max(0, x0); z0 = Math.max(0, z0);
+    x1 = Math.min(NX, x1); z1 = Math.min(NZ, z1);
+    const boxes = [];
+    const W = Math.ceil((x1 - x0) / step), H = Math.ceil((z1 - z0) / step);
+    const visit = new Uint8Array(Math.max(1, W * H));
+    function at(x, z) {
+      const ix = x0 + x * step, iz = z0 + z * step;
+      return cellRoad(ix, iz);
+    }
+    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+      const i = z * W + x;
+      if (visit[i] || !at(x, z)) continue;
+      let w = 1;
+      while (x + w < W && !visit[z * W + x + w] && at(x + w, z)) w++;
+      let d = 1, ok = true;
+      while (z + d < H && ok) {
+        for (let k = 0; k < w; k++) {
+          const j = (z + d) * W + x + k;
+          if (visit[j] || !at(x + k, z + d)) { ok = false; break; }
+        }
+        if (ok) d++;
+      }
+      for (let zz = 0; zz < d; zz++) for (let xx = 0; xx < w; xx++) visit[(z + zz) * W + x + xx] = 1;
+      boxes.push({ x: x0 + x * step, z: z0 + z * step, w: w * step, d: d * step });
+    }
+    return boxes;
+  }
+
+  function boxesToRoadPolys(boxes, step) {
+    step = step || 1;
+    const plazas = [], nodes = [];
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i], mw = Math.min(b.w, b.d), mwM = Math.max(b.w, b.d);
+      // Wide, not-long-and-thin areas stay as plaza slabs (car parks).
+      if (mw >= 5 * step && mwM / mw < 2.6) { plazas.push(b); continue; }
+      nodes.push({ cx: b.x + b.w * 0.5, cz: b.z + b.d * 0.5, w: b.w, d: b.d });
+    }
+    const own = new Map();
+    function bump(x, z, i) {
+      const k = (x / step | 0) + ',' + (z / step | 0);
+      let a = own.get(k); if (!a) { a = []; own.set(k, a); }
+      a.push(i);
+    }
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i], x0 = n.cx - n.w * 0.5, z0 = n.cz - n.d * 0.5;
+      for (let z = z0; z < z0 + n.d; z += step) for (let x = x0; x < x0 + n.w; x += step) bump(x, z, i);
+    }
+    const adj = new Array(nodes.length);
+    for (let i = 0; i < nodes.length; i++) adj[i] = [];
+    const seen = new Set();
+    function link(i, j) {
+      if (i === j) return;
+      const k = i < j ? i + ',' + j : j + ',' + i;
+      if (seen.has(k)) return;
+      seen.add(k);
+      adj[i].push(j); adj[j].push(i);
+    }
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i], x0 = n.cx - n.w * 0.5, z0 = n.cz - n.d * 0.5;
+      for (let z = z0 - step; z < z0 + n.d + step; z += step)
+        for (let x = x0 - step; x < x0 + n.w + step; x += step) {
+          const a = own.get((x / step | 0) + ',' + (z / step | 0));
+          if (!a) continue;
+          for (let k = 0; k < a.length; k++) link(i, a[k]);
+        }
+    }
+    const deg = adj.map(a => a.length);
+    const used = new Set();
+    function ekey(a, b) { return a < b ? a + ',' + b : b + ',' + a; }
+    function walk(start, nxt) {
+      const path = [start, nxt];
+      used.add(ekey(start, nxt));
+      let prev = start, cur = nxt;
+      for (let guard = 0; guard < 8000; guard++) {
+        const opts = [];
+        const list = adj[cur];
+        for (let k = 0; k < list.length; k++) {
+          const j = list[k];
+          if (j !== prev && !used.has(ekey(cur, j))) opts.push(j);
+        }
+        if (deg[cur] !== 2 && cur !== start) break;
+        if (!opts.length) break;
+        const px = nodes[prev].cx, pz = nodes[prev].cz, cx = nodes[cur].cx, cz = nodes[cur].cz;
+        const vx = cx - px, vz = cz - pz;
+        let best = opts[0], bestS = -1e15;
+        for (let k = 0; k < opts.length; k++) {
+          const n = nodes[opts[k]];
+          const s = vx * (n.cx - cx) + vz * (n.cz - cz);
+          if (s > bestS) { bestS = s; best = opts[k]; }
+        }
+        used.add(ekey(cur, best));
+        path.push(best);
+        prev = cur; cur = best;
+      }
+      return path;
+    }
+    const chains = [];
+    for (let i = 0; i < nodes.length; i++) if (deg[i] !== 2) {
+      for (let k = 0; k < adj[i].length; k++) {
+        const j = adj[i][k];
+        if (!used.has(ekey(i, j))) chains.push(walk(i, j));
+      }
+    }
+    for (let i = 0; i < nodes.length; i++) {
+      for (let k = 0; k < adj[i].length; k++) {
+        const j = adj[i][k];
+        if (!used.has(ekey(i, j))) chains.push(walk(i, j));
+      }
+    }
+    const polys = [];
+    for (let c = 0; c < chains.length; c++) {
+      const ch = chains[c];
+      if (ch.length < 2) continue;
+      const pts = [];
+      for (let k = 0; k < ch.length; k++) {
+        const nd = nodes[ch[k]];
+        pts.push({ x: nd.cx * CELL, z: nd.cz * CELL, boxHw: Math.min(nd.w, nd.d) * CELL * 0.5 });
+      }
+      polys.push(pts);
+    }
+    return { polys: polys, plazas: plazas };
+  }
+
+  function isStaircase(pts) {
+    if (pts.length < 4) return false;
+    let turns = 0;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const ax = pts[i].x - pts[i - 1].x, az = pts[i].z - pts[i - 1].z;
+      const bx = pts[i + 1].x - pts[i].x, bz = pts[i + 1].z - pts[i].z;
+      const la = Math.hypot(ax, az) || 1, lb = Math.hypot(bx, bz) || 1;
+      if ((ax * bx + az * bz) / (la * lb) < 0.35) turns++;
+    }
+    return turns >= Math.max(2, (pts.length - 2) * 0.4);
+  }
+
+  function laplacianPts(pts, iters, k) {
+    for (let t = 0; t < iters; t++) {
+      if (pts.length < 3) break;
+      const np = [pts[0]];
+      for (let i = 1; i < pts.length - 1; i++) {
+        const a = pts[i - 1], b = pts[i], c = pts[i + 1];
+        np.push({ x: (1 - k) * b.x + k * 0.5 * (a.x + c.x), z: (1 - k) * b.z + k * 0.5 * (a.z + c.z), boxHw: b.boxHw });
+      }
+      np.push(pts[pts.length - 1]);
+      pts = np;
+    }
+    return pts;
+  }
+
+  function simplifyPts(pts, eps) {
+    if (pts.length <= 3) return pts;
+    const keep = new Uint8Array(pts.length);
+    keep[0] = 1; keep[pts.length - 1] = 1;
+    function rec(a, b) {
+      let maxd = -1, mid = -1;
+      const ax = pts[a].x, az = pts[a].z, bx = pts[b].x, bz = pts[b].z;
+      const lx = bx - ax, lz = bz - az, ll = Math.hypot(lx, lz) || 1;
+      for (let i = a + 1; i < b; i++) {
+        const d = Math.abs((pts[i].x - ax) * lz - (pts[i].z - az) * lx) / ll;
+        if (d > maxd) { maxd = d; mid = i; }
+      }
+      if (maxd > eps && mid >= 0) { keep[mid] = 1; rec(a, mid); rec(mid, b); }
+    }
+    rec(0, pts.length - 1);
+    const out = [];
+    for (let i = 0; i < pts.length; i++) if (keep[i]) out.push(pts[i]);
+    return out;
+  }
+
+  function smoothRoadPoly(pts, step) {
+    if (pts.length < 2) return pts;
+    let p = pts;
+    if (isStaircase(p)) p = laplacianPts(p, 3, 0.6);
+    else if (p.length > 2) p = laplacianPts(p, 1, 0.35);
+    return simplifyPts(p, Math.max(1.6, (step || 1) * 1.8));
+  }
+
+  function measureHalfWidths(pts) {
+    const hw = new Array(pts.length);
+    const maxR = 16;
+    function ray(px, pz, nx, nz) {
+      let last = 1.6;
+      for (let d = 0.8; d <= maxR; d += 0.8) {
+        const ix = Math.floor((px + nx * d) / CELL), iz = Math.floor((pz + nz * d) / CELL);
+        if (!cellRoad(ix, iz)) return last;
+        last = d;
+      }
+      return last;
+    }
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+      let tx = b.x - a.x, tz = b.z - a.z, L = Math.hypot(tx, tz) || 1;
+      tx /= L; tz /= L;
+      const measured = (ray(pts[i].x, pts[i].z, -tz, tx) + ray(pts[i].x, pts[i].z, tz, -tx)) * 0.5;
+      hw[i] = Math.max(2.4, pts[i].boxHw || 0, Math.min(maxR, measured + 0.4));
+    }
+    // blur widths so the ribbon edge stays smooth
+    for (let t = 0; t < 2; t++) {
+      const c = hw.slice();
+      for (let i = 1; i < hw.length - 1; i++) hw[i] = 0.25 * c[i - 1] + 0.5 * c[i] + 0.25 * c[i + 1];
+    }
+    return hw;
+  }
+
+  function appendRibbon(pos, nor, uv, idx, pts, hw, yLift, uvS, widthScale, widthAdd) {
+    const n = pts.length;
+    if (n < 2) return;
+    const tx = new Array(n), tz = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+      let dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1;
+      tx[i] = dx / L; tz[i] = dz / L;
+    }
+    let dist = 0;
+    const base = pos.length / 3;
+    const sc = widthScale == null ? 1 : widthScale, add = widthAdd || 0;
+    for (let i = 0; i < n; i++) {
+      if (i) dist += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+      const w = Math.max(0.08, hw[i] * sc + add);
+      const nx = -tz[i], nz = tx[i];
+      const y = heightAt(pts[i].x, pts[i].z) + yLift;
+      pos.push(pts[i].x + nx * w, y, pts[i].z + nz * w, pts[i].x - nx * w, y, pts[i].z - nz * w);
+      nor.push(0, 1, 0, 0, 1, 0);
+      const u = dist / (uvS || 8);
+      uv.push(u, 0, u, 1);
+      if (i) {
+        const a = base + (i - 1) * 2, b = a + 1, c = base + i * 2, d = c + 1;
+        idx.push(a, b, c, b, d, c);
+      }
+    }
+  }
+
+  function geoFromBuffers(pos, nor, uv, idx) {
+    if (idx.length < 3) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    return g;
+  }
+
+  function meshRoadRibbons(x0, z0, x1, z1, step, dest, opt) {
+    opt = opt || {};
+    const boxes = collectRoadBoxes(x0, z0, x1, z1, step);
+    const packed = boxesToRoadPolys(boxes, step);
+    const dm = makeDetailMats();
+    const roads = packed.polys;
+    const dressed = [];
+    for (let i = 0; i < roads.length; i++) {
+      const pts = smoothRoadPoly(roads[i], step);
+      if (pts.length < 2) continue;
+      let len = 0;
+      for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z);
+      if (len < 5) continue;
+      dressed.push({ pts: pts, hw: measureHalfWidths(pts), len: len });
+    }
+    const rPos = [], rNor = [], rUv = [], rIdx = [];
+    const kPos = [], kNor = [], kUv = [], kIdx = [];
+    const pPos = [], pNor = [], pUv = [], pIdx = [];
+    const mPos = [], mNor = [], mUv = [], mIdx = [];
+    let nKerb = 0, nPave = 0, nMark = 0;
+    for (let i = 0; i < dressed.length; i++) {
+      const d = dressed[i];
+      appendRibbon(rPos, rNor, rUv, rIdx, d.pts, d.hw, opt.yLift || 0.07, 8, 1, 0.15);
+    }
+    if (opt.kerbs !== false) {
+      for (let i = 0; i < dressed.length; i++) {
+        const d = dressed[i], pts = d.pts, hw = d.hw, n = pts.length;
+        const left = [], right = [], lhw = [], rhw = [];
+        for (let k = 0; k < n; k++) {
+          const a = pts[Math.max(0, k - 1)], b = pts[Math.min(n - 1, k + 1)];
+          let tx = b.x - a.x, tz = b.z - a.z, L = Math.hypot(tx, tz) || 1;
+          tx /= L; tz /= L;
+          const nx = -tz, nz = tx, off = hw[k] + 0.12;
+          left.push({ x: pts[k].x + nx * off, z: pts[k].z + nz * off });
+          right.push({ x: pts[k].x - nx * off, z: pts[k].z - nz * off });
+          lhw.push(0.16); rhw.push(0.16);
+        }
+        appendRibbon(kPos, kNor, kUv, kIdx, left, lhw, (opt.yLift || 0.07) + 0.09, 2, 1, 0);
+        appendRibbon(kPos, kNor, kUv, kIdx, right, rhw, (opt.yLift || 0.07) + 0.09, 2, 1, 0);
+        nKerb += 2;
+        if (opt.pave !== false) {
+          const pl = [], pr = [], ph = [];
+          let okL = 0, okR = 0;
+          for (let k = 0; k < n; k++) {
+            const a = pts[Math.max(0, k - 1)], b = pts[Math.min(n - 1, k + 1)];
+            let tx = b.x - a.x, tz = b.z - a.z, L = Math.hypot(tx, tz) || 1;
+            tx /= L; tz /= L;
+            const nx = -tz, nz = tx, off = hw[k] + 1.0;
+            const lx = pts[k].x + nx * off, lz = pts[k].z + nz * off;
+            const rx = pts[k].x - nx * off, rz = pts[k].z - nz * off;
+            const ixL = Math.floor(lx / CELL), izL = Math.floor(lz / CELL);
+            const ixR = Math.floor(rx / CELL), izR = Math.floor(rz / CELL);
+            if (!cellBld(ixL, izL) && !cellWater(ixL, izL)) { pl.push({ x: lx, z: lz }); okL++; }
+            else if (pl.length) pl.push({ x: lx, z: lz });
+            if (!cellBld(ixR, izR) && !cellWater(ixR, izR)) { pr.push({ x: rx, z: rz }); okR++; }
+            else if (pr.length) pr.push({ x: rx, z: rz });
+            ph.push(0.85);
+          }
+          if (okL > n * 0.4 && pl.length >= 2) { appendRibbon(pPos, pNor, pUv, pIdx, pl, ph, (opt.yLift || 0.07) - 0.01, 4, 1, 0); nPave++; }
+          if (okR > n * 0.4 && pr.length >= 2) { appendRibbon(pPos, pNor, pUv, pIdx, pr, ph, (opt.yLift || 0.07) - 0.01, 4, 1, 0); nPave++; }
+        }
+        if (opt.marks !== false && d.len >= 16) {
+          // dashed centre line on roads wide enough for two lanes
+          let midW = 0;
+          for (let k = 0; k < hw.length; k++) midW += hw[k];
+          midW /= hw.length;
+          if (midW >= 3.2) {
+            let acc = 0, dash = 3.2, gap = 2.6, on = 1, sx = pts[0].x, sz = pts[0].z;
+            for (let k = 1; k < n; k++) {
+              let rem = Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z);
+              const dx = (pts[k].x - pts[k - 1].x) / (rem || 1), dz = (pts[k].z - pts[k - 1].z) / (rem || 1);
+              let x = pts[k - 1].x, z = pts[k - 1].z;
+              while (rem > 0.05) {
+                const need = (on ? dash : gap) - acc;
+                const take = Math.min(rem, need);
+                x += dx * take; z += dz * take;
+                acc += take; rem -= take;
+                if (acc >= (on ? dash : gap) - 0.001) {
+                  if (on) {
+                    const p0 = { x: sx, z: sz }, p1 = { x: x, z: z };
+                    appendRibbon(mPos, mNor, mUv, mIdx, [p0, p1], [0.09, 0.09], (opt.yLift || 0.07) + 0.025, 4, 1, 0);
+                    nMark++;
+                  }
+                  on = 1 - on; acc = 0; sx = x; sz = z;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    // plaza slabs (car parks) — rectangular, mid-grey asphalt, slightly raised
+    const plazaBoxes = [];
+    for (let i = 0; i < packed.plazas.length; i++) {
+      const b = packed.plazas[i];
+      const y = heightAt((b.x + b.w * 0.5) * CELL, (b.z + b.d * 0.5) * CELL);
+      plazaBoxes.push({ x: b.x * CELL, y: y + (opt.yLift || 0.07) - 0.02, z: b.z * CELL, w: b.w * CELL, h: 0.08, d: b.d * CELL });
+    }
+    const roadGeo = geoFromBuffers(rPos, rNor, rUv, rIdx);
+    if (roadGeo) addMesh(roadGeo, dm.road, dest);
+    if (plazaBoxes.length) addMesh(buildGeomBoxes(plazaBoxes, { u: 8, v: 8 }), dm.road, dest);
+    if (opt.kerbs !== false) {
+      const kg = geoFromBuffers(kPos, kNor, kUv, kIdx);
+      if (kg) addMesh(kg, dm.kerb, dest);
+      const pg = geoFromBuffers(pPos, pNor, pUv, pIdx);
+      if (pg) addMesh(pg, dm.path, dest);
+      const mg = geoFromBuffers(mPos, mNor, mUv, mIdx);
+      if (mg) addMesh(mg, dm.mark, dest);
+    }
+    G.nRoad = (G.nRoad || 0) + dressed.length + packed.plazas.length;
+    if (opt.kerbs !== false) {
+      G.nKerb = (G.nKerb || 0) + nKerb;
+      G.nMark = (G.nMark || 0) + nMark;
+    }
+    return { dressed: dressed, plazas: packed.plazas, boxes: boxes };
+  }
+
   function meshRegion(x0, z0, x1, z1, dest) {
     const T3 = THREE, L = mapL, Lbt = L.bt, Ls = surf;
     const vis = new Uint8Array(NX * NZ);
@@ -1608,12 +1987,15 @@
       }, x0, z0, x1, z1);
       return boxes;
     }
-    const roadBoxes = surfaceBoxes(isRoad, 0.06, 0.08);
+    const roadPack = fancy ? meshRoadRibbons(x0, z0, x1, z1, 1, dest, { kerbs: true, pave: true, marks: true, yLift: 0.11 }) : null;
+    const roadBoxes = roadPack ? roadPack.boxes.map(b => ({ x: b.x * CELL, z: b.z * CELL, w: b.w * CELL, d: b.d * CELL, y: heightAt((b.x + b.w * 0.5) * CELL, (b.z + b.d * 0.5) * CELL) + 0.08 })) : surfaceBoxes(isRoad, 0.06, 0.08);
+    if (!fancy) {
+      G.nRoad += roadBoxes.length;
+      if (roadBoxes.length) addMesh(buildGeomBoxes(roadBoxes, { u: 8, v: 8 }), new T3.MeshLambertMaterial({ color: 0x7a7c82 }), dest);
+    }
     const pathBoxes = surfaceBoxes(isPath, 0.05, 0.07);
     const railBoxes = surfaceBoxes(isRail, 0.05, 0.07);
-    G.nRoad += roadBoxes.length;
-    if (roadBoxes.length) addMesh(buildGeomBoxes(roadBoxes, { u: 8, v: 8 }), fancy ? dm.road : new T3.MeshLambertMaterial({ color: 0x2c2c30 }), dest);
-    if (pathBoxes.length) addMesh(buildGeomBoxes(pathBoxes, { u: 4, v: 4 }), fancy ? dm.path : new T3.MeshLambertMaterial({ color: 0x8a8680 }), dest);
+    if (pathBoxes.length) addMesh(buildGeomBoxes(pathBoxes, { u: 4, v: 4 }), fancy ? dm.path : new T3.MeshLambertMaterial({ color: 0xc0beb8 }), dest);
     if (railBoxes.length) addMesh(buildGeomBoxes(railBoxes), fancy ? dm.rail : new T3.MeshLambertMaterial({ color: 0x3a332c }), dest);
     const byKey = new Map();
     const allBuild = [];
@@ -1635,7 +2017,7 @@
       const st = facadeStyle(pack.ty);
       const wallMat = fancy && dm.wall[st] ? dm.wall[st] : new T3.MeshLambertMaterial({ color: wallCol(pack.ty) });
       const roofMat = fancy ? ((pack.ty & 16) || (pack.ty & 15) === 1 || (pack.ty & 15) === 2 || (pack.ty & 15) === 6 || (pack.ty & 15) === 9 ? dm.roofSlate : dm.roofClay) : new T3.MeshLambertMaterial({ color: roofCol(pack.ty) });
-      if (pack.boxes.length) addMesh(buildGeomBoxes(pack.boxes, { u: 8, v: 12 }), wallMat, dest);
+      if (pack.boxes.length) addMesh(buildGeomBoxes(pack.boxes, { u: 12, v: 12 }), wallMat, dest);
       if (pack.roofs.length) addMesh(buildGeomBoxes(pack.roofs, { u: 4, v: 4 }), roofMat, dest);
     });
     if (fancy) dressRegion(x0, z0, x1, z1, dest, allBuild, roadBoxes, dm);
@@ -1663,8 +2045,11 @@
     const rails = [], chims = [], cars = [], cabins = [], trunks = [], canopies = [];
     const dirs = [[1, 0, 0], [-1, 0, Math.PI], [0, 1, Math.PI / 2], [0, -1, -Math.PI / 2]];
 
-    // Run-length kerbs and pavement along road borders (one box per run, phone-safe).
+    // Kerbs, pavements and centre-line dashes now follow the smooth road ribbons.
+    // Keep the old run-length helper only as a no-op fallback if ribbons were skipped.
+    const skipGridKerbs = true;
     function emitKerbRuns(alongX, sign) {
+      if (skipGridKerbs) return;
       if (alongX) {
         for (let z = z0; z < z1; z++) {
           let x = x0;
@@ -1756,8 +2141,8 @@
       }
     }
 
-    // Dashed centre lines on long, narrow road rectangles
-    for (let i = 0; i < roadBoxes.length; i++) {
+    // Dashed centre lines on long, narrow road rectangles (fallback if ribbons off)
+    for (let i = 0; !skipGridKerbs && i < roadBoxes.length; i++) {
       const b = roadBoxes[i], long = Math.max(b.w, b.d), short = Math.min(b.w, b.d);
       if (long < 14 || short < 6 || short > 18) continue;
       const alongX = b.w >= b.d;
@@ -1876,11 +2261,15 @@
       }
     }
 
-    if (kerbs.length > 8000) kerbs.length = 8000;
-    if (pavs.length > 6000) pavs.length = 6000;
-    if (kerbs.length) addMesh(buildGeomBoxes(kerbs, { u: 2, v: 1 }), dm.kerb, dest);
-    if (pavs.length) addMesh(buildGeomBoxes(pavs, { u: 4, v: 4 }), dm.path, dest);
-    if (marks.length) addMesh(buildGeomBoxes(marks), dm.mark, dest);
+    if (!skipGridKerbs) {
+      if (kerbs.length > 8000) kerbs.length = 8000;
+      if (pavs.length > 6000) pavs.length = 6000;
+      if (kerbs.length) addMesh(buildGeomBoxes(kerbs, { u: 2, v: 1 }), dm.kerb, dest);
+      if (pavs.length) addMesh(buildGeomBoxes(pavs, { u: 4, v: 4 }), dm.path, dest);
+      if (marks.length) addMesh(buildGeomBoxes(marks), dm.mark, dest);
+      G.nKerb = kerbs.length;
+      G.nMark = marks.length;
+    }
     if (shops.length) addMesh(buildGeomBoxes(shops, { u: 8, v: 3.2 }), dm.shop, dest);
 
     const steel = new THREE.MeshLambertMaterial({ color: 0x6a7076 });
@@ -1910,9 +2299,8 @@
     addInstanced(G._geo.carCabin, cabinMat, cabins, dest, 280);
     addInstanced(G._geo.treeTrunk, trunkMat, trunks, dest, 900);
     G.nTreeNear = addInstanced(G._geo.treeCanopy, leafMat, canopies, dest, 900);
-    G.nKerb = kerbs.length;
     G.nShop = shops.length;
-    G.nMark = marks.length;
+    if (!skipGridKerbs) { G.nKerb = kerbs.length; G.nMark = marks.length; }
   }
 
   function refreshNear() {
@@ -1936,9 +2324,30 @@
     const z0 = Math.max(0, (tz - TILER) * TS);
     const x1 = Math.min(NX, (tx + TILER + 1) * TS);
     const z1 = Math.min(NZ, (tz + TILER + 1) * TS);
-    G.nBuild = 0; G.nRoad = 0;
+    G.nBuild = 0; G.nRoad = 0; G.nKerb = 0; G.nMark = 0;
     meshRegion(x0, z0, x1, z1, nearGroup);
     group.add(nearGroup);
+    try { refreshFarRoads(px, pz); } catch (_) {}
+  }
+
+  function refreshFarRoads(px, pz) {
+    if (!detailOn() || !group || typeof THREE === 'undefined') return;
+    const cx = Math.floor((px || 0) / CELL), cz = Math.floor((pz || 0) / CELL);
+    const q = 128;
+    const key = (Math.floor(cx / q) * q) + ',' + (Math.floor(cz / q) * q);
+    if (key === lastFarKey) return;
+    lastFarKey = key;
+    if (farRoadGroup) {
+      group.remove(farRoadGroup);
+      farRoadGroup.traverse(o => {
+        if (o.geometry && !o.geometry.userData.shared && !o.userData.sharedGeo) o.geometry.dispose();
+      });
+    }
+    farRoadGroup = new THREE.Group();
+    farRoadGroup.name = 'gtaFarRoads';
+    const half = 640;
+    meshRoadRibbons(cx - half, cz - half, cx + half, cz + half, 2, farRoadGroup, { kerbs: false, pave: false, marks: false, yLift: 0.05 });
+    group.add(farRoadGroup);
   }
 
   function buildCity(C) {
@@ -2028,7 +2437,7 @@
       if (typeof renderer !== 'undefined' && renderer) renderer.setClearColor(0xd2c2ae, 1);
     } catch (_) {}
     scene.add(group);
-    lastTile = '';
+    lastTile = ''; lastFarKey = '';
     refreshNear();
     buildMapImage();
   }
@@ -2069,7 +2478,7 @@
       placeCar(x, y, z, yaw);
       placePlayer(x + 3.5, y, z + 1.2, yaw);
       G.active = 1; G.ready = 1;
-      lastTile = '';
+      lastTile = ''; lastFarKey = '';
       try { refreshNear(); } catch (_) {}
       enterPlay();
       setLoad(100, 'Ready');
@@ -2191,10 +2600,10 @@
   let mapImg = null, mapW = 0, mapH = 0, mapStep = 2;
   const mapView = { z: 2.4, cx: 0, cz: 0, drag: 0, dx: 0, dy: 0 };
   const palS = {
-    0: [74, 106, 58], 1: [61, 107, 50], 2: [42, 42, 44], 3: [60, 60, 64],
-    4: [138, 134, 128], 5: [42, 90, 122], 6: [50, 110, 150], 7: [45, 74, 40],
-    8: [74, 122, 56], 11: [92, 92, 88], 12: [58, 51, 44], 16: [92, 92, 88],
-    20: [138, 134, 128], 21: [90, 98, 72], 22: [92, 92, 88]
+    0: [74, 106, 58], 1: [61, 107, 50], 2: [122, 124, 130], 3: [122, 124, 130],
+    4: [192, 190, 184], 5: [42, 90, 122], 6: [50, 110, 150], 7: [45, 74, 40],
+    8: [74, 122, 56], 11: [122, 124, 130], 12: [58, 51, 44], 16: [184, 182, 176],
+    20: [192, 190, 184], 21: [90, 98, 72], 22: [184, 182, 176]
   };
 
   function buildMapImage() {

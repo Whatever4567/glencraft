@@ -101,7 +101,7 @@ await page.evaluate(() => {
   if (G.setCam) G.setCam(cx, cy, cz, lx, ly, lz);
 });
 await page.waitForTimeout(350);
-await shot(page, '01-street-spawn.png');
+await shot(page, 'v2-01-street-spawn.png');
 
 // Drive forward a bit for a second street view
 const drove = await page.evaluate(() => {
@@ -121,7 +121,7 @@ console.log('drove', JSON.stringify(drove));
 ok(drove.moved > 4, 'still drives after detail pass (' + drove.moved.toFixed(1) + ' m)');
 ok(!drove.fell, 'car did not fall through the ground');
 await page.waitForTimeout(300);
-await shot(page, '02-street-drive.png');
+await shot(page, 'v2-02-street-drive.png');
 
 // Medium close-up of a sandstone facade and shop front
 await page.evaluate(() => {
@@ -130,7 +130,7 @@ await page.evaluate(() => {
   if (G.setCam) G.setCam(c.x + rx * 9, c.y + 2.0, c.z + rz * 9, c.x + rx * 0.5, c.y + 2.3, c.z + rz * 0.5);
 });
 await page.waitForTimeout(300);
-await shot(page, '03-street-facades.png');
+await shot(page, 'v2-03-street-facades.png');
 
 // A named high street if the bake has one, for a less warehouse-like view
 const street = await page.evaluate(() => {
@@ -155,7 +155,7 @@ await page.evaluate(() => {
   if (G.setCam) G.setCam(c.x - Math.sin(c.yaw) * back, c.y + up, c.z - Math.cos(c.yaw) * back, c.x + Math.sin(c.yaw) * 16, c.y + 1.5, c.z + Math.cos(c.yaw) * 16);
 });
 await page.waitForTimeout(300);
-await shot(page, '06-high-street.png');
+await shot(page, 'v2-06-high-street.png');
 
 // Jetpack aerial, shallow downward angle so facades and streets stay in frame
 const flew = await page.evaluate(() => {
@@ -172,7 +172,7 @@ const flew = await page.evaluate(() => {
 console.log('flew', JSON.stringify(flew));
 ok(flew.rose > 10, 'jetpack climbs for aerial shot (' + flew.rose.toFixed(1) + ' m)');
 await page.waitForTimeout(400);
-await shot(page, '04-jetpack-aerial.png');
+await shot(page, 'v2-04-jetpack-aerial.png');
 
 // Higher overlook toward the horizon (not straight down)
 await page.evaluate(() => {
@@ -180,7 +180,7 @@ await page.evaluate(() => {
   if (G.setCam) G.setCam(P.x - 80, P.y + 120, P.z - 110, P.x + 40, P.y + 10, P.z + 80);
 });
 await page.waitForTimeout(350);
-await shot(page, '05-jetpack-overlook.png');
+await shot(page, 'v2-05-jetpack-overlook.png');
 
 // Titan Crane if we have a land snap
 const titan = await page.evaluate(() => {
@@ -191,7 +191,7 @@ const titan = await page.evaluate(() => {
 });
 console.log('titan', JSON.stringify(titan));
 await page.waitForTimeout(350);
-await shot(page, '07-titan-crane.png');
+await shot(page, 'v2-07-titan-crane.png');
 
 const fatal = errs.filter(e => !/Maximum call stack/.test(e));
 ok(fatal.length === 0, 'no unexpected page errors ' + fatal.join(' | '));
