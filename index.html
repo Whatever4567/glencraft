@@ -121831,6 +121831,28 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       try { __glenGen9 = resumeWrap; } catch (_) {}
       try { if (WIN.__glenLoad) WIN.__glenLoad._gen9 = resumeWrap; } catch (_) {}
     } catch (e) { ERR('gen9hook', e); }
+    /* Official generate falls through into the column loop in the same
+       resume as finishing the lattice, so the wrapper never gets a
+       second chance. Stop at the first g9height in that loop. */
+    try {
+      if (typeof g9height === 'function' && !g9height.__boot219stop) {
+        const gh0 = g9height;
+        g9height = function (x, z) {
+          if (U.on && U.discTiny && !U.lazyDone && !U._inDisc && !U._finishing) {
+            const L = WIN.__glenLoad;
+            const st = L && L._g9;
+            if (st && (st.phase === 'cols' || st.tri || U.latDone)) {
+              U._finishing = 1;
+              try { finishLazy(); } catch (e) { ERR('ghStop', e); }
+              U._finishing = 0;
+              if (L && L.YIELD) throw L.YIELD;
+            }
+          }
+          return gh0.apply(this, arguments);
+        };
+        g9height.__boot219stop = 1;
+      }
+    } catch (e) { ERR('ghHook', e); }
   } catch (e) { ERR('genPage', e); }
 
   /* Limit groundTop / solid walks: cache column tops. */
