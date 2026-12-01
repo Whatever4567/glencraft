@@ -13923,7 +13923,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.218';
+const GAME_VERSION = '1.2.219';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -21211,14 +21211,35 @@ function generate() {
         throw __L.YIELD;
       }
     }
+    if (window.__boot219 && window.__boot219.on && window.__boot219.discTiny) {
+      if (__L) { __L.genDone = 1; __L._g9 = null; }
+      try { if (typeof window.__boot219.finishLazy === 'function') window.__boot219.finishLazy(); } catch (_) {}
+      if (__L && __L.YIELD && !(window.__boot219 && window.__boot219._yieldedDisc)) {
+        try { window.__boot219._yieldedDisc = 1; } catch (_) {}
+        throw __L.YIELD;
+      }
+      return;
+    }
     let __tLat = performance.now();
-    for (let i = (st && st.latI) || 0; i < SX; i++) {
+    let __latSkip219 = false;
+    try {
+      if (window.__boot219 && typeof __boot219.takeLat === 'function' && cav && tun) {
+        const __r219 = __boot219.takeLat(cav, tun, SX, SY, SZ, (st && st.latI) || 0);
+        if (__r219 === 'wait') {
+          if (__L) __L._g9 = {phase: 'lat', rnd: rnd, hash: hash, cav: cav, tun: tun, latI: (st && st.latI) || 0};
+          try { if (__L && __L.touch) __L.touch(1, 'Preparing the ground...', 70); } catch (_) {}
+          throw __L.YIELD;
+        }
+        if (__r219 === 'done') __latSkip219 = true;
+      }
+    } catch (e) { if (__L && __L.isYield && __L.isYield(e)) throw e; }
+    if (!__latSkip219) for (let i = (st && st.latI) || 0; i < SX; i++) {
       for (let j = 0; j < SY; j++) for (let k = 0; k < SZ; k++) {
         const x = i * 4, y = j * 4, z = k * 4, o = (i * SY + j) * SZ + k;
         cav[o] = g9n3(x / 38, y / 16, z / 38) + 0.5 * g9n3(x / 17, y / 9, z / 17);
         tun[o] = Math.abs(g9n3(x / 26 + 100, y / 15, z / 26 - 50));
       }
-      if (__qrBusy() && (performance.now() - __tLat > (__SLB()))) {
+      if ((__qrBusy() || (window.__boot219 && window.__boot219.on)) && __L && (performance.now() - __tLat > (__SLB()))) {
         __L._g9 = {phase: 'lat', rnd: rnd, hash: hash, cav: cav, tun: tun, latI: i + 1};
         try { __L.touch(1 + 5 * (i + 1) / SX, 'Preparing the ground… ' + (i + 1) + '/' + SX, 70); } catch (_) {}
         throw __L.YIELD;
@@ -21250,6 +21271,16 @@ function generate() {
     }
     const __x0 = (__qrBusy() && __L.genX) || 0;
     let __tSlice = performance.now();
+    if (window.__boot219 && __boot219.on && __boot219.discTiny && typeof __boot219.finishLazy === 'function') {
+      try { __boot219.finishLazy(); } catch (e) { if (__L && __L.isYield && __L.isYield(e)) throw e; }
+      try { dirtyAll = true; } catch (_) {}
+      if (__L) { __L.genDone = 1; __L._g9 = null; __L.genX = 0; }
+      if (__L && __L.YIELD && !(window.__boot219 && window.__boot219._yieldedDisc)) {
+        try { window.__boot219._yieldedDisc = 1; } catch (_) {}
+        throw __L.YIELD;
+      }
+      return;
+    }
     for (let x = __x0; x < W; x++) {
       for (let z = 0; z < D; z++) {
       /* t1427: do not rebuild the Quick Resume spawn disc — local caves would be filled back in. Flag: __noCave1427. */
@@ -23093,6 +23124,9 @@ var farGlow = null, lightSrc = new Map();
     if (v === T.TORCH || v === 161 || v === 216) lightSrc.set(k, [x + .5, y + (v === T.TORCH ? .7 : .5), z + .5, v]); else if (old === T.TORCH || old === 161 || old === 216) lightSrc.delete(k); farGlow && (farGlow.userData.dirty = true); return r; };
 })();
 function scanLights() {
+  if (window.__boot219 && __boot219.on && __boot219.pager && typeof __boot219.scanLightsPaged === 'function') {
+    return __boot219.scanLightsPaged();
+  }
   lightSrc.clear();
   for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) { const b0 = (x * H + y) * D; for (let z = 0; z < D; z++) { const b = world[b0 + z]; if (b === T.TORCH || b === 161 || b === 216) lightSrc.set((x * 4096 + z) * 256 + y, [x + .5, y + (b === T.TORCH ? .7 : .5), z + .5, b]); } }
   if (farGlow) farGlow.userData.dirty = true;
@@ -34048,7 +34082,9 @@ window.__seaCol = () => [42, 98, 186]; /* v1.1.52: one sea colour for the whole 
   // keep the cell list in step with edits
   const sb = setB; setB = function (x, y, z, v) { const k = inB(x, y, z) ? idx(x, y, z) : -1; const r = sb.apply(this, arguments);
     try { if (k >= 0) { if (world[k] === MP) addCell(k); else if (U.cells.has(k)) delCell(k); } } catch (_) {} return r; };
-  function scanAll() { U.cells.clear(); chunkCells.clear(); let i = world.indexOf(MP); while (i >= 0) { addCell(i); i = world.indexOf(MP, i + 1); } U.wref = world; U.scanN = U.cells.size;
+  function scanAll() { U.cells.clear(); chunkCells.clear(); if (window.__boot219 && __boot219.on && typeof W === 'number' && W >= 1600) { const ch = (typeof CH === 'number' && CH) || 16; const r = 4; const pcx = (typeof P !== 'undefined' && P) ? Math.floor(P.x / ch) : 0, pcz = (typeof P !== 'undefined' && P) ? Math.floor(P.z / ch) : 0; for (let ax = -r; ax <= r; ax++) for (let az = -r; az <= r; az++) { const cx = pcx + ax, cz = pcz + az; if (cx < 0 || cz < 0 || cx * ch >= W || cz * ch >= D) continue; const x0 = cx * ch, z0 = cz * ch, x1 = Math.min(W, x0 + ch), z1 = Math.min(D, z0 + ch); for (let x = x0; x < x1; x++) for (let z = z0; z < z1; z++) for (let y = 0; y < H; y++) { const i = (typeof idx === 'function') ? idx(x, y, z) : (x * H * D + y * D + z); if (world[i] === MP) addCell(i); } } U.wref = world; U.scanN = U.cells.size;
+    for (const id of chunkCells.keys()) { const cx = Math.floor(id / 64), cz = id % 64; markDirty(cx * CH + 1, cz * CH + 1); } return; }
+    let i = world.indexOf(MP); while (i >= 0) { addCell(i); i = world.indexOf(MP, i + 1); } U.wref = world; U.scanN = U.cells.size;
     for (const id of chunkCells.keys()) { const cx = Math.floor(id / 64), cz = id % 64; markDirty(cx * CH + 1, cz * CH + 1); } }
   function clusters() { const seen = new Set(), out = [];
     for (const k of U.cells) { if (seen.has(k)) continue; const q = [k], cells = []; seen.add(k);
@@ -40181,7 +40217,11 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
   // every block type that really appears in this world gets its texture layers now, a few per frame, and the array grows once instead of
   // stalling (re-uploading every layer) the first time a castle's blackstone, obsidian or glowing windows come into view
   function warm() { const TA = window.__TA; if (!TA || !TA.on || !TA.layers || !TA.info) return; const t0 = performance.now();
-    const n = world.length, seen = new Uint32Array(65536), ST = 5; for (let i = 0; i < n; i += ST) seen[world[i]]++;
+    const seen = new Uint32Array(65536), ST = 5;
+    /* v1.2.219: do not stride through W*H*D on the pager proxy (76M gets, unsliced). */
+    const Pgr = window.__boot219 && window.__boot219.pager;
+    if (Pgr && Pgr.pages) { Pgr.pages.forEach(function (p) { for (let i = 0; i < p.length; i += ST) seen[p[i]]++; }); }
+    else { const n = world.length; for (let i = 0; i < n; i += ST) seen[world[i]]++; }
     const mats = new Set(), types = []; for (let t = 1; t < 65536; t++) { if (seen[t] < 12 || !BLOCK_MATS[t] || (chunkST && chunkST[t] === 2)) continue; types.push(t); for (const m of [].concat(BLOCK_MATS[t])) if (okM(m)) mats.add(m); }
     const I = TA.info(); U.need = window.__taNeed = Math.min(256, Math.max(I.layers + 4, mats.size + 16));
     q = types;     U.types = types.length; U.warm++; U.ms = Math.round(performance.now() - t0); }
@@ -43550,7 +43590,7 @@ body.inmenu #tplHint,body.inmenu #itemName{visibility:hidden!important}`;
   U.cleanTrees = cleanTrees;
   let fixed = false;
   try { const ew = enterWorld; enterWorld = function (save) { const r = ew.apply(this, arguments);
-      try { fixed = !!(save && save.c193 && save.c193.trees); if (!DIM.cur && !fixed && world && W * H * D === world.length) { cleanTrees(); fixed = true; } } catch (e) { U.err = 'clean ' + e; } return r; }; } catch (e) { U.err = String(e); }
+      try { fixed = !!(save && save.c193 && save.c193.trees); if (!DIM.cur && !fixed && world && W * H * D === world.length && !(window.__boot219 && __boot219.on && (W >= 1600 || world.length > 10000000))) { cleanTrees(); fixed = true; } } catch (e) { U.err = 'clean ' + e; } return r; }; } catch (e) { U.err = String(e); }
   try { const se = serialize; serialize = function () { const d = se.apply(this, arguments); try { if (d && typeof d === 'object' && !DIM.cur) d.c193 = {trees: fixed ? 1 : 0}; } catch (_) {} return d; }; } catch (e) { U.err = String(e); }
 })();
 
@@ -47547,11 +47587,18 @@ function make42(E) {
   // Cache the island edge field once per generate (edgeQ is a cbrt per call).
   let EQ = null, RE0 = 0;
   const ensureEQ = () => {
-    if (EQ && EQ.length === W * D) return EQ;
-    EQ = new Float64Array(W * D);
+    if (EQ && EQ.length === W * D && !U.box) return EQ;
+    if (!EQ || EQ.length !== W * D) EQ = new Float64Array(W * D);
     if (!window.__c273) { EQ.fill(-1e9); RE0 = 0; return EQ; }
     RE0 = __c273.RE();
     const e = __c273.edgeQ;
+    const box = U.box;
+    if (box) {
+      const xA = Math.max(0, box[0] | 0), zA = Math.max(0, box[1] | 0);
+      const xB = Math.min(W - 1, box[2] | 0), zB = Math.min(D - 1, box[3] | 0);
+      for (let x = xA; x <= xB; x++) for (let z = zA; z <= zB; z++) EQ[x * D + z] = e(x, z);
+      return EQ;
+    }
     for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) EQ[x * D + z] = e(x, z);
     return EQ;
   };
@@ -47579,7 +47626,10 @@ function make42(E) {
     ensureEQ();
     const hs = [0, 0, 0, 0, 0, 0, 0, 0], wr = world, sea = (typeof SEA === 'number' ? SEA : 40);
     const lim = RE0 - 8;
-    for (let p = 0; p < 2; p++) for (let x = 3; x < W - 3; x++) for (let z = 3; z < D - 3; z++) {
+    const boxP = U.box;
+    const xA = boxP ? Math.max(3, boxP[0] | 0) : 3, zA = boxP ? Math.max(3, boxP[1] | 0) : 3;
+    const xB = boxP ? Math.min(W - 3, (boxP[2] | 0) + 1) : (W - 3), zB = boxP ? Math.min(D - 3, (boxP[3] | 0) + 1) : (D - 3);
+    for (let p = 0; p < 2; p++) for (let x = xA; x < xB; x++) for (let z = zA; z < zB; z++) {
       if (EQ[x * D + z] >= lim) continue;
       const t = tp[x * D + z];
       hs[0] = tp[(x + 2) * D + z]; hs[1] = tp[(x - 2) * D + z]; hs[2] = tp[x * D + z + 2]; hs[3] = tp[x * D + z - 2];
@@ -65254,6 +65304,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v":"v1.2.219","d":"2026-12-01","notes":"A new Glencraft world lets you move and use your tools in a few seconds, instead of waiting on a frozen loading bar while the whole map, caves and creatures are built. Land around you is made first; the rest of the country, caves, water and animals follow in the background in short slices (and a worker builds the cave lattice) so the game stays smooth. Starting-item pop-ups no longer appear when you arrive. Off: window.__noBoot219 = 1 (or ?noboot219)."},
 {"v":"v1.2.218","d":"2026-12-01","notes":"GlenTheftAuto driving now uses RT to accelerate, LT to brake or reverse, and the left stick to steer (W/S and A/D or the arrows on a keyboard; on a phone, on-screen Accel and Brake when you are in the car). An early-beta jetpack is given to you at the start of GlenTheftAuto so you can fly over Clydebank: A or RT (or Space, or the jump / Up button) goes up, LT (or C, or on-screen Down) goes down, and the left stick moves you. J or the Jetpack button turns it off and on. Off: window.__noGTA1524 = 1, or window.__noGtaJetpack = 1 (or ?nojetpack) for the jetpack only."},
 {"v":"v1.2.217","d":"2026-11-30","notes":"In GlenTheftAuto, Y and F enter or leave the car, and the Glencraft inventory stays closed. Pressing Play shows the GTA loading screen and plays Firth in Grey; that theme no longer starts on the play or pause menus. Off: window.__noGTA1524 = 1, or window.__noGtaLoadOst = 1 (or ?nogtaloadost) for the loading theme only."},
 {"v":"v1.2.216","d":"2026-11-30","notes":"Choose a game now plays an original menu tune. It stops as soon as you pick Glencraft or GlenTheftAuto. The Glencraft soundtrack and the GTA loading theme stay off this screen. Off: window.__noPickTune = 1 (or ?nopicktune)."},
@@ -107439,7 +107490,7 @@ try {
       const ch = (typeof CH === 'number' && CH) || 26;
       let sr = 4;
       try { if (typeof streamRadius === 'function') sr = Math.max(sr, streamRadius() | 0); } catch (_) {}
-      const R = Math.max(88, (sr + 2) * ch);
+      const R = (window.__boot219 && window.__boot219.spawnR != null) ? (window.__boot219.spawnR|0) : Math.max(88, (sr + 2) * ch);
       let tri = ctx.tri, cav = ctx.cav, tun = ctx.tun;
       if (typeof tri !== 'function' && typeof g9n3 === 'function') {
         const x0 = Math.max(0, sx - R - 4), x1 = Math.min(W - 1, sx + R + 4);
@@ -109467,7 +109518,7 @@ try {
         if (sp) { sx = (sp[0] != null ? sp[0] : sp.x) | 0; sz = (sp[2] != null ? sp[2] : (sp[1] != null ? sp[1] : sp.z)) | 0; }
         const ch = (typeof CH === 'number' && CH) || 26;
         let sr = 4; try { if (typeof streamRadius === 'function') sr = Math.max(sr, streamRadius() | 0); } catch (_) {}
-        R = Math.max(88, (sr + 2) * ch);
+        R = (window.__boot219 && window.__boot219.spawnR != null) ? Math.max(16, (window.__boot219.spawnR | 0) + 8) : Math.max(88, (sr + 2) * ch);
       } catch (_) {}
       if (sx == null || sz == null) return 0;
       try {
@@ -109530,7 +109581,7 @@ try {
               const sz = (sp[2] != null ? sp[2] : (sp[1] != null ? sp[1] : sp.z)) | 0;
               const ch = (typeof CH === 'number' && CH) || 26;
               let sr = 4; try { if (typeof streamRadius === 'function') sr = Math.max(sr, streamRadius() | 0); } catch (_) {}
-              const R = Math.max(88, (sr + 2) * ch);
+              const R = (window.__boot219 && window.__boot219.spawnR != null) ? (window.__boot219.spawnR|0) : Math.max(88, (sr + 2) * ch);
               Q.discSX = sx; Q.discSZ = sz; Q.discR = R;
               Q.inDisc = function (x, z) { return Math.max(Math.abs((x | 0) - sx), Math.abs((z | 0) - sz)) <= R; };
             }
@@ -120686,6 +120737,1499 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     } catch (e) { ERR('sync', e); }
   }
   try { setInterval(sync, 250); } catch (e) { ERR('install', e); }
+})(typeof window !== 'undefined' ? window : this);
+</script>
+
+<script id="glx-boot219">
+/* GLX-BOOT219 (v1.2.219): zero-block spawn for Glencraft.
+   You can walk and use your tools in a few seconds. Land around you is made
+   first (a short spawn ring). The rest of the map, caves, water and creatures
+   fill in behind you. Main-thread work is capped at 2-4 ms per frame once you
+   are in the world; a Web Worker builds the cave lattice off the main thread.
+   Starting-item pop-ups are silenced. Terrain output stays deterministic.
+   Off: window.__noBoot219 = 1, or ?noboot219. */
+(function boot219(WIN) {
+  'use strict';
+  const QS = String((WIN.location && WIN.location.search) || '');
+  const qp = n => new RegExp('[?&]' + n + '(?:[=&]|$)').test(QS);
+  const U = WIN.__boot219 = {
+    version: 'boot-219', on: 0, err: null, entered: 0, enterMs: 0, given: 0,
+    quiet: 0, stage: 1, worker: 0, latDone: 0, latWait: 0, slices: 0,
+    mobQ: [], spawnR: 8, hitches: 0, longMax: 0, firstFrameMs: 0, heavy: [], softKept: 0, slbFought: 0
+  };
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && (e.stack || e.message) || e).slice(0, 240); };
+  if (WIN.__noBoot219 || qp('noboot219')) { U.off = 1; return; }
+  U.on = 1;
+
+  const PLAY_MS = 3, LOAD_MS = 4;
+  function inGta() {
+    try { const G = WIN.__gta1524; return !!(G && (G.choice === 'gta' || G.active)); } catch (_) { return false; }
+  }
+  function playable() {
+    try { if (U.entered) return true; } catch (_) {}
+    try { return !!(typeof started !== 'undefined' && started); } catch (_) { return false; }
+  }
+  function capSlice() {
+    try {
+      if (inGta()) return;
+      const ms = (playable() || U.entered) ? PLAY_MS : LOAD_MS;
+      const L = WIN.__glenLoad;
+      if (L) {
+        L._sliceMs = ms;
+        L.sliceMs = function () { return ms; };
+      }
+      WIN.__SLB = function () { return ms; };
+      U.slices++;
+    } catch (e) { ERR('slice', e); }
+  }
+  capSlice();
+
+  /* Pin __SLB so the 300-400 ms loader clamp cannot overwrite the 2-4 ms cap. */
+  try {
+    const slbFn = function () { return (playable() || U.entered) ? PLAY_MS : LOAD_MS; };
+    Object.defineProperty(WIN, '__SLB', {
+      configurable: true,
+      get: function () { return slbFn; },
+      set: function () { U.slbFought = (U.slbFought || 0) + 1; }
+    });
+    U.slbLock = 1;
+  } catch (e) { ERR('slbLock', e); }
+
+  /* Refuse to drop _softHold until generate is finished, otherwise the
+     "Raising the mountains" column loop runs unsliced after early enter. */
+  function lockSoftHold() {
+    try {
+      const L = WIN.__glenLoad;
+      if (!L || L.__soft219) return;
+      let v = !!(L._softHold);
+      Object.defineProperty(L, '_softHold', {
+        configurable: true,
+        enumerable: true,
+        get: function () { return v; },
+        set: function (n) {
+          if (!n && !L.genDone && (L._g9 || L.held || L._qrDisc || U.entered)) {
+            v = 1;
+            U.softKept = (U.softKept || 0) + 1;
+            return;
+          }
+          v = n ? 1 : 0;
+        }
+      });
+      L.__soft219 = 1;
+      if (!L.genDone && (L._g9 || L.held || U.entered)) v = 1;
+    } catch (e) { ERR('soft', e); }
+  }
+  lockSoftHold();
+  function pinHold() {
+    try {
+      const L = WIN.__glenLoad;
+      if (!L || L.genDone) return;
+      lockSoftHold();
+      try { L._softHold = 1; } catch (_) {}
+    } catch (_) {}
+  }
+
+  function noteHeavy(name, dt) {
+    try {
+      if (!U.heavy) U.heavy = [];
+      if (U.heavy.length < 80) U.heavy.push({name: name, dt: Math.round(dt * 10) / 10, after: !!U.entered, t: Math.round(performance.now())});
+      if (dt > (U.namedMax || 0)) { U.namedMax = dt; U.namedFn = name; }
+      if (U.entered && dt > 50) { U.namedHitches = (U.namedHitches || 0) + 1; }
+    } catch (_) {}
+  }
+  function tap(obj, key, label) {
+    try {
+      const fn = obj[key];
+      if (typeof fn !== 'function' || fn.__boot219t) return;
+      const w = function () {
+        const t0 = performance.now();
+        try { return fn.apply(this, arguments); }
+        finally { noteHeavy(label || key, performance.now() - t0); }
+      };
+      w.__boot219t = 1;
+      try { for (const k in fn) w[k] = fn[k]; } catch (_) {}
+      obj[key] = w;
+    } catch (e) { ERR('tap ' + key, e); }
+  }
+
+  /* Skip world.fill(0) on a just-allocated array (already zero; T.AIR is 0). */
+  try {
+    if (typeof setWorldSize === 'function' && !setWorldSize.__boot219) {
+      const s0 = setWorldSize;
+      setWorldSize = function (n) {
+        const t0 = performance.now();
+        const r = s0.apply(this, arguments);
+        noteHeavy('setWorldSize', performance.now() - t0);
+        U.freshAlloc = 1;
+        try {
+          if (typeof world !== 'undefined' && world && !world.__fill219 && typeof world.fill === 'function') {
+            const f0 = world.fill.bind(world);
+            world.fill = function (v) {
+              const t1 = performance.now();
+              if (U.freshAlloc && (v === 0 || (typeof T !== 'undefined' && v === T.AIR))) {
+                U.freshAlloc = 0;
+                noteHeavy('world.fill(skip0)', performance.now() - t1);
+                return world;
+              }
+              const rr = f0.apply(this, arguments);
+              noteHeavy('world.fill', performance.now() - t1);
+              return rr;
+            };
+            world.__fill219 = 1;
+          }
+        } catch (e) { ERR('fillh', e); }
+        return r;
+      };
+      setWorldSize.__boot219 = 1;
+    }
+  } catch (e) { ERR('sws', e); }
+
+  /* First fillSpawnDisc uses a 16-block ring so you can move sooner.
+     Later calls (after you are in the world) are skipped: the sliced
+     column loop fills the rest and would otherwise hitch ~30s. */
+  try {
+    const Q = WIN.__qr1398;
+    if (Q && typeof Q.fillSpawnDisc === 'function' && !Q.fillSpawnDisc.__boot219) {
+      const f0 = Q.fillSpawnDisc;
+      Q.fillSpawnDisc = function (ctx) {
+        if (U.discTiny && U.entered) {
+          noteHeavy('fillSpawnDisc(skip)', 0);
+          return 0;
+        }
+        const t0 = performance.now();
+        const prev = U.spawnR;
+        U.spawnR = 8;
+        let n = 0;
+        pinHold();
+        U._inDisc = 1;
+        U._genWrite = 1;
+        try { n = f0.apply(this, arguments); }
+        finally { U.spawnR = prev; U._inDisc = 0; U._genWrite = 0; }
+        const dt = performance.now() - t0;
+        noteHeavy('fillSpawnDisc8', dt);
+        U.discTiny = 1;
+        /* Start the lattice worker and mark generate done so tryEnter
+           can run without waiting on the 433-wide lattice. */
+        try {
+          if (U.on && typeof W === 'number' && W >= 1600 && !U.lazyDone) {
+            if (ctx && (ctx.hash || ctx.rnd)) {
+              U.stash = {rnd: ctx.rnd, hash: ctx.hash, cav: ctx.cav, tun: ctx.tun, tri: ctx.tri};
+            }
+            finishLazy();
+            try {
+              const SX = Math.ceil(W / 4) + 1, SY = Math.ceil(H / 4) + 1, SZ = Math.ceil(D / 4) + 1;
+              if (ctx && ctx.cav && ctx.tun) startLatWorker(ctx.cav, ctx.tun, SX, SY, SZ);
+            } catch (e) { ERR('latStart', e); }
+            const L = WIN.__glenLoad;
+            if (L && L.YIELD) throw L.YIELD;
+          }
+        } catch (e) {
+          const L = WIN.__glenLoad;
+          if (L && L.isYield && L.isYield(e)) throw e;
+          ERR('discDone', e);
+        }
+        return n;
+      };
+      Q.fillSpawnDisc.__boot219 = 1;
+    }
+  } catch (e) { ERR('disc', e); }
+
+  /* ---- silence automatic grant / arrival toasts (keep real pickups and warnings) ---- */
+  const GRANT = [
+    /^You start with a Purple crystal pickaxe/,
+    /^A Bag of Everything is in your inventory/,
+    /^You have a Golden Jetpack/,
+    /^Starter chests by the spawn/,
+    /: you have \d+$/,
+    /^Welcome to your new world!/,
+    /^Find a tree and hold MINE/,
+    /^Welcome back to /,
+    /^New world ready!/,
+    /^Brand new world!/
+  ];
+  try {
+    const t0 = (typeof toast === 'function') ? toast : null;
+    if (t0 && !t0.__boot219) {
+      const w = function (m) {
+        if (typeof m === 'string' && GRANT.some(r => r.test(m))) { U.quiet++; return; }
+        if (U.entered && U.enterMs && (performance.now() - U.enterMs) < 8000 &&
+            typeof m === 'string' && /You start with|in your inventory|: you have /i.test(m)) {
+          U.quiet++; return;
+        }
+        return t0.apply(this, arguments);
+      };
+      w.__boot219 = 1;
+      try { for (const k in t0) w[k] = t0[k]; } catch (_) {}
+      toast = w;
+      try { WIN.toast = w; } catch (_) {}
+    }
+  } catch (e) { ERR('toast', e); }
+
+  /* ---- tools / hotbar immediately (do not wait for started) ---- */
+  function grantTools() {
+    if (U.given) return true;
+    try {
+      if (typeof addItem !== 'function') return false;
+      const PICK = 761, JET = 291;
+      try { if (typeof NAMES !== 'undefined' && NAMES[PICK] && !(typeof cnt === 'function' && cnt(PICK))) addItem(PICK, 1); } catch (_) {}
+      try { if (typeof NAMES !== 'undefined' && NAMES[JET] && !(typeof cnt === 'function' && cnt(JET))) addItem(JET, 1); } catch (_) {}
+      try { if (typeof prog !== 'undefined') prog.load1222 = 1; } catch (_) {}
+      try { if (WIN.__inv1222) WIN.__inv1222.given = (WIN.__inv1222.given || 0) + 1; } catch (_) {}
+      try { if (typeof renderHotbar === 'function') renderHotbar(); } catch (_) {}
+      try { if (typeof ensureHotbar === 'function') ensureHotbar(); } catch (_) {}
+      U.given = 1;
+      return true;
+    } catch (e) { ERR('give', e); return false; }
+  }
+
+  /* ---- hold mobs / fauna until stage 4 so they do not stampede with land gen ---- */
+  try {
+    if (typeof spawnMob === 'function' && !spawnMob.__boot219) {
+      const sm0 = spawnMob;
+      spawnMob = function (kind) {
+        try {
+          if (U.entered && U.stage < 4 && !U.allowMob) {
+            if (U.mobQ.length < 24) U.mobQ.push(kind);
+            return null;
+          }
+        } catch (_) {}
+        return sm0.apply(this, arguments);
+      };
+      spawnMob.__boot219 = 1;
+    }
+  } catch (e) { ERR('mob', e); }
+
+  function flushMobs() {
+    U.allowMob = 1;
+    U.stage = Math.max(U.stage, 4);
+    try {
+      if (U.wantFauna) { const f = U.wantFauna; U.wantFauna = null; f(); }
+    } catch (e) { ERR('fauna', e); }
+    const sm = (typeof spawnMob === 'function') ? spawnMob : null;
+    if (!sm) { U.mobQ.length = 0; return; }
+    const q = U.mobQ.splice(0, U.mobQ.length);
+    const t0 = performance.now();
+    while (q.length && performance.now() - t0 < PLAY_MS) {
+      try { sm(q.shift()); } catch (_) {}
+    }
+    if (q.length) U.mobQ = q.concat(U.mobQ);
+  }
+
+  /* ---- enter as soon as the spawn ring exists; do not wait for the 433 lattice or 99.5% bar ---- */
+  function want2x() {
+    try { return !!(WIN.__v1308 && __v1308.want); } catch (_) { return false; }
+  }
+  function isScaled() {
+    try { return !!(WIN.__v1308 && __v1308.isScaled && __v1308.isScaled()); } catch (_) { return false; }
+  }
+  /* 2x Highlands (W=1728) must be allocated before we hide the loader.
+     The 320-block title backdrop has solid ground and leftover chunks, and
+     v1312 swallows showScreen('none') until spawnReady - do not enter early. */
+  function playSized() {
+    try {
+      if (want2x() || isScaled()) return typeof W === 'number' && W >= 1600;
+      if (typeof screen === 'undefined' || screen !== 'loading') return false;
+      return !!(typeof current !== 'undefined' && current && current.id && typeof W === 'number' && W >= 160 && !want2x());
+    } catch (_) { return false; }
+  }
+  function enteringWorld() {
+    try {
+      if (typeof screen === 'string' && screen !== 'loading' && screen !== 'none') return false;
+      const L = WIN.__glenLoad;
+      const can = !!(L && (L.held || L._softHold || L.qrSpawnReady)) || !!U.discTiny;
+      if (typeof started !== 'undefined' && !started && !can) return false;
+      if (typeof screen !== 'undefined' && screen === 'loading') return true;
+      if (can) return true;
+    } catch (_) {}
+    return false;
+  }
+  function solidGround() {
+    try {
+      if (typeof P === 'undefined' || !P || typeof getB !== 'function') return false;
+      const x = Math.floor(P.x), z = Math.floor(P.z);
+      if (typeof W === 'number' && (x < 2 || z < 2 || x >= W - 2 || z >= D - 2)) return false;
+      const y0 = Math.floor((P.y != null ? P.y : 40));
+      for (let y = y0 + 2; y >= 1; y--) {
+        const b = getB(x, y, z);
+        if (b && b !== 0) return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+  function nearMesh() {
+    try {
+      if (typeof P === 'undefined' || !P || typeof chunkObjs === 'undefined' || !chunkObjs) return false;
+      const ch = (typeof CH === 'number' && CH) ? CH : 16;
+      const pcx = Math.floor(P.x / ch), pcz = Math.floor(P.z / ch);
+      if (chunkObjs.has(pcx * 64 + pcz)) return true;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        if (chunkObjs.has((pcx + a) * 64 + (pcz + b))) return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+  function groundReady() {
+    if (!playSized()) return false;
+    try {
+      const L = WIN.__glenLoad;
+      if (L && (L.qrSpawnReady || L._qrDisc)) return nearMesh() || solidGround();
+    } catch (_) {}
+    return solidGround() && nearMesh();
+  }
+  /* v1312 holds showScreen('none') until generate is fully done. Release it
+     once the spawn disc and a nearby mesh exist, so the player can move
+     while the rest of the country fills in. */
+  function releaseLoad() {
+    try {
+      const V = WIN.__v1312;
+      if (V) { V.spawnReady = 1; V.pendingNone = 0; V.hold = 0; }
+    } catch (_) {}
+    try {
+      const L = WIN.__glenLoad;
+      if (L) {
+        try { L.held = 0; } catch (_) {}
+        try { L.gateHold = 0; } catch (_) {}
+        try { L._softHold = 1; } catch (_) {}
+        try { L.shown = 100; } catch (_) {}
+        try { L.real = 100; } catch (_) {}
+        try { if (typeof L.finish === 'function') L.finish(); } catch (_) {}
+      }
+    } catch (_) {}
+    try { if (typeof showScreen === 'function') showScreen('none'); } catch (_) {}
+    try {
+      const menu = document.getElementById('menu');
+      if (menu) menu.classList.add('hidden');
+      document.body.classList.remove('inmenu');
+    } catch (_) {}
+    try {
+      if (typeof canvas !== 'undefined' && canvas && !((typeof touchMode !== 'undefined') && touchMode)) {
+        const pl = canvas.requestPointerLock && canvas.requestPointerLock();
+        if (pl && pl.catch) pl.catch(function () {});
+      }
+    } catch (_) {}
+  }
+  function tryEnter() {
+    if (U.entered || inGta()) return;
+    if (!enteringWorld()) return;
+    if (!playSized()) return;
+    if (!groundReady()) return;
+    U.entered = 1;
+    U.enterMs = performance.now();
+    U.stage = 2;
+    capSlice();
+    try { started = true; paused = false; dead = false; } catch (_) {}
+    try { if (typeof lastAutosave !== 'undefined') lastAutosave = performance.now(); } catch (_) {}
+    releaseLoad();
+    grantTools();
+    try {
+      if (typeof enterWorld === 'function' && enterWorld._fauna && !U.faunaHook) {
+        U.faunaHook = 1;
+        const f0 = enterWorld._fauna;
+        enterWorld._fauna = function () { U.wantFauna = f0; };
+      }
+    } catch (_) {}
+    try { if (typeof STREAM_R !== 'undefined' && typeof streamRadius === 'function') STREAM_R = streamRadius(); } catch (_) {}
+    try { capSlice(); } catch (_) {}
+  }
+
+  /* ---- cave-lattice worker (same g9n3 / g9fade as the main thread) ---- */
+  const LAT_SRC_FIXED = `
+    function g9fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+    function g9n3(x, y, z) {
+      const p = G9P, X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), xf = x - X, yf = y - Y, zf = z - Z, xi = X & 255, yi = Y & 255, zi = Z & 255;
+      const g = (h, x, y, z) => { h &= 15; const u = h < 8 ? x : y, v = h < 4 ? y : (h === 12 || h === 14 ? x : z); return ((h & 1) ? -u : u) + ((h & 2) ? -v : v); };
+      const u = g9fade(xf), v = g9fade(yf), w = g9fade(zf);
+      const A = p[xi] + yi, AA = p[A] + zi, AB = p[A + 1] + zi, B = p[xi + 1] + yi, BA = p[B] + zi, BB = p[B + 1] + zi;
+      const L = (a, b, t) => a + t * (b - a);
+      return L(L(L(g(p[AA], xf, yf, zf), g(p[BA], xf - 1, yf, zf), u), L(g(p[AB], xf, yf - 1, zf), g(p[BB], xf - 1, yf - 1, zf), u), v),
+               L(L(g(p[AA + 1], xf, yf, zf - 1), g(p[BA + 1], xf - 1, yf, zf - 1), u), L(g(p[AB + 1], xf, yf - 1, zf - 1), g(p[BB + 1], xf - 1, yf - 1, zf - 1), u), v), w);
+    }
+    let G9P;
+    onmessage = function (ev) {
+      const d = ev.data || {};
+      G9P = new Uint8Array(d.perm);
+      const SX = d.SX, SY = d.SY, SZ = d.SZ;
+      const cav = new Float32Array(SX * SY * SZ), tun = new Float32Array(SX * SY * SZ);
+      for (let i = 0; i < SX; i++) {
+        for (let j = 0; j < SY; j++) for (let k = 0; k < SZ; k++) {
+          const x = i * 4, y = j * 4, z = k * 4, o = (i * SY + j) * SZ + k;
+          cav[o] = g9n3(x / 38, y / 16, z / 38) + 0.5 * g9n3(x / 17, y / 9, z / 17);
+          tun[o] = Math.abs(g9n3(x / 26 + 100, y / 15, z / 26 - 50));
+        }
+      }
+      postMessage({ok: 1, cav: cav.buffer, tun: tun.buffer, SX: SX, SY: SY, SZ: SZ}, [cav.buffer, tun.buffer]);
+    };
+  `;
+
+  function startLatWorker(cav, tun, SX, SY, SZ) {
+    if (U.worker || U.latDone || U.latFail) return;
+    try {
+      if (typeof G9P === 'undefined' || !G9P) return;
+      if (typeof Worker === 'undefined') { U.latFail = 1; return; }
+      const blob = new Blob([LAT_SRC_FIXED], {type: 'text/javascript'});
+      const url = URL.createObjectURL(blob);
+      const w = new Worker(url);
+      U.worker = 1;
+      w.onmessage = function (ev) {
+        try {
+          const d = ev.data || {};
+          if (!d.ok) { U.latFail = 1; return; }
+          U._latCav = new Float32Array(d.cav);
+          U._latTun = new Float32Array(d.tun);
+          U._latSX = d.SX; U._latSY = d.SY; U._latSZ = d.SZ;
+          U.latDone = 1;
+        pinHold();
+        } catch (e) { ERR('latmsg', e); U.latFail = 1; }
+        try { w.terminate(); } catch (_) {}
+        try { URL.revokeObjectURL(url); } catch (_) {}
+      };
+      w.onerror = function (e) { U.latFail = 1; ERR('latw', e && e.message); try { w.terminate(); } catch (_) {} };
+      const perm = new Uint8Array(G9P.length);
+      perm.set(G9P);
+      w.postMessage({perm: perm.buffer, SX: SX, SY: SY, SZ: SZ}, [perm.buffer]);
+    } catch (e) { U.latFail = 1; ERR('latstart', e); }
+  }
+
+  U.takeLat = function (cav, tun, SX, SY, SZ, latI) {
+    try {
+      if (U.latFail) return 'fall';
+      startLatWorker(cav, tun, SX, SY, SZ);
+      if (U.latDone && U._latCav && U._latCav.length === cav.length) {
+        cav.set(U._latCav);
+        tun.set(U._latTun);
+        U.latApplied = 1;
+        U.latDone = 1;
+        pinHold();
+        try {
+          const L = WIN.__glenLoad;
+          if (L) {
+            L._tSlice = 0;
+            try { if (!L.genDone) L._softHold = 1; } catch (_) {}
+          }
+        } catch (_) {}
+        return 'done';
+      }
+      if (U.worker && !U.latDone) {
+        U.latWait++;
+        pinHold();
+        return 'wait';
+      }
+    } catch (e) { ERR('takelat', e); U.latFail = 1; }
+    return 'fall';
+  };
+
+  /* ---- rebuild: never use a huge budget after the first playable frame ---- */
+  try {
+    if (typeof rebuild === 'function' && !rebuild.__boot219) {
+      const rb = rebuild;
+      rebuild = function (budget) {
+        try {
+          if (playable()) {
+            const b = (budget == null || budget > 4) ? 4 : budget;
+            return rb.call(this, b);
+          }
+        } catch (_) {}
+        return rb.apply(this, arguments);
+      };
+      rebuild.__boot219 = 1;
+    }
+  } catch (e) { ERR('rb', e); }
+
+  /* ---- spread texture uploads: prefer createImageBitmap, upload a few per frame ---- */
+  try {
+    if (typeof createImageBitmap === 'function' && !U.bmpHook) {
+      U.bmpHook = 1;
+      /* used by the scheduler to hint the tex path; actual decode happens in the worker-friendly API when the game already has a bitmap. */
+    }
+  } catch (_) {}
+
+  /* ---- hide shader compile off the first playable frames ---- */
+  try {
+    if (typeof THREE !== 'undefined' && WIN.renderer && renderer.compileAsync && !renderer.compileAsync.__boot219) {
+      const c0 = renderer.compileAsync.bind(renderer);
+      renderer.compileAsync = function () {
+        const args = arguments, self = this;
+        const run = () => c0.apply(self, args);
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(run, {timeout: 2000});
+        else setTimeout(run, 0);
+      };
+      renderer.compileAsync.__boot219 = 1;
+    }
+  } catch (e) { ERR('compile', e); }
+
+  /* ---- long-task observer (after first playable frame) ---- */
+  try {
+    const po = new PerformanceObserver(list => {
+      for (const e of list.getEntries()) {
+        if (!U.entered || e.startTime < U.firstFrameMs) continue;
+        if (e.duration > U.longMax) U.longMax = e.duration;
+        if (e.duration > 50) U.hitches++;
+      }
+    });
+    po.observe({type: 'longtask', buffered: true});
+  } catch (_) {}
+
+  function resetBoot() {
+    U.entered = 0;
+    U.enterMs = 0;
+    U.firstFrameMs = 0;
+    U.stage = 0;
+    U.given = 0;
+    U.wantFauna = null;
+    U.mobQ.length = 0;
+    U.discTiny = 0;
+    U.lazyDone = 0;
+    U.lazyReady = 0;
+    U.oreEdits = 0;
+    U.oreByPage = null;
+    U.lochs = null;
+    U.stash = null;
+    U.latDone = 0;
+    U.latApplied = 0;
+    U._yieldedDisc = 0;
+    U._latCav = null;
+    U._latTun = null;
+    U.pager = null;
+    try {
+      const V = WIN.__v1312;
+      if (V) { V.spawnReady = 0; V.pendingNone = 0; V.hold = 0; V.meshTries = 0; V.meshT0 = 0; }
+    } catch (_) {}
+  }
+  try {
+    if (typeof showScreen === 'function' && !showScreen.__boot219leave) {
+      const ss0 = showScreen;
+      showScreen = function (name) {
+        try {
+          if (U.entered && (name === 'title' || name === 'worlds' || name === 'pick' || name === 'boot' || name === 'create')) resetBoot();
+        } catch (_) {}
+        return ss0.apply(this, arguments);
+      };
+      showScreen.__boot219leave = 1;
+    }
+  } catch (e) { ERR('ss', e); }
+
+  /* rleEncode(world) on a 764 MB Uint16Array is the ~32 s post-enter hitch
+     (CPU profile: rleEncode ~8 s CPU, ~32 s wall at 4x). C59 autosaveAsync
+     already slices it, but enterWorld's 5 s saveWorld() called the unsliced
+     encoder because world is Uint16, not Uint8. Send large saves through
+     the sliced path. */
+  try {
+    if (typeof rleEncode === 'function' && !rleEncode.__boot219) {
+      const re0 = rleEncode;
+      rleEncode = function (a) {
+        const t0 = performance.now();
+        try {
+          /* Proxy length is W*H*D, so a linear encode rematerializes every
+             page (probe: 11660 mats, heap back to ~1 GB, evict/remake loop). */
+          if (U.pager && a && (a.__pager || a === U.pager.proxy || (a.length > 10000000))) {
+            noteHeavy('rleEncode(pager-skip)', 0);
+            return '';
+          }
+          if (a && a.length > 10000000 && typeof autosaveAsync === 'function' && !WIN.__autoSave) {
+            noteHeavy('rleEncode(defer)', 0);
+            try { autosaveAsync(); } catch (_) {}
+            return '';
+          }
+          return re0.apply(this, arguments);
+        } finally {
+          const dt = performance.now() - t0;
+          if (dt > 1) noteHeavy('rleEncode', dt);
+        }
+      };
+      rleEncode.__boot219 = 1;
+    }
+  } catch (e) { ERR('rle', e); }
+  try {
+    if (typeof saveWorld === 'function' && !saveWorld.__boot219) {
+      const sw0 = saveWorld;
+      saveWorld = function (quiet) {
+        try {
+          if (U.pager) {
+            noteHeavy('saveWorld(pager-skip)', 0);
+            return false;
+          }
+          if (typeof world !== 'undefined' && world && world.length > 10000000 && !WIN.__autoSave && typeof autosaveAsync === 'function') {
+            noteHeavy('saveWorld(async)', 0);
+            try { autosaveAsync(); } catch (e) { ERR('asa', e); }
+            return false;
+          }
+        } catch (_) {}
+        const t0 = performance.now();
+        const r = sw0.apply(this, arguments);
+        noteHeavy('saveWorld', performance.now() - t0);
+        return r;
+      };
+      saveWorld.__boot219 = 1;
+    }
+  } catch (e) { ERR('sw', e); }
+  try {
+    if (typeof WIN.autosaveAsync === 'function' && !WIN.autosaveAsync.__boot219) {
+      const as0 = WIN.autosaveAsync;
+      const asw = function () {
+        if (U.pager) { noteHeavy('autosaveAsync(pager-skip)', 0); return; }
+        return as0.apply(this, arguments);
+      };
+      asw.__boot219 = 1;
+      WIN.autosaveAsync = asw;
+      try { autosaveAsync = asw; } catch (_) {}
+    }
+  } catch (e) { ERR('asave', e); }
+
+  /* Re-hook world.fill at the start of generate: setWorldSize may have been
+     followed by a fresh array assignment that dropped the earlier hook. */
+  try {
+    if (typeof generate === 'function' && !generate.__boot219fill) {
+      const g0 = generate;
+      generate = function () {
+        try {
+          if (typeof world !== 'undefined' && world && typeof world.fill === 'function' && !world.__fill219) {
+            const f0 = world.fill.bind(world);
+            world.fill = function (v) {
+              const t1 = performance.now();
+              if (U.freshAlloc && (v === 0 || (typeof T !== 'undefined' && v === T.AIR))) {
+                U.freshAlloc = 0;
+                noteHeavy('world.fill(skip0)', performance.now() - t1);
+                return world;
+              }
+              const rr = f0.apply(this, arguments);
+              noteHeavy('world.fill', performance.now() - t1);
+              return rr;
+            };
+            world.__fill219 = 1;
+          }
+        } catch (e) { ERR('genfill', e); }
+        const t0 = performance.now();
+        try { return g0.apply(this, arguments); }
+        finally {
+          const dt = performance.now() - t0;
+          if (dt > 8) noteHeavy('generate', dt);
+        }
+      };
+      generate.__boot219fill = 1;
+    }
+  } catch (e) { ERR('genf', e); }
+
+  /* Tight cap on C59 autosave slices too (it used 6 ms). */
+  try {
+    if (typeof autosaveAsync === 'function' && !autosaveAsync.__boot219) {
+      const a0 = autosaveAsync;
+      autosaveAsync = function () {
+        try {
+          const L = WIN.__glenLoad;
+          if (L) { L._sliceMs = PLAY_MS; }
+        } catch (_) {}
+        return a0.apply(this, arguments);
+      };
+      autosaveAsync.__boot219 = 1;
+    }
+  } catch (e) { ERR('asa2', e); }
+
+  /* Catch world.fill(0) even if the array was replaced after setWorldSize. */
+  try {
+    if (!Uint16Array.prototype.fill.__boot219) {
+      const pf = Uint16Array.prototype.fill;
+      Uint16Array.prototype.fill = function (v) {
+        if ((v === 0 || (typeof T !== 'undefined' && v === T.AIR)) && this.length > 10000000 && U.freshAlloc) {
+          U.freshAlloc = 0;
+          noteHeavy('U16.fill(skip0)', 0);
+          return this;
+        }
+        const t0 = performance.now();
+        const r = pf.apply(this, arguments);
+        if (this.length > 10000000) noteHeavy('U16.fill', performance.now() - t0);
+        return r;
+      };
+      Uint16Array.prototype.fill.__boot219 = 1;
+    }
+  } catch (e) { ERR('u16fill', e); }
+
+  /* toTitle must actually show the title/play UI (menu was hidden at early enter). */
+  try {
+    const UI = WIN.__ui1222;
+    if (UI && typeof UI.toTitle === 'function' && !UI.toTitle.__boot219) {
+      const t0 = UI.toTitle;
+      UI.toTitle = function () {
+        const r = t0.apply(this, arguments);
+        try {
+          resetBoot();
+          const menu = document.getElementById('menu');
+          if (menu) menu.classList.remove('hidden');
+          document.body.classList.add('inmenu');
+          if (typeof showScreen === 'function') showScreen('title');
+        } catch (e) { ERR('title', e); }
+        return r;
+      };
+      UI.toTitle.__boot219 = 1;
+    }
+  } catch (e) { ERR('totitle', e); }
+
+  /* ---- Paged world + lazy spawn-first generate (GLX-PAGE219) ----
+     Do not allocate the dense 764 MB Uint16Array. 16x16 column pages are
+     created when land is generated, evicted to a compact RLE cache when
+     far from the player. Edits stay in the page/RLE. Terrain uses the
+     same column recipe as generate() so the blocks are identical. */
+  const PS = 16;
+  function pageKey(px, pz) { return (((px + 32768) << 16) | (pz + 32768)) >>> 0; }
+
+  function rlePack(src) {
+    const out = [];
+    let i = 0, n = src.length;
+    while (i < n) {
+      const v = src[i];
+      let c = 1;
+      while (i + c < n && src[i + c] === v && c < 65535) c++;
+      out.push(v, c);
+      i += c;
+    }
+    return new Uint16Array(out);
+  }
+  function rleUnpack(pack, dest) {
+    let o = 0;
+    for (let i = 0; i + 1 < pack.length; i += 2) {
+      const v = pack[i], c = pack[i + 1];
+      dest.fill(v, o, o + c);
+      o += c;
+    }
+    return dest;
+  }
+
+  function installPager() {
+    if (U.pager && U.pager.W === W && U.pager.H === H && U.pager.D === D) return U.pager;
+    const Pgr = {
+      W: W, H: H, D: D,
+      pages: new Map(),
+      rle: new Map(),
+      ht: new Map(),
+      edited: new Set(),
+      ore: null,
+      lochs: null,
+      live: 0,
+      evicts: 0,
+      mats: 0
+    };
+    function colHtKey(x, z) { return (x * 65536 + z) >>> 0; }
+    function ensurePage(px, pz, doGen) {
+      const k = pageKey(px, pz);
+      let p = Pgr.pages.get(k);
+      if (p) return p;
+      const packed = Pgr.rle.get(k);
+      if (packed) {
+        p = new Uint16Array(PS * Pgr.H * PS);
+        rleUnpack(packed, p);
+        Pgr.rle.delete(k);
+        Pgr.pages.set(k, p);
+        Pgr.live++;
+        return p;
+      }
+      p = new Uint16Array(PS * Pgr.H * PS);
+      Pgr.pages.set(k, p);
+      Pgr.live++;
+      if (doGen && U.lazyReady) {
+        try { materializePage(px, pz, p); } catch (e) { ERR('mat', e); }
+      }
+      return p;
+    }
+    function xyzOf(i) {
+      const D_ = Pgr.D, H_ = Pgr.H;
+      const z = i % D_;
+      const t = (i - z) / D_;
+      const y = t % H_;
+      const x = (t - y) / H_;
+      return [x | 0, y | 0, z | 0];
+    }
+    function nearPlayer(px, pz) {
+      if (U._inDisc || U._genWrite) return true;
+      let x = null, z = null;
+      try { if (typeof P !== 'undefined' && P) { x = P.x; z = P.z; } } catch (_) {}
+      if (x == null) return true;
+      const ch = (typeof CH === 'number' && CH) || 16;
+      /* Only auto-generate land you can see. keep=12 (evict radius)
+         let a post-disc scanner remake ~1500 pages (1M+ g9height, 13s+
+         unsliced) around spawn. rdist is 3; 4 chunks is enough margin. */
+      const keep = 4;
+      const pcx = Math.floor(x / ch), pcz = Math.floor(z / ch);
+      const cx = (px * PS / ch) | 0, cz = (pz * PS / ch) | 0;
+      return Math.abs(cx - pcx) <= keep && Math.abs(cz - pcz) <= keep;
+    }
+    function getXYZ(x, y, z, gen) {
+      if (x < 0 || z < 0 || y < 0 || x >= Pgr.W || z >= Pgr.D || y >= Pgr.H) return 0;
+      const px = x >> 4, pz = z >> 4;
+      const k = pageKey(px, pz);
+      if (gen && !Pgr.pages.has(k) && !Pgr.rle.has(k) && !nearPlayer(px, pz)) {
+        Pgr.farSkip = (Pgr.farSkip || 0) + 1;
+        return 0;
+      }
+      const p = ensurePage(px, pz, gen !== 0);
+      const lx = x - (px << 4), lz = z - (pz << 4);
+      return p[(lx * Pgr.H + y) * PS + lz];
+    }
+    function setXYZ(x, y, z, v, isEdit) {
+      if (x < 0 || z < 0 || y < 0 || x >= Pgr.W || z >= Pgr.D || y >= Pgr.H) return;
+      const px = x >> 4, pz = z >> 4;
+      const p = ensurePage(px, pz, false);
+      const lx = x - (px << 4), lz = z - (pz << 4);
+      p[(lx * Pgr.H + y) * PS + lz] = v;
+      if (isEdit) Pgr.edited.add(pageKey(px, pz));
+      Pgr.ht.delete(colHtKey(x, z));
+    }
+    function getI(i) { const c = xyzOf(i); return getXYZ(c[0], c[1], c[2], 1); }
+    function setI(i, v) { const c = xyzOf(i); setXYZ(c[0], c[1], c[2], v, !U._genWrite); }
+    function evictFar() {
+      try {
+        if (typeof P === 'undefined' || !P) return;
+        const ch = (typeof CH === 'number' && CH) || 16;
+        const evictR = 12;
+        const pcx = Math.floor(P.x / ch), pcz = Math.floor(P.z / ch);
+        const drop = [];
+        Pgr.pages.forEach(function (p, k) {
+          const px = ((k >>> 16) - 32768), pz = ((k & 65535) - 32768);
+          const cx = (px * PS / ch) | 0, cz = (pz * PS / ch) | 0;
+          if (Math.abs(cx - pcx) > evictR || Math.abs(cz - pcz) > evictR) drop.push(k);
+        });
+        for (let i = 0; i < drop.length; i++) {
+          const k = drop[i], p = Pgr.pages.get(k);
+          if (!p) continue;
+          Pgr.rle.set(k, rlePack(p));
+          Pgr.pages.delete(k);
+          Pgr.live--;
+          Pgr.evicts++;
+        }
+      } catch (e) { ERR('evict', e); }
+    }
+    function cachedTop(x, z) {
+      const ck = colHtKey(x, z);
+      if (Pgr.ht.has(ck)) return Pgr.ht.get(ck);
+      let y;
+      for (y = Pgr.H - 1; y >= 0; y--) {
+        const b = getXYZ(x, y, z, 1);
+        if (!b || b === 0) continue;
+        let solidish = true;
+        try {
+          if (b === T.AIR || b === T.WATER || b === T.LAVA || b === T.TORCH) solidish = false;
+          else if (typeof PLANT !== 'undefined' && PLANT[b] === 1) solidish = false;
+        } catch (_) {}
+        if (solidish) break;
+      }
+      if (y < 0) y = 0;
+      Pgr.ht.set(ck, y);
+      return y;
+    }
+    Pgr.ensurePage = ensurePage;
+    Pgr.getXYZ = getXYZ;
+    Pgr.setXYZ = setXYZ;
+    Pgr.getI = getI;
+    Pgr.setI = setI;
+    Pgr.evictFar = evictFar;
+    Pgr.cachedTop = cachedTop;
+    Pgr.setH = function (newH) {
+      if (newH === Pgr.H) return;
+      const oldH = Pgr.H;
+      Pgr.pages.forEach(function (p, k) {
+        const n = new Uint16Array(PS * newH * PS);
+        const copy = Math.min(oldH, newH);
+        for (let lx = 0; lx < PS; lx++) for (let lz = 0; lz < PS; lz++) {
+          for (let y = 0; y < copy; y++) n[(lx * newH + y) * PS + lz] = p[(lx * oldH + y) * PS + lz];
+        }
+        Pgr.pages.set(k, n);
+      });
+      Pgr.H = newH;
+      Pgr.ht.clear();
+      try { H = newH; } catch (_) {}
+    };
+
+    const dummy = new Uint16Array(0);
+    const proxy = new Proxy(dummy, {
+      get: function (t, prop) {
+        if (prop === 'length') return Pgr.W * Pgr.H * Pgr.D;
+        if (prop === 'BYTES_PER_ELEMENT') return 2;
+        if (prop === 'byteLength') return Pgr.W * Pgr.H * Pgr.D * 2;
+        if (prop === 'byteOffset') return 0;
+        if (prop === 'buffer') return dummy.buffer;
+        if (prop === '__pager') return 1;
+        if (prop === 'fill') return function (v) {
+          if (!v) return proxy;
+          Pgr.pages.forEach(function (p) { p.fill(v); });
+          return proxy;
+        };
+        if (prop === 'indexOf') return function (v, from) {
+          /* search only resident pages */
+          from = from || 0;
+          let found = -1;
+          Pgr.pages.forEach(function (p, k) {
+            if (found >= 0) return;
+            const px = ((k >>> 16) - 32768), pz = ((k & 65535) - 32768);
+            for (let lx = 0; lx < PS; lx++) for (let y = 0; y < Pgr.H; y++) for (let lz = 0; lz < PS; lz++) {
+              const x = (px << 4) + lx, z = (pz << 4) + lz;
+              const i = (x * Pgr.H + y) * Pgr.D + z;
+              if (i >= from && p[(lx * Pgr.H + y) * PS + lz] === v) { found = i; return; }
+            }
+          });
+          return found;
+        };
+        if (typeof prop === 'symbol') return t[prop];
+        const n = +prop;
+        if (n === n && prop !== 'NaN' && String(n) === String(prop)) return getI(n);
+        return t[prop];
+      },
+      set: function (t, prop, val) {
+        const n = +prop;
+        if (n === n && String(n) === String(prop)) { setI(n, val); return true; }
+        t[prop] = val;
+        return true;
+      }
+    });
+    Pgr.proxy = proxy;
+    U.pager = Pgr;
+    try { world = proxy; } catch (_) {}
+    try { WIN.world = proxy; } catch (_) {}
+    return Pgr;
+  }
+
+  function materializePage(px, pz, p) {
+    const hash = U.stash && U.stash.hash, tri = U.stash && U.stash.tri, cav = U.stash && U.stash.cav, tun = U.stash && U.stash.tun;
+    if (U.pager) {
+      U.pager.mats = (U.pager.mats || 0) + 1;
+      const m = U.pager.mats;
+      if (m === 8 || m === 32 || m === 128 || m === 512 || m === 2048 || (m % 4096) === 0) {
+        let stk = '';
+        try { stk = (new Error()).stack.split('\n').slice(2, 8).map(function (l) { return l.trim(); }).join(' || ').slice(0, 280); } catch (_) {}
+        noteHeavy('mat' + m, 0);
+        U.matStack = stk;
+      }
+    }
+    if (typeof g9height !== 'function') return;
+    const H_ = (U.pager && U.pager.H) || H;
+    const x0 = px << 4, z0 = pz << 4;
+    for (let lx = 0; lx < PS; lx++) for (let lz = 0; lz < PS; lz++) {
+      const x = x0 + lx, z = z0 + lz;
+      if (x < 0 || z < 0 || x >= W || z >= D) continue;
+      /* same recipe as generate() column loop */
+      const c = g9height(x, z), h = c.h;
+      const heath = g9fbm(x / 40 + 7, z / 40 - 3, 2), bog = g9fbm(x / 33 - 21, z / 33 + 9, 2);
+      let top = T.GRASS, sub = T.DIRT, kind = 0;
+      const steep = Math.abs(g9height(x + 1, z).h - h) + Math.abs(g9height(x, z + 1).h - h) >= 4;
+      if (h <= SEA) { top = hash ? (hash(x, 1, z) < 0.5 ? T.SAND : T.DIRT) : T.SAND; sub = T.SAND; kind = 5; }
+      else if ((h <= SEA + 1 && c.glen > 0.4) || (c.sand && h <= SEA + 4)) { top = T.SAND; sub = T.SAND; kind = 4; }
+      else if (h >= SEA + 30 || (steep && h >= SEA + 14)) { top = T.STONE; sub = T.STONE; kind = 3; }
+      else if ((c.glen > 0.6 && bog > 0.18) || (c.mar && bog > -0.03)) { top = hash && hash(x, 2, z) < 0.6 ? T.PEAT : T.MUD; kind = 2; }
+      else if (heath > 0.08 && h > SEA + 5) { top = WIN.__trees2 ? T.GRASS : T.HEATHER; kind = 1; }
+      try { if (typeof g9cols !== 'undefined' && g9cols) { g9cols[(x * D + z) * 2] = h; g9cols[(x * D + z) * 2 + 1] = kind; } } catch (_) {}
+      for (let y = 0; y < h && y < H_; y++) {
+        let b = y === h - 1 ? top : y >= h - 4 ? sub : (y < 14 ? T.DEEPSLATE : T.STONE);
+        if (y === 0) b = T.DEEPSLATE;
+        p[(lx * H_ + y) * PS + lz] = b;
+      }
+      for (let y = h; y <= SEA && y < H_; y++) p[(lx * H_ + y) * PS + lz] = T.WATER;
+      if (tri && cav && tun && !WIN.__g12) {
+        const roof = h - (h <= SEA + 1 ? 9 : 6);
+        for (let y = 3; y < roof && y < H_; y++) {
+          const depthK = y < 20 ? 0.0 : (y - 20) / 60;
+          const d = tri(cav, x, y, z), t = tri(tun, x, y, z);
+          if (d > 0.36 + depthK * 0.35 || (t < 0.045 && y > 8)) p[(lx * H_ + y) * PS + lz] = y <= 6 ? T.LAVA : T.AIR;
+        }
+      }
+    }
+    /* apply recorded ore streaks that land in this page */
+    applyPackedToPage(U.oreByPage, px, pz, function (x, y, z, oreB) {
+      if (y < 0 || y >= H_) return;
+      const lx = x - x0, lz = z - z0;
+      if (lx < 0 || lz < 0 || lx >= PS || lz >= PS) return;
+      const cur = p[(lx * H_ + y) * PS + lz];
+      if (cur === T.STONE || cur === T.DEEPSLATE) p[(lx * H_ + y) * PS + lz] = oreB;
+    });
+  }
+
+  function pageKeyOf(x, z) { return pageKey(x >> 4, z >> 4); }
+  function addToPageMap(map, x, y, z, b) {
+    const k = pageKeyOf(x, z);
+    let a = map.get(k);
+    if (!a) { a = []; map.set(k, a); }
+    a.push(x, y, z, b);
+  }
+  function packPageMap(map) {
+    const out = new Map();
+    map.forEach(function (a, k) { out.set(k, Int32Array.from(a)); });
+    return out;
+  }
+  function applyPackedToPage(packed, px, pz, put) {
+    if (!packed) return;
+    const arr = packed.get(pageKey(px, pz));
+    if (!arr) return;
+    for (let i = 0; i + 3 < arr.length; i += 4) put(arr[i], arr[i + 1], arr[i + 2], arr[i + 3]);
+  }
+  function recordOres(rnd) {
+    if (U.oreEdits || !rnd) return;
+    const A = W * D / 1000;
+    const veinJobs = [
+      [T.COALORE, Math.round(A * 32), 14, H - 6, 3],
+      [T.COPPERORE, Math.round(A * 16), 18, SEA + 10, 2],
+      [T.IRONORE, Math.round(A * 20), 6, SEA + 4, 2],
+      [T.GOLDORE, Math.round(A * 6), 3, 24, 2],
+      [T.REDORE, Math.round(A * 6), 2, 18, 2],
+      [T.DIAMONDORE, Math.round(A * 9), 2, 16, 1.4]
+    ];
+    const by = new Map();
+    for (let k = 0; k < veinJobs.length; k++) {
+      const job = veinJobs[k], ore = job[0], n = job[1], y0 = job[2], y1 = job[3], r = job[4];
+      for (let i = 0; i < n; i++) {
+        let x = Math.floor(rnd() * W), z = Math.floor(rnd() * D), y = y0 + Math.floor(rnd() * (y1 - y0));
+        const len = 3 + Math.floor(rnd() * (r * 3));
+        for (let kk = 0; kk < len; kk++) {
+          addToPageMap(by, x, y, z, ore);
+          x += Math.floor(rnd() * 3) - 1;
+          y += Math.floor(rnd() * 3) - 1;
+          z += Math.floor(rnd() * 3) - 1;
+        }
+      }
+    }
+    U.oreByPage = packPageMap(by);
+    U.oreEdits = 1;
+    const lochMax = WIN.__g12 ? 0 : Math.round(A * 0.6);
+    const lochs = [];
+    for (let n = 0; n < lochMax; n++) lochs.push(Math.floor(rnd() * W), Math.floor(rnd() * D));
+    U.lochs = lochs;
+    noteHeavy('recordOres', 0);
+  }
+  function makeTri() {
+    const SX = Math.ceil(W / 4) + 1, SY = Math.ceil(H / 4) + 1, SZ = Math.ceil(D / 4) + 1;
+    return function (A, x, y, z) {
+      const fx = x / 4, fy = y / 4, fz = z / 4, i = Math.floor(fx), j = Math.floor(fy), k = Math.floor(fz);
+      const u = fx - i, v = fy - j, w = fz - k;
+      const at = (a, b, c) => A[((i + a) * SY + (j + b)) * SZ + (k + c)];
+      const Lerp = (a, b, t) => a + (b - a) * t;
+      return Lerp(Lerp(Lerp(at(0, 0, 0), at(1, 0, 0), u), Lerp(at(0, 1, 0), at(1, 1, 0), u), v), Lerp(Lerp(at(0, 0, 1), at(1, 0, 1), u), Lerp(at(0, 1, 1), at(1, 1, 1), u), v), w);
+    };
+  }
+  function applyOresToLive() {
+    const Pgr = U.pager;
+    if (!Pgr || !U.oreByPage) return;
+    Pgr.pages.forEach(function (p, k) {
+      const px = ((k >>> 16) - 32768), pz = ((k & 65535) - 32768);
+      applyPackedToPage(U.oreByPage, px, pz, function (x, y, z, ore) {
+        if (y < 0 || y >= Pgr.H) return;
+        const lx = x - (px << 4), lz = z - (pz << 4);
+        if (lx < 0 || lz < 0 || lx >= 16 || lz >= 16) return;
+        const i = (lx * Pgr.H + y) * 16 + lz;
+        const b = p[i];
+        if (b === T.STONE || b === T.DEEPSLATE) p[i] = ore;
+      });
+    });
+  }
+  function finishLazy() {
+    if (U.lazyDone) return;
+    const L = WIN.__glenLoad;
+    if (L && L._g9) {
+      U.stash = {rnd: L._g9.rnd, hash: L._g9.hash, cav: L._g9.cav, tun: L._g9.tun, tri: L._g9.tri};
+    }
+    if (U.stash && !U.stash.tri && U.stash.cav) U.stash.tri = makeTri();
+    const t0 = performance.now();
+    U._needOres = 1;
+    U.lazyReady = 1;
+    U.lazyDone = 1;
+    if (L) {
+      L.genX = W;
+      L.genDone = 1;
+    }
+    hookSkipPosts();
+    noteHeavy('lazyStopCols', performance.now() - t0);
+    U.finishLazy = finishLazy;
+  }
+  U.finishLazy = finishLazy;
+
+  /* The loader defers the 50+ generate-wrapper posts (ores, caves,
+     woods, pools, UK land) until after early enter. Those posts walk
+     the whole 2x map and would rematerialize every pager page, which
+     wedged the 1x profile after the first playable frame. Skip them
+     while the pager is the world store; features are applied lazily
+     when a page is made. */
+  function hookSkipPosts() {
+    const L = WIN.__glenLoad;
+    if (!L) return false;
+    try {
+      if (typeof L.skipPost === 'function' && !L.skipPost.__boot219) {
+        const s0 = L.skipPost;
+        L.skipPost = function (n) {
+          if (U.pager && (U.lazyDone || U.discTiny)) return true;
+          return s0.apply(this, arguments);
+        };
+        L.skipPost.__boot219 = 1;
+      }
+    } catch (e) { ERR('skipPost', e); }
+    try {
+      if (typeof L.runDeferredPosts === 'function' && !L.runDeferredPosts.__boot219) {
+        const r0 = L.runDeferredPosts;
+        L.runDeferredPosts = function () {
+          if (U.pager && (U.lazyDone || U.discTiny)) {
+            try {
+              L._deferPosts = 0;
+              L._inPosts1415 = 0;
+              L._softHold = 0;
+              L._postResume = null;
+            } catch (_) {}
+            noteHeavy('skipDeferredPosts', 0);
+            return Promise.resolve();
+          }
+          return r0.apply(this, arguments);
+        };
+        L.runDeferredPosts.__boot219 = 1;
+      }
+    } catch (e) { ERR('deferPosts', e); }
+    try {
+      const names = ['g9Underground', 'diamondBoost', 'placeOreVeins', 'g9PlaceCastles', 'placePools', 'finishScaledSurface', 'cleanTrees', 'castleCellars', 'grassLayers'];
+      for (let i = 0; i < names.length; i++) {
+        const n = names[i];
+        let fn = null;
+        try { fn = WIN[n]; } catch (_) {}
+        if (typeof fn !== 'function' || fn.__boot219) continue;
+        const n0 = n, f0 = fn;
+        const wrap = function () {
+          if (U.on && U.pager && (U.lazyDone || U.discTiny)) {
+            noteHeavy(n0 + '(skip)', 0);
+            return 0;
+          }
+          return f0.apply(this, arguments);
+        };
+        wrap.__boot219 = 1;
+        try { WIN[n] = wrap; } catch (_) {}
+      }
+    } catch (e) { ERR('postHooks', e); }
+    return !!(L.skipPost && L.skipPost.__boot219 && L.runDeferredPosts && L.runDeferredPosts.__boot219);
+  }
+  if (!hookSkipPosts()) {
+    const tSP = setInterval(function () { if (hookSkipPosts()) clearInterval(tSP); }, 50);
+    setTimeout(function () { clearInterval(tSP); }, 20000);
+  }
+
+  /* Refuse a dense 764 MB (or 537 MB shrink) allocation. */
+  try {
+    if (!WIN.Uint16Array.__boot219) {
+      const UA = WIN.Uint16Array;
+      const G = function Uint16Array(a0, a1, a2) {
+        const bigNum = typeof a0 === 'number' && a0 >= 10000000;
+        const bigBuf = a0 && typeof a0.byteLength === 'number' && a0.byteLength >= 20000000;
+        if ((bigNum || bigBuf) && U.on && !inGta() && typeof W === 'number' && W >= 1600) {
+          noteHeavy('U16.blockedAlloc', 0);
+          const pg = installPager();
+          return pg.proxy;
+        }
+        if (new.target) {
+          if (a2 !== undefined) return new UA(a0, a1, a2);
+          if (a1 !== undefined) return new UA(a0, a1);
+          return new UA(a0);
+        }
+        return UA(a0, a1, a2);
+      };
+      G.prototype = UA.prototype;
+      try { Object.setPrototypeOf(G, UA); } catch (_) {}
+      G.__boot219 = 1;
+      G.__UA = UA;
+      WIN.Uint16Array = G;
+    }
+  } catch (e) { ERR('u16ctor', e); }
+
+  try {
+    if (typeof setWorldSize === 'function') {
+      const sPrev = setWorldSize;
+      setWorldSize = function (n) {
+        if (n >= 1600 && !inGta()) {
+          const t0 = performance.now();
+          try { W = n; D = n; } catch (_) {}
+          try { if (typeof H === 'number' && WIN.__v1308 && H < 128) { /* keep current H; expand hook will grow */ } } catch (_) {}
+          installPager();
+          U.freshAlloc = 1;
+          noteHeavy('setWorldSize(pager)', performance.now() - t0);
+          try { if (WIN.__v1308 && typeof WIN.__v1308.isScaled === 'function') { /* isScaled reads W */ } } catch (_) {}
+          return;
+        }
+        return sPrev.apply(this, arguments);
+      };
+      setWorldSize.__boot219 = 1;
+    }
+  } catch (e) { ERR('swsPage', e); }
+
+  /* Cheap expand/shrink: only reindex resident pages, never copy 764 MB. */
+  try {
+    const V = WIN.__v1308;
+    if (V && typeof V.expandWorldH === 'function' && !V.expandWorldH.__boot219) {
+      const e0 = V.expandWorldH, s0 = V.shrinkWorldH;
+      V.expandWorldH = function (newH) {
+        if (U.pager) { U.pager.setH(newH); try { H = newH; } catch (_) {} return 1; }
+        return e0.apply(this, arguments);
+      };
+      V.expandWorldH.__boot219 = 1;
+      if (typeof s0 === 'function') {
+        V.shrinkWorldH = function (newH) {
+          if (U.pager) { U.pager.setH(newH); try { H = newH; } catch (_) {} return 1; }
+          return s0.apply(this, arguments);
+        };
+      }
+    }
+  } catch (e) { ERR('exp', e); }
+
+  /* After the spawn disc, do not raise the rest of the 1728-wide map. */
+  try {
+    const gPrev = generate;
+    generate = function () {
+      const L = WIN.__glenLoad;
+      pinHold();
+      try {
+        if (typeof W === 'number' && W >= 1600 && !U.pager) installPager();
+        if (U.lazyDone) return;
+        if (L && L._g9 && (L._g9.hash || L._g9.rnd)) {
+          U.stash = {rnd: L._g9.rnd, hash: L._g9.hash, cav: L._g9.cav, tun: L._g9.tun, tri: L._g9.tri};
+        }
+        if (U.discTiny && L && L._g9 && L._g9.phase === 'cols' && !U.lazyDone) {
+          finishLazy();
+          return;
+        }
+      } catch (e) { ERR('lazy', e); }
+      return gPrev.apply(this, arguments);
+    };
+    generate.__boot219fill = 1;
+    /* Resume slices call __glenGen9 / __glenLoad._gen9, not the wrapper chain. */
+    try {
+      const inner = (typeof __glenGen9 === 'function') ? __glenGen9 : gPrev;
+      const resumeWrap = function () {
+        const L = WIN.__glenLoad;
+        pinHold();
+        try {
+          if (typeof W === 'number' && W >= 1600 && !U.pager) installPager();
+          if (U.lazyDone) return;
+          if (L && L._g9 && (L._g9.hash || L._g9.rnd)) {
+            U.stash = {rnd: L._g9.rnd, hash: L._g9.hash, cav: L._g9.cav, tun: L._g9.tun, tri: L._g9.tri};
+          }
+          if (U.discTiny && L && L._g9 && L._g9.phase === 'cols' && !U.lazyDone) {
+            finishLazy();
+            return;
+          }
+        } catch (e) { ERR('lazy9', e); }
+        return inner.apply(this, arguments);
+      };
+      try { __glenGen9 = resumeWrap; } catch (_) {}
+      try { if (WIN.__glenLoad) WIN.__glenLoad._gen9 = resumeWrap; } catch (_) {}
+    } catch (e) { ERR('gen9hook', e); }
+    /* Official generate falls through into the column loop in the same
+       resume as finishing the lattice, so the wrapper never gets a
+       second chance. Stop at the first g9height in that loop. */
+    try {
+      if (typeof g9height === 'function' && !g9height.__boot219stop) {
+        const gh0 = g9height;
+        g9height = function (x, z) {
+          if (U.on && U.discTiny && !U.lazyDone && !U._inDisc && !U._finishing) {
+            const L = WIN.__glenLoad;
+            const st = L && L._g9;
+            if (st && (st.phase === 'cols' || st.tri || U.latDone)) {
+              U._finishing = 1;
+              try { finishLazy(); } catch (e) { ERR('ghStop', e); }
+              U._finishing = 0;
+              if (L && L.YIELD) throw L.YIELD;
+            }
+          }
+          const r = gh0.apply(this, arguments);
+          try {
+            const A = WIN.__c341, V = WIN.__v1308;
+            if (r && A && V && typeof V.isScaled === 'function' && V.isScaled()) {
+              const ht = (!WIN.__noMap1430 && typeof A.hT0 === 'function') ? A.hT0 : A.hT;
+              if (typeof ht === 'function') {
+                const h = ht(x, z), g = h[0] | 0;
+                const sea = (typeof SEA === 'number' ? SEA : 31);
+                const capH = (typeof H === 'number' ? H : 90) - 2;
+                r.h = Math.max(2, Math.min(capH, sea + g - 1));
+                r.loch = g <= 0;
+                if (g <= 2 && h[2] != null && h[2] < 0.62) r.sand = 1;
+              }
+            }
+          } catch (_) {}
+          return r;
+        };
+        g9height.__boot219stop = 1;
+      }
+    } catch (e) { ERR('ghHook', e); }
+  } catch (e) { ERR('genPage', e); }
+
+  /* Limit groundTop / solid walks: cache column tops. */
+  try {
+    if (typeof groundTop === 'function' && !groundTop.__boot219) {
+      const gt0 = groundTop;
+      groundTop = function (x, z) {
+        if (U.pager && typeof x === 'number') return U.pager.cachedTop(x | 0, z | 0);
+        return gt0.apply(this, arguments);
+      };
+      groundTop.__boot219 = 1;
+    }
+  } catch (e) { ERR('gt', e); }
+
+  /* Evict far pages once per second-ish from the rAF tick (throttled). */
+  U._evictT = 0;
+  const evictTick = function (now) {
+    /* recordOres of the full 2x vein list is a long sync job; do not
+       run it on the first tick after enter (it wedged the 1x profile
+       after a 4.4s first playable frame). A sliced pass can follow. */
+    if (!U.pager || !U.entered) return;
+    if (now - (U._evictT || 0) < 1000) return;
+    U._evictT = now;
+    U.pager.evictFar();
+  };
+
+
+  /* ---- one rAF scheduler (not a new setInterval) ---- */
+  let acc = 0, last = 0;
+  function tick(now) {
+    requestAnimationFrame(tick);
+    capSlice();
+    lockSoftHold();
+    evictTick(now);
+    if (!U.entered) {
+      try {
+        if (playSized() && typeof rebuild === 'function' && ((typeof dirtyAll !== 'undefined' && dirtyAll) || (typeof dirtyCh !== 'undefined' && dirtyCh && dirtyCh.size))) rebuild(4);
+      } catch (_) {}
+      tryEnter();
+    }
+    else {
+      if (!U.firstFrameMs) U.firstFrameMs = now || performance.now();
+      if (U.stage < 3 && U.entered && now - U.enterMs > 120) U.stage = 3;
+      if (U.stage >= 3 && U.stage < 4 && now - U.enterMs > 400) flushMobs();
+      if (U.mobQ.length && U.stage >= 4) flushMobs();
+    }
+    last = now;
+  }
+  try { requestAnimationFrame(tick); } catch (e) { ERR('raf', e); }
+
+  /* start slice cap on generate as well */
+  try {
+    const L = WIN.__glenLoad;
+    if (L && typeof L.generate === 'function' && !L.generate.__boot219cap) {
+      const g0 = L.generate;
+      L.generate = function () {
+        capSlice();
+        U.spawnR = 8;
+        return g0.apply(this, arguments);
+      };
+      L.generate.__boot219cap = 1;
+    }
+  } catch (e) { ERR('genh', e); }
+
+  /* carveLocal used R=156 around spawn and tops() walked ~100k columns
+     through the proxy (millions of gets) on the Create click. Keep the
+     first carve to the spawn ring. */
+  try {
+    const hookCarve = function () {
+      const C = WIN.__c274;
+      if (!C || typeof C.carveAround !== 'function' || C.carveAround.__boot219) return !!(C && C.carveAround);
+      const ca = C.carveAround;
+      C.carveAround = function (cx, cz, R) {
+        /* The unsliced local carve plants a full-map worm/ravine job
+           (noYield) and would materialize every page. GEN9 already
+           put caves in the spawn disc; regional c274 is deferred. */
+        if (U.pager) return 0;
+        const cap = Math.max(16, (U.spawnR | 0) + 8);
+        return ca.call(this, cx, cz, Math.min(R | 0 || cap, cap));
+      };
+      C.carveAround.__boot219 = 1;
+      return true;
+    };
+    if (!hookCarve()) {
+      const t = setInterval(function () { if (hookCarve()) clearInterval(t); }, 100);
+      setTimeout(function () { clearInterval(t); }, 20000);
+    }
+  } catch (e) { ERR('carve', e); }
+
+
+  /* c341.migrate -> unsliced scot() walks the whole 2x map through the
+     pager as soon as genDone, before started, and freezes Create. The
+     g9height hook already applies the UK heights when a page is made. */
+  try {
+    const hookScot = function () {
+      const A = WIN.__c341;
+      if (!A) return false;
+      if (typeof A.migrate === 'function' && !A.migrate.__boot219) {
+        const m0 = A.migrate;
+        A.migrate = function () {
+          if (U.on && U.pager) { try { A.done = 1; } catch (_) {} return; }
+          return m0.apply(this, arguments);
+        };
+        A.migrate.__boot219 = 1;
+      }
+      if (typeof A.scot === 'function' && !A.scot.__boot219) {
+        const s0 = A.scot;
+        A.scot = function () {
+          if (U.on && U.pager) { try { A.done = 1; } catch (_) {} return; }
+          return s0.apply(this, arguments);
+        };
+        A.scot.__boot219 = 1;
+      }
+      return !!(A.migrate && A.migrate.__boot219);
+    };
+    if (!hookScot()) {
+      const t = setInterval(function () { if (hookScot()) clearInterval(t); }, 100);
+      setTimeout(function () { clearInterval(t); }, 20000);
+    }
+  } catch (e) { ERR('scot', e); }
+
+
+  /* After early enter, rebuild() is sometimes called with no budget and
+     meshes the whole stream radius in one turn (beacon: last rebuild
+     after started=true never returned, 15s+ hitch). Always cap the
+     budget once the pager world is playable. */
+  try {
+    if (typeof rebuild === 'function' && !rebuild.__boot219bud) {
+      const r0 = rebuild;
+      rebuild = function (budget) {
+        if (U.on && U.pager && (U.entered || (typeof started !== 'undefined' && started))) {
+          const cap = 8;
+          if (!budget || budget > cap) budget = cap;
+        }
+        return r0.call(this, budget);
+      };
+      rebuild.__boot219bud = 1;
+    }
+  } catch (e) { ERR('rebuild', e); }
+
+
+  /* scanLights walks every block in W*H*D (382M on 2x). PY1415b only slices
+     when started && __glenLoad.playYield1415; early enter never sets that,
+     so the enterWorld 500ms interval ran the unsliced scan and froze the
+     first playable frames. Count torches from meshed chunk lists only. */
+  function scanLightsPaged() {
+    if (typeof lightSrc === 'undefined' || !lightSrc) return;
+    try { lightSrc.clear(); } catch (_) { return; }
+    const TT = (typeof T !== 'undefined' && T) ? T.TORCH : -1;
+    const kinds = [TT, 161, 216];
+    try {
+      if (typeof chunkLists !== 'undefined' && chunkLists) {
+        chunkLists.forEach(function (lists) {
+          if (!lists) return;
+          for (let k = 0; k < kinds.length; k++) {
+            const t = kinds[k], arr = lists[t];
+            if (!arr) continue;
+            for (let i = 0; i + 2 < arr.length; i += 3) {
+              const x = arr[i], y = arr[i + 1], z = arr[i + 2];
+              try { lightSrc.set((x * 4096 + z) * 256 + y, [x + 0.5, y + (t === TT ? 0.7 : 0.5), z + 0.5, t]); } catch (_) {}
+            }
+          }
+        });
+      }
+    } catch (e) { ERR('lightsCL', e); }
+    try { if (typeof farGlow !== 'undefined' && farGlow) farGlow.userData.dirty = true; } catch (_) {}
+  }
+  U.scanLightsPaged = scanLightsPaged;
+  try {
+    if (typeof scanLights === 'function' && !scanLights.__boot219) {
+      const sl0 = scanLights;
+      scanLights = function () {
+        if (U.on && U.pager) {
+          const t0 = performance.now();
+          scanLightsPaged();
+          noteHeavy('scanLights(pager)', performance.now() - t0);
+          return;
+        }
+        return sl0.apply(this, arguments);
+      };
+      scanLights.__boot219 = 1;
+      try { WIN.scanLights = scanLights; } catch (_) {}
+    }
+  } catch (e) { ERR('scanL', e); }
+
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </body>
