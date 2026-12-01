@@ -120783,8 +120783,8 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     try {
       if (typeof addItem !== 'function') return false;
       const PICK = 761, JET = 291;
-      try { if (typeof NAMES !== 'undefined' && NAMES[PICK]) addItem(PICK, 1); } catch (_) {}
-      try { if (typeof NAMES !== 'undefined' && NAMES[JET]) addItem(JET, 1); } catch (_) {}
+      try { if (typeof NAMES !== 'undefined' && NAMES[PICK] && !(typeof cnt === 'function' && cnt(PICK))) addItem(PICK, 1); } catch (_) {}
+      try { if (typeof NAMES !== 'undefined' && NAMES[JET] && !(typeof cnt === 'function' && cnt(JET))) addItem(JET, 1); } catch (_) {}
       try { if (typeof prog !== 'undefined') prog.load1222 = 1; } catch (_) {}
       try { if (WIN.__inv1222) WIN.__inv1222.given = (WIN.__inv1222.given || 0) + 1; } catch (_) {}
       try { if (typeof renderHotbar === 'function') renderHotbar(); } catch (_) {}
@@ -121067,6 +121067,32 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     });
     po.observe({type: 'longtask', buffered: true});
   } catch (_) {}
+
+  function resetBoot() {
+    U.entered = 0;
+    U.enterMs = 0;
+    U.firstFrameMs = 0;
+    U.stage = 0;
+    U.given = 0;
+    U.wantFauna = null;
+    U.mobQ.length = 0;
+    try {
+      const V = WIN.__v1312;
+      if (V) { V.spawnReady = 0; V.pendingNone = 0; V.hold = 0; V.meshTries = 0; V.meshT0 = 0; }
+    } catch (_) {}
+  }
+  try {
+    if (typeof showScreen === 'function' && !showScreen.__boot219leave) {
+      const ss0 = showScreen;
+      showScreen = function (name) {
+        try {
+          if (U.entered && (name === 'title' || name === 'worlds' || name === 'pick' || name === 'boot' || name === 'create')) resetBoot();
+        } catch (_) {}
+        return ss0.apply(this, arguments);
+      };
+      showScreen.__boot219leave = 1;
+    }
+  } catch (e) { ERR('ss', e); }
 
   /* ---- one rAF scheduler (not a new setInterval) ---- */
   let acc = 0, last = 0;

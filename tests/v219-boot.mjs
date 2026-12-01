@@ -27,6 +27,8 @@ ok(src.includes('new Worker') && src.includes('postMessage') && src.includes('ca
   'cave lattice uses a Worker with transferable buffers');
 ok(src.includes('spawnReady') && src.includes('W >= 1600') && src.includes('releaseLoad'),
   'waits for the 2x world and releases the v1312 load hold');
+ok(src.includes('resetBoot') && src.includes('__boot219leave'),
+  'leaving a world resets the early-enter flag so a later enter can hide the loader');
 ok(src.includes('grantTools') && src.includes('761') && src.includes('renderHotbar'),
   'starter tools are granted without waiting for started');
 ok(src.includes('GRANT') && src.includes('You start with a Purple crystal pickaxe'),
