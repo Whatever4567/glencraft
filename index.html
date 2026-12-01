@@ -23124,6 +23124,9 @@ var farGlow = null, lightSrc = new Map();
     if (v === T.TORCH || v === 161 || v === 216) lightSrc.set(k, [x + .5, y + (v === T.TORCH ? .7 : .5), z + .5, v]); else if (old === T.TORCH || old === 161 || old === 216) lightSrc.delete(k); farGlow && (farGlow.userData.dirty = true); return r; };
 })();
 function scanLights() {
+  if (window.__boot219 && __boot219.on && __boot219.pager && typeof __boot219.scanLightsPaged === 'function') {
+    return __boot219.scanLightsPaged();
+  }
   lightSrc.clear();
   for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) { const b0 = (x * H + y) * D; for (let z = 0; z < D; z++) { const b = world[b0 + z]; if (b === T.TORCH || b === 161 || b === 216) lightSrc.set((x * 4096 + z) * 256 + y, [x + .5, y + (b === T.TORCH ? .7 : .5), z + .5, b]); } }
   if (farGlow) farGlow.userData.dirty = true;
@@ -122209,6 +122212,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     } catch (e) { ERR('lightsCL', e); }
     try { if (typeof farGlow !== 'undefined' && farGlow) farGlow.userData.dirty = true; } catch (_) {}
   }
+  U.scanLightsPaged = scanLightsPaged;
   try {
     if (typeof scanLights === 'function' && !scanLights.__boot219) {
       const sl0 = scanLights;
