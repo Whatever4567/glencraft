@@ -111568,6 +111568,39 @@ try {
       if (SCOPE.black) G6.headBlack = () => on() ? 40 : 31;
       U.hooks++; } } catch (e) { ERR('gb6', e); }
 
+  /* ---------- island worlds (Creative / Test World, 448 wide): no map clan castles there, so the grand keep is built on the island ----------
+     A Creative New World is the small 448 island (GB6 builds no map castles there and C151 places none); its only castle was the
+     grey stone Peak tower house. When the new look is on, the grand Clansman keep is built once at generation on the best dry, level
+     plot of the island well away from spawn, gate toward spawn, through the C151 builder kit. Saved blocks only (nothing on load). */
+  U.isle = null;
+  try { if (typeof g9PlaceCastles === 'function') { const pc0 = g9PlaceCastles; g9PlaceCastles = function () { const r = pc0.apply(this, arguments);
+      try { islandKeep(); } catch (e) { if (WIN.__glenLoad && __glenLoad.isYield && __glenLoad.isYield(e)) throw e; ERR('isle', e); } return r; }; U.hooks++; } } catch (e) { ERR('isleHook', e); }
+  function islandKeep() {
+    if (!on() || !SCOPE.clan || typeof g9Island === 'undefined' || !g9Island || typeof ISL_W === 'undefined' || W !== ISL_W) return;
+    if (typeof DIM !== 'undefined' && DIM && DIM.cur) return;
+    const C1 = WIN.__c151; if (!C1 || !C1.ctx || !C1.clearSite || typeof g9top !== 'function') return;
+    const list = (typeof g9castles !== 'undefined' && g9castles) || []; if (list.some(c => isClan(c[0]))) return;
+    const IC = (typeof ISL_C !== 'undefined' && ISL_C) || [W >> 1, D >> 1], SP = SEA;
+    const dry = (x, z) => x > 2 && z > 2 && x < W - 3 && z < D - 3 && g9top(x, z) > SP + 1;
+    const SPS = [[W >> 1, D >> 1], [IC[0], IC[1]]]; try { const q = typeof g9findSpawn === 'function' && g9findSpawn(); if (q) SPS.push([q[0], q[2]]); } catch (_) {}   // the keep and its terraces stay clear of every spawn spot
+    let best = null, bs = -1e9;
+    for (let r = 72; r <= 126; r += 6) for (let a = 0; a < 24; a++) { const X = Math.round(IC[0] + Math.cos(a * 0.2618) * r), Z = Math.round(IC[1] + Math.sin(a * 0.2618) * r);
+      if (X < 40 || Z < 40 || X > W - 60 || Z > D - 40) continue;
+      if (SPS.some(q => Math.hypot(X - q[0], Z - q[1]) < 92)) continue;
+      if (typeof MT_C !== 'undefined' && Math.hypot(X - MT_C[0], Z - MT_C[1]) < (MT_R || 58) + 40) continue;   // keep off the sea mountain and its hollow
+      let lo = 1e9, hi = -1e9, ok = true;
+      for (let q = 0; q < 16 && ok; q++) for (const rr of [0, 16, 34]) { const x = Math.round(X + Math.cos(q * 0.3927) * rr), z = Math.round(Z + Math.sin(q * 0.3927) * rr); if (!dry(x, z)) { ok = false; break; } const t = g9top(x, z); if (t < lo) lo = t; if (t > hi) hi = t; }
+      if (!ok) continue; const sc = -(hi - lo) * 4 - Math.abs(r - 96); if (sc > bs) { bs = sc; best = [X, Z]; } }
+    if (!best) { U.isle = {skip: 'no plot'}; return; }
+    const [X, Z] = best, hs = []; for (let a = -12; a <= 12; a += 4) for (let b = -12; b <= 12; b += 4) hs.push(g9top(X + a, Z + b)); hs.sort((a, b) => a - b);
+    const gy = Math.min(H - 60, hs[hs.length >> 1] + 1);
+    // gate (local +z) toward spawn, like C151's approach()
+    const ux = IC[0] - X, uz = IC[1] - Z; let rot = 0, bd = -9; for (let q = 0; q < 4; q++) { let x = 0, z = 1; for (let i = 0; i < q; i++) { const t = x; x = -z; z = t; } const d = x * ux + z * uz; if (d > bd) { bd = d; rot = q; } }
+    const c = ['human', X, Z]; C1.clearSite(c, gy, 34, 62);
+    const K = C1.ctx(c, list.length, gy, rot); designClan(K);
+    list.push(c); U.isle = {x: X, z: Z, gy, rot};
+  }
+
   /* ---------- GLX-SKCASTLE pass 5: two clansmen keep the great hall of each map clan castle ----------
      The game's own clansman (spawnMob('clansman'): kilt, cyan eyes, own hair, normal friendly folk brain) is spawned
      at the two hall posts recorded by designClan, once per castle per session; mobs are not saved, so a reload never
