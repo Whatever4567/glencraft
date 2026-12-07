@@ -84,12 +84,13 @@
     // drawn (onAfterRender never fired; the same holds for rain1500's instanced rings), so we draw them ourselves.
     const skScene = new THREE.Scene(); skScene.name = 'skrain-scene'; skScene.autoUpdate = true;
     function addMesh(m, name, order) { m.frustumCulled = false; m.renderOrder = order; m.visible = false; m.name = name; skScene.add(m); return m; }
-    U.scene = skScene; U.draws = 0;
+    U.scene = skScene; U.draws = 0; const RS = U.rs = {n: 0, sc: 0, cam: 0, rt0: 0, last: ''};
     try {
       const RR = THREE.WebGLRenderer.prototype.render, prevR = renderer.render;
       renderer.render = function (sc, cam) {
         const r = prevR.apply(this, arguments);
         try {
+          RS.n++; if (sc === scene) RS.sc++; if (cam === camera) RS.cam++; if (renderer.getRenderTarget() === null) RS.rt0++; RS.last = (cam && cam.type) + '/' + (sc && (sc.name || sc.type));
           if (sc === scene && cam === camera && skScene.children.length && renderer.getRenderTarget() === null) {
             let any = false; for (let i = 0; i < skScene.children.length; i++) if (skScene.children[i].visible) { any = true; break; }
             if (any) { const ac = renderer.autoClear; renderer.autoClear = false; try { RR.call(renderer, skScene, cam); U.draws++; } finally { renderer.autoClear = ac; } }

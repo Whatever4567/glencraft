@@ -144,17 +144,17 @@ try {
       await page.screenshot({path: `${SHOT_DIR}/after-${name}.jpg`, type: 'jpeg', quality: 85});
       const i = await info(page); log('SHOT', name, JSON.stringify(i.sk)); return i;
     };
-    await page.waitForTimeout(30000);
-    await sv('splashes', () => { P.yaw = 3.9; P.pitch = -0.62; });
-    await sv('drips-runoff', () => { const c = window.__porch; P.x = c.bx + 2.5; P.z = c.bz - 4.5; P.y = __gnd(P.x, P.z); P.vy = 0; P.yaw = Math.PI; P.pitch = 0.12; });
-    await page.waitForTimeout(40000);   // let puddles spread
+    if (!process.env.PROBE) await page.waitForTimeout(30000);
+    if (!process.env.PROBE) await sv('splashes', () => { P.yaw = 3.9; P.pitch = -0.62; });
+    if (!process.env.PROBE) await sv('drips-runoff', () => { const c = window.__porch; P.x = c.bx + 2.5; P.z = c.bz - 4.5; P.y = __gnd(P.x, P.z); P.vy = 0; P.yaw = Math.PI; P.pitch = 0.12; });
+    if (!process.env.PROBE) await page.waitForTimeout(40000);   // let puddles spread
     const aim = await page.evaluate(() => {
       const L = (window.__rainPuddles && __rainPuddles.list) || []; let b = null, bd = 1e9;
       for (const q of L) { const d = Math.hypot(q.x - P.x, q.z - P.z); if (q.y < SEA + 29 && d < bd && Math.abs(__gnd(q.x, q.z) - q.y) < 0.6 && Math.abs(__gnd(q.x, q.z + q.r + 3.2) - q.y) < 2.5) { bd = d; b = q; } }
       return b && {x: b.x, y: b.y, z: b.z, r: b.r};
     });
     log('puddle', JSON.stringify(aim));
-    if (aim) await page.evaluate(a => { window.__aim = a; }, aim), await sv('puddle-spread', () => { const a = window.__aim; P.x = a.x + 0.3; P.z = a.z + a.r + 3.2; P.y = __gnd(P.x, P.z) + 0.6; P.vy = 0; try { flying = true; if (MODE) MODE.fly = true; } catch (_) {} P.yaw = 0; P.pitch = -0.6; }, 2500);
+    if (aim && !process.env.PROBE) await page.evaluate(a => { window.__aim = a; }, aim), await sv('puddle-spread', () => { const a = window.__aim; P.x = a.x + 0.3; P.z = a.z + a.r + 3.2; P.y = __gnd(P.x, P.z) + 0.6; P.vy = 0; try { flying = true; if (MODE) MODE.fly = true; } catch (_) {} P.yaw = 0; P.pitch = -0.6; }, 2500);
     const wat = await page.evaluate(() => {
       for (let r = 2; r < 140; r++) for (let a = 0; a < 48; a++) {
         const x = Math.floor(P.x + Math.cos(a / 48 * 6.283) * r), z = Math.floor(P.z + Math.sin(a / 48 * 6.283) * r);
@@ -166,12 +166,13 @@ try {
       return null;
     });
     log('water', JSON.stringify(wat));
-    if (wat) { await page.evaluate(w => { window.__wat = w; }, wat); await sv('ripples-water', () => { const w = window.__wat; P.x = w.x; P.z = w.z + 3.5; P.y = w.wy + 1.2; P.vy = 0; try { flying = true; if (MODE) MODE.fly = true; } catch (_) {} P.yaw = 0; P.pitch = -0.75; }, 2000); }
+    if (wat) await page.evaluate(w => { window.__wat = w; }, wat);
+    if (wat && !process.env.PROBE) { await sv('ripples-water', () => { const w = window.__wat; P.x = w.x; P.z = w.z + 3.5; P.y = w.wy + 1.2; P.vy = 0; try { flying = true; if (MODE) MODE.fly = true; } catch (_) {} P.yaw = 0; P.pitch = -0.75; }, 2000); }
     if (process.env.PROBE && wat) {   // rings pinned at three heights over the water to find the visible surface
       await page.evaluate(() => { const w = window.__wat; P.x = w.x; P.z = w.z + 3.5; P.y = w.wy + 1.2; P.yaw = 0; P.pitch = -0.75; dayClock = CYCLE * 0.3; __skRain.solo('skrain-ripples');
         __skRain.dbg(); window.__pin = setInterval(() => [-0.12, -0.02, 0.1].forEach((dy, i) => __skRain.testRing(w.x - 1.2 + i * 1.2, w.wy + dy, w.z + 1.5, 1.4, 1.5)), 400); });
       await page.waitForTimeout(2500); log('PROBE0', JSON.stringify((await page.evaluate(() => __skRain.dbg())).drawn)); await page.waitForTimeout(1500); await page.screenshot({path: `${SHOT_DIR}/probe-water-heights.jpg`, type: 'jpeg', quality: 90});
-      log('PROBE', JSON.stringify(await page.evaluate(() => { clearInterval(window.__pin); const d = __skRain.dbg(); return {draws: __skRain.draws, drawn: d.drawn, vis: d.vis, rings: d.rings.slice(-4), cam: camera.position.toArray(), layers: camera.layers.mask}; })));
+      log('PROBE', JSON.stringify(await page.evaluate(() => { clearInterval(window.__pin); const d = __skRain.dbg(); return {rs: __skRain.rs, camIsCamera: true, draws: __skRain.draws, drawn: d.drawn, vis: d.vis, rings: d.rings.slice(-4), cam: camera.position.toArray(), layers: camera.layers.mask}; })));
     }
     if (process.env.DIAG) {   // one shot per skrain mesh (solo) from the porch and the water
       for (const view of ['porch', 'water']) {
