@@ -13960,7 +13960,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.249';
+const GAME_VERSION = '1.2.261';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -17164,7 +17164,7 @@ function updateInteraction(dt) {
   mine.t += dt * speed;
   const k = mine.t / HARD[b];
   crackMesh.visible = !isPlant(b) && b !== T.CAULDRON; crackMesh.position.set(x + .5, y + .5, z + .5);
-  { const __bf = window.__glxBlockFX; crackMat.map = (__bf && __bf.crackActive && __bf.crackActive()) ? __bf.crackTex(Math.min(9, Math.floor(k * 10))) : crackTex[Math.min(7, Math.floor(k * 8))]; }   // GLX-BLOCKFX (v1.2.249): 10 natural crack stages; the original 8 stay in crackTex[] and come back with __noBlockFXCrack / __noBlockFX
+  { const __bf = window.__glxBlockFX; crackMat.map = (__bf && __bf.crackActive && __bf.crackActive()) ? __bf.crackTex(Math.min(9, Math.floor(k * 10))) : crackTex[Math.min(7, Math.floor(k * 8))]; }   // GLX-BLOCKFX (v1.2.261): 10 natural crack stages; the original 8 stay in crackTex[] and come back with __noBlockFXCrack / __noBlockFX
   { const tot = HARD[b] / Math.max(1e-6, speed), n = Math.max(1, Math.round(tot / 0.3)), per = Math.max(0.05, tot / n), beat = Math.floor((mine.t / Math.max(1e-6, speed)) / per); swingD = per; if (mine._swB !== beat) { mine._swB = beat; swingT = per; swingTick = per; } }
   if (Math.random() < dt * 8) burst(x + .5, y + .5, z + .5, blockColor(b), 1, 1.1);
   if (k >= 1) { mine.key = null; mine.t = 0; crackMesh.visible = false; breakAt(x, y, z); }
@@ -39650,7 +39650,7 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
     return {rot: best, end: [Math.round(c[1] + ux * 24), Math.round(c[2] + uz * 24)]}; }
   // ---------- run after everything else in world generation ----------
   function work(only) { if (!elig() || !g9castles) return; const t0 = performance.now(); const oci = only ? g9castles.findIndex(c => c[0] === only) : -1; window.__c150.props = only ? window.__c150.props.filter(p => p.c !== oci) : []; try { window.__c150.rebuild(); } catch (_) {}
-    const done = __c102.done || [], R = {human: 22, mossy: 22, black: 23};
+    const done = __c102.done || [], R = {human: (window.__skc && __skc.clearR && __skc.clearR('human')) || 22, mossy: 22, black: 23};   /* GLX-SKCASTLE: the grand keep asks for a wider plot */
     g9castles.forEach((c, ci) => { if (only && c[0] !== only) return; const fn = U.B[c[0]], d = done.find(o => o.k === c[0] && o.cx === c[1] && o.cz === c[2]); if (!fn || !d) return;
       try { const ap = approach(c), gy = d.gy; const keep = only ? U.keepChests(c, R[c[0]] + 1) : null; clearSite(c, gy, R[c[0]], 62); const K = ctx(c, ci, gy, ap.rot); if (keep) { const kc = K.chest; K.made = []; K.chest = function () { const r = kc.apply(this, arguments); K.made.push(r); return r; }; } const [ex, ez] = ap.end; let lx = ex - c[1], lz = ez - c[2]; for (let i = 0; i < (4 - ap.rot) % 4; i++) { const t = lx; lx = -lz; lz = t; } K.end = [lx, lz];
         U.st[c[0]] = Object.assign({rot: ap.rot, gy}, fn(K) || {}, {lights: K.lights, chests: K.chestsN}); if (keep) U.giveBack(K.made, keep);
@@ -45727,7 +45727,7 @@ function make42(E) {
     // relaxing rain bed
     if (rain && !bed) bed = mkBed();
     if (bed) { const tgt = rain ? (0.10 + 0.08 * inten()) * (1 - 0.6 * cov) : 0; bed.g.gain.value += (tgt - bed.g.gain.value) * Math.min(1, dt * 0.8); bed.lp.frequency.value = 900 + 900 * (1 - cov);
-      if (rain && (dripT -= dt) <= 0) { dripT = 0.6 + Math.random() * 2.2; drip(cov > 0.3 ? 1 : 0.5); } } }
+      if (rain && (dripT -= dt) <= 0) { dripT = 0.6 + Math.random() * 2.2; if (!(window.__weatherAmb && window.__weatherAmb.oldQuiet)) drip(cov > 0.3 ? 1 : 0.5); } } }
   const us = updateSky; updateSky = function (dt) { const r = us.apply(this, arguments); try { frame(Math.min(0.1, +dt || 0.016)); } catch (e) { ERR('fr', e); } return r; };
 })();
 
@@ -65363,7 +65363,14 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
-{"v":"v1.2.249","d":"2026-12-07","notes":["Block breaking looks more real: new natural-looking crack lines in ten stages instead of eight pixel cracks, and a colour service so the bits that fly off can take their colour from the block's own texture (stone chips look like stone, mud flecks like mud, sand dust like sand). Nothing moves or spawns by itself yet; the animation upgrades use it. Phone and TV use smaller crack images."]},
+{"v":"v1.2.261","d":"2026-12-07","notes":["Block breaking looks more real: new natural-looking crack lines in ten stages instead of eight pixel cracks, and a colour service so the bits that fly off can take their colour from the block's own texture (stone chips look like stone, mud flecks like mud, sand dust like sand). Nothing moves or spawns by itself yet; the animation upgrades use it. Phone and TV use smaller crack images."]},
+{"v": "v1.2.257", "d": "2026-12-07", "notes": "Jumping and landing now move the first-person hand: it lags down on the way up and dips on landing, then springs back. Guns are unchanged. Off: window.__noAniJump."},
+{"v": "v1.2.256", "d": "2026-12-07", "notes": "Placing a block has a short reach with anticipation and follow-through, debris at the block, and a brief pause on a mining hit. Off: window.__noAniPlace. The viewmodel draw hook now ignores later replacements so it cannot loop."},
+{"v": "v1.2.253", "d": "2026-12-07", "notes": "The grand Clansman castle looks properly Scottish from outside: a sloping stone base, dark string courses, corbelled machicolations and a gallery over the gate, an iron-barred portcullis, cross arrow slits, window sills and hood moulds, two drum towers with slate caps flanking the gatehouse, chimney stacks on the gables and a little roof turret. Same blocks as before, inside unchanged - new worlds only."},
+{"v": "v1.2.252", "d": "2026-12-07", "notes": "The player model stays posed up close when rain is on: the state hook no longer re-wraps the draw hook each frame."},
+{"v": "v1.2.251", "d": "2026-12-07", "notes": "Weather sounds, round two. Rain is now a smooth steady wash with no loud plinking or dripping sounds in it. Drips after rain and under shelter are much quieter, soft and sparse, and the old high pitched rain drip is held back. Thunderstorms sound different from heavy rain: rain in sheets that surge and lean with the wind, a roaring howling wind, a low distant rumble underneath, and thunder made fresh each time: a tearing crackle then a boom and a long rumbling echo for close strikes, a soft low rumble for far ones. Off: window.__noWeatherAmb = 1, ?noweatheramb, or localStorage.noWeatherAmb = '1'."},
+{"v": "v1.2.250", "d": "2026-12-07", "notes": "Highland musket and pistol holds: the support hand sits under the forestock, the pistol sits in the palm. Off: window.__noAniGunGrip."},
+{"v": "v1.2.249", "d": "2026-12-07", "notes": "The grand Clansman castle now stands on Creative and Test World islands near spawn - new worlds only. Before, those island worlds had no Clansman castle at all (only the grey Peak tower house). Off: window.__noClansman = 1 or ?noClansman=1"},
 {"v": "v1.2.248", "d": "2026-12-07", "notes": "Weather looks far more real. Gusts swing the rain angle, and grey rain curtains sweep across the hills on the wind. Rain rings ripple across puddles and faint splash rings dot open wet ground. Heavy storms bring a moving deck of dark, layered cloud undersides. Lightning now flickers in several strokes, lights up the clouds around the bolt and flashes the ground and trees; storms also have distant sheet lightning. Soft mist banks settle in the valleys and drift with the wind. Drops fall from leaf and roof edges while it rains and for a while after. After the rain the ground dries slowly over a few minutes, and sometimes a rainbow appears opposite the sun when it comes back out. Phones and TVs use fewer, cheaper effects. Off: window.__noRain1500, or localStorage glen_rain1500 = off."},
 {"v": "v1.2.245", "d": "2026-12-07", "notes": "GlenTheftAuto fix: on foot the view now follows you again. Since 1.2.237 the camera stayed at the menu spot far outside the city, so after loading you only saw a plain white screen. Off: window.__noCrashFix = 1 or ?nocrashfix."},
 {"v": "v1.2.242", "d": "2026-12-07", "notes": "A live player-state snapshot (window.__aniState) is now updated every frame with speed, stride, footfalls, jump and land, swim, crouch, what is held, aim, sprint fatigue, hits, and first-person, so cloth and other layers can follow it. Off: window.__noAniState = 1. A hook list (window.__glxAniHooks) fires on footfalls, landings and mining hits so other layers can react without changing the core."},
@@ -110675,7 +110682,7 @@ try {
     K.B(x, y0 + n, z, LEAF); K.B(x, y0 + n + 1, z, LEAF);
   }
   function designClan(K) { U.ran.clan = (U.ran.clan || 0) + 1; U.at = [K.cx, K.gy, K.cz];
-    if (K.kind === 'clanIre' || K.kind === 'clanEA') return designClanGrand(K);   /* the map clan castles get the grand keep; the base-world castle keeps this one */
+    if (K.kind === 'clanIre' || K.kind === 'clanEA' || K.kind === 'human') return designClanGrand(K);   /* every Clansman castle gets the grand keep: both map castles and the in-world keep (C151 'human') players actually walk to */
     // every special-model block the design stamps (torch, lamp, fence, railing, chest, door, furnace, bed, cauldron) is
     // recorded castle-relative, like the hall posts, so the model keeper below can draw it at the map castles
     { const SP = new Uint8Array(1024); for (const v of ENT_IDS()) SP[v] = 1; const seen = new Set(), L = [], B0 = K.B;
@@ -111050,7 +111057,7 @@ try {
     const st = (x, y, z) => { const v = hh(x, y, z); return v < 0.42 ? DCB : v < 0.7 ? EC : v < 0.88 ? DBK : v < 0.96 ? BAS : BK; };
     const rock = (x, y, z) => { const v = hh(x, y, z, 2); return v < 0.45 ? DCB : v < 0.75 ? BAS : v < 0.92 ? EC : BK; };
     const roof = (x, y, z) => { const v = hh(x, y, z, 3); return v < 0.6 ? SL : v < 0.88 ? EC : BK; };
-    const win = (x, y, z) => B(x, y, z, BK);
+    const WINS = []; const win = (x, y, z) => { B(x, y, z, BK); WINS.push([x, y, z]); };   // windows are remembered for the sills and hood moulds of the exterior pass
     const RCP = id('RCARPET', 221), TAP = id('TAPESTRY', 222), MAG = id('MAGMA', 208), LMP = id('LAMP', 161), FEN = id('FENCE', 162), STB = 164, TOR = id('TORCH', 67);
     const PL = id('PLANKS', 10), BSH = id('BOOKSHELF', 223), DST = id('DSTILE', 229), WL = id('WOOL', 32), TBL = id('TABLE', 13), FUR = id('FURNACE', 14), BED = id('BED', 19), IRB = id('IRONBLOCK', 74), CAU = id('CAULDRON', 18);
     const DOOR = id('DOOR', 65), DTOP = id('DOORTOP', 66), GLS = id('GLASS', 63), POT = id('BRICK', 78), LF = id('LEAVES', 9), WST = id('WSTONE', 0) || id('STONEBRICK', 28), COB = id('COBBLE', 12);
@@ -111393,6 +111400,48 @@ try {
     { const h = Y(12); for (let k2 = 0; k2 <= h; k2++) { const z = 3 - k2; for (const x of [34, 35]) { for (let y = b0; y < b0 + k2; y++) B(x, y, z, st(x, y, z)); stair(x, b0 + k2, z); } } }
     for (let x = GX1 + 1; x <= 35; x++) for (let z = -29; z <= 8; z++) if (!G(x, b0, z)) B(x, b0 - 1, z, hh(x, 1, z) < 0.6 ? GRS : DCB);
 
+    /* ---- 4b) exterior detail (GLX-SKCASTLE exterior): relief that reads up close. Only ever fills air outside the wall faces
+       (plus slits and portcullis bars in the gatehouse), so the interior, the Clansmen posts and the walls themselves stay as they are. ---- */
+    { const air = (x, y, z) => !G(x, y, z), A = (x, y, z, v) => { if (air(x, y, z)) B(x, y, z, v); };
+      const keepFace = (fn) => { for (let x = KX0; x <= KX1; x++) { fn(x, KZ0, 0, -1); } for (let z = KZ0; z <= KZ1; z++) { fn(KX0, z, -1, 0); fn(KX1, z, 1, 0); } };
+      // battered base: a sloping plinth (two steps out at the foot, one step out up to three high) round the keep and the gatehouse sides
+      keepFace((x, z, ox, oz) => { for (let y = b0; y <= b0 + 2; y++) A(x + ox, y, z + oz, st(x + ox, y, z + oz)); A(x + 2 * ox, b0, z + 2 * oz, rock(x + 2 * ox, b0, z + 2 * oz)); });
+      for (let z = GZ0; z <= GZ1; z++) for (const [x, ox] of [[GX0, -1], [GX1, 1]]) { for (let y = b0; y <= b0 + 2; y++) A(x + ox, y, z, st(x + ox, y, z)); A(x + 2 * ox, b0, z, rock(x + 2 * ox, b0, z)); }
+      // string courses: dark projecting bands at the first floor and between the floors
+      const SC = [b0 + 8, b0 + Math.round((17 + BY - b0) / 2)];
+      for (const y of SC) { keepFace((x, z, ox, oz) => A(x + ox, y, z + oz, DBK)); for (let z = GZ0; z <= GZ1; z++) { A(GX0 - 1, y, z, DBK); A(GX1 + 1, y, z, DBK); } }
+      // machicolations: stepped corbels under the keep and gatehouse parapets (the parapet already stands one block out)
+      keepFace((x, z, ox, oz) => { const c = ((x + z) & 1) === 0; if (c) { A(x + ox, b0 + KH - 2, z + oz, DBK); if (((x + z) & 3) === 0) A(x + ox, b0 + KH - 3, z + oz, DBK); } });
+      for (let x = KX0; x <= KX1; x++) if (((x + KZ1) & 1) === 0 && Math.abs(x) > 13) A(x, b0 + KH - 2, KZ1 + 1, DBK);
+      for (let z = GZ0; z <= GZ1 + 1; z++) for (const x of [GX0 - 1, GX1 + 1]) if (((x + z) & 1) === 0) A(x, b0 + GH - 2, z, DBK);
+      for (let x = GX0 - 1; x <= GX1 + 1; x++) if (((x + GZ1 + 1) & 1) === 0) A(x, b0 + GH - 2, GZ1 + 1, DBK);
+      // box machicolation over the gate: corbels, a projecting gallery with murder holes, crenels on top
+      for (let x = -6; x <= 6; x++) { if ((x & 1) === 0) { A(x, b0 + 15, GZ1 + 1, DBK); A(x, b0 + 16, GZ1 + 2, DBK); } A(x, b0 + 17, GZ1 + 1, st(x, b0 + 17, GZ1 + 1)); A(x, b0 + 17, GZ1 + 2, st(x, b0 + 17, GZ1 + 2));
+        for (let y = b0 + 18; y <= b0 + 19; y++) A(x, y, GZ1 + 2, (x & 1) === 0 ? st(x, y, GZ1 + 2) : (y === b0 + 18 ? BK : 0)); if ((x & 1) === 0) A(x, b0 + 20, GZ1 + 2, st(x, b0 + 20, GZ1 + 2)); }
+      // portcullis: iron cross-bars on the raised timber grille and iron teeth along its foot (whole blocks, so no extra models; the way through below stays open)
+      for (let x = -6; x <= 6; x++) { for (const y of [9, 12]) if (arch(x, y) && G(x, b0 + y, GZ1) === DW2) B(x, b0 + y, GZ1, IRB); if ((x & 1) === 0 && arch(x, 7)) B(x, b0 + 7, GZ1, IRB); }
+      // cross-shaped arrow slits in the gatehouse sides
+      for (const x of [GX0, GX1]) for (const z of [GZ0 + 3, GZ0 + 8]) { for (let y = b0 + 3; y <= b0 + 6; y++) B(x, y, z, BK); B(x, b0 + 5, z - 1, BK); B(x, b0 + 5, z + 1, BK); }
+      // sills under and hood moulds over every keep and gatehouse window, one block proud of the wall
+      { const S = new Set(WINS.map(w => w.join(','))); const has = (x, y, z) => S.has(x + ',' + y + ',' + z);
+        for (const [x, y, z] of WINS) { let ox = 0, oz = 0; if (x === KX0 || x === GX0) ox = -1; else if (x === KX1 || x === GX1) ox = 1; else if (z === KZ0) oz = -1; else if (z === KZ1 || z === GZ1) oz = 1; else continue;
+          if (!has(x, y - 1, z)) A(x + ox, y - 1, z + oz, DBK); if (!has(x, y + 1, z)) { A(x + ox, y + 1, z + oz, DBK); if (ox) { A(x + ox, y + 1, z - 1, DBK); A(x + ox, y + 1, z + 1, DBK); } else { A(x - 1, y + 1, z + oz, DBK); A(x + 1, y + 1, z + oz, DBK); } } } }
+      // flanking drum towers either side of the gatehouse: solid, slit windows, a corbelled ring, crenels and a conical slate cap
+      for (const [tx, tz] of [[GX0 - 3, GZ1 - 3], [GX1 + 3, GZ1 - 3]]) { const R = 2.6, top = b0 + GH + 4;
+        for (let y = b0 - 2; y <= top; y++) disc(tx, tz, R, y, (x, yy, z) => air(x, yy, z) ? st(x, yy, z) : G(x, yy, z));
+        k.ring(tx, tz, R + 0.9, R - 0.3, top, st); for (let a = -4; a <= 4; a++) for (let q = -4; q <= 4; q++) { const d = a * a + q * q; if (d <= (R + 0.9) * (R + 0.9) && d > R * R && ((a + q) & 1) === 0) A(tx + a, top - 1, tz + q, DBK); }
+        for (let y = b0 + 4; y <= top - 4; y += 5) { B(tx, y, tz + 3, BK); B(tx, y + 1, tz + 3, BK); B(tx + (tx < 0 ? -3 : 3), y + 2, tz, BK); }
+        crenC(tx, tz, R + 0.9, top + 1, st); const c = cone(tx, tz, R + 0.4, top + 1, Y(8), roof); B(tx, c, tz, DBK); }
+      // chimney stacks on the side gables: dark stacks with a projecting cap and two pots
+      for (const [gx, o] of [[KX0, 1], [KX1, -1]]) { const yt = b0 + KH + 1 + 13; for (let y = yt; y <= yt + 5; y++) for (const z of [-16, -15, -14]) for (const x of [gx, gx + o]) B(x, y, z, DBK);
+        for (const z of [-17, -16, -15, -14, -13]) for (const x of [gx - o, gx, gx + o, gx + 2 * o]) if (z === -17 || z === -13 || x === gx - o || x === gx + 2 * o) A(x, yt + 5, z, st(x, yt + 5, z));
+        B(gx, yt + 6, -16, POT); B(gx + o, yt + 6, -14, POT); }
+      // a stair turret (caphouse) with a little pitched roof breaking the roofline at the back
+      { const x0 = -2, x1 = 2, z0 = -29, z1 = -26, y0 = b0 + KH, y1 = b0 + KH + 6; for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) for (let y = y0; y <= y1; y++) if (x === x0 || x === x1 || z === z0 || z === z1) A(x, y, z, st(x, y, z));
+        for (let L = 0; L <= 3; L++) for (let x = x0 - 1 + L; x <= x1 + 1 - L; x++) for (let z = z0 - 1; z <= z1 + 1; z++) A(x, y1 + 1 + L, z, roof(x, y1 + 1 + L, z));
+        B(0, y0 + 3, z0, BK); B(0, y0 + 4, z0, BK); }
+    }
+
     /* ---- 5) cobble path climbing the terraces to the gate, bending down to the left; a lochan below ---- */
     for (let z = GZ1 + 2; z <= GZ1 + 30; z++) { const off = z <= GZ1 + 8 ? 0 : -Math.round((z - GZ1 - 8) * 0.6), w = z <= GZ1 + 8 ? 3 : 2;
       for (let x = off - w; x <= off + w; x++) { let t = -1; for (let y = P + 1; y >= -2; y--) { const b = G(x, y, z); if (b) { t = y; break; } }
@@ -111565,8 +111614,42 @@ try {
       G6.designs.mossy = function (K) { if (on() && SCOPE.mossy) { try { return designSkeleton(K); } catch (e) { ERR('mossy', e); } } return d0.mossy.apply(this, arguments); };
       G6.designs.black = function (K, H0) { if (on() && SCOPE.black) { try { return designBlackSK(K, H0); } catch (e) { ERR('black', e); } } return d0.black.apply(this, arguments); };
       G6.specFor = k => (on() && SCOPE.clan && (k === 'clanIre' || k === 'clanEA')) ? {RM: 54, CR: 32} : null;   // the grand keep needs a wider flat top and a longer slope (RMAX is 56)
+      U.clearR = k => (on() && SCOPE.clan && k === 'human') ? 34 : 0;   // the in-world keep (C151) clears a wider plot for the grand footprint (default 22)
       if (SCOPE.black) G6.headBlack = () => on() ? 40 : 31;
       U.hooks++; } } catch (e) { ERR('gb6', e); }
+
+  /* ---------- island worlds (Creative / Test World, 448 wide): no map clan castles there, so the grand keep is built on the island ----------
+     A Creative New World is the small 448 island (GB6 builds no map castles there and C151 places none); its only castle was the
+     grey stone Peak tower house. When the new look is on, the grand Clansman keep is built once at generation on the best dry, level
+     plot of the island well away from spawn, gate toward spawn, through the C151 builder kit. Saved blocks only (nothing on load). */
+  U.isle = null;
+  try { if (typeof g9PlaceCastles === 'function') { const pc0 = g9PlaceCastles; g9PlaceCastles = function () { const r = pc0.apply(this, arguments);
+      try { islandKeep(); } catch (e) { if (WIN.__glenLoad && __glenLoad.isYield && __glenLoad.isYield(e)) throw e; ERR('isle', e); } return r; }; U.hooks++; } } catch (e) { ERR('isleHook', e); }
+  function islandKeep() {
+    if (!on() || !SCOPE.clan || typeof g9Island === 'undefined' || !g9Island || typeof ISL_W === 'undefined' || W !== ISL_W) return;
+    if (typeof DIM !== 'undefined' && DIM && DIM.cur) return;
+    const C1 = WIN.__c151; if (!C1 || !C1.ctx || !C1.clearSite || typeof g9top !== 'function') return;
+    const list = (typeof g9castles !== 'undefined' && g9castles) || []; if (list.some(c => isClan(c[0]))) return;
+    const IC = (typeof ISL_C !== 'undefined' && ISL_C) || [W >> 1, D >> 1], SP = SEA;
+    const dry = (x, z) => x > 2 && z > 2 && x < W - 3 && z < D - 3 && g9top(x, z) > SP + 1;
+    const SPS = [[W >> 1, D >> 1], [IC[0], IC[1]]]; try { const q = typeof g9findSpawn === 'function' && g9findSpawn(); if (q) SPS.push([q[0], q[2]]); } catch (_) {}   // the keep and its terraces stay clear of every spawn spot
+    let best = null, bs = -1e9;
+    for (let r = 72; r <= 126; r += 6) for (let a = 0; a < 24; a++) { const X = Math.round(IC[0] + Math.cos(a * 0.2618) * r), Z = Math.round(IC[1] + Math.sin(a * 0.2618) * r);
+      if (X < 40 || Z < 40 || X > W - 60 || Z > D - 40) continue;
+      if (SPS.some(q => Math.hypot(X - q[0], Z - q[1]) < 92)) continue;
+      if (typeof MT_C !== 'undefined' && Math.hypot(X - MT_C[0], Z - MT_C[1]) < (MT_R || 58) + 40) continue;   // keep off the sea mountain and its hollow
+      let lo = 1e9, hi = -1e9, ok = true;
+      for (let q = 0; q < 16 && ok; q++) for (const rr of [0, 16, 34]) { const x = Math.round(X + Math.cos(q * 0.3927) * rr), z = Math.round(Z + Math.sin(q * 0.3927) * rr); if (!dry(x, z)) { ok = false; break; } const t = g9top(x, z); if (t < lo) lo = t; if (t > hi) hi = t; }
+      if (!ok) continue; const sc = -(hi - lo) * 4 - Math.abs(r - 96); if (sc > bs) { bs = sc; best = [X, Z]; } }
+    if (!best) { U.isle = {skip: 'no plot'}; return; }
+    const [X, Z] = best, hs = []; for (let a = -12; a <= 12; a += 4) for (let b = -12; b <= 12; b += 4) hs.push(g9top(X + a, Z + b)); hs.sort((a, b) => a - b);
+    const gy = Math.min(H - 60, hs[hs.length >> 1] + 1);
+    // gate (local +z) toward spawn, like C151's approach()
+    const ux = IC[0] - X, uz = IC[1] - Z; let rot = 0, bd = -9; for (let q = 0; q < 4; q++) { let x = 0, z = 1; for (let i = 0; i < q; i++) { const t = x; x = -z; z = t; } const d = x * ux + z * uz; if (d > bd) { bd = d; rot = q; } }
+    const c = ['human', X, Z]; C1.clearSite(c, gy, 34, 62);
+    const K = C1.ctx(c, list.length, gy, rot); designClan(K);
+    list.push(c); U.isle = {x: X, z: Z, gy, rot};
+  }
 
   /* ---------- GLX-SKCASTLE pass 5: two clansmen keep the great hall of each map clan castle ----------
      The game's own clansman (spawnMob('clansman'): kilt, cyan eyes, own hair, normal friendly folk brain) is spawned
@@ -113153,7 +113236,7 @@ try {
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-blockfx">
-/* ===================== GLX-BLOCKFX (v1.2.249, Visualz): the LOOK layer for mining, footstep and landing effects.
+/* ===================== GLX-BLOCKFX (v1.2.261, Visualz): the LOOK layer for mining, footstep and landing effects.
    Animations owns motion and timing (hit pause, squash, how bits fly, the pooled particle system __part1461).
    This file only answers "what does it look like":
      window.__glxBlockFX.tint(blockId, out)   colour (r,g,b 0..1) of a block, sampled from its LIVE texture canvas
@@ -113169,7 +113252,7 @@ try {
    Per part: window.__noBlockFXCrack (crack overlay back to the original), window.__noBlockFXTint (tint uses the game's old
    average colour, blockColor()). Both can be flipped at runtime. ===================== */
 (function blockFX(WIN) {
-  const U = WIN.__glxBlockFX = {v: 1, version: '1.2.249', on: 0, off: 0, err: null};
+  const U = WIN.__glxBlockFX = {v: 1, version: '1.2.261', on: 0, off: 0, err: null};
   const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && (e.stack || e.message) || e).slice(0, 240); };
   function offAll() {
     try { if (WIN.__noBlockFX) return true; } catch (_) {}
@@ -125700,6 +125783,25 @@ diffuseColor.rgb *= tx;`);
       const a = LS[name];
       if (!a) return;
       for (let i = a.length - 1; i >= 0; i--) if (a[i] === fn) a.splice(i, 1);
+    },
+    fire: function (name, src) {
+      const p = PAY[name];
+      if (p && src && src !== p) {
+        if (src.blockId != null) p.blockId = src.blockId;
+        if (src.x != null) p.x = src.x;
+        if (src.y != null) p.y = src.y;
+        if (src.z != null) p.z = src.z;
+        if (src.nx != null) p.nx = src.nx;
+        if (src.ny != null) p.ny = src.ny;
+        if (src.nz != null) p.nz = src.nz;
+        if (src.stage != null) p.stage = src.stage;
+        if (src.tool != null) p.tool = src.tool;
+        if (src.foot != null) p.foot = src.foot;
+        if (src.speed != null) p.speed = src.speed;
+        if (src.wet != null) p.wet = src.wet;
+        if (src.impact != null) p.impact = src.impact;
+      }
+      fire(name);
     }
   };
 
@@ -125707,7 +125809,7 @@ diffuseColor.rgb *= tx;`);
   let prevUL = 0, prevUR = 0, lastHp = -1, lastSel = undefined, haveSel = 0;
   let lastPunchN = -1, lastPunchOn = 0, lastSwaps = -1;
   let lastMk = '', lastSt = -1, wrappedBreak = 0;
-  let prevObr = null, hookedRd = 0, tOff = 0;
+  let prevObr = null, hookedRd = 0, tOff = 0, tickInstalled = 0;
 
   function idle() {
     S.speed = 0; S.stridePhase = 0;
@@ -125989,15 +126091,26 @@ diffuseColor.rgb *= tx;`);
     if (prevObr) { try { prevObr.apply(this, arguments); } catch (e) { ERR('prev', e); } }
     try { step(); } catch (e) { ERR('step', e); }
   }
+  tick.__aniState = 1;
 
   function hookObr() {
     try {
       if (typeof scene === 'undefined' || !scene) return;
       const cur = scene.onBeforeRender;
-      if (cur !== tick) {
-        if (cur && cur !== tick) prevObr = cur;
-        scene.onBeforeRender = tick;
-      }
+      // Already our wrapper (or a tagged copy): do not wrap again.
+      if (cur === tick || (cur && cur.__aniState)) return;
+      // v1.2.251 (Modelz, off: window.__noObrFix1251): once tick is installed, a later
+      // wrapper that chains to tick (e.g. GLX-RAIN1500) must not be re-captured as
+      // prevObr: that dropped the original chain (pilot syncAll, so the player model
+      // stopped posing and stayed on the far LOD) and made tick call itself until
+      // the stack ran out.
+      if (tickInstalled && !window.__noObrFix1251) return;
+      // Idempotent even when that flag is set: never wrap a hook that already
+      // contains us, and capture the original only once.
+      if (tickInstalled) return;
+      if (cur && cur !== tick) prevObr = cur;
+      scene.onBeforeRender = tick;
+      tickInstalled = 1;
     } catch (e) { ERR('hook', e); }
   }
 
@@ -126846,7 +126959,968 @@ diffuseColor.rgb *= tx;`);
   } catch (e) { ERR(e); }
 })(window);
 </script>
+<script id="glx-ani-gungrip">
+/* GLX-ANIGUNGRIP (v1.2.250, Animations): the pistol and the musket are held properly in first person.
+   Measured on live 1.2.194: the pistol palm sat 96 mm off the grip with the index 57 mm off the gun and the barrel tipped up;
+   the musket butt floated 14 cm in front of the lens with the barrel turned 15.5 deg left, both hands bunched at a third of
+   the gun (the support hand was not under the fore-end) and the support forearm came in from the right.
+   Now, at draw time only (after every other layer has posed the frame, restored straight after), in first person at the hip:
+   - the gun is re-posed as a rigid whole: musket butt back at the shoulder (at the lens plane, low right), barrel nearly
+     straight down the view; pistol held level, low right, barrel nearly straight ahead;
+   - the hands are re-seated on the real (textured GLB) gun, measured from its own geometry: musket firing hand round the
+     wrist of the stock just behind the trigger, palm on the right side; support hand palm-up under the fore-end at ~60% of
+     the length, its forearm running down-left off screen; pistol: the grip sits in the palm, index along the frame toward
+     the trigger, the other fingers round the grip;
+   - finger curl for the gun holds is set to a firmer wrap (index straighter on the trigger).
+   Aiming (ADS) and every reload fade it out smoothly, so the sight picture, the RE4 pistol reload and the musket reload
+   are exactly as before. Third person is handled at the end of this file. Nothing deleted; the gun meshes, textures,
+   jitter fixes and every other hold are untouched. Allocation-free per frame.
+   window.__noAniGunGrip = 1 turns it off. Stats/debug: window.__aniGunGrip. */
+(function aniGunGrip(W) {
+  'use strict';
+  const T = W.THREE; if (!T) return;
+  const U = W.__aniGunGrip = {on: 0, err: null, ver: 'anigungrip-7', n: 0, seats: 0, w: 0, frames: 0, dbg: null, onDraw: null,
+    cfg: {
+      rifle: {butt: [0.165, -0.185, 0.03], dir: [-0.05, 0.035, -1], roll: 0.0,
+        rS: 0.00, rY: [0.22, 0.12, 0.96], rZ: [0.15, -0.35, -0.92], rOff: 0.070, rOz: 0.026,
+        lS: 0.60, lDrop: 0.012, lY: [0.20, 0.0, 1.0], lZ: [0.0, -1.0, 0.0], lOff: 0.040, lOz: 0.0},
+      pistol: {rear: [0.145, -0.105, -0.28], dir: [-0.02, 0.0, -1], roll: 0.0,
+        gT: 0.42, lift: 0.012, rY: [0.20, 0.15, 0.96], rZ: [-0.85, 0.20, 0.15], rOff: 0.068, rOz: 0.022},
+      fade: 7, tp: 1}};
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String((e && e.stack) || e).slice(0, 240); };
+  const off = () => !!W.__noAniGunGrip;
+  const V = () => new T.Vector3();
+  // ---------- temps (allocated once) ----------
+  const tM = new T.Matrix4(), tM2 = new T.Matrix4(), tM3 = new T.Matrix4(), tB = new T.Matrix4(), tC = new T.Matrix4();
+  const tP = V(), tP2 = V(), tS = V(), tX = V(), tY = V(), tZ = V(), tA = V(), tU = V(), tR = V(), tG = V(), tD = V(), tE = V();
+  const tQ = new T.Quaternion(), tQ2 = new T.Quaternion(), tQI = new T.Quaternion();
+  const saveHandP = V(), saveHandQ = new T.Quaternion(), saveH = [[V(), new T.Quaternion()], [V(), new T.Quaternion()]];
+  const tTL = V(), tTR = V(), tPL = V(), tPR = V();
+  U.mlFrac = 0; U.mlMm = 0; U.mlUp = 0; U.mrFrac = 0; U.mrMm = 0; U.mrUp = 0;
+  const CUR = {w: 0, isP: false};
+  const GF = {a: null, u: null, r: null};
+  let wr = 1, lastT = 0, active = 0, gNow = null, kindNow = '', rigObj = null, savedHand = 0, savedH = [0, 0];
+  // ---------- gun geometry, measured once per gun object ----------
+  const cache = new WeakMap();
+  function denorm(attr) {
+    const A = attr.array; if (!attr.normalized) return 1;
+    return A instanceof Int16Array ? 1 / 32767 : A instanceof Int8Array ? 1 / 127 : A instanceof Uint16Array ? 1 / 65535 : A instanceof Uint8Array ? 1 / 255 : 1;
+  }
+  function isGlb(o, isP) {
+    if (!o.isMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return false;
+    const n = o.name || '';
+    if (isP) return /service_pistol/.test(n);
+    if (!/bolt_action_rifle_7_62/.test(n)) return false;
+    return !/scope|glass/i.test(n + ' ' + ((o.material && o.material.name) || ''));
+  }
+  function sample(g, isP, filt, out) {
+    g.updateWorldMatrix(true, true);
+    tM.copy(g.matrixWorld).invert();
+    g.traverse(o => {
+      if (!isGlb(o, isP) || (filt && !filt.test(o.name || ''))) return;
+      const pa = o.geometry.attributes.position, k = denorm(pa), n = pa.count, step = Math.max(1, Math.floor(n / 600)), A = pa.array, isz = pa.itemSize;
+      const ib = pa.isInterleavedBufferAttribute;
+      tM2.multiplyMatrices(tM, o.matrixWorld);
+      for (let i = 0; i < n; i += step) {
+        if (ib) tP.set(pa.getX(i) * k, pa.getY(i) * k, pa.getZ(i) * k); else tP.set(A[i * isz] * k, A[i * isz + 1] * k, A[i * isz + 2] * k);
+        tP.applyMatrix4(tM2); out.push(tP.x, tP.y, tP.z);
+      }
+    });
+    return out;
+  }
+  function mean(p, o) { let x = 0, y = 0, z = 0; const n = p.length / 3; for (let i = 0; i < p.length; i += 3) { x += p[i]; y += p[i + 1]; z += p[i + 2]; } return o.set(x / n, y / n, z / n); }
+  function pca(p, m, o) {
+    let xx = 0, xy = 0, xz = 0, yy = 0, yz = 0, zz = 0;
+    for (let i = 0; i < p.length; i += 3) { const x = p[i] - m.x, y = p[i + 1] - m.y, z = p[i + 2] - m.z; xx += x * x; xy += x * y; xz += x * z; yy += y * y; yz += y * z; zz += z * z; }
+    o.set(1, 0.3, 0.2).normalize();
+    for (let k = 0; k < 40; k++) { const x = xx * o.x + xy * o.y + xz * o.z, y = xy * o.x + yy * o.y + yz * o.z, z = xz * o.x + yz * o.y + zz * o.z; o.set(x, y, z).normalize(); }
+    return o;
+  }
+  function measure(g, isP) {
+    const c = {ok: 0};
+    try {
+      const all = sample(g, isP, null, []); if (all.length < 30) return c;
+      const m = mean(all, V());
+      const body = isP ? sample(g, true, /slide/, []) : all;
+      const mb = mean(body.length >= 30 ? body : all, V());
+      const a = pca(body.length >= 30 ? body : all, mb, V());
+      const trig = sample(g, isP, /trigger/, []);
+      const tg = trig.length ? mean(trig, V()) : m.clone();
+      let tmin = 1e9, tmax = -1e9;
+      for (let i = 0; i < all.length; i += 3) { const t = (all[i] - mb.x) * a.x + (all[i + 1] - mb.y) * a.y + (all[i + 2] - mb.z) * a.z; if (t < tmin) tmin = t; if (t > tmax) tmax = t; }
+      const tt = (tg.x - mb.x) * a.x + (tg.y - mb.y) * a.y + (tg.z - mb.z) * a.z;
+      // rifle: the trigger is nearer the butt; pistol: the hammer is at the rear
+      let rearNeg = true;
+      if (isP) { const hm = sample(g, true, /hammer/, []); if (hm.length) { const h = mean(hm, V()); rearNeg = ((h.x - mb.x) * a.x + (h.y - mb.y) * a.y + (h.z - mb.z) * a.z) < 0; } }
+      else rearNeg = (tt - tmin) < (tmax - tt);
+      if (!rearNeg) { a.negate(); const t0 = tmin; tmin = -tmax; tmax = -t0; }
+      const L = tmax - tmin;
+      // up: away from the trigger (it hangs below the bore)
+      const u = tg.clone().sub(mb); u.addScaledVector(a, -u.dot(a)); if (u.lengthSq() < 1e-12) u.set(0, -1, 0); u.normalize().negate();
+      const r = new T.Vector3().crossVectors(a, u).normalize();
+      const O = mb.clone().addScaledVector(a, tmin);   // rear end on the axis
+      c.O = O; c.a = a; c.u = u; c.r = r; c.L = L; c.tTrig = (rearNeg ? tt : -tt) - tmin;
+      // cross sections: centre and extent along u at a station (gun-space units)
+      c.pts = Float32Array.from(all);
+      c.secC = new Map();
+      c.sec0 = s => { let lo = 1e9, hi = -1e9, su = 0, sr = 0, n = 0; const band = Math.max(0.025, L * 0.06);
+        for (let i = 0; i < all.length; i += 3) { const dx = all[i] - O.x, dy = all[i + 1] - O.y, dz = all[i + 2] - O.z, t = dx * a.x + dy * a.y + dz * a.z; if (Math.abs(t - s) > band) continue;
+          const uu = dx * u.x + dy * u.y + dz * u.z, rr = dx * r.x + dy * r.y + dz * r.z; if (uu < lo) lo = uu; if (uu > hi) hi = uu; su += uu; sr += rr; n++; }
+        return n ? {lo, hi, cu: su / n, cr: sr / n, n} : null; };
+      c.sec = s => { const key = Math.round(s * 1e4); if (c.secC.has(key)) return c.secC.get(key); const v = c.sec0(s); if (c.secC.size > 64) c.secC.clear(); c.secC.set(key, v); return v; };
+      if (isP) {
+        const mg = sample(g, true, /magazine/, []);
+        if (mg.length >= 30) { const mm = mean(mg, V()); const ga = pca(mg, mm, V()); if (ga.dot(u) < 0) ga.negate();
+          let lo = 1e9, hi = -1e9; for (let i = 0; i < mg.length; i += 3) { const t = (mg[i] - mm.x) * ga.x + (mg[i + 1] - mm.y) * ga.y + (mg[i + 2] - mm.z) * ga.z; if (t < lo) lo = t; if (t > hi) hi = t; }
+          c.grip = {m: mm, ax: ga, lo, hi}; }
+      }
+      // seats in gun space: point G and the hand axes (gun-frame coefficients turned into gun-space vectors)
+      c.ok = 1;
+    } catch (e) { ERR('measure', e); }
+    return c;
+  }
+  function gunInfo(g, isP0) {
+    let c = cache.get(g);
+    const isP = isP0 != null ? isP0 : +g.userData.gun === ((typeof IT !== 'undefined' && IT.PISTOL) || 212);
+    let n = 0; g.traverse(o => { if (isGlb(o, isP)) n++; });
+    if (!c || c.n !== n) { c = n ? measure(g, isP) : {ok: 0}; c.n = n; c.isP = isP; cache.set(g, c); }
+    return c;
+  }
+  const vin = (v, k, c) => v.set(0, 0, 0).addScaledVector(c.a, k[0]).addScaledVector(c.u, k[1]).addScaledVector(c.r, k[2]);
+  // ---------- gate ----------
+  function gun() {
+    try { if (typeof camMode === 'undefined' || camMode !== 0 || typeof held === 'undefined' || !held || typeof hand === 'undefined' || !hand || !hand.visible) return null;
+      if (!W.__vm || !W.__vm.on) return null;
+      const g = held.children[0]; if (!g || !g.userData || !g.userData.gun || !GUN[selId] || !(cnt(selId) > 0)) return null;
+      if (!g.visible || !g.userData.c322) return null;
+      return g; } catch (_) { return null; }
+  }
+  function reloading() { try { return gunReload > 0 && GUN[gunReloadId] && gunReloadId === selId; } catch (_) { return false; } }
+  // ---------- pre-render: re-pose the gun carrier (hand) ----------
+  function pre() {
+    active = 0; gNow = null;
+    const now = performance.now(), dt = lastT ? Math.min(0.1, Math.max(0, (now - lastT) / 1000)) : 0.016; lastT = now;
+    if (off()) { wr = 1; return; }
+    const g = gun(); if (!g) { wr = 1; return; }
+    const c = gunInfo(g); if (!c.ok) return;
+    const k = Math.max(0, Math.min(1, +W.__vm.k || 0)), e = k * k * (3 - 2 * k);
+    const tgt = reloading() ? 0 : 1; wr += (tgt - wr) * (1 - Math.exp(-dt * U.cfg.fade));
+    const w = wr * (1 - e); U.w = +w.toFixed(3);
+    if (w < 0.002) return;
+    const C = c.isP ? U.cfg.pistol : U.cfg.rifle;
+    // C350 reparents hand+rig to the viewmodel camera (vc) for the depth-cleared pass, so
+    // parent is not always the world camera. Pose in the current parent (view) space.
+    if (!hand.parent) return;
+    hand.updateMatrix(); g.updateWorldMatrix(false, false);
+    tM.identity(); for (let x = g; x && x !== hand; x = x.parent) { x.updateMatrix(); tM.premultiply(x.matrix); }
+    tM.premultiply(hand.matrix);                       // g -> view parent (camera or __vm vc)
+    tA.copy(c.a).transformDirection(tM); tU.copy(c.u).transformDirection(tM); tR.crossVectors(tA, tU).normalize(); tU.crossVectors(tR, tA).normalize();
+    tP.copy(c.O).applyMatrix4(tM);                     // rear end, camera space
+    // desired frame
+    const d = C.dir; tD.set(d[0], d[1], d[2]).normalize();
+    tE.set(0, 1, 0).addScaledVector(tD, -tD.y).normalize();
+    if (C.roll) tE.applyAxisAngle(tD, C.roll);
+    tX.crossVectors(tD, tE).normalize();
+    // rotation current -> desired: Rd * Rc^-1 with bases (r, u, -a)
+    tB.makeBasis(tR, tU, tS.copy(tA).negate()); tQ.setFromRotationMatrix(tB);
+    tB.makeBasis(tX, tE, tS.copy(tD).negate()); tQ2.setFromRotationMatrix(tB);
+    tQI.copy(tQ).invert(); tQ2.multiply(tQI);          // delta rotation
+    tQ.identity().slerp(tQ2, w);
+    const R = c.isP ? C.rear : C.butt;
+    tG.set(R[0], R[1], R[2]);
+    // new rear = desired, blended
+    tS.copy(tP).applyQuaternion(tQ);                   // where the rear would go after rotation about the camera origin
+    tG.lerp(tP, 1 - w);                                // blended target rear
+    tG.sub(tS);                                        // translation
+    // apply to the hand: M' = Tr * Rq * M
+    savedHand = 1; saveHandP.copy(hand.position); saveHandQ.copy(hand.quaternion);
+    hand.position.applyQuaternion(tQ).add(tG); hand.quaternion.premultiply(tQ);
+    hand.updateMatrix();
+    active = 1; gNow = g; kindNow = c.isP ? 'pistol' : 'musket'; U.on = 1; U.frames++;
+    CUR.w = w; CUR.isP = c.isP; U.cur = CUR;
+  }
+  // ---------- seat the hands on the real gun (runs inside the rig's own matrix update, last) ----------
+  const seated = [null, null];
+  function target(arm, side) {
+    // Seat p.h (the measured palm bone). Seating the 1285 wrap in gg4 left the palm unmoved.
+    return arm && arm.userData && arm.userData.p && arm.userData.p.h;
+  }
+  function seatOne(arm, side, idx, G, yv, zv, offY, offZ, wgt) {
+    const o = target(arm, side); if (!o || !o.parent) return;
+    tY.copy(yv); tZ.copy(zv); tZ.addScaledVector(tY, -tZ.dot(tY)).normalize(); tY.normalize(); tZ.addScaledVector(tY, -tZ.dot(tY)).normalize();
+    tX.crossVectors(tY, tZ).normalize();
+    tP2.copy(G).addScaledVector(tY, -offY).addScaledVector(tZ, -offZ);
+    tC.makeBasis(tX, tY, tZ).setPosition(tP2);
+    o.parent.updateWorldMatrix(true, false);
+    tC.premultiply(tM3.copy(o.parent.matrixWorld).invert());
+    tC.decompose(tS, tQ2, tE);
+    if (!isFinite(tS.x + tS.y + tS.z + tQ2.w)) return;
+    if (!savedH[idx]) { saveH[idx][0].copy(o.position); saveH[idx][1].copy(o.quaternion); seated[idx] = o; savedH[idx] = 1; }
+    if (wgt >= 0.999) { o.position.copy(tS); o.quaternion.copy(tQ2); } else { o.position.lerp(tS, wgt); o.quaternion.slerp(tQ2, wgt); }
+    o.updateMatrixWorld(true);
+    // reachMm: distance from the palm to the offset seat point (world). mlMm/mrMm stay
+    // the distance to the pre-offset station (so rifle L is ~lOff when seated).
+    (idx ? tPL : tPR).set(0, 0, 0);
+    o.getWorldPosition(idx ? tPL : tPR);
+    if (idx) U.mlReach = tPL.distanceTo(tP2) * 1000; else U.mrReach = tPR.distanceTo(tP2) * 1000;
+    U.seats++;
+  }
+  function updateSkins(rig) {
+    if (!rig) return;
+    const walk = o => { if (o.isSkinnedMesh && o.skeleton) o.skeleton.update(); const ch = o.children; for (let i = 0, n = ch.length; i < n; i++) walk(ch[i]); };
+    walk(rig);
+  }
+  function seat(rig) {
+    if (!active || !gNow || off()) return;
+    const g = gNow, c = cache.get(g); if (!c || !c.ok) return;
+    const w = U.cur ? U.cur.w : 0; if (w < 0.002) return;
+    g.updateWorldMatrix(true, false);
+    const mw = g.matrixWorld;
+    const C = c.isP ? U.cfg.pistol : U.cfg.rifle;
+    const R = rig.userData.R, Lm = rig.userData.L;
+    // world-space gun axes
+    tA.copy(c.a).transformDirection(mw); tU.copy(c.u).transformDirection(mw); tR.crossVectors(tA, tU).normalize();
+    const gf = GF; GF.a = tA; GF.u = tU; GF.r = tR;
+    if (c.isP) {
+      if (!c.grip) return;
+      const gr = c.grip, t = gr.hi - (gr.hi - gr.lo) * C.gT;
+      tG.copy(gr.m).addScaledVector(gr.ax, t).applyMatrix4(mw);
+      if (C.lift) tG.addScaledVector(tU, C.lift);
+      vin(tD, C.rY, gf); vin(tE, C.rZ, gf);
+      tTR.copy(tG);
+      seatOne(R, 'R', 0, tG, tD, tE, C.rOff, C.rOz, w);
+    } else {
+      const sR = c.tTrig + C.rS * c.L, secR = c.sec(sR);
+      function at(s, sec) {
+        const p = tG.copy(c.O).addScaledVector(c.a, s);
+        if (sec) p.addScaledVector(c.u, sec.cu).addScaledVector(c.r, sec.cr);
+        return p.applyMatrix4(mw);
+      }
+      vin(tD, C.rY, gf); vin(tE, C.rZ, gf); tTR.copy(at(sR, secR)); seatOne(R, 'R', 0, tTR, tD, tE, C.rOff, C.rOz, w);
+      const sL = C.lS * c.L, secL = c.sec(sL);
+      // support hand: station at 60%, on the underside of the wood (sec.lo), then a
+      // small further drop along gun-down so the palm sits under the fore-end
+      tG.copy(c.O).addScaledVector(c.a, sL);
+      if (secL) tG.addScaledVector(c.r, secL.cr).addScaledVector(c.u, secL.lo);
+      tG.applyMatrix4(mw);
+      tG.addScaledVector(tU, -(C.lDrop != null ? C.lDrop : 0.012));
+      U.lWhy = !Lm ? 'noL' : ('lo:' + (secL && +secL.lo.toFixed(3)) + ' drop:' + (C.lDrop || 0.012));
+      if (Lm) { vin(tD, C.lY, gf); vin(tE, C.lZ, gf); tTL.copy(tG); seatOne(Lm, 'L', 1, tG, tD, tE, C.lOff, C.lOz, w); }
+    }
+    try { updateSkins(rig); } catch (e) { ERR('skin', e); }
+    try {
+      const c2 = cache.get(g);
+      if (c2 && c2.ok) {
+        g.updateWorldMatrix(true, false);
+        const mw = g.matrixWorld;
+        const RR = rig.userData.R, LL = rig.userData.L;
+        const pR = RR && RR.userData && RR.userData.p && RR.userData.p.h;
+        const pL = LL && LL.userData && LL.userData.p && LL.userData.p.h;
+        tA.copy(c2.a).transformDirection(mw);
+        tU.copy(c2.u).transformDirection(mw);
+        tP.copy(c2.O).applyMatrix4(mw);
+        // world length of the gun axis (c.L is local); frac must use this
+        tS.copy(c2.O).addScaledVector(c2.a, c2.L).applyMatrix4(mw);
+        const worldL = tS.distanceTo(tP) || c2.L;
+        U.worldL = worldL; U.localL = c2.L; U.isP = c2.isP ? 1 : 0;
+        if (pR) {
+          pR.getWorldPosition(tPR);
+          const s = tPR.dot(tA) - tP.dot(tA);
+          U.mrFrac = worldL ? s / worldL : 0;
+          U.mrMm = tPR.distanceTo(tTR) * 1000;
+          U.mrUp = (tPR.x - tP.x - tA.x*s)*tU.x + (tPR.y - tP.y - tA.y*s)*tU.y + (tPR.z - tP.z - tA.z*s)*tU.z;
+        }
+        if (pL) {
+          pL.getWorldPosition(tPL);
+          const s = tPL.dot(tA) - tP.dot(tA);
+          U.mlFrac = worldL ? s / worldL : 0;
+          U.mlMm = tPL.distanceTo(tTL) * 1000;
+          U.mlUp = (tPL.x - tP.x - tA.x*s)*tU.x + (tPL.y - tP.y - tA.y*s)*tU.y + (tPL.z - tP.z - tA.z*s)*tU.z;
+        }
+      }
+    } catch (e) { ERR('meas', e); }
+    U.n++;
+  }
+  function restore() {
+    if (U.hold) return;
+    try {
+      if (savedHand) { hand.position.copy(saveHandP); hand.quaternion.copy(saveHandQ); hand.updateMatrix(); savedHand = 0; }
+      if (rigObj) for (let i = 0; i < 2; i++) {
+        if (!savedH[i]) continue; savedH[i] = 0;
+        const o = seated[i] || (rigObj.userData[i ? 'L' : 'R'] && rigObj.userData[i ? 'L' : 'R'].userData.p && rigObj.userData[i ? 'L' : 'R'].userData.p.h);
+        seated[i] = null; if (!o) continue;
+        o.position.copy(saveH[i][0]); o.quaternion.copy(saveH[i][1]);
+      }
+    } catch (e) { ERR('restore', e); }
+    active = 0;
+  }
+  // Do not wrap rig.updateMatrixWorld: 1347's seatMusketHands re-wraps that hook
+  // on a tick, copies flags, and would stack with us (gg6 ran tens of thousands
+  // of seats/frame-chain). C350 draws the gun and arms in a second pass on
+  // __vm.vs / vc via the INNER renderer.render (bypassing any later wrap of
+  // renderer.render) after reparenting them onto vc; 1347 then reseats vanilla
+  // during that pass's UMW, which is what is actually drawn (gg8/gg10). We trap
+  // __vm.vs onBeforeRender (stay last via a setter) and seat after 1347 there.
+  function wrapRig() {
+    try {
+      if (!W.__fpa || !W.__fpa.rig) return;
+      const rig = W.__fpa.rig(); if (rig) rigObj = rig;
+    } catch (e) { ERR('wrapRig', e); }
+  }
+  // ---------- finger curl (additive on POSES; restore when off or not holding a gun) ----------
+  const POSE = {
+    pistol:  { p: [0.18, 1.42, 1.48, 1.36], d: [0.12, 1.22, 1.28, 1.16], t: [0.95, 0.70], tY: 0.55, tZ: 0.32 },
+    musket:  { p: [0.28, 1.50, 1.55, 1.42], d: [0.16, 1.28, 1.34, 1.22], t: [1.05, 0.88], tY: 0.68, tZ: 0.40 },
+    support: { p: [1.20, 1.32, 1.36, 1.24], d: [1.00, 1.14, 1.18, 1.06], t: [0.55, 0.40], tY: 0.28, tZ: 0.16 }
+  };
+  let poseOn = 0, poseOld = null;
+  function copyPose(dst, src) {
+    if (!dst || !src) return;
+    dst.p = src.p.slice(); dst.d = src.d.slice(); dst.t = src.t.slice(); dst.tY = src.tY; dst.tZ = src.tZ;
+  }
+  function applyPoses(on) {
+    try {
+      const H = W.__handsFp1285; if (!H || !H.POSES) return;
+      if (on && !poseOld) {
+        poseOld = {};
+        for (const k of ['pistol', 'musket', 'support']) if (H.POSES[k]) poseOld[k] = { p: H.POSES[k].p.slice(), d: H.POSES[k].d.slice(), t: H.POSES[k].t.slice(), tY: H.POSES[k].tY, tZ: H.POSES[k].tZ };
+      }
+      const src = on ? POSE : poseOld;
+      if (!src) return;
+      for (const k of Object.keys(src)) if (H.POSES[k]) copyPose(H.POSES[k], src[k]);
+      const MH = W.__fp1347 && W.__fp1347.mh;
+      if (MH) {
+        if (on) { MH.rPose = POSE.musket; MH.lPose = POSE.support; }
+        else if (poseOld) { if (poseOld.musket) MH.rPose = poseOld.musket; if (poseOld.support) MH.lPose = poseOld.support; }
+      }
+      if (H.poseKind && H.kind && (H.kind === 'pistol' || H.kind === 'musket')) H.poseKind(H.kind);
+      poseOn = on ? 1 : 0;
+    } catch (e) { ERR('pose', e); }
+  }
+  function tickPose() {
+    const want = !off() && !!(typeof camMode !== 'undefined' && camMode === 0 && typeof selId !== 'undefined' && typeof GUN !== 'undefined' && GUN[selId]);
+    if (want !== !!poseOn) applyPoses(want);
+  }
+
+  let ourRender = null, seatGen = 0, lastSeatGen = 0, lastTpGen = 0, wrapLive = 0;
+  function hookRender() {
+    // Stay on the render path by identity. 1347 may replace renderer.render and
+    // copy our flag; never wrap again (that stacked in gg6). Put our function back.
+    try {
+      if (typeof renderer === 'undefined' || !renderer || typeof renderer.render !== 'function') return;
+      if (renderer.render === ourRender) return;
+      if (ourRender) {
+        // 1347 copies our flag onto a new wrapper that may not call us.
+        // Reclaim only then. Leave other wrappers (e.g. __aniState) in place.
+        if (renderer.render && renderer.render.__aniGunGrip) renderer.render = ourRender;
+        return;
+      }
+      const rd = renderer.render;
+      const f = function (sc, cam) {
+        if (sc !== scene || cam !== camera) return rd.apply(this, arguments);
+        wrapLive = 1;
+        const vmPass = !!(U.vmHooked && W.__vm && W.__vm.on && W.__vm.vs);
+        try { if (!vmPass) { wrapRig(); pre(); } } catch (e) { ERR('pre', e); restore(); wrapLive = 0; }
+        let auto = 1;
+        try {
+          // When C350's viewmodel pass is live, the gun and arms are removed from
+          // the world camera, reparented to __vm's vc, and drawn with the INNER
+          // renderer.render (vs, vc) — that bypasses this wrapper. Seating happens
+          // on __vm.vs onBeforeRender (hookVm). We still wrap the outer render so
+          // restore() in finally runs after the VM pass has drawn.
+          if (!vmPass) {
+            if (sc && typeof sc.autoUpdate === 'boolean') { auto = sc.autoUpdate ? 1 : 0; sc.autoUpdate = false; }
+            try { if (sc && sc.updateMatrixWorld) sc.updateMatrixWorld(); } catch (e) { ERR('umw', e); }
+            try { if (cam && cam.updateMatrixWorld) cam.updateMatrixWorld(); } catch (_) {}
+            try { if (active && rigObj) { seat(rigObj); lastSeatGen = ++seatGen; } } catch (e) { ERR('seat', e); }
+            try { tpStep(); lastTpGen = seatGen; } catch (e) { ERR('tp', e); }
+          }
+          return rd.apply(this, arguments);
+        } finally {
+          try { if (!vmPass && sc && typeof sc.autoUpdate === 'boolean') sc.autoUpdate = !!auto; } catch (_) {}
+          if (active && U.onDraw) { try { U.onDraw(); } catch (_) {} }
+          restore();
+          wrapLive = 0;
+        }
+      };
+      f.__aniGunGrip = 1; ourRender = f; renderer.render = f;
+    } catch (e) { ERR('hook', e); }
+  }
+
+  // ---------- third person: butt to the shoulder, hands on the real gun (pilot body) ----------
+  let wrT = 1, lastTT = 0, sceneHooked = 0;
+  const tpA = V(), tpU = V(), tpO = V(), tpG = V(), tpS = V(), tpF = V(), tpD = V(), tpM = new T.Matrix4();
+  function tpAim() { try { return !!((W.__c340 && W.__c340.k > 0.3) || (W.__c288 && W.__c288.aiming) || (W.__c145 && W.__c145.hold)); } catch (_) { return false; } }
+  function tpStep() {
+    const now = performance.now(), dt = lastTT ? Math.min(0.1, Math.max(0, (now - lastTT) / 1000)) : 0.016; lastTT = now;
+    if (off() || !U.cfg.tp) return;
+    if (typeof camMode === 'undefined' || !camMode || typeof worldModel === 'undefined' || !worldModel || !worldModel.visible) return;
+    const u = worldModel.userData; if (!u || !u.hd || !u.pilot || !u.arms || !W.__pilot1235 || !W.__pilot1235.sync) return;
+    const hm = typeof heldMesh3p !== 'undefined' ? heldMesh3p : null; if (!hm || !hm.parent) return;
+    let hid = 0; try { hid = parseInt(heldId) || 0; } catch (_) {}
+    if (!GUN[hid]) return;
+    const isP = hid === ((typeof IT !== 'undefined' && IT.PISTOL) || 212);
+    const a1 = u.arms[1], a0 = u.arms[0], t1 = a1 && a1.userData.pilotTarget, t0 = a0 && a0.userData.pilotTarget;
+    if (!t1 || !t1.position) return;
+    const aim = tpAim();
+    const tgt = (aim || reloading()) ? 0 : 1; wrT += (tgt - wrT) * (1 - Math.exp(-dt * U.cfg.fade));
+    const w = wrT; if (w < 0.002) return;
+    const c = gunInfo(hm, isP); if (!c.ok) return;
+    hm.updateWorldMatrix(true, false); const mw = hm.matrixWorld;
+    tpA.copy(c.a).transformDirection(mw); tpU.copy(c.u).transformDirection(mw); tR.crossVectors(tpA, tpU).normalize();
+    const GFt = GF; GFt.a = tpA; GFt.u = tpU; GFt.r = tR;
+    let moved = 0;
+    if (!isP) {
+      // butt to the shoulder: move the gun along so its rear end sits just in front of the right shoulder pivot
+      tpO.copy(c.O).applyMatrix4(mw);
+      a1.getWorldPosition(tpS);
+      tpF.copy(tpA).setY(0); if (tpF.lengthSq() < 1e-6) tpF.set(0, 0, 1); tpF.normalize();
+      tpS.addScaledVector(tpF, 0.06).y -= 0.05;
+      tpD.copy(tpS).sub(tpO).multiplyScalar(w);
+      if (tpD.lengthSq() > 1e-8 && tpD.lengthSq() < 0.36) {
+        hm.getWorldPosition(tpG).add(tpD); tpM.copy(hm.parent.matrixWorld).invert(); tpG.applyMatrix4(tpM); hm.position.copy(tpG); hm.updateMatrixWorld(true); moved = 1;
+      }
+      const sR = c.tTrig + U.cfg.rifle.rS * c.L, secR = c.sec(sR), sL = U.cfg.rifle.lS * c.L, secL = c.sec(sL);
+      if (secR) { tpG.copy(c.O).addScaledVector(c.a, sR).addScaledVector(c.u, secR.cu).addScaledVector(c.r, secR.cr).applyMatrix4(hm.matrixWorld); t1.position.lerp(tpG, w); }
+      if (secL && t0 && t0.position) { tpG.copy(c.O).addScaledVector(c.a, sL).addScaledVector(c.u, secL.lo).addScaledVector(c.r, secL.cr).applyMatrix4(hm.matrixWorld); tpG.addScaledVector(tpU, -0.02); t0.position.lerp(tpG, w); }
+    } else if (c.grip) {
+      // pistol: put the grip in the palm (move the gun so its grip point sits where the hand is)
+      const gr = c.grip, t = gr.hi - (gr.hi - gr.lo) * U.cfg.pistol.gT;
+      tpG.copy(gr.m).addScaledVector(gr.ax, t).applyMatrix4(mw);
+      tpD.copy(t1.position).sub(tpG).multiplyScalar(w);
+      if (tpD.lengthSq() < 0.09) { hm.getWorldPosition(tpG).add(tpD); tpM.copy(hm.parent.matrixWorld).invert(); tpG.applyMatrix4(tpM); hm.position.copy(tpG); hm.updateMatrixWorld(true); moved = 1; }
+      if (t0 && t0.position && aim) {}
+    }
+    try { W.__pilot1235.sync(worldModel); } catch (e) { ERR('sync', e); }
+    try { worldModel.updateMatrixWorld(true); } catch (_) {}
+    U.tpN = (U.tpN || 0) + 1; U.tpMoved = moved; U.tpW = +w.toFixed(3);
+  }
+  let trappedScene = null, obrPrev = null;
+  function hookScene() {
+    // If onBeforeRender fires, stay last via a setter trap so replacements cannot
+    // drop us. Do not wrap a new function every frame (no stack).
+    try {
+      if (typeof scene === 'undefined' || !scene) return;
+      if (trappedScene === scene && scene.__aniGunGripTrap) return;
+      obrPrev = scene.onBeforeRender;
+      const ours = function () {
+        try { if (obrPrev && obrPrev !== ours) obrPrev.apply(this, arguments); } catch (_) {}
+        try {
+          if (U.vmHooked && W.__vm && W.__vm.on && W.__vm.vs) return;
+          wrapRig();
+          if (!active) pre();
+          if (active && rigObj && lastSeatGen !== seatGen + 1) { seat(rigObj); lastSeatGen = seatGen + 1; }
+        } catch (e) { ERR('seat', e); }
+        try { if (lastTpGen !== lastSeatGen) { tpStep(); lastTpGen = lastSeatGen; } } catch (e) { ERR('tp', e); }
+      };
+      ours.__aniGunGrip = 1;
+      let oarPrev = scene.onAfterRender;
+      const after = function () {
+        try { if (oarPrev && oarPrev !== after) oarPrev.apply(this, arguments); } catch (_) {}
+        if (wrapLive) return;
+        try { if (active && U.onDraw) U.onDraw(); } catch (_) {}
+        try { restore(); } catch (e) { ERR('oar', e); }
+      };
+      after.__aniGunGrip = 1;
+      try {
+        Object.defineProperty(scene, 'onBeforeRender', {
+          configurable: true, enumerable: true,
+          get: function () { return ours; },
+          set: function (fn) { if (fn !== ours) obrPrev = fn; }
+        });
+        Object.defineProperty(scene, 'onAfterRender', {
+          configurable: true, enumerable: true,
+          get: function () { return after; },
+          set: function (fn) { if (fn !== after) oarPrev = fn; }
+        });
+        scene.__aniGunGripTrap = 1;
+        trappedScene = scene;
+      } catch (e) {
+        scene.onBeforeRender = ours;
+        try { scene.onAfterRender = after; } catch (_) {}
+      }
+    } catch (e) { ERR('hookScene', e); }
+  }
+  let trappedVm = null;
+  function hookVm() {
+    // C350 draws the gun and arms in a second pass on __vm.vs with the INNER
+    // renderer.render, after reparenting hand+rig onto vc. 1347 seats vanilla
+    // during that pass's UMW. We stay last on vs.onBeforeRender and seat there.
+    try {
+      const vs = W.__vm && W.__vm.vs; if (!vs) return;
+      if (trappedVm === vs && vs.__aniGunGripTrap) return;
+      let vmObr = vs.onBeforeRender;
+      const ours = function () {
+        try { if (vmObr && vmObr !== ours) vmObr.apply(this, arguments); } catch (_) {}
+        try {
+          wrapRig();
+          pre();
+          if (active && rigObj) { seat(rigObj); lastSeatGen = ++seatGen; }
+        } catch (e) { ERR('vmSeat', e); }
+      };
+      ours.__aniGunGrip = 1;
+      let vmOar = vs.onAfterRender;
+      const after = function () {
+        try { if (vmOar && vmOar !== after) vmOar.apply(this, arguments); } catch (_) {}
+        if (wrapLive) return; // outer renderer.render finally still has to restore after this draw
+        try { if (active && U.onDraw) U.onDraw(); } catch (_) {}
+        try { restore(); } catch (e) { ERR('vmOar', e); }
+      };
+      after.__aniGunGrip = 1;
+      try {
+        Object.defineProperty(vs, 'onBeforeRender', {
+          configurable: true, enumerable: true,
+          get: function () { return ours; },
+          set: function (fn) { if (fn === ours || (fn && fn.__aniGunGrip)) return; /* capture original once; ignore later assigns so a wrapper of ours cannot recurse */ }
+        });
+        Object.defineProperty(vs, 'onAfterRender', {
+          configurable: true, enumerable: true,
+          get: function () { return after; },
+          set: function (fn) { if (fn === after || (fn && fn.__aniGunGrip)) return; }
+        });
+        vs.__aniGunGripTrap = 1;
+        trappedVm = vs;
+        U.vmHooked = 1;
+      } catch (e) {
+        vs.onBeforeRender = ours;
+        try { vs.onAfterRender = after; } catch (_) {}
+        vs.__aniGunGripTrap = 1;
+        trappedVm = vs;
+        U.vmHooked = 1;
+      }
+    } catch (e) { ERR('hookVm', e); }
+  }
+  function boot() {
+    hookVm();
+    hookScene();
+    hookRender();
+    tickPose();
+    try { requestAnimationFrame(boot); } catch (_) { try { setTimeout(boot, 16); } catch (e) { ERR('raf', e); } }
+  }
+  boot();
+})(typeof window !== 'undefined' ? window : this);
+</script>
 </body>
+
+<script id="glx-ani-place">
+/* GLX-ANIPLACE (v1.2.256, Animations): placing a block fires window.__glxAniHooks
+   'blockPlace', plays a first- and third-person place motion with anticipation
+   and follow-through (the third-person arm no longer uses the strike wind-up, so
+   it does not jump), and drives existing burst/mist chips through __part1461
+   (acquire/release only; no spawn()) with __glxBlockFX.tint / dustFor when
+   fx && fx.on, else blockColor. Mining swings get a short hit-stop on mineHit
+   (a few ms at contact) with anticipation and follow-through, never for guns
+   or the place swing. Allocation-free per frame. Off: window.__noAniPlace = 1
+   (window.__noAniHitStop = 1 turns off only the mining stop). Stats:
+   window.__aniPlace. */
+(function aniPlace(W) {
+  'use strict';
+  const U = W.__aniPlace = {on: 0, err: null, ver: 'aniplace-2', n: 0, fp: 0, tp: 0,
+    places: 0, bursts: 0, dusts: 0, hits: 0, phase: 0,
+    cfg: {
+      tpA: 0.48, fy: 0.08, fz: -0.07, frx: -0.35,
+      ant: 0.05, stop: 0.016, follow: 0.10, back: 0.024, through: 0.030, rx: 0.24
+    }};
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String((e && e.stack) || e).slice(0, 240); };
+  const T = W.THREE;
+  const RGB = {r: 0, g: 0, b: 0};
+  const PAY = {blockId: 0, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0};
+  const D = [0, 0, 0, 0, 0, 0]; // fp place or hitstop: dy, dz, rx
+  let ctx = 0, pos = null, rot = null;
+  let hsMode = 0, hsT = 0; // 0 off, 1 ant, 2 stop, 3 follow
+  const ANT = 1, STOP = 2, FOL = 3;
+  const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
+  const ss = x => { x = clamp01(x); return x * x * (3 - 2 * x); };
+  const bump = t => { const s = Math.sin(Math.PI * (t < 0 ? 0 : t > 1 ? 1 : t)); return s * s; };
+
+  function isGun() {
+    try {
+      if (typeof GUN !== 'undefined' && typeof selId !== 'undefined' && GUN[selId]) return true;
+      const c = held && held.children && held.children[0];
+      if (c && c.userData && (c.userData.gun || c.userData.fp1347 === 'musket' || c.userData.fp1347 === 'pistol')) return true;
+    } catch (_) {}
+    return false;
+  }
+  function placing() {
+    try {
+      if (W.__noAniPlace || typeof swingT === 'undefined' || !(swingT > 0) || swingKind !== 'place') return false;
+      if (isGun()) return false;
+      if (typeof swimming !== 'undefined' && swimming) return false;
+      return true;
+    } catch (_) { return false; }
+  }
+  function hsOk() {
+    try {
+      if (W.__noAniPlace || W.__noAniHitStop || typeof camMode === 'undefined' || camMode !== 0) return false;
+      if (typeof hand === 'undefined' || !hand) return false;
+      if (isGun()) return false;
+      if (typeof swimming !== 'undefined' && swimming) return false;
+      return true;
+    } catch (_) { return false; }
+  }
+
+  // ---------- debris via burst() + BlockFX when present ----------
+  function colOf(id, fallback) {
+    try {
+      const fx = W.__glxBlockFX;
+      if (fx && fx.on && typeof fx.tint === 'function') {
+        fx.tint(id, RGB);
+        let r = RGB.r, g = RGB.g, b = RGB.b;
+        if (r <= 1 && g <= 1 && b <= 1) { r *= 255; g *= 255; b *= 255; }
+        r = r < 0 ? 0 : r > 255 ? 255 : r;
+        g = g < 0 ? 0 : g > 255 ? 255 : g;
+        b = b < 0 ? 0 : b > 255 ? 255 : b;
+        return (r << 16) | (g << 8) | (b | 0);
+      }
+    } catch (e) { ERR('tint', e); }
+    try { if (typeof blockColor === 'function') return blockColor(id); } catch (_) {}
+    return fallback || 0x777777;
+  }
+  function emit(kind, p) {
+    if (W.__noAniPlace) return;
+    try {
+      if (typeof burst !== 'function') return;
+      const id = p && p.blockId;
+      const x = (p && p.x) + 0.5 || 0, y = (p && p.y) + 0.5 || 0, z = (p && p.z) + 0.5 || 0;
+      const col = colOf(id, 0x888888);
+      if (kind === 'footstep' || kind === 'land') {
+        let n = kind === 'land' ? 6 : 3, spread = 0.6;
+        try {
+          const fx = W.__glxBlockFX;
+          if (fx && fx.on && typeof fx.dustFor === 'function') {
+            const d = fx.dustFor(id, !!(p && p.wet));
+            if (d) {
+              if (d.count != null) n = d.count;
+              if (d.size > 1.2) spread = 0.9;
+            }
+          }
+        } catch (e) { ERR('dust', e); }
+        burst(x, y, z, col, n, spread);
+        U.dusts++;
+      } else {
+        const n = kind === 'blockBreak' ? 10 : kind === 'blockPlace' ? 6 : 4;
+        burst(x, y, z, col, n, kind === 'blockBreak' ? 1.1 : 0.8);
+        U.bursts++;
+      }
+      U.on = 1; U.n++;
+    } catch (e) { ERR('emit', e); }
+  }
+
+  function ensureFire() {
+    const H = W.__glxAniHooks;
+    if (!H || typeof H.on !== 'function') return false;
+    if (typeof H.fire === 'function') return true;
+    // Fallback only if the live snapshot has not yet exported fire (1.2.242
+    // kept it private). Listeners already on() before this wrap are in the
+    // private list; blockPlace had no subscribers then. New on() calls are
+    // recorded here as well as in the snapshot.
+    const lists = Object.create(null);
+    const on0 = H.on, off0 = H.off;
+    H.on = function (name, fn) {
+      if (typeof fn === 'function') {
+        if (!lists[name]) lists[name] = [];
+        lists[name].push(fn);
+      }
+      return on0.apply(this, arguments);
+    };
+    if (typeof off0 === 'function') {
+      H.off = function (name, fn) {
+        const a = lists[name];
+        if (a) { for (let i = a.length - 1; i >= 0; i--) if (a[i] === fn) a.splice(i, 1); }
+        return off0.apply(this, arguments);
+      };
+    }
+    H.fire = function (name, src) {
+      const a = lists[name];
+      if (!a || !a.length) return;
+      for (let i = 0, n = a.length; i < n; i++) {
+        try { a[i](src); } catch (e) { ERR('hfire', e); }
+      }
+    };
+    H.__aniPlaceFire = 1;
+    return true;
+  }
+  function firePlace() {
+    try {
+      const H = W.__glxAniHooks;
+      if (H && typeof H.fire === 'function') H.fire('blockPlace', PAY);
+    } catch (e) { ERR('fire', e); }
+  }
+
+  // ---------- hook useItem / setB to emit blockPlace ----------
+  function hookPlace() {
+    try {
+      if (typeof useItem !== 'function' || useItem.__aniPlace) return !!useItem.__aniPlace;
+      const orig = useItem;
+      const set0 = (typeof setB === 'function') ? setB : null;
+      const w = function () {
+        if (W.__noAniPlace) return orig.apply(this, arguments);
+        let recX = 0, recY = 0, recZ = 0, recId = 0, hit = 0;
+        if (set0) {
+          const s = function (x, y, z, id) {
+            recX = x; recY = y; recZ = z; recId = id; hit = 1;
+            return set0.apply(this, arguments);
+          };
+          s.__aniPlace = 1;
+          try { setB = s; } catch (_) {}
+        }
+        try { return orig.apply(this, arguments); }
+        finally {
+          try { if (set0) setB = set0; } catch (_) {}
+          if (hit) {
+            PAY.blockId = recId; PAY.x = recX; PAY.y = recY; PAY.z = recZ;
+            PAY.nx = 0; PAY.ny = 1; PAY.nz = 0;
+            try { firePlace(); } catch (e) { ERR('bp', e); }
+            U.places++;
+          }
+        }
+      };
+      w.__aniPlace = 1;
+      try { for (const k in orig) w[k] = orig[k]; } catch (_) {}
+      useItem = w;
+      try { W.useItem = w; } catch (_) {}
+      return true;
+    } catch (e) { ERR('wrap', e); return false; }
+  }
+
+  function sub() {
+    try {
+      if (!ensureFire()) return false;
+      const H = W.__glxAniHooks;
+      if (U.sub) return true;
+      H.on('blockPlace', function (p) { emit('blockPlace', p); });
+      H.on('blockBreak', function (p) { emit('blockBreak', p); });
+      H.on('mineHit', function (p) { emit('mineHit', p); if (!W.__noAniHitStop) contact(); });
+      H.on('footstep', function (p) { emit('footstep', p); });
+      H.on('land', function (p) { emit('land', p); });
+      U.sub = 1;
+      return true;
+    } catch (e) { ERR('sub', e); return false; }
+  }
+
+  // ---------- mining hit-stop ----------
+  function kick(kind) {
+    if (!hsOk()) return;
+    if (kind === 'place') return;
+    if (hsMode === STOP) return;
+    hsMode = ANT; hsT = 0; U.hits++;
+  }
+  function contact() {
+    if (!hsOk()) return;
+    hsMode = STOP; hsT = 0;
+  }
+  function hsStep(dt) {
+    const c = U.cfg;
+    if (!hsMode) { D[0] = D[1] = D[2] = 0; U.phase = 0; return; }
+    hsT += dt || 0;
+    if (hsMode === ANT) {
+      const k = ss(hsT / c.ant);
+      D[0] = -c.back * 0.25 * k; D[1] = c.back * k; D[2] = -c.rx * 0.4 * k;
+      if (hsT >= c.ant) { hsMode = STOP; hsT = 0; }
+    } else if (hsMode === STOP) {
+      D[0] = -c.back * 0.25; D[1] = c.back; D[2] = -c.rx * 0.4;
+      if (hsT >= c.stop) { hsMode = FOL; hsT = 0; }
+    } else if (hsMode === FOL) {
+      const k = clamp01(hsT / c.follow), e = ss(k), go = Math.sin(Math.PI * k);
+      D[0] = c.through * 0.5 * go * (1 - e);
+      D[1] = -c.through * go * (1 - e);
+      D[2] = c.rx * 0.7 * go * (1 - e);
+      if (hsT >= c.follow) { hsMode = 0; hsT = 0; D[0] = D[1] = D[2] = 0; }
+    }
+    U.phase = hsMode; U.on = hsMode ? 1 : 0;
+  }
+
+  // ---------- place motion: anticip, reach, follow ----------
+  function placeOffsets(t) {
+    const c = U.cfg;
+    // 0-0.20 anticip (pull back), 0.20-0.55 reach, 0.55-1 follow-through and settle
+    if (t < 0.20) {
+      const k = ss(t / 0.20);
+      D[0] = -0.012 * k; D[1] = 0.028 * k; D[2] = 0.10 * k;
+    } else if (t < 0.55) {
+      const k = ss((t - 0.20) / 0.35);
+      D[0] = -0.012 + (c.fy + 0.012) * k;
+      D[1] = 0.028 + (c.fz - 0.028) * k;
+      D[2] = 0.10 + (c.frx - 0.10) * k;
+    } else {
+      const k = ss((t - 0.55) / 0.45), go = Math.sin(Math.PI * k), e = k;
+      D[0] = c.fy * (1 - e) + 0.016 * go;
+      D[1] = c.fz * (1 - e) - 0.024 * go;
+      D[2] = c.frx * (1 - e) - 0.08 * go;
+    }
+  }
+
+  const VS = T && T.Vector3 && T.Vector3.prototype.set;
+  const ES = T && T.Euler && T.Euler.prototype.set;
+  function pSet(x, y, z) { try { delete this.set; } catch (_) {} return VS.call(this, x, y + D[0], z + D[1]); }
+  function rSet(x, y, z, o) { try { delete this.set; } catch (_) {} return ES.call(this, x + D[2], y, z, o); }
+  function unshadow() {
+    try { if (pos && Object.prototype.hasOwnProperty.call(pos, 'set')) delete pos.set; } catch (_) {}
+    try { if (rot && Object.prototype.hasOwnProperty.call(rot, 'set')) delete rot.set; } catch (_) {}
+    pos = rot = null;
+  }
+
+  function install() {
+    if (!T || typeof updateHand !== 'function') return false;
+    if (updateHand.__aniPlace) return true;
+
+    if (typeof strikeCurve === 'function' && typeof updateWorldModel === 'function' && !updateWorldModel.__aniPlace) {
+      const sc = strikeCurve;
+      const sc2 = function (t, wind) {
+        if (ctx === 2) {
+          // smooth reach with a small anticip, not the strike wind-up (that jumped ~85 deg)
+          if (t < 0.18) return -0.08 * (1 - (1 - t / 0.18) * (1 - t / 0.18));
+          return U.cfg.tpA * bump((t - 0.18) / 0.82);
+        }
+        return sc.apply(this, arguments);
+      };
+      sc2.__aniPlace = 1;
+      try { strikeCurve = sc2; } catch (e) { ERR('sc', e); }
+      const uw = updateWorldModel;
+      const ww = function () {
+        if (typeof camMode === 'undefined' || camMode === 0 || !placing()) return uw.apply(this, arguments);
+        ctx = 2; U.on = 1; U.tp++;
+        try { return uw.apply(this, arguments); } finally { ctx = 0; U.n++; }
+      };
+      ww.__aniPlace = 1;
+      Object.keys(uw).forEach(k => { if (!(k in ww)) try { ww[k] = uw[k]; } catch (_) {} });
+      try { updateWorldModel = ww; } catch (e) { ERR('uw', e); }
+    }
+
+    const uh = updateHand;
+    const wh = function (dt) {
+      const fp = typeof camMode !== 'undefined' && camMode === 0 && typeof hand !== 'undefined' && hand;
+      if (fp && placing()) {
+        try {
+          const dur = (typeof swingDur === 'number' && swingDur > 0) ? swingDur : 0.22;
+          const t = 1 - Math.max(0, swingT) / dur;
+          placeOffsets(t);
+          pos = hand.position; rot = hand.rotation; pos.set = pSet; rot.set = rSet;
+          U.on = 1; U.fp++;
+        } catch (e) { ERR('fp', e); unshadow(); return uh.apply(this, arguments); }
+        try { return uh.apply(this, arguments); } finally { unshadow(); U.n++; }
+      }
+      if (fp && (hsMode || hsOk())) {
+        if (!hsOk()) { hsMode = 0; D[0] = D[1] = D[2] = 0; U.phase = 0; return uh.apply(this, arguments); }
+        try { hsStep(dt); } catch (e) { ERR('hs', e); return uh.apply(this, arguments); }
+        if (!hsMode) { U.on = 0; return uh.apply(this, arguments); }
+        try { pos = hand.position; rot = hand.rotation; pos.set = pSet; rot.set = rSet; U.on = 1; }
+        catch (e) { ERR('hspre', e); unshadow(); return uh.apply(this, arguments); }
+        try { return uh.apply(this, arguments); } finally { unshadow(); U.n++; }
+      }
+      return uh.apply(this, arguments);
+    };
+    wh.__aniPlace = 1;
+    Object.keys(uh).forEach(k => { if (!(k in wh)) try { wh[k] = uh[k]; } catch (_) {} });
+    try { updateHand = wh; } catch (e) { ERR('uh', e); }
+
+    try {
+      if (typeof swing === 'function' && !swing.__aniPlace) {
+        const sw = swing;
+        const ws = function (kind) {
+          const r = sw.apply(this, arguments);
+          try { if (kind !== 'place') kick(kind); } catch (e) { ERR('sw', e); }
+          return r;
+        };
+        ws.__aniPlace = 1;
+        try { for (const k in sw) ws[k] = sw[k]; } catch (_) {}
+        swing = ws;
+        try { W.swing = ws; } catch (_) {}
+      }
+    } catch (e) { ERR('swing', e); }
+    return true;
+  }
+
+  function boot() {
+    const hooked = hookPlace();
+    const subscribed = sub();
+    if (!U.inst) U.inst = install() ? 1 : 0;
+    if (hooked && subscribed && U.inst) return;
+    try { requestAnimationFrame(boot); } catch (_) { try { setTimeout(boot, 50); } catch (e) { ERR('raf', e); } }
+  }
+  boot();
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-ani-jump">
+/* GLX-ANIJUMP (v1.2.257, Animations): the first-person hand now reacts to jumping and landing.
+   Before: the hand stayed glued to the screen while the body jumped and landed. Now a small damped spring
+   (about 2.9 Hz, slightly under-damped so it settles with one soft bounce) moves the hand: on take-off it lags
+   down a little as the body goes up; on landing it dips in proportion to the landing speed (capped) and springs
+   back, with a matching small wrist tilt. Added after the core (and inner layers) set the hand, once per frame,
+   so later layers cannot wipe it. Never for guns (their hold is untouched), never while swimming, riding or in a
+   vehicle. Nothing deleted. Allocation-free. window.__noAniJump = 1 turns it off. Stats: window.__aniJump. */
+(function aniJump(W) {
+  'use strict';
+  const U = W.__aniJump = {on: 0, err: null, ver: 'anijump-1', n: 0, lands: 0, jumps: 0, y: 0,
+    cfg: {w: 16, z: 0.55, jump: -1.15, land: 0.36, landMax: 2.6, minVy: 2.2, rx: 1.15, cap: 0.075, air: 0.0075}};
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String((e && e.stack) || e).slice(0, 240); };
+  const T = W.THREE; if (!T) return;
+  let x = 0, v = 0, was = true, lastVy = 0, airVy = 0, tgt = 0;
+  function isGun() {
+    try {
+      if (typeof GUN !== 'undefined' && typeof selId !== 'undefined' && GUN[selId]) return true;
+      const c = held && held.children && held.children[0];
+      if (c && c.userData && (c.userData.gun || c.userData.fp1347 === 'musket' || c.userData.fp1347 === 'pistol')) return true;
+    } catch (_) {}
+    return false;
+  }
+  function ok() {
+    try {
+      if (W.__noAniJump || typeof camMode === 'undefined' || camMode !== 0 || typeof hand === 'undefined' || !hand) return false;
+      if (typeof P === 'undefined' || !P) return false;
+      // __vm.on is set by the viewmodel overlay pass every frame even with no gun, so it is not a gun test. isGun() is.
+      if (W.__swimHide || (typeof swimming !== 'undefined' && swimming) || (typeof heldBy !== 'undefined' && heldBy)) return false;
+      if (typeof riding !== 'undefined' && riding) return false;
+      if (isGun()) return false;
+      return true;
+    } catch (_) { return false; }
+  }
+  function step(dt) {
+    const c = U.cfg; let left = Math.min(0.1, dt || 0);
+    while (left > 1e-6) { const h = left > 0.008 ? 0.008 : left; left -= h; v += (-c.w * c.w * (x - tgt) - 2 * c.z * c.w * v) * h; x += v * h; }
+    if (x > c.cap) { x = c.cap; if (v > 0) v = 0; } else if (x < -c.cap) { x = -c.cap; if (v < 0) v = 0; }
+  }
+  function install() {
+    if (typeof updateHand !== 'function') return false;
+    if (updateHand.__aniJump) return true;
+    const uh = updateHand;
+    const w = function (dt) {
+      let g = true, vy = 0;
+      try { g = !!P.onGround; vy = +P.vy || 0; } catch (_) {}
+      const r = uh.apply(this, arguments);   // core and inner layers set the hand first; the spring is added after, so it stacks with place / hit-stop
+      try {
+        if (!ok()) { x = 0; v = 0; tgt = 0; airVy = 0; was = g; lastVy = vy; U.y = 0; U.on = 0; return r; }
+        const c = U.cfg;
+        if (was && !g && vy > 0.5) { v += c.jump; U.jumps++; }
+        // landing can zero P.vy in the same frame, so use the fastest downward speed seen while airborne
+        if (!g && vy < airVy) airVy = vy;
+        if (!was && g) {
+          const fall = Math.min(lastVy, airVy);
+          if (fall < -c.minVy) { v -= Math.min(c.landMax, (-fall - c.minVy + 1) * c.land); U.lands++; }
+          airVy = 0;
+        }
+        was = g; lastVy = vy;
+        // opposite the vertical speed while airborne: lags down on the way up, floats up on the way down
+        tgt = g ? 0 : Math.max(-c.cap, Math.min(c.cap, -vy * c.air));
+        step(dt);
+        if (Math.abs(x) < 1e-5 && Math.abs(v) < 1e-4) { x = 0; v = 0; }
+        U.y = Math.round(x * 10000) / 10000;
+        if (x !== 0) { hand.position.y += x; hand.rotation.x += x * c.rx; U.on = 1; } else U.on = 0;
+        U.n++;
+      } catch (err) { ERR('post', err); }
+      return r;
+    };
+    w.__aniJump = 1; Object.keys(uh).forEach(k => { if (!(k in w)) try { w[k] = uh[k]; } catch (_) {} });
+    try { updateHand = w; } catch (e) { ERR('uh', e); }
+    return true;
+  }
+  try { if (!install()) { let n = 0; const iv = setInterval(() => { if (install() || ++n > 120) clearInterval(iv); }, 500); } } catch (e) { ERR('install', e); }
+})(typeof window !== 'undefined' ? window : this);
+</script>
+
+
+
+
 
 <script id="glx-boot220">
 /* GLX-BOOT220 (v1.2.220): dense-world lag fixes for Glencraft.
@@ -127019,7 +128093,12 @@ diffuseColor.rgb *= tx;`);
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-weatheramb">
-/* GLX-WAMB (v1.2.239): weather ambience, made in code (no recordings, no audio files).
+/* GLX-WAMB (v1.2.239, round 2 in v1.2.251): weather ambience, made in code (no recordings, no audio files).
+   Round 2: rain is a smooth dense wash with no pitched plinks (the pitched bubble drops and low thuds are gone from the textures);
+   drips (after rain, under eaves, in mist) are soft unpitched taps, sparse and never rhythmic, about 14 dB quieter, and the old
+   pitched-sine rain drip of GLX-C241 is held back while this runs; thunderstorms have their own voice: wind-driven rain sheets that
+   surge and pan with the wind, a strong roaring and howling wind, a constant far rumble bed, and thunder composed fresh for every
+   strike (near: tearing crackle, sharp boom, long rolling rumble with irregular swells; far: soft very low roll, no crack).
    Layers: rain (light / heavy / storm) built from dense granular drop textures (ticks on ground and leaves,
    bubble plinks in puddles, heavier thuds) over a soft noise wash; sheltered rain (under a roof) is low-passed and
    gets a resonant roof-drumming layer; wind with slow gust envelopes; Highland wind (cold whistle / howl band that
@@ -127041,7 +128120,7 @@ diffuseColor.rgb *= tx;`);
    Test helpers: window.__weatherAmb.force({type, intensity, wind, sheltered, wet, night}), .thunder(distance), .status(). */
 (function weatherAmb(WIN) {
   'use strict';
-  const VER = '1.2.239';
+  const VER = '1.2.251';
   let lsOff = false;
   try { lsOff = !!(WIN.localStorage && WIN.localStorage.getItem('noWeatherAmb') === '1'); } catch (_) {}
   const qs = (typeof location !== 'undefined' && location.search) || '';
@@ -127069,16 +128148,16 @@ diffuseColor.rgb *= tx;`);
   function* genDrops(sr, secs, P, seed) {
     const R = rng(seed), N = Math.round(sr * secs), L = new Float32Array(N), Rt = new Float32Array(N), n = Math.round(P.rate * secs);
     for (let k = 0; k < n; k++) { if ((k & 127) === 127) yield;
-      const t0 = (R() * N) | 0, a = P.amp * Math.pow(R() + 1e-3, P.pow), pan = R() * 2 - 1, gl = Math.cos((pan + 1) * Math.PI / 4), gr = Math.sin((pan + 1) * Math.PI / 4), u = R();
+      const t0 = (R() * N) | 0, a = P.amp * (P.floor ? P.floor + (1 - P.floor) * Math.pow(R() + 1e-3, P.pow) : Math.pow(R() + 1e-3, P.pow)), pan = R() * 2 - 1, gl = Math.cos((pan + 1) * Math.PI / 4), gr = Math.sin((pan + 1) * Math.PI / 4), u = R();
       if (u < P.plink) { // drop into a puddle: Minnaert bubble, a decaying sine that glides up
         const f0 = 900 + R() * 2600, tau = (0.002 + R() * 0.007) * sr, len = Math.min(1400, Math.ceil(tau * 5)), rise = 0.5 + R() * 1.6; let ph = 0;
         for (let i = 0; i < len; i++) { ph += 2 * Math.PI * f0 * (1 + rise * i / len) / sr; const v = Math.sin(ph) * Math.exp(-i / tau) * Math.min(1, i / 3) * a * 0.55, j = (t0 + i) % N; L[j] += v * gl; Rt[j] += v * gr; }
         const m = excite(R, 12, 2); ring(L, gl, gr, Rt, t0, 4000 + R() * 3000, 1.2, sr, EX, m, a * 0.4, 200);
       } else if (u < P.plink + P.thud) { // a heavy drop on leaves or soft ground
-        const m = excite(R, 40, 6 + R() * 10); ring(L, gl, gr, Rt, t0, 260 + R() * 700, 2 + R() * 3, sr, EX, m, a * 1.1, 900);
+        const m = excite(R, 40, 6 + R() * 10); ring(L, gl, gr, Rt, t0, 260 + R() * 700, P.soft ? 0.7 + R() * 0.5 : 2 + R() * 3, sr, EX, m, a * (P.soft ? 0.8 : 1.1), 900);
         const m2 = excite(R, 16, 2); ring(L, gl, gr, Rt, t0, 1800 + R() * 2500, 1.5, sr, EX, m2, a * 0.5, 240);
       } else { // a tick on stone, grass and leaves
-        const m = excite(R, 8 + ((R() * 40) | 0), 0.6 + R() * 3); ring(L, gl, gr, Rt, t0, 1100 + Math.pow(R(), 0.8) * 6500, 1 + R() * 2.5, sr, EX, m, a, 600);
+        const m = excite(R, 8 + ((R() * 40) | 0), 0.6 + R() * 3); ring(L, gl, gr, Rt, t0, 1100 + Math.pow(R(), 0.8) * 6500, P.soft ? 0.6 + R() * 0.7 : 1 + R() * 2.5, sr, EX, m, a, 600);
       }
     }
     if (P.bed) { // the far wash of countless drops: white noise, high-passed ~350 Hz, gently low-passed ~8 kHz
@@ -127094,7 +128173,7 @@ diffuseColor.rgb *= tx;`);
   // roof drumming: resonant thuds of drops on slates / boards, muffled ticks and a low rumble, mono
   function* genRoof(sr, secs, seed) {
     const R = rng(seed), N = Math.round(sr * secs), O = new Float32Array(N);
-    for (let k = 0, n = Math.round(170 * secs); k < n; k++) { if ((k & 127) === 127) yield; const a = Math.pow(R() + 1e-3, 1.8); const m = excite(R, 24, 3 + R() * 6); ring(O, 1, 0, null, (R() * N) | 0, 170 + R() * 520, 3 + R() * 6, sr, EX, m, a, 2400); }
+    for (let k = 0, n = Math.round(170 * secs); k < n; k++) { if ((k & 127) === 127) yield; const a = 0.25 + 0.75 * Math.pow(R() + 1e-3, 1.8); const m = excite(R, 24, 3 + R() * 6); ring(O, 1, 0, null, (R() * N) | 0, 170 + R() * 520, 0.9 + R() * 1.1, sr, EX, m, a, 1200); }   // round 2: low Q, so it patters instead of ringing a tone
     for (let k = 0, n = Math.round(420 * secs); k < n; k++) { if ((k & 127) === 127) yield; const a = 0.35 * Math.pow(R() + 1e-3, 2.2); const m = excite(R, 10, 1.5); ring(O, 1, 0, null, (R() * N) | 0, 700 + R() * 1800, 1.2, sr, EX, m, a, 500); }
     yield; let b = 0; const rum = new Float32Array(N); for (let p = 0; p < 2; p++) for (let i = 0; i < N; i++) { b = (b + (R() * 2 - 1) * 0.02) * 0.995; if (p) rum[i] = b; }
     yield; norm([rum], 1); let sd = 0; for (let i = 0; i < N; i++) sd += O[i] * O[i]; sd = Math.sqrt(sd / N); for (let i = 0; i < N; i++) O[i] += rum[i] * sd * 0.5;
@@ -127116,6 +128195,26 @@ diffuseColor.rgb *= tx;`);
     for (let i = 0; i < N + F; i++) { const w = R() * 2 - 1; b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898; O[i] = b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362; b6 = w * 0.115926; }
     const out = O.slice(0, N); for (let i = 0; i < F; i++) { const k = i / F; out[i] = out[i] * Math.sqrt(k) + O[N + i] * Math.sqrt(1 - k); }
     return {sr, ch: norm([out], 0.15)};
+  }
+
+  // low rolling rumble for composed thunder and the storm bed: brown + low-passed noise (50-300 Hz), slowly and irregularly modulated; a seamless loop, 4 kHz, mono
+  function* genRoll(sr, secs, seed) {
+    const R = rng(seed), N = Math.round(sr * secs), F = Math.round(sr * 1.2), M = N + F, O = new Float32Array(M), W = new Float32Array(M);
+    let br = 0, l1 = 0, l2 = 0, h = 0, hx = 0; const al = 1 - Math.exp(-2 * Math.PI * 190 / sr), ah = Math.exp(-2 * Math.PI * 38 / sr);
+    for (let i = 0; i < M; i++) { if ((i & 8191) === 8191) yield; const w = R() * 2 - 1; br = br * 0.996 + w * 0.05; l1 += al * (w - l1); l2 += al * (l1 - l2); const v = br * 3.2 + l2 * 2.2; h = ah * (h + v - hx); hx = v; O[i] = h; }
+    // slow irregular modulation (three incommensurate waves plus a random walk), so even the plain loop never sits still
+    const f = [0.23 + R() * 0.2, 0.61 + R() * 0.3, 1.3 + R() * 0.7], ph = [R() * 6.28, R() * 6.28, R() * 6.28]; let rw = 0.5;
+    for (let i = 0; i < M; i++) { const t = i / sr; if ((i & 255) === 0) rw += (R() - 0.5) * 0.18; rw = clamp(rw, 0.15, 1); const m = 0.5 + 0.22 * Math.sin(2 * Math.PI * f[0] * t + ph[0]) + 0.16 * Math.sin(2 * Math.PI * f[1] * t + ph[1]) + 0.08 * Math.sin(2 * Math.PI * f[2] * t + ph[2]); W[i] = O[i] * (0.45 + m * rw * 1.1); }
+    const out = W.slice(0, N); for (let i = 0; i < F; i++) { const k = i / F; out[i] = out[i] * Math.sqrt(k) + W[N + i] * Math.sqrt(1 - k); }
+    return {sr, ch: norm([out], 0.15)};
+  }
+  // tearing crackle for a close strike: dense random clicks in clusters (bright, 0.5-7 kHz), 16 kHz, mono
+  function* genCrack(sr, secs, seed) {
+    const R = rng(seed), N = Math.round(sr * secs), O = new Float32Array(N); let dens = 0.5;
+    for (let i = 0; i < N; i++) { if ((i & 15) === 0) dens = clamp(dens + (R() - 0.5) * 0.35, 0.05, 1); if ((i & 4095) === 4095) yield;
+      if (R() < 0.012 + 0.07 * dens * dens) { const a = Math.pow(R() + 1e-3, 2.4) * (R() < 0.5 ? 1 : -1), len = 3 + ((R() * 10) | 0), dk = 1 + R() * 3; for (let k = 0; k < len && i + k < N; k++) O[i + k] += a * Math.exp(-k / dk) * (k & 1 ? -0.7 : 1); } }
+    let h = 0, x1 = 0; const ah = Math.exp(-2 * Math.PI * 500 / sr); for (let i = 0; i < N; i++) { const v = O[i]; h = ah * (h + v - x1); x1 = v; O[i] = h; }
+    return {sr, ch: soft(norm(soft([O], 0.9), 0.14), 0.95)};
   }
   // thunder from a physical model: N-wave pulses from each segment of a winding channel, delayed by path length
   function* genThunder(sr, secs, near, seed) {
@@ -127162,25 +128261,31 @@ diffuseColor.rgb *= tx;`);
   const run = it => { let r; do { r = it.next(); } while (!r.done); return r.value; };
   const GENI = {
     pink: () => genPink(22050, 6.1, 11),
-    patter: () => genDrops(32000, 3.7, {rate: 95, amp: 1, pow: 2.4, plink: 0.18, thud: 0.12, bed: 0.35}, 21),
-    wash: () => genDrops(32000, 4.3, {rate: 1900, amp: 0.5, pow: 2.0, plink: 0.06, thud: 0.04, bed: 1.1}, 31),
+    patter: () => genDrops(32000, 3.7, {rate: 260, amp: 1, pow: 2.2, plink: 0, thud: 0.04, bed: 0.5, soft: 1, floor: 0.22}, 21),
+    wash: () => genDrops(32000, 4.3, {rate: 2600, amp: 0.5, pow: 1.8, plink: 0, thud: 0, bed: 1.1, soft: 1, floor: 0.3}, 31),
+    // round 1 textures (pitched bubble plinks and resonant thuds), kept for the previews that compare against them
+    patterR1: () => genDrops(32000, 3.7, {rate: 95, amp: 1, pow: 2.4, plink: 0.18, thud: 0.12, bed: 0.35}, 21),
+    washR1: () => genDrops(32000, 4.3, {rate: 1900, amp: 0.5, pow: 2.0, plink: 0.06, thud: 0.04, bed: 1.1}, 31),
     roof: () => genRoof(22050, 3.9, 41),
     grit: () => genGrit(32000, 3.3, 51),
     thNear: () => genThunder(22050, 8.5, true, 61),
     thFar: () => genThunder(16000, 9, false, 71),
-    thFar2: () => genThunder(16000, 9, false, 83)
+    thFar2: () => genThunder(16000, 9, false, 83),
+    roll: () => genRoll(4000, 14, 91),
+    crack: () => genCrack(16000, 1.6, 97)
   };
   const GEN = {}; for (const k in GENI) GEN[k] = () => run(GENI[k]());   // whole buffer at once (previews, tests)
-  const ORDER = ['pink', 'wash', 'patter', 'roof', 'grit', 'thFar', 'thNear', 'thFar2'];
+  // the round 1 physical-model thunder buffers (thFar, thNear, thFar2) stay defined in GENI but are no longer built: round 2 composes each strike
+  const ORDER = ['pink', 'wash', 'patter', 'roof', 'grit', 'roll', 'crack'];
   U.GEN = GEN; U.GENI = GENI; U.ORDER = ORDER;
 
   /* ---------------- the engine: one small graph on a given context (also OfflineAudioContext for previews) ---------------- */
   // levels calibrated against the old rain (see tests/v239-weather-amb.mjs and qa/weather-amb): every layer is relative to the SFX master
-  const LV = {patter: 0.10, wash: 0.088, roof: 0.11, windLo: 0.24, howl: 0.16, hiss: 0.15, grit: 0.15, thunder: 0.36, drip: 0.13, cricket: 0.022, trill: 0.008, buzz: 0.02, bird: 0.04};
+  const LV = {patter: 0.10, wash: 0.088, roof: 0.11, windLo: 0.24, howl: 0.16, hiss: 0.15, grit: 0.15, thunder: 0.36, drip: 0.065, sheet: 0.10, roar: 0.4, howl2: 0.2, rumble: 0.12, mutter: 0.12, cricket: 0.022, trill: 0.008, buzz: 0.02, bird: 0.04};
   U.LV = LV;
   function Engine(ctx, dest, opt) {
     opt = opt || {}; const low = !!opt.low, R = rng((opt.seed || 7) * 2654435761);
-    const E = {ctx, B: {}, awake: false, S: null, g: 0.4, gT: 0.4, nextG: 0, nextDrip: 0, nextBuzz: 0, nextBird: 0, voices: 0, n: {thunder: 0, drips: 0, chirps: 0, buzz: 0, birds: 0}, cr: null, inten: 0, lv: {}};
+    const E = {ctx, B: {}, awake: false, S: null, g: 0.4, gT: 0.4, nextG: 0, nextDrip: 0, sg: 0.6, sgT: 0.6, nextS: 0, rw: 0.5, mus: [], nextMu: 0, nextBuzz: 0, nextBird: 0, voices: 0, n: {thunder: 0, drips: 0, chirps: 0, buzz: 0, birds: 0}, cr: null, inten: 0, lv: {}};
     const out = ctx.createGain(); out.gain.value = 1; out.connect(dest); E.out = out;
     const bus = n => { const g = ctx.createGain(); g.gain.value = 1; g.connect(out); return g; };
     const rainB = bus(), windB = bus(), thB = bus(), fxB = bus(), natB = bus(); E.thB = thB; E.rainB = rainB;
@@ -127202,16 +128307,30 @@ diffuseColor.rgb *= tx;`);
       // two copies of the near-drop loop at different speeds, slowly cross-faded, so the pattern never audibly repeats
       const gP1 = gn(1), gP2 = gn(0); sP.connect(gP1); sP2.connect(gP2);
       const gPat = gn(), gWash = gn(), shel = filt('lowpass', 16000, 0.6), gRoof = gn(), roofLP = filt('lowpass', 3000, 0.7);
-      gP1.connect(gPat); gP2.connect(gPat); sW.connect(gWash); gPat.connect(shel); gWash.connect(shel); shel.connect(rainB); sR.connect(roofLP); roofLP.connect(gRoof); gRoof.connect(rainB);
+      gP1.connect(gPat); gP2.connect(gPat); sW.connect(gWash); gPat.connect(shel); gWash.connect(shel); const rainPan = ctx.createStereoPanner ? ctx.createStereoPanner() : null; if (rainPan) { shel.connect(rainPan); rainPan.connect(rainB); } else shel.connect(rainB); sR.connect(roofLP); roofLP.connect(gRoof); gRoof.connect(rainB);
       const wLP = filt('lowpass', 320, 0.8), gWlo = gn(), howl = filt('bandpass', 600, 7), gHowl = gn(), hiss = filt('bandpass', 1800, 0.7), gHiss = gn(), wShel = filt('lowpass', 16000, 0.5);
       sN1.connect(wLP); wLP.connect(gWlo); gWlo.connect(wShel); sN2.connect(howl); howl.connect(gHowl); sN2.connect(hiss); hiss.connect(gHiss);
       let pan = null; if (ctx.createStereoPanner) { pan = ctx.createStereoPanner(); gHowl.connect(pan); pan.connect(wShel); } else gHowl.connect(wShel);
       gHiss.connect(wShel); wShel.connect(windB);
       const gHP = filt('highpass', 2200, 0.6), gGrit = gn(); sG.connect(gHP); gHP.connect(gGrit); gGrit.connect(windB);
-      L = {src: [sP, sP2, sW, sR, sN1, sN2, sG], sR, gP1, gP2, gPat, gWash, shel, gRoof, wLP, gWlo, howl, gHowl, pan, hiss, gHiss, wShel, gGrit};
+      L = {src: [sP, sP2, sW, sR, sN1, sN2, sG], rainPan, st: null, sN2, sN1, wShelN: wShel, sR, gP1, gP2, gPat, gWash, shel, gRoof, wLP, gWlo, howl, gHowl, pan, hiss, gHiss, wShel, gGrit};
       E.awake = true; return L; };
-    E.sleep = keepNat => { if (!keep(L)) { if (!keepNat) E.stopCrickets(ctx.currentTime); return; } for (const s of L.src) { try { s.stop(); s.disconnect(); } catch (_) {} } try { L.wShel.disconnect(); L.shel.disconnect(); L.gRoof.disconnect(); L.gGrit.disconnect(); } catch (_) {} L = null; E.awake = false; if (!keepNat) E.stopCrickets(ctx.currentTime); };
+    E.sleep = keepNat => { if (!keep(L)) { if (!keepNat) E.stopCrickets(ctx.currentTime); return; } stormDown(); for (const s of L.src) { try { s.stop(); s.disconnect(); } catch (_) {} } try { L.wShel.disconnect(); L.shel.disconnect(); L.gRoof.disconnect(); L.gGrit.disconnect(); } catch (_) {} L = null; E.awake = false; if (!keepNat) E.stopCrickets(ctx.currentTime); };
     function keep(x) { return !!x; }
+
+    // storm voice (built only while a thunderstorm is on): rain sheets that surge and swing with the wind, a roaring and howling wind,
+    // a far rumble bed with now-and-then mutters; torn down again a few seconds after the storm
+    function stormUp() { if (!L || L.st) return L.st;
+      const sS = loop('wash', 1.13, 2.2), sK = loop('pink', 0.8, 3.3), sQ = loop('pink', 1.07, 1.1);
+      const sHP = filt('highpass', 1100, 0.5), sLP = filt('lowpass', 9000, 0.5), gSheet = gn(), sPan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      sS.connect(sHP); sHP.connect(sLP); sLP.connect(gSheet); if (sPan) { gSheet.connect(sPan); sPan.connect(L.shel); } else gSheet.connect(L.shel);
+      const rLP = filt('lowpass', 230, 0.9), gRum = gn(), mBP = filt('bandpass', 400, 0.8), gMut = gn(); sK.connect(rLP); rLP.connect(gRum); gRum.connect(windB); sK.connect(mBP); mBP.connect(gMut); gMut.connect(windB);
+      const roarBP = filt('bandpass', 520, 0.9), gRoar = gn(), howl2 = filt('bandpass', 900, 8), gHowl2 = gn(), rPan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      sQ.connect(roarBP); roarBP.connect(gRoar); sQ.connect(howl2); howl2.connect(gHowl2); if (rPan) { gRoar.connect(rPan); gHowl2.connect(rPan); rPan.connect(L.wShelN); } else { gRoar.connect(L.wShelN); gHowl2.connect(L.wShelN); }
+      L.src.push(sS, sK, sQ);
+      L.st = {src: [sS, sK, sQ], gSheet, sPan, gRum, gMut, roarBP, gRoar, howl2, gHowl2, rPan, out: [gSheet, gRum, gMut, gRoar, gHowl2], idle: 0}; return L.st; }
+    E.hasStorm = () => !!(L && L.st);
+    function stormDown() { if (!L || !L.st) return; const st = L.st; for (const x of st.src) { try { x.stop(); x.disconnect(); } catch (_) {} const i = L.src.indexOf(x); if (i >= 0) L.src.splice(i, 1); } for (const n of st.out) { try { n.disconnect(); } catch (_) {} } if (st.sPan) try { st.sPan.disconnect(); } catch (_) {} if (st.rPan) try { st.rPan.disconnect(); } catch (_) {} L.st = null; }
     // ---------- per tick: S = {type: clear|rain|snow|sand, inten, wind, shel, cave, wet, night, highland, nature}
     E.update = (S, t, dt, loops) => { E.S = S; if (loops !== false && !L) E.wake();
       const I = S.inten, sh = clamp(S.shel, 0, 1), cave = clamp(S.cave || 0, 0, 1), dry = 1 - cave;
@@ -127219,18 +128338,24 @@ diffuseColor.rgb *= tx;`);
       if (t >= E.nextG) { E.gT = 0.12 + 0.88 * Math.pow(R(), 0.8 - 0.4 * S.wind); E.nextG = t + 1.2 + R() * (5.5 - 3 * S.wind); }
       E.g += (E.gT - E.g) * Math.min(1, dt / (E.gT > E.g ? 0.9 : 2.6)); const g = clamp(E.g * (0.88 + 0.12 * Math.sin(t * 2.3 + Math.sin(t * 0.7) * 2)), 0, 1);
       const rain = S.type === 'rain', snow = S.type === 'snow', sand = S.type === 'sand', mist = S.type === 'mist';
+      const sk = rain ? clamp(S.storm || 0, 0, 1) : 0;   // thunderstorm: 0 for plain rain, up to 1
+      // sheets of rain surge every few seconds (a random walk towards new targets, quick to rise, slower to fall)
+      if (t >= E.nextS) { E.sgT = R() < 0.22 ? 0.12 + 0.2 * R() : 0.55 + 0.45 * R(); E.nextS = t + 2 + R() * 3.8; }
+      E.sg += (E.sgT - E.sg) * Math.min(1, dt / (E.sgT > E.sg ? 0.9 : 1.8)); const sg = E.sg;
       if (L) {
+      if (sk > 0.03 && !L.st) stormUp(); else if (L.st) { if (sk < 0.01) { if ((L.st.idle += dt) > 8) stormDown(); } else L.st.idle = 0; }
       // rain: patter for the near drops, a wash that thickens with intensity; under a roof the patter is low-passed and the roof drums
-      const pat = rain ? LV.patter * Math.sqrt(I) * (1 - 0.35 * sm(0.6, 1, I)) : 0, wash = rain ? LV.wash * sm(0.12, 1, I) * (0.75 + 0.25 * I) : 0;
+      const sgk = 1 - sk * 0.45 * (1 - sg);   // in a storm the open rain swells and thins with the surges
+      const pat = rain ? LV.patter * Math.sqrt(I) * (1 - 0.35 * sm(0.6, 1, I)) * sgk * (1 - 0.25 * sk) : 0, wash = rain ? LV.wash * sm(0.12, 1, I) * (0.75 + 0.25 * I) * sgk * (1 - 0.25 * sk) : 0;
       const openK = 1 - 0.62 * sh;
       tgt(L.gPat.gain, pat * openK * dry * (0.9 + 0.1 * g), t, 0.5); tgt(L.gWash.gain, wash * openK * dry * (0.85 + 0.15 * g), t, 0.5);
       { const x = 0.5 + 0.5 * Math.sin(t * 2 * Math.PI / 23); tgt(L.gP1.gain, Math.sqrt(x), t, 0.5); tgt(L.gP2.gain, Math.sqrt(1 - x), t, 0.5); tgt(L.sR.playbackRate, 1 + 0.06 * Math.sin(t * 0.17), t, 0.5); }
       tgt(L.shel.frequency, 16000 * Math.pow(1500 / 16000, sh), t, 0.35);
       tgt(L.gRoof.gain, rain ? LV.roof * Math.pow(I, 0.8) * sh * dry : 0, t, 0.5);
       // wind: low body always (rises in storms), the Highland howl band rides each gust, a cold hiss in snow and sandstorms
-      const w = clamp(S.wind, 0, 1), hl = clamp(S.highland || 0, 0, 1);
-      const lo = LV.windLo * Math.pow(w, 1.25) * (0.45 + 0.55 * g) * (snow ? 0.8 : 1);
-      const hw = LV.howl * Math.pow(w, 1.4) * Math.max(hl, snow ? 0.85 : sand ? 0.35 : rain ? 0.25 : 0.15) * g * g;
+      const w = clamp(S.wind + 0.25 * sk * (1 - S.wind), 0, 1), hl = clamp(S.highland || 0, 0, 1);
+      const lo = LV.windLo * Math.pow(w, 1.25) * (0.45 + 0.55 * g) * (snow ? 0.8 : 1) * (1 - 0.6 * sk);
+      const hw = LV.howl * Math.pow(w, 1.4) * Math.max(hl, snow ? 0.85 : sand ? 0.35 : rain ? 0.25 + 0.55 * sk : 0.15) * g * g;
       const hs = LV.hiss * w * (snow ? 0.9 : sand ? 0.6 : rain ? 0.3 : mist ? 1.8 : 0.25) * (0.5 + 0.5 * g);
       tgt(L.gWlo.gain, lo * dry, t, 0.3); tgt(L.wLP.frequency, (snow ? 420 : sand ? 650 : 560) + 700 * g, t, 0.4);
       tgt(L.gHowl.gain, hw * dry * (1 - 0.6 * sh), t, 0.3); tgt(L.howl.frequency, (snow || hl > 0.5 ? 520 : 420) + 820 * g * (0.55 + 0.45 * w), t, 0.45); tgt(L.howl.Q, 5 + 6 * hl, t, 1);
@@ -127239,11 +128364,20 @@ diffuseColor.rgb *= tx;`);
       tgt(L.wShel.frequency, 16000 * Math.pow(900 / 16000, sh), t, 0.4);
       tgt(L.gGrit.gain, sand ? LV.grit * I * (0.35 + 0.65 * g) * dry * (1 - 0.7 * sh) : 0, t, 0.25);
       tgt(thB.gain, 1, t, 0.1);
+      if (L.rainPan) tgt(L.rainPan.pan, sk * 0.4 * clamp(typeof S.windPan === 'number' ? S.windPan : Math.sin(t * 0.09 + 0.7), -1, 1), t, 0.8);   // the whole storm leans downwind
+      if (L.st) { const st = L.st, flut = 0.82 + 0.18 * Math.sin(t * 1.9 + Math.sin(t * 0.6) * 2.4), wp = typeof S.windPan === 'number' ? S.windPan : Math.sin(t * 0.09 + 0.7);
+        tgt(st.gSheet.gain, LV.sheet * sk * Math.pow(sg, 1.3) * openK * dry, t, 0.4); if (st.sPan) tgt(st.sPan.pan, clamp(0.85 * wp + 0.35 * Math.sin(t * 0.31), -1, 1), t, 0.5);
+        tgt(st.gRoar.gain, LV.roar * sk * Math.pow(w, 1.1) * (0.1 + 0.9 * g) * flut * dry * (1 - 0.65 * sh), t, 0.25); tgt(st.roarBP.frequency, 380 + 560 * g, t, 0.35);
+        tgt(st.gHowl2.gain, LV.howl2 * sk * Math.pow(w, 1.4) * g * g * flut * dry * (1 - 0.7 * sh), t, 0.3); tgt(st.howl2.frequency, 780 + 1100 * g * (0.5 + 0.5 * w), t, 0.4); if (st.rPan) tgt(st.rPan.pan, clamp(0.6 * wp, -1, 1), t, 0.8);
+        E.rw = clamp(E.rw + (R() - 0.5) * 0.22 * dt * 5, 0.25, 1); if (t >= E.nextMu) { E.mus.push({t0: t, a: 0.5 + 0.5 * R(), att: 1 + R() * 1.4, dec: 3 + R() * 4}); E.nextMu = t + 5 + R() * 10; }
+        let mu = 0; E.mus = E.mus.filter(m => t < m.t0 + m.att + m.dec * 4); for (const m of E.mus) { const u = t - m.t0; mu += m.a * (u < m.att ? u / m.att : Math.exp(-(u - m.att) / m.dec)); }
+        tgt(st.gRum.gain, LV.rumble * sk * (0.55 + 0.45 * E.rw), t, 0.5); tgt(st.gMut.gain, LV.mutter * sk * Math.min(1, mu) * (1 - 0.3 * sh), t, 0.35); }
       E.lv = {pat: +(pat * openK).toFixed(3), wash: +(wash * openK).toFixed(3), roof: +(rain ? LV.roof * Math.pow(I, 0.8) * sh : 0).toFixed(3), wind: +lo.toFixed(3), howl: +hw.toFixed(3), grit: +(sand ? LV.grit * I : 0).toFixed(3), gust: +g.toFixed(2)};
       }
       // drips after the rain, and from the eaves while you shelter
-      const dr = (rain ? 0 : 2.6 * Math.pow(clamp(S.wet || 0, 0, 1), 1.3)) + (rain && sh > 0.5 ? 1.4 * I : 0) + (mist ? 0.4 + 0.5 * I : 0);   // mist: the odd drip off leaves
-      if (dr > 0.02 && cave < 0.6) { if (E.nextDrip < t) E.nextDrip = t + 0.05; while (E.nextDrip < t + 0.3) { drip(E.nextDrip, rain ? 0.7 : 0.6 + 0.4 * (S.wet || 0)); E.nextDrip += -Math.log(R() + 1e-6) / dr; } } else E.nextDrip = t;
+      // (round 2) soft unpitched taps, sparse and irregular: after the rain (fading with __rainWet), off the eaves while you shelter in rain, the odd one in mist
+      const dr = (rain ? 0 : 0.5 * Math.pow(clamp(S.wet || 0, 0, 1), 1.6)) + (rain ? 0.5 * I * sm(0.45, 0.95, sh) : 0) + (mist ? 0.04 + 0.08 * I : 0);
+      if (dr > 0.01 && cave < 0.6) { const hz = Math.max(0.5, Math.min(2.5, dt * 1.1)); if (E.nextDrip < t - hz) E.nextDrip = t + 0.3 + R() * 1.2; while (E.nextDrip < t + hz) { drip(Math.max(E.nextDrip, t), rain ? 0.8 : 0.55 + 0.45 * (S.wet || 0)); E.nextDrip += 0.45 + (-Math.log(R() + 1e-6)) * (0.5 + R()) / dr; } } else E.nextDrip = t;
       // clear-weather nature
       const nat = (S.type === 'clear' || mist) && (S.nature || 0) > 0.3 && sh < 0.4 && cave < 0.3;
       if (natB.__m !== mist) { natB.__m = mist; tgt(natB.gain, mist ? 0.45 : 1, t, 1.5); }   // a damp mist mutes the insects and birds
@@ -127251,10 +128385,16 @@ diffuseColor.rgb *= tx;`);
       if (nat && !S.night && t >= E.nextBuzz) { if (E.nextBuzz) buzz(t + 0.05); E.nextBuzz = t + 7 + R() * 20; }
       if (nat && !S.night && S.synthBirds && t >= E.nextBird) { if (E.nextBird) bird(t + 0.05); E.nextBird = t + 9 + R() * 26; }
     };
-    function drip(t, v) { try { const o = ctx.createOscillator(), g = ctx.createGain(), f0 = 650 + Math.pow(R(), 1.5) * 2300, d = 0.03 + R() * 0.07, a = LV.drip * v * (0.3 + 0.7 * Math.pow(R(), 1.6));
-        o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * (1.5 + R() * 0.9), t + d);
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(a, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.04);
-        o.connect(g); let p = g; if (ctx.createStereoPanner) { p = ctx.createStereoPanner(); p.pan.value = R() * 1.6 - 0.8; g.connect(p); } p.connect(fxB); o.start(t); o.stop(t + d + 0.06); E.n.drips++; } catch (e) { ERR('drip', e); } }
+    // a drip is a soft unpitched tap: a short burst of noise through a low-pass that sweeps down (a dull 'tp', no tone to hear as a plink),
+    // now and then followed by a smaller second tap; round 1 used a gliding sine, which read as a loud pitched bloop
+    let nz = null;
+    function drip(t, v) { try { if (!nz) { const r2 = rng(4242), n = Math.round(ctx.sampleRate * 0.6); nz = ctx.createBuffer(1, n, ctx.sampleRate); const d = nz.getChannelData(0); for (let i = 0; i < n; i++) d[i] = r2() * 2 - 1; }
+        const nT = R() < 0.35 ? 2 : 1, pn = R() * 1.6 - 0.8;
+        for (let k = 0; k < nT; k++) { const tk = t + (k ? 0.07 + R() * 0.09 : 0), s = ctx.createBufferSource(), lp = filt('lowpass', 1300 + R() * 900, 0.4), g = ctx.createGain(), a = LV.drip * v * (0.35 + 0.65 * Math.pow(R(), 1.5)) * (k ? 0.4 : 1), dk = 0.012 + R() * 0.02;
+          s.buffer = nz; lp.frequency.setValueAtTime(lp.frequency.value, tk); lp.frequency.exponentialRampToValueAtTime(380 + R() * 150, tk + 0.06);
+          g.gain.setValueAtTime(0.0001, tk); g.gain.linearRampToValueAtTime(a, tk + 0.002); g.gain.setTargetAtTime(0, tk + 0.002, dk);
+          s.connect(lp); lp.connect(g); let p = g; if (ctx.createStereoPanner) { p = ctx.createStereoPanner(); p.pan.value = clamp(pn + (R() - 0.5) * 0.2, -1, 1); g.connect(p); } p.connect(fxB); s.start(tk, R() * 0.4); s.stop(tk + 0.2); }
+        E.n.drips++; } catch (e) { ERR('drip', e); } }
     // field crickets (regular 3-4 pulse chirps near 4.5 kHz) and a distant tree-cricket trill
     E.crickets = t => { if (!E.cr) { E.cr = []; const n = low ? 2 : 3;
         for (let i = 0; i < n; i++) { const o = ctx.createOscillator(), g = ctx.createGain(), f = 4200 + R() * 700; o.type = 'sine'; o.frequency.value = f; g.gain.value = 0; o.connect(g); let p = g; if (ctx.createStereoPanner) { p = ctx.createStereoPanner(); p.pan.value = (i / Math.max(1, n - 1)) * 1.4 - 0.7; g.connect(p); } p.connect(natB); o.start(t);
@@ -127278,11 +128418,39 @@ diffuseColor.rgb *= tx;`);
           o.frequency.setValueAtTime(f1, tp); o.frequency.exponentialRampToValueAtTime(f2, tp + d); g.gain.setValueAtTime(0, tp); g.gain.linearRampToValueAtTime(a, tp + 0.008); g.gain.linearRampToValueAtTime(0, tp + d); tp += d + 0.02 + R() * 0.03; }
         const f3 = base * 1.25; o.frequency.setValueAtTime(f3, tp); o.frequency.exponentialRampToValueAtTime(f3 * 0.55, tp + 0.18); g.gain.setValueAtTime(0, tp); g.gain.linearRampToValueAtTime(a * 1.1, tp + 0.02); g.gain.linearRampToValueAtTime(0, tp + 0.2);
         o.start(t); o.stop(tp + 0.25); E.n.birds++; } catch (e) { ERR('bird', e); } }
-    // thunder: near (crack then rumble) or far (low rolling rumble), muffled when you shelter; never touches the rain bus
+    // thunder, composed fresh for every strike from seeded random draws (no two alike).
+    //  near (< ~80 blocks): a tearing crackle of dense random clicks (100-300 ms) into a sharp boom, then a long rolling rumble (6-15 s)
+    //  with several irregular swells; far: a soft, very low, long roll with no crack. It has its own bus, so the rain never ducks.
+    const swells = (dur, n, first) => { const out = [], sp = (dur * 0.85 - first) / Math.max(1, n - 1); for (let i = 0; i < n; i++) out.push({t: i === 0 ? first : first + (i - 0.35 + 0.7 * R()) * sp, a: i === 0 ? 1 : 0.3 + 0.7 * R(), att: 0.3 + R() * 0.7, dec: 0.8 + R() * 1.4}); return out; };
+    const curve = (dur, sw, rate, tail) => { const n = Math.max(8, Math.round(dur * rate)), c = new Float32Array(n); let mx = 1e-6;
+      for (let i = 0; i < n; i++) { const u = i / rate; let v = 0; for (const m of sw) { const d = u - m.t; v += m.a * (d < 0 ? 0 : d < m.att ? Math.sin(0.5 * Math.PI * d / m.att) : Math.exp(-(d - m.att) / m.dec)); } v = (Math.pow(v, 0.85) * 0.8 + 0.3 * Math.exp(-u / (dur * 0.42))) * Math.exp(-u / (dur * tail)); c[i] = v; if (v > mx) mx = v; }
+      for (let i = 0; i < n; i++) c[i] /= mx; c[n - 1] = 0; return c; };
     E.thunder = (dist, when, o) => { try { o = o || {}; const t = Math.max(ctx.currentTime, when || ctx.currentTime); if (E.voices >= 3) return false; const near = o.near != null ? !!o.near : dist < 80;
-        const k = near ? 'thNear' : (R() < 0.5 ? 'thFar' : 'thFar2'); const b = buf(k), s = ctx.createBufferSource(), lp = filt('lowpass', 18000, 0.5), g = gn(LV.thunder * (o.vol != null ? clamp(o.vol, 0.15, 1) : clamp(1.1 - dist / 450, 0.22, 1)) * (o.inten != null ? 0.45 + 0.55 * clamp(o.inten, 0, 1) : 1) * (near ? 1 : 1.1));
-        s.buffer = b; s.playbackRate.value = 0.9 + R() * 0.18; const sh = E.S ? clamp(E.S.shel, 0, 1) : 0; lp.frequency.value = 18000 * Math.pow(1400 / 18000, sh * 0.8);
-        s.connect(lp); lp.connect(g); g.connect(thB); E.voices++; s.onended = () => { E.voices = Math.max(0, E.voices - 1); try { g.disconnect(); } catch (_) {} }; s.start(t); E.n.thunder++; return true; } catch (e) { ERR('thunder', e); return false; } };
+        const inten = o.inten != null ? clamp(o.inten, 0, 1) : 0.85, lvl = LV.thunder * (o.vol != null ? clamp(o.vol, 0.15, 1) : near ? clamp(1.12 - dist / 180, 0.5, 1) : clamp(0.95 - dist / 640, 0.3, 0.85) * 1.3) * (0.45 + 0.55 * inten);
+        const sh = E.S ? clamp(E.S.shel, 0, 1) : 0, air = clamp(1 - dist / 700, 0.4, 1);
+        const dur = near ? 6.5 + R() * 8.5 : 7.5 + R() * 7, bRoll = buf('roll'), bCrack = buf('crack');
+        const vg = gn(lvl), fin = filt('lowpass', 18000 * Math.pow(1400 / 18000, sh * 0.8), 0.5); vg.connect(fin); fin.connect(thB);
+        const srcs = [], add = (s, st, en) => { s.start(st, R() * 12); s.stop(en); srcs.push(s); return s; };
+        const lp = (f, q) => filt('lowpass', f, q || 0.6), ldr = () => { const s = ctx.createBufferSource(); s.buffer = bRoll; s.loop = true; return s; };
+        const onsetD = near ? 0.1 + R() * 0.2 : 0;   // the crackle tears for 100-300 ms, then the boom lands
+        if (near) { // tearing crackle: dense clicks, amplitude in a few ragged bursts, then a sparser tail
+          const s = ctx.createBufferSource(), hp = filt('highpass', 600 + R() * 500, 0.6), l2 = lp((3600 + R() * 2600) * air, 0.5), g = gn(0); s.buffer = bCrack; s.loop = true; s.playbackRate.value = 0.8 + R() * 0.5;
+          const rate = 200, n = Math.round(1.3 * rate), c = new Float32Array(n), nb = 3 + ((R() * 4) | 0); const bu = []; for (let i = 0; i < nb; i++) bu.push({t: R() * onsetD, w: 0.015 + R() * 0.05, a: 0.4 + 0.6 * R()});
+          for (let i = 0; i < n; i++) { const u = i / rate; let v = 0; if (u < onsetD) { for (const b of bu) v = Math.max(v, b.a * Math.exp(-Math.pow((u - b.t) / b.w, 2))); v = Math.max(v, 0.3) * (0.6 + 0.4 * R()); } else { const k = u - onsetD; v = (R() < 0.5 ? 0.18 : 0.05) * Math.exp(-k / 0.28) * (0.4 + 0.6 * R()) + (k < 0.04 ? 0.9 * (1 - k / 0.04) : 0); } c[i] = v * 2.5; } c[n - 1] = 0;
+          s.connect(hp); hp.connect(l2); l2.connect(g); g.connect(vg); g.gain.setValueCurveAtTime(c, t, 1.3); add(s, t, t + 1.4);
+          // the boom: a sharp low thump the moment the crackle ends
+          const bs = ldr(), bl = lp(420 * air + 120, 0.7), bg = gn(0), tb = t + onsetD; bs.playbackRate.value = 1.5 + R() * 0.5; bs.connect(bl); bl.connect(bg); bg.connect(vg);
+          bg.gain.setValueAtTime(0, tb); bg.gain.linearRampToValueAtTime(1.15 * (0.7 + 0.3 * inten), tb + 0.004); bg.gain.setTargetAtTime(0, tb + 0.01, 0.16 + R() * 0.12); add(bs, tb, tb + 1.6);
+          const o2 = ctx.createOscillator(), og = gn(0); o2.type = 'sine'; o2.frequency.setValueAtTime(88 + R() * 30, tb); o2.frequency.exponentialRampToValueAtTime(34, tb + 0.5); o2.connect(og); og.connect(vg);
+          og.gain.setValueAtTime(0, tb); og.gain.linearRampToValueAtTime(0.55, tb + 0.006); og.gain.setTargetAtTime(0, tb + 0.02, 0.14); o2.start(tb); o2.stop(tb + 1.2); srcs.push(o2); }
+        // the long rolling rumble: low noise with several irregular swells, darkening as it fades; a mid layer (the crackly echo) with its own swells
+        const t1 = t + onsetD, rd = dur - onsetD, rs = ldr(), rl = lp((near ? 520 : 300) * air + 90, 0.8), rg = gn(0), nsw = Math.max(3, Math.round(rd / (near ? 2.3 : 3.2)) + ((R() * 2) | 0));
+        rs.playbackRate.value = 0.82 + R() * 0.3; rl.frequency.setValueAtTime(rl.frequency.value, t1); rl.frequency.exponentialRampToValueAtTime(Math.max(110, rl.frequency.value * 0.35), t1 + rd);
+        rs.connect(rl); rl.connect(rg); rg.connect(vg); rg.gain.setValueCurveAtTime(curve(rd, swells(rd, nsw, near ? 0.05 : 0.5 + R() * 1.0), 50, near ? 0.9 : 0.8), t1, rd); add(rs, t1, t1 + rd + 0.1);
+        const ms = ctx.createBufferSource(), mb = filt('bandpass', 200 + R() * 260, 0.6), mg = gn(0), mA = near ? 0.9 : 0.5; ms.buffer = buf('pink'); ms.loop = true; ms.playbackRate.value = 0.8 + R() * 0.4; ms.connect(mb); mb.connect(mg); mg.connect(vg);
+        mg.gain.setValueCurveAtTime(curve(rd, swells(rd, nsw, 0.12 + R() * 0.4), 50, 0.7).map(v => v * mA), t1, rd); add(ms, t1, t1 + rd + 0.1);
+        E.voices++; const last = srcs[srcs.length - 1]; last.onended = () => { E.voices = Math.max(0, E.voices - 1); try { vg.disconnect(); } catch (_) {} };
+        E.n.thunder++; E.lastTh = {near, dur: +dur.toFixed(1), swells: nsw, onset: +onsetD.toFixed(2)}; return true; } catch (e) { ERR('thunder', e); return false; } };
     return E;
   }
   U.Engine = Engine;
@@ -127291,7 +128459,7 @@ diffuseColor.rgb *= tx;`);
   /* ---------------- runtime: read the game, drive the engine ---------------- */
   const LOW = (() => { try { return !!((typeof touchMode !== 'undefined' && touchMode) || (typeof PERF !== 'undefined' && PERF) || (navigator.deviceMemory && navigator.deviceMemory <= 3)); } catch (_) { return false; } })();
   U.low = LOW ? 1 : 0;
-  let prevType = 'clear', E = null, eAC = null, inten = 0, last = 0, genI = 0, idleT = 0, ev = null, swallowUntil = 0, roofCut = 0, rbOrig = null;
+  let prevType = 'clear', stormK = 0, E = null, eAC = null, inten = 0, last = 0, genI = 0, idleT = 0, ev = null, swallowUntil = 0, roofCut = 0, rbOrig = null;
   const GET = {}; const g = k => { try { return (GET[k] || (GET[k] = Function('return typeof ' + k + " !== 'undefined' ? " + k + ' : undefined;')))(); } catch (_) { return undefined; } };   // read the game's script-level lets
   const scrOn = id => { try { const el = document.getElementById(id); return !!(el && el.classList.contains('on')); } catch (_) { return false; } };
   function inGta() { try { const G = WIN.__gta1524; if (G && (G.choice === 'gta' || G.active || G.paused)) return true; } catch (_) {} return scrOn('scr-gta') || scrOn('scr-gta-load') || (document.body && document.body.classList.contains('gta1524')); }
@@ -127307,28 +128475,29 @@ diffuseColor.rgb *= tx;`);
   function sense(dt) {
     const S = {type: 'clear', inten: 0, wind: 0.12, shel: 0, cave: 0, wet: 0, night: false, highland: 0, nature: 1, synthBirds: false};
     const weather = g('weather'), WEATHER = g('WEATHER'), DIM = g('DIM'), P = g('P'), SEA = g('SEA');
-    const dim = DIM && DIM.cur; let ty = 'clear', I0 = 0, wind = null, shel = null;
-    try { if (weather && WEATHER && !dim) { const w = WEATHER[weather.type]; if (w && w.drops) { ty = 'rain'; I0 = (weather.type === 'light' ? 0.35 : weather.type === 'thunder' ? 1 : 0.72) * clamp(weather.dark / Math.max(0.01, w.dark) + 0.15, 0, 1); } } } catch (_) {}
+    const dim = DIM && DIM.cur; let ty = 'clear', I0 = 0, wind = null, shel = null, stormT = 0;
+    try { if (weather && WEATHER && !dim) { const w = WEATHER[weather.type]; if (w && w.drops) { ty = 'rain'; stormT = weather.type === 'thunder' ? 1 : 0; I0 = (weather.type === 'light' ? 0.35 : weather.type === 'thunder' ? 1 : 0.72) * clamp(weather.dark / Math.max(0.01, w.dark) + 0.15, 0, 1); } } } catch (_) {}
     try { if (ty === 'rain' && WIN.__snowWx && WIN.__snowWx()) ty = 'snow'; } catch (_) {}
     try { const c = WIN.__c243; if (c && !dim && c.isDesert && c.isDesert()) { const st = +c.storm || 0; if (st > 0.02) { ty = 'sand'; I0 = clamp(st, 0, 1); } else if (ty !== 'clear') { ty = 'clear'; I0 = 0; } } } catch (_) {}
     U.src = 'game';
     const ws = WIN.__weatherState;   // Dezign's visual pass, when it is there
     if (ws && typeof ws === 'object') { U.src = 'weatherState';
-      if (ws.type != null) ty = mapType(ws.type); if (ws.snow === true && ty === 'rain') ty = 'snow';
+      if (ws.type != null) { ty = mapType(ws.type); stormT = String(ws.type).toLowerCase() === 'storm' ? 1 : 0; } if (ws.snow === true && ty === 'rain') ty = 'snow';
       if (typeof ws.intensity === 'number' && isFinite(ws.intensity)) I0 = ty === 'clear' ? 0 : clamp(ws.intensity, 0, 1);
       if (typeof ws.windDir === 'number' && isFinite(ws.windDir)) S.windDir = ws.windDir;
       if (ws.snow === true) S.snowLine = 1;
       if (typeof ws.wind === 'number' && isFinite(ws.wind)) wind = ws.wind > 1.5 ? clamp(ws.wind / 20, 0, 1) : clamp(Math.abs(ws.wind), 0, 1);
       if (ws.sheltered != null) shel = typeof ws.sheltered === 'number' ? clamp(ws.sheltered, 0, 1) : (ws.sheltered ? 1 : 0); }
     if (dim && !(ws && ws.type != null && dim === 'egypt')) { ty = 'clear'; I0 = 0; S.nature = 0; }
-    if (U.forced) { const f = U.forced; if (f.type != null) ty = mapType(f.type); if (typeof f.intensity === 'number') I0 = clamp(f.intensity, 0, 1); if (typeof f.wind === 'number') wind = clamp(f.wind, 0, 1); if (f.sheltered != null) shel = +f.sheltered; S.src = 'forced'; U.src = 'forced'; }
+    if (U.forced) { const f = U.forced; if (f.type != null) { ty = mapType(f.type); stormT = String(f.type).toLowerCase() === 'storm' || String(f.type).toLowerCase() === 'thunder' ? 1 : 0; } if (typeof f.intensity === 'number') I0 = clamp(f.intensity, 0, 1); if (typeof f.wind === 'number') wind = clamp(f.wind, 0, 1); if (f.sheltered != null) shel = +f.sheltered; S.src = 'forced'; U.src = 'forced'; }
     if (ty === 'clear') I0 = 0;
     // ease intensity so rain swells and fades over a few seconds instead of switching
     inten += (I0 - inten) * Math.min(1, dt / (I0 > inten ? 3 : 3.2)); if (ty === 'clear' && inten < 0.01) inten = 0;
+    if (ty !== 'rain') stormT = 0; stormK += (stormT - stormK) * Math.min(1, dt / (stormT > stormK ? 4 : 6)); if (stormK < 0.005) stormK = 0; S.storm = stormK;   // eased: a storm builds over a few seconds and eases back to plain rain
     S.type = ty === 'clear' && inten > 0.02 ? prevType : ty; S.inten = S.type === 'clear' ? 0 : inten; if (S.type !== 'clear') prevType = S.type;
     try { const y = P ? P.y : 0, sea = typeof SEA === 'number' ? SEA : 41; S.highland = clamp((y - sea - 14) / 40, 0, 1); } catch (_) {}
     if (ty === 'snow' || S.snowLine) S.highland = Math.max(S.highland, ty === 'snow' ? 0.75 : 0.6);
-    const typeWind = ty === 'mist' ? 0.08 + 0.12 * inten : ty === 'rain' ? 0.22 + 0.6 * inten : ty === 'snow' ? 0.3 + 0.65 * inten : ty === 'sand' ? 0.55 + 0.45 * inten : 0.1 + 0.3 * S.highland;
+    const typeWind = ty === 'mist' ? 0.08 + 0.12 * inten : ty === 'rain' ? 0.22 + 0.6 * inten + 0.15 * stormT : ty === 'snow' ? 0.3 + 0.65 * inten : ty === 'sand' ? 0.55 + 0.45 * inten : 0.1 + 0.3 * S.highland;
     S.wind = wind != null ? wind : typeWind;
     if (shel == null) { const rc = g('rainCover'); shel = typeof rc === 'number' ? rc : (WIN.__c216 && WIN.__c216.cov) || 0; }
     S.shel = clamp(+shel || 0, 0, 1);
@@ -127342,7 +128511,7 @@ diffuseColor.rgb *= tx;`);
     S.synthBirds = !WIN.__bird1377 || !!WIN.__bird1377.off || !!WIN.__noBird1377;
     return S; }
   // the older rain layers: held at 0 while this runs (the code stays; turning this off gives them back)
-  function duckOld(on) { try { const W = WIN.__wx1222; if (W && typeof W.RB_LEVEL === 'number') { if (on) { if (rbOrig == null) rbOrig = W.RB_LEVEL; if (W.RB_LEVEL !== 0) { W.RB_LEVEL = 0; U.ducked++; } } else if (rbOrig != null) { W.RB_LEVEL = rbOrig; rbOrig = null; } } } catch (e) { ERR('duck', e); }
+  function duckOld(on) { U.oldQuiet = on ? 1 : 0; try { const W = WIN.__wx1222; if (W && typeof W.RB_LEVEL === 'number') { if (on) { if (rbOrig == null) rbOrig = W.RB_LEVEL; if (W.RB_LEVEL !== 0) { W.RB_LEVEL = 0; U.ducked++; } } else if (rbOrig != null) { W.RB_LEVEL = rbOrig; rbOrig = null; } } } catch (e) { ERR('duck', e); }
     try { const ro = g('roofOut'), master = g('master'); if (ro) { if (on && !roofCut) { ro.disconnect(); roofCut = 1; } else if (!on && roofCut && master) { ro.connect(master); roofCut = 0; } } } catch (e) { ERR('roof', e); } }
   function engine() { const AC = g('AC'), master = g('master'); if (!AC || !master) return null; if (E && eAC === AC) return E;
     try { E = Engine(AC, master, {low: LOW, seed: (Date.now() & 0xffff) + 1}); eAC = AC; U.E = E; } catch (e) { ERR('engine', e); E = null; } return E; }
@@ -127389,8 +128558,8 @@ diffuseColor.rgb *= tx;`);
       B.play = function () { try { const S = U.S; if (S && !WIN.__noWeatherAmb && (S.type === 'snow' || S.type === 'sand' || (S.type === 'rain' && S.inten > 0.3) || (S.type === 'mist' && Math.random() < 0.5))) { U.birdSkip++; return; } } catch (_) {} return p0.apply(this, arguments); }; } catch (e) { ERR('birds', e); } }
   U.force = o => { U.forced = o ? Object.assign({}, U.forced || {}, o) : null; return U.forced; };
   U.thunder = (d, delay) => thunderAt(d == null ? 10 : d, delay || 0);
-  U.status = () => ({ver: VER, on: U.on, off: U.off, why: U.why, src: U.src, active: U.active, awake: U.awake, S: U.S && {type: U.S.type, inten: +U.S.inten.toFixed(2), wind: +U.S.wind.toFixed(2), shel: +U.S.shel.toFixed(2), wet: +U.S.wet.toFixed(2), night: U.S.night, highland: +U.S.highland.toFixed(2)}, lv: U.lv, n: U.n, gen: U.gen.slice(), thunders: U.thunders, swallowed: U.swallowed, ducked: U.ducked, birdSkip: U.birdSkip, err: U.err});
-  U.disable = () => { U.forced = null; try { clearInterval(U.iv); } catch (_) {} try { if (E) { E.out.gain.setTargetAtTime(0, E.ctx.currentTime, 0.1); setTimeout(() => { try { E.sleep(); } catch (_) {} }, 500); } } catch (_) {} duckOld(false); WIN.__noWeatherAmb = 1; U.on = 0; };
+  U.status = () => ({ver: VER, on: U.on, off: U.off, why: U.why, src: U.src, active: U.active, awake: U.awake, S: U.S && {type: U.S.type, inten: +U.S.inten.toFixed(2), wind: +U.S.wind.toFixed(2), shel: +U.S.shel.toFixed(2), wet: +U.S.wet.toFixed(2), night: U.S.night, highland: +U.S.highland.toFixed(2)}, lv: U.lv, n: U.n, storm: U.S ? +(U.S.storm || 0).toFixed(2) : 0, stormLayers: E && E.hasStorm ? +E.hasStorm() : 0, lastTh: E && E.lastTh || null, oldQuiet: U.oldQuiet, gen: U.gen.slice(), thunders: U.thunders, swallowed: U.swallowed, ducked: U.ducked, birdSkip: U.birdSkip, err: U.err});
+  U.disable = () => { U.forced = null; try { clearInterval(U.iv); } catch (_) {} try { if (E) { E.out.gain.setTargetAtTime(0, E.ctx.currentTime, 0.1); setTimeout(() => { try { E.sleep(); } catch (_) {} }, 500); } } catch (_) {} duckOld(false); WIN.__noWeatherAmb = 1; U.on = 0; U.oldQuiet = 0; };
   U.on = 1; U.iv = setInterval(() => { wrapBirds(); tick(); }, 100); U.tick = tick;
   try { document.addEventListener('visibilitychange', tick); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);

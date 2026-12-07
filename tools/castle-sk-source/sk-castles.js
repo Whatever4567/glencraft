@@ -59,7 +59,7 @@
     K.B(x, y0 + n, z, LEAF); K.B(x, y0 + n + 1, z, LEAF);
   }
   function designClan(K) { U.ran.clan = (U.ran.clan || 0) + 1; U.at = [K.cx, K.gy, K.cz];
-    if (K.kind === 'clanIre' || K.kind === 'clanEA') return designClanGrand(K);   /* the map clan castles get the grand keep; the base-world castle keeps this one */
+    if (K.kind === 'clanIre' || K.kind === 'clanEA' || K.kind === 'human') return designClanGrand(K);   /* every Clansman castle gets the grand keep: both map castles and the in-world keep (C151 'human') players actually walk to */
     // every special-model block the design stamps (torch, lamp, fence, railing, chest, door, furnace, bed, cauldron) is
     // recorded castle-relative, like the hall posts, so the model keeper below can draw it at the map castles
     { const SP = new Uint8Array(1024); for (const v of ENT_IDS()) SP[v] = 1; const seen = new Set(), L = [], B0 = K.B;
@@ -434,7 +434,7 @@
     const st = (x, y, z) => { const v = hh(x, y, z); return v < 0.42 ? DCB : v < 0.7 ? EC : v < 0.88 ? DBK : v < 0.96 ? BAS : BK; };
     const rock = (x, y, z) => { const v = hh(x, y, z, 2); return v < 0.45 ? DCB : v < 0.75 ? BAS : v < 0.92 ? EC : BK; };
     const roof = (x, y, z) => { const v = hh(x, y, z, 3); return v < 0.6 ? SL : v < 0.88 ? EC : BK; };
-    const win = (x, y, z) => B(x, y, z, BK);
+    const WINS = []; const win = (x, y, z) => { B(x, y, z, BK); WINS.push([x, y, z]); };   // windows are remembered for the sills and hood moulds of the exterior pass
     const RCP = id('RCARPET', 221), TAP = id('TAPESTRY', 222), MAG = id('MAGMA', 208), LMP = id('LAMP', 161), FEN = id('FENCE', 162), STB = 164, TOR = id('TORCH', 67);
     const PL = id('PLANKS', 10), BSH = id('BOOKSHELF', 223), DST = id('DSTILE', 229), WL = id('WOOL', 32), TBL = id('TABLE', 13), FUR = id('FURNACE', 14), BED = id('BED', 19), IRB = id('IRONBLOCK', 74), CAU = id('CAULDRON', 18);
     const DOOR = id('DOOR', 65), DTOP = id('DOORTOP', 66), GLS = id('GLASS', 63), POT = id('BRICK', 78), LF = id('LEAVES', 9), WST = id('WSTONE', 0) || id('STONEBRICK', 28), COB = id('COBBLE', 12);
@@ -777,6 +777,48 @@
     { const h = Y(12); for (let k2 = 0; k2 <= h; k2++) { const z = 3 - k2; for (const x of [34, 35]) { for (let y = b0; y < b0 + k2; y++) B(x, y, z, st(x, y, z)); stair(x, b0 + k2, z); } } }
     for (let x = GX1 + 1; x <= 35; x++) for (let z = -29; z <= 8; z++) if (!G(x, b0, z)) B(x, b0 - 1, z, hh(x, 1, z) < 0.6 ? GRS : DCB);
 
+    /* ---- 4b) exterior detail (GLX-SKCASTLE exterior): relief that reads up close. Only ever fills air outside the wall faces
+       (plus slits and portcullis bars in the gatehouse), so the interior, the Clansmen posts and the walls themselves stay as they are. ---- */
+    { const air = (x, y, z) => !G(x, y, z), A = (x, y, z, v) => { if (air(x, y, z)) B(x, y, z, v); };
+      const keepFace = (fn) => { for (let x = KX0; x <= KX1; x++) { fn(x, KZ0, 0, -1); } for (let z = KZ0; z <= KZ1; z++) { fn(KX0, z, -1, 0); fn(KX1, z, 1, 0); } };
+      // battered base: a sloping plinth (two steps out at the foot, one step out up to three high) round the keep and the gatehouse sides
+      keepFace((x, z, ox, oz) => { for (let y = b0; y <= b0 + 2; y++) A(x + ox, y, z + oz, st(x + ox, y, z + oz)); A(x + 2 * ox, b0, z + 2 * oz, rock(x + 2 * ox, b0, z + 2 * oz)); });
+      for (let z = GZ0; z <= GZ1; z++) for (const [x, ox] of [[GX0, -1], [GX1, 1]]) { for (let y = b0; y <= b0 + 2; y++) A(x + ox, y, z, st(x + ox, y, z)); A(x + 2 * ox, b0, z, rock(x + 2 * ox, b0, z)); }
+      // string courses: dark projecting bands at the first floor and between the floors
+      const SC = [b0 + 8, b0 + Math.round((17 + BY - b0) / 2)];
+      for (const y of SC) { keepFace((x, z, ox, oz) => A(x + ox, y, z + oz, DBK)); for (let z = GZ0; z <= GZ1; z++) { A(GX0 - 1, y, z, DBK); A(GX1 + 1, y, z, DBK); } }
+      // machicolations: stepped corbels under the keep and gatehouse parapets (the parapet already stands one block out)
+      keepFace((x, z, ox, oz) => { const c = ((x + z) & 1) === 0; if (c) { A(x + ox, b0 + KH - 2, z + oz, DBK); if (((x + z) & 3) === 0) A(x + ox, b0 + KH - 3, z + oz, DBK); } });
+      for (let x = KX0; x <= KX1; x++) if (((x + KZ1) & 1) === 0 && Math.abs(x) > 13) A(x, b0 + KH - 2, KZ1 + 1, DBK);
+      for (let z = GZ0; z <= GZ1 + 1; z++) for (const x of [GX0 - 1, GX1 + 1]) if (((x + z) & 1) === 0) A(x, b0 + GH - 2, z, DBK);
+      for (let x = GX0 - 1; x <= GX1 + 1; x++) if (((x + GZ1 + 1) & 1) === 0) A(x, b0 + GH - 2, GZ1 + 1, DBK);
+      // box machicolation over the gate: corbels, a projecting gallery with murder holes, crenels on top
+      for (let x = -6; x <= 6; x++) { if ((x & 1) === 0) { A(x, b0 + 15, GZ1 + 1, DBK); A(x, b0 + 16, GZ1 + 2, DBK); } A(x, b0 + 17, GZ1 + 1, st(x, b0 + 17, GZ1 + 1)); A(x, b0 + 17, GZ1 + 2, st(x, b0 + 17, GZ1 + 2));
+        for (let y = b0 + 18; y <= b0 + 19; y++) A(x, y, GZ1 + 2, (x & 1) === 0 ? st(x, y, GZ1 + 2) : (y === b0 + 18 ? BK : 0)); if ((x & 1) === 0) A(x, b0 + 20, GZ1 + 2, st(x, b0 + 20, GZ1 + 2)); }
+      // portcullis: iron cross-bars on the raised timber grille and iron teeth along its foot (whole blocks, so no extra models; the way through below stays open)
+      for (let x = -6; x <= 6; x++) { for (const y of [9, 12]) if (arch(x, y) && G(x, b0 + y, GZ1) === DW2) B(x, b0 + y, GZ1, IRB); if ((x & 1) === 0 && arch(x, 7)) B(x, b0 + 7, GZ1, IRB); }
+      // cross-shaped arrow slits in the gatehouse sides
+      for (const x of [GX0, GX1]) for (const z of [GZ0 + 3, GZ0 + 8]) { for (let y = b0 + 3; y <= b0 + 6; y++) B(x, y, z, BK); B(x, b0 + 5, z - 1, BK); B(x, b0 + 5, z + 1, BK); }
+      // sills under and hood moulds over every keep and gatehouse window, one block proud of the wall
+      { const S = new Set(WINS.map(w => w.join(','))); const has = (x, y, z) => S.has(x + ',' + y + ',' + z);
+        for (const [x, y, z] of WINS) { let ox = 0, oz = 0; if (x === KX0 || x === GX0) ox = -1; else if (x === KX1 || x === GX1) ox = 1; else if (z === KZ0) oz = -1; else if (z === KZ1 || z === GZ1) oz = 1; else continue;
+          if (!has(x, y - 1, z)) A(x + ox, y - 1, z + oz, DBK); if (!has(x, y + 1, z)) { A(x + ox, y + 1, z + oz, DBK); if (ox) { A(x + ox, y + 1, z - 1, DBK); A(x + ox, y + 1, z + 1, DBK); } else { A(x - 1, y + 1, z + oz, DBK); A(x + 1, y + 1, z + oz, DBK); } } } }
+      // flanking drum towers either side of the gatehouse: solid, slit windows, a corbelled ring, crenels and a conical slate cap
+      for (const [tx, tz] of [[GX0 - 3, GZ1 - 3], [GX1 + 3, GZ1 - 3]]) { const R = 2.6, top = b0 + GH + 4;
+        for (let y = b0 - 2; y <= top; y++) disc(tx, tz, R, y, (x, yy, z) => air(x, yy, z) ? st(x, yy, z) : G(x, yy, z));
+        k.ring(tx, tz, R + 0.9, R - 0.3, top, st); for (let a = -4; a <= 4; a++) for (let q = -4; q <= 4; q++) { const d = a * a + q * q; if (d <= (R + 0.9) * (R + 0.9) && d > R * R && ((a + q) & 1) === 0) A(tx + a, top - 1, tz + q, DBK); }
+        for (let y = b0 + 4; y <= top - 4; y += 5) { B(tx, y, tz + 3, BK); B(tx, y + 1, tz + 3, BK); B(tx + (tx < 0 ? -3 : 3), y + 2, tz, BK); }
+        crenC(tx, tz, R + 0.9, top + 1, st); const c = cone(tx, tz, R + 0.4, top + 1, Y(8), roof); B(tx, c, tz, DBK); }
+      // chimney stacks on the side gables: dark stacks with a projecting cap and two pots
+      for (const [gx, o] of [[KX0, 1], [KX1, -1]]) { const yt = b0 + KH + 1 + 13; for (let y = yt; y <= yt + 5; y++) for (const z of [-16, -15, -14]) for (const x of [gx, gx + o]) B(x, y, z, DBK);
+        for (const z of [-17, -16, -15, -14, -13]) for (const x of [gx - o, gx, gx + o, gx + 2 * o]) if (z === -17 || z === -13 || x === gx - o || x === gx + 2 * o) A(x, yt + 5, z, st(x, yt + 5, z));
+        B(gx, yt + 6, -16, POT); B(gx + o, yt + 6, -14, POT); }
+      // a stair turret (caphouse) with a little pitched roof breaking the roofline at the back
+      { const x0 = -2, x1 = 2, z0 = -29, z1 = -26, y0 = b0 + KH, y1 = b0 + KH + 6; for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) for (let y = y0; y <= y1; y++) if (x === x0 || x === x1 || z === z0 || z === z1) A(x, y, z, st(x, y, z));
+        for (let L = 0; L <= 3; L++) for (let x = x0 - 1 + L; x <= x1 + 1 - L; x++) for (let z = z0 - 1; z <= z1 + 1; z++) A(x, y1 + 1 + L, z, roof(x, y1 + 1 + L, z));
+        B(0, y0 + 3, z0, BK); B(0, y0 + 4, z0, BK); }
+    }
+
     /* ---- 5) cobble path climbing the terraces to the gate, bending down to the left; a lochan below ---- */
     for (let z = GZ1 + 2; z <= GZ1 + 30; z++) { const off = z <= GZ1 + 8 ? 0 : -Math.round((z - GZ1 - 8) * 0.6), w = z <= GZ1 + 8 ? 3 : 2;
       for (let x = off - w; x <= off + w; x++) { let t = -1; for (let y = P + 1; y >= -2; y--) { const b = G(x, y, z); if (b) { t = y; break; } }
@@ -949,8 +991,42 @@
       G6.designs.mossy = function (K) { if (on() && SCOPE.mossy) { try { return designSkeleton(K); } catch (e) { ERR('mossy', e); } } return d0.mossy.apply(this, arguments); };
       G6.designs.black = function (K, H0) { if (on() && SCOPE.black) { try { return designBlackSK(K, H0); } catch (e) { ERR('black', e); } } return d0.black.apply(this, arguments); };
       G6.specFor = k => (on() && SCOPE.clan && (k === 'clanIre' || k === 'clanEA')) ? {RM: 54, CR: 32} : null;   // the grand keep needs a wider flat top and a longer slope (RMAX is 56)
+      U.clearR = k => (on() && SCOPE.clan && k === 'human') ? 34 : 0;   // the in-world keep (C151) clears a wider plot for the grand footprint (default 22)
       if (SCOPE.black) G6.headBlack = () => on() ? 40 : 31;
       U.hooks++; } } catch (e) { ERR('gb6', e); }
+
+  /* ---------- island worlds (Creative / Test World, 448 wide): no map clan castles there, so the grand keep is built on the island ----------
+     A Creative New World is the small 448 island (GB6 builds no map castles there and C151 places none); its only castle was the
+     grey stone Peak tower house. When the new look is on, the grand Clansman keep is built once at generation on the best dry, level
+     plot of the island well away from spawn, gate toward spawn, through the C151 builder kit. Saved blocks only (nothing on load). */
+  U.isle = null;
+  try { if (typeof g9PlaceCastles === 'function') { const pc0 = g9PlaceCastles; g9PlaceCastles = function () { const r = pc0.apply(this, arguments);
+      try { islandKeep(); } catch (e) { if (WIN.__glenLoad && __glenLoad.isYield && __glenLoad.isYield(e)) throw e; ERR('isle', e); } return r; }; U.hooks++; } } catch (e) { ERR('isleHook', e); }
+  function islandKeep() {
+    if (!on() || !SCOPE.clan || typeof g9Island === 'undefined' || !g9Island || typeof ISL_W === 'undefined' || W !== ISL_W) return;
+    if (typeof DIM !== 'undefined' && DIM && DIM.cur) return;
+    const C1 = WIN.__c151; if (!C1 || !C1.ctx || !C1.clearSite || typeof g9top !== 'function') return;
+    const list = (typeof g9castles !== 'undefined' && g9castles) || []; if (list.some(c => isClan(c[0]))) return;
+    const IC = (typeof ISL_C !== 'undefined' && ISL_C) || [W >> 1, D >> 1], SP = SEA;
+    const dry = (x, z) => x > 2 && z > 2 && x < W - 3 && z < D - 3 && g9top(x, z) > SP + 1;
+    const SPS = [[W >> 1, D >> 1], [IC[0], IC[1]]]; try { const q = typeof g9findSpawn === 'function' && g9findSpawn(); if (q) SPS.push([q[0], q[2]]); } catch (_) {}   // the keep and its terraces stay clear of every spawn spot
+    let best = null, bs = -1e9;
+    for (let r = 72; r <= 126; r += 6) for (let a = 0; a < 24; a++) { const X = Math.round(IC[0] + Math.cos(a * 0.2618) * r), Z = Math.round(IC[1] + Math.sin(a * 0.2618) * r);
+      if (X < 40 || Z < 40 || X > W - 60 || Z > D - 40) continue;
+      if (SPS.some(q => Math.hypot(X - q[0], Z - q[1]) < 92)) continue;
+      if (typeof MT_C !== 'undefined' && Math.hypot(X - MT_C[0], Z - MT_C[1]) < (MT_R || 58) + 40) continue;   // keep off the sea mountain and its hollow
+      let lo = 1e9, hi = -1e9, ok = true;
+      for (let q = 0; q < 16 && ok; q++) for (const rr of [0, 16, 34]) { const x = Math.round(X + Math.cos(q * 0.3927) * rr), z = Math.round(Z + Math.sin(q * 0.3927) * rr); if (!dry(x, z)) { ok = false; break; } const t = g9top(x, z); if (t < lo) lo = t; if (t > hi) hi = t; }
+      if (!ok) continue; const sc = -(hi - lo) * 4 - Math.abs(r - 96); if (sc > bs) { bs = sc; best = [X, Z]; } }
+    if (!best) { U.isle = {skip: 'no plot'}; return; }
+    const [X, Z] = best, hs = []; for (let a = -12; a <= 12; a += 4) for (let b = -12; b <= 12; b += 4) hs.push(g9top(X + a, Z + b)); hs.sort((a, b) => a - b);
+    const gy = Math.min(H - 60, hs[hs.length >> 1] + 1);
+    // gate (local +z) toward spawn, like C151's approach()
+    const ux = IC[0] - X, uz = IC[1] - Z; let rot = 0, bd = -9; for (let q = 0; q < 4; q++) { let x = 0, z = 1; for (let i = 0; i < q; i++) { const t = x; x = -z; z = t; } const d = x * ux + z * uz; if (d > bd) { bd = d; rot = q; } }
+    const c = ['human', X, Z]; C1.clearSite(c, gy, 34, 62);
+    const K = C1.ctx(c, list.length, gy, rot); designClan(K);
+    list.push(c); U.isle = {x: X, z: Z, gy, rot};
+  }
 
   /* ---------- GLX-SKCASTLE pass 5: two clansmen keep the great hall of each map clan castle ----------
      The game's own clansman (spawnMob('clansman'): kilt, cyan eyes, own hair, normal friendly folk brain) is spawned
