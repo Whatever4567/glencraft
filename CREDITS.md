@@ -1,5 +1,26 @@
 # Credits
 
+## v1.2.232 GlenTheftAuto Pilot suit, steering wheel, Dalmuir crossings
+
+The GTA player uses the approved Pilot GLB, recoloured as a black suit after it loads. Pedestrian crossing marks on Dumbarton Road at Dalmuir are from OpenStreetMap (`world/gta-dalmuir-crossings.json`, © OpenStreetMap contributors, ODbL).
+
+## v1.2.231 GlenTheftAuto open-photo props and facades
+
+See the v1.2.231 entries below: street furniture from Mapillary map features (`world/gta-props.json.gz`) and a town-centre facade re-bake from Mapillary and KartaView photos. No photo pixels or tokens are shipped.
+
+## v1.2.230 GlenTheftAuto driving feel and SUV (ideas only; our own compact code)
+
+Driving uses an original arcade-leaning implementation written for GlenTheftAuto. No proprietary or leaked game code was used. The following public sources informed the *ideas* (bicycle model, slip angles, weight transfer, a simplified magic-formula tyre curve, and spring-damper wheel travel). None of their source was copied into the game:
+
+- Marco Monster, “Car Physics for Games” — bicycle model, slip angles, weight transfer.
+- Pacejka “magic formula” (public literature) — simplified as `F = D * sin(C * atan(B * slip))` with a load-sensitive D.
+- cannon-es `RaycastVehicle` (MIT) — the *idea* of a per-wheel spring-damper against a ground ray; reimplemented, no cannon-es source is included, so no MIT licence text is required for this version.
+- TORCS / Speed Dreams (GPL) — weight-transfer ideas only; no GPL code was copied.
+
+The player SUV, interior, tyre tread, stitched-seat and gauge textures are procedural (canvas-drawn) originals.
+
+
+
 ## v1.2.195 photo surfaces (GLX-USERTEX1478)
 
 User-supplied photos by Frankie Maxwell (project owner), processed with the same wrap-around tiling and a light Lab grade toward each block's current in-game colours (see `tools/tex-polish-source/make_usertex1478.py` and `SOURCES.md`).
@@ -728,10 +749,18 @@ Built by `tools/audio-source/main-remix/` with open-source tools: **librosa** (I
 ## Afterheat (GLX-SANDNIGHTOST, v1.2.214)
 - `music/sand/afterheat.ogg`: an original 3-minute eerie night bed for Sand Island (night only) and the Choose a game screen, synthesised for Glencraft (slow drones and pads, sparse high chimes, a low pulse and a short dissonant motif). No third-party samples or soundfonts. Built by `tools/audio-source/sand-night/compose_afterheat.py` (numpy / scipy, seeded). Mastered to about -18 LUFS, under -1 dBTP, encoded as Opus in OGG. Daytime sand keeps the existing desert tune (`assets/music/desert2.ogg`). Off: `window.__noSandNightOst` (night) and `window.__noPickOst` (Choose a game).
 
+## GlenTheftAuto open-photo props and facades (v1.2.231)
+- Street furniture (`world/gta-props.json.gz`, `tools/gta-bake/bake-props.py`): positions of street lights, poles, traffic lights, signs, benches, bins, junction boxes and bike racks come from **Mapillary** map features (© Mapillary contributors, CC BY-SA 4.0, https://www.mapillary.com), snapped to OpenStreetMap roads and buildings (© OpenStreetMap contributors, ODbL). Only type, x, z and heading are stored; the low-poly meshes are original to Glencraft.
+- Facade parameters (`world/gta-facades-params.bin.gz`, v1.2.231): town-centre buildings re-measured from all open **Mapillary** and **KartaView** photos in the box (both CC BY-SA 4.0, © their contributors) plus the earlier Commons / Geograph measurements (CC BY-SA 2.0 / 4.0, CC BY, CC0). No photo pixels are shipped. Details in `world/FACADE-PARAMS-CREDITS.md`.
+
 ## GlenTheftAuto Clydebank look (v1.2.224)
 - Procedural facades, roofs and landmarks are original to Glencraft.
 
 ## GlenTheftAuto photo facades, rails and trees (v1.2.225)
+- Facade parameters (`world/gta-facades-params.bin.gz`, v1.2.229): same 8-byte format, now also measured from **Mapillary** street-level photographs (© Mapillary contributors, CC BY-SA 4.0, https://www.mapillary.com). No Mapillary pixels or tokens are shipped. Details in `world/FACADE-PARAMS-CREDITS.md`.
 - Facade parameters (`world/gta-facades-params.bin.gz`, v1.2.228): wall colour, window grid, shopfront and door per building, measured automatically from freely licensed Wikimedia Commons / Geograph photos (mostly CC BY-SA 2.0); no photo pixels are shipped. Per-photo authors and licences: `world/FACADE-PARAMS-CREDITS.md`. Other buildings are inferred from OpenStreetMap tags (ODbL) and Scottish LiDAR heights.
 - Trees, road names, Dalmuir rail, platforms and park outlines: © OpenStreetMap contributors (ODbL).
 - Clydebank/Dalmuir building heights and roof shapes: Scottish Public Sector LiDAR (DSM minus DTM), Crown copyright Scottish Government, SEPA and Fugro (2020), OGL v3.
+
+- Kilbowie Road lanes (`world/gta-road-lanes.json`, `tools/gta-bake/bake-road-lanes.py`): lane counts and one-way flags of the A8014 are from OpenStreetMap (© OpenStreetMap contributors, ODbL).
+- Clyde Shopping Centre walk-in (`world/gta-mall.json`, `tools/gta-bake/bake-mall.py`): corridor lines are the OpenStreetMap indoor pedestrian ways (Sylvannia Way, Carinthia Way, Britannia Way, cross passage) and door positions are the OSM `entrance=*` nodes on the centre's footprint (© OpenStreetMap contributors, ODbL). Shopfronts, signs, benches and planters are original generic kit pieces; no brand logos.
