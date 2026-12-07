@@ -19,3 +19,6 @@
 ## 2026-12-07 16:35 GMT - Visualz: GLX-BLOCKFX now v1.2.243 (rebased on main 1.2.242)
 - Supersedes the 1.2.239 and 1.2.241 notes above. Draft PR #233, branch feat/blockfx-look. 1.2.240 and 1.2.241 are not used by me; take 1.2.244+.
 - Subscribes to real __glxAniHooks mineHit and footstep for tint warm-up only (copies nothing, keeps nothing); blockPlace is not subscribed. No spawn().
+
+## 2026-12-07 17:30 GMT - Visualz: GLX-BLOCKFX moves to v1.2.247 (rebased on main 1.2.245)
+- Supersedes my earlier 1.2.239/241/243 notes. Draft PR #233, branch feat/blockfx-look. Taken before me: 1.2.240 (#237), 1.2.244 (#235), 1.2.246 (#239). Take 1.2.248+.

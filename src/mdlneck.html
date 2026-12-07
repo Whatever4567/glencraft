@@ -109,7 +109,9 @@ vec3 mdlNDetail() {
         if (sh.vertexShader.indexOf(seams[0]) < 0 || seams.slice(1).some(s => sh.fragmentShader.indexOf(s) < 0)) { U.noHook = (U.noHook || 0) + 1; return; }
         for (const k in uni) sh.uniforms[k] = uni[k];
         sh.vertexShader = VERT + sh.vertexShader.replace(seams[0], seams[0] + '\nvMdlNk = mdlNeck; vMdlNP = transformed; vMdlNN = objectNormal;');
-        let f = (phone ? '#define MDLN_PHONE\n' : '') + FRAG_DECL + sh.fragmentShader;
+        const uvp = '#include <uv_pars_fragment>';
+        if (sh.fragmentShader.indexOf(uvp) < 0) { U.noHook = (U.noHook || 0) + 1; return; }
+        let f = sh.fragmentShader.replace(uvp, uvp + '\n' + (phone ? '#define MDLN_PHONE\n' : '') + FRAG_DECL);
         f = f.replace(seams[1], seams[1] + FRAG_ALBEDO).replace(seams[2], seams[2] + FRAG_ROUGH).replace(seams[3], seams[3] + FRAG_BUMP);
         // normal_fragment_maps runs before map_fragment in r128's meshphysical: hoist the detail fetch above it
         const nIdx = f.indexOf(seams[3]), mIdx = f.indexOf(seams[1]);
@@ -157,7 +159,7 @@ vec3 mdlNDetail() {
       if (y < 1.40) continue; const d = Math.abs(x) + Math.abs(z + 0.095) * 0.5 + Math.abs(y - 1.50); if (d < best) { best = d; seed = w; } }
     if (seed < 0) return r;
     const loop = new Set([seed]), st = [seed];
-    while (st.length) { const w = st.pop(); for (const v of bn[w]) if (!loop.has(v)) { const i = W_.rep[v]; if (pos.getY(i) > 1.30 && Math.abs(pos.getX(i)) < 0.16) { loop.add(v); st.push(v); } } }
+    while (st.length) { const w = st.pop(); for (const v of bn[w]) if (!loop.has(v)) { const i = W_.rep[v]; if (pos.getY(i) > 1.30 && Math.abs(pos.getX(i)) < 0.20) { loop.add(v); st.push(v); } } }
     U.edgeVerts = loop.size;
     if (loop.size < 20 || loop.size > 400) { U.edgeSkip = loop.size; return r; }
     // welded positions

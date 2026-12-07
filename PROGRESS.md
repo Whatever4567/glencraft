@@ -6,3 +6,4 @@
 - Player rig facts: bind space = metres, +z front, neck bone y 1.48, head 1.57; head skin mesh visual_head_hair_eyes_1 (17020 v), linen torso visual_torso_outfit001 (3688 v), kilt tartan visual_kilt_clothing001 (3334 v). QUALITY is a global let ('phone' on Android UA).
 - 2026-12-07 16:08 GMT: lab n1 (face on/off shots) queued on headless.lock behind ~8 jobs; next free version is 1.2.242+ per NOTICES.md.
 - 16:32 GMT: main is 1.2.242 (__aniState live). neck2 and cloth rebuilt on top of it (clean re-apply, no rebase conflicts). Requeued neck cycle n2 + cloth lab c1.
+- 17:29 GMT: neck fixed (vUv compile error; collar loop now 120 verts, max move 7.5 mm), lab n4 clean: face shots lab/n4/zoom.png. Queued hold1 (cloth lab + neck gate).
