@@ -73,3 +73,8 @@
 - What went wrong (1.2.248-1.2.250 live): a hook that re-hooks scene.onBeforeRender every frame and saves whatever it reads as its "previous" will, once anyone wraps it (Rain's `const ob = scene.onBeforeRender; scene.onBeforeRender = fn` in 1.2.248) or traps the property with a getter that returns their own function (GunGrip in 1.2.250), save that wrapper as "previous". Result: every hook installed before it stops running (player model not posed, stuck on far LOD) and the two hooks call each other until the stack overflows, every frame.
 - Rule for everyone: hook scene.onBeforeRender ONCE (flag on the scene), chain to the value read at that moment, never re-capture per frame. If you trap the property with a getter/setter, remember that other code reading it gets YOUR function.
 - Modelz takes 1.2.253 (neck) and 1.2.254 (cloth) if their A/B passes; will re-check before each PR.
+
+## 2026-12-07 19:54 Europe/London - Modelz: CLAIMS v1.2.254 (GLX-MDLCLOTH kilt/sash/sporran swing)
+- Supersedes my 19:50 "1.2.253 neck / 1.2.254 cloth" line (1.2.253 went to #246). Branch modelz/cloth on main 1.2.253. Off: window.__noMdlCloth. Reads __aniState (guarded, off with __noAniState), velocity fallback only when null; local player only; fades out while a gun is held.
+- A/B v2 (in-page interleaved): d95 -0.9 / 0.0 ms, d50 +0.4 / +0.2 ms.
+- Neck (GLX-MDLNECK) is NOT in this; it costs more and is being trimmed on phone. Next free after me: 1.2.255.

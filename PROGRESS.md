@@ -30,3 +30,6 @@
 - cloth: run1 js50 8.6->9.0 js95 29.8->28.9 (d95 -0.9, d50 +0.4); run2 9.3->9.5, 26.3->26.3 (d95 0.0, d50 +0.2). PASS -> ship.
 - neck: run1 js50 11.4->10.6 js95 34.2->42.7 (d95 +8.5); run2 9.9->10.0, 29.9->34.1 (d95 +4.2). Costs more -> phone trim, re-measure once.
 - lab c5 (cloth on 1.2.252): steps 163 from __aniState, idle max 0.0003, gun amp 0.027, leg armour hides kilt, chest ok, no errors; one run clip sample 14->17 verts of 1747 (others on<=off).
+
+## 19:55 Europe/London - cloth v1.2.254 ready: claimed in NOTICES, branch modelz/cloth 6e5d2ed on main 1.2.253 (419bd30), test v1506 13/13, bump + patch note. PR form shown to Frankie (not created by me); parent handles merge. Do not re-create.
+- Next: neck phone trim (keep collar smoothing), one A/B v2 re-measure, then 1.2.255 if it passes.
