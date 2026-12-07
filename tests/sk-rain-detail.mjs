@@ -144,10 +144,10 @@ try {
       await page.screenshot({path: `${SHOT_DIR}/after-${name}.jpg`, type: 'jpeg', quality: 85});
       const i = await info(page); log('SHOT', name, JSON.stringify(i.sk)); return i;
     };
-    if (!process.env.PROBE) await page.waitForTimeout(30000);
+    if (!process.env.PROBE) await page.waitForTimeout(20000);
     if (!process.env.PROBE) await sv('splashes', () => { P.yaw = 3.9; P.pitch = -0.62; });
     if (!process.env.PROBE) await sv('drips-runoff', () => { const c = window.__porch; P.x = c.bx + 2.5; P.z = c.bz - 4.5; P.y = __gnd(P.x, P.z); P.vy = 0; P.yaw = Math.PI; P.pitch = 0.12; });
-    if (!process.env.PROBE) await page.waitForTimeout(40000);   // let puddles spread
+    if (!process.env.PROBE) await page.waitForTimeout(25000);   // let puddles spread
     const aim = await page.evaluate(() => {
       const L = (window.__rainPuddles && __rainPuddles.list) || []; let b = null, bd = 1e9;
       for (const q of L) { const d = Math.hypot(q.x - P.x, q.z - P.z); if (q.y < SEA + 29 && d < bd && Math.abs(__gnd(q.x, q.z) - q.y) < 0.6 && Math.abs(__gnd(q.x, q.z + q.r + 3.2) - q.y) < 2.5) { bd = d; b = q; } }
