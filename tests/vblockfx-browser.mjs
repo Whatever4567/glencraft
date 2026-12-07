@@ -169,6 +169,20 @@ try {
     console.log('real hook events', JSON.stringify(ev));
     ok(ev.hooked === 1 && !ev.err, 'real hooks: BLOCKFX subscription stayed healthy through real mining, err ' + ev.err);
     ok(m3.vis && m3.old, 'window.__noBlockFX set at runtime also sends the overlay back to the originals');
+    /* place debris: fire the real blockPlace hook and see which colour the burst chips get */
+    const pl = await page.evaluate(async () => { const H = window.__glxAniHooks; const seen = []; const orig = burst; burst = function (x, y, z, col, n, spread) { seen.push({col, n}); return orig.apply(this, arguments); };
+      const out = {r: 0, g: 0, b: 0}, res = {hasFire: !!(H && typeof H.fire === 'function'), aniPlace: window.__aniPlace ? {on: __aniPlace.on, err: __aniPlace.err, places: __aniPlace.places, bursts: __aniPlace.bursts} : null, cases: {}};
+      for (const [k, id] of [['stone', 3], ['mud', 79], ['sand', 6]]) {
+        seen.length = 0; __glxBlockFX.tint(id, out); const want = (Math.round(out.r * 255) << 16) | (Math.round(out.g * 255) << 8) | Math.round(out.b * 255); const old = blockColor(id);
+        if (res.hasFire) H.fire('blockPlace', {blockId: id, x: Math.floor(P.x) + 1, y: Math.floor(P.y), z: Math.floor(P.z) + 1, nx: 0, ny: 1, nz: 0});
+        res.cases[k] = {calls: seen.length, cols: seen.map(c => c.col.toString(16)), want: want.toString(16), old: old.toString(16)};
+      }
+      /* flag off: debris colour falls back to the old blockColor */
+      window.__noBlockFX = 1; seen.length = 0; if (res.hasFire) H.fire('blockPlace', {blockId: 79, x: Math.floor(P.x) + 1, y: Math.floor(P.y), z: Math.floor(P.z) + 1, nx: 0, ny: 1, nz: 0});
+      res.offCols = seen.map(c => c.col.toString(16)); res.offOld = blockColor(79).toString(16); window.__noBlockFX = 0;
+      burst = orig; return res; });
+    console.log('place', JSON.stringify(pl));
+    ok(pl.hasFire && ['stone', 'mud', 'sand'].every(k => pl.cases[k].calls > 0 && pl.cases[k].cols.every(v => v === pl.cases[k].want)), 'place debris (real blockPlace hook) uses __glxBlockFX.tint colour for stone/mud/sand: ' + JSON.stringify(pl.cases));
 
     /* real WebGL shots: freeze the interaction loop, put each crack stage on the block */
     await page.evaluate(() => { window.updateInteraction = function () {}; const [x, y, z] = __bfHit; crackMesh.position.set(x + .5, y + .5, z + .5); crackMesh.visible = true; });
