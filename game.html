@@ -39633,7 +39633,7 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
     return {rot: best, end: [Math.round(c[1] + ux * 24), Math.round(c[2] + uz * 24)]}; }
   // ---------- run after everything else in world generation ----------
   function work(only) { if (!elig() || !g9castles) return; const t0 = performance.now(); const oci = only ? g9castles.findIndex(c => c[0] === only) : -1; window.__c150.props = only ? window.__c150.props.filter(p => p.c !== oci) : []; try { window.__c150.rebuild(); } catch (_) {}
-    const done = __c102.done || [], R = {human: 22, mossy: 22, black: 23};
+    const done = __c102.done || [], R = {human: (window.__skc && __skc.clearR && __skc.clearR('human')) || 22, mossy: 22, black: 23};   /* GLX-SKCASTLE: the grand keep asks for a wider plot */
     g9castles.forEach((c, ci) => { if (only && c[0] !== only) return; const fn = U.B[c[0]], d = done.find(o => o.k === c[0] && o.cx === c[1] && o.cz === c[2]); if (!fn || !d) return;
       try { const ap = approach(c), gy = d.gy; const keep = only ? U.keepChests(c, R[c[0]] + 1) : null; clearSite(c, gy, R[c[0]], 62); const K = ctx(c, ci, gy, ap.rot); if (keep) { const kc = K.chest; K.made = []; K.chest = function () { const r = kc.apply(this, arguments); K.made.push(r); return r; }; } const [ex, ez] = ap.end; let lx = ex - c[1], lz = ez - c[2]; for (let i = 0; i < (4 - ap.rot) % 4; i++) { const t = lx; lx = -lz; lz = t; } K.end = [lx, lz];
         U.st[c[0]] = Object.assign({rot: ap.rot, gy}, fn(K) || {}, {lights: K.lights, chests: K.chestsN}); if (keep) U.giveBack(K.made, keep);
@@ -110652,7 +110652,7 @@ try {
     K.B(x, y0 + n, z, LEAF); K.B(x, y0 + n + 1, z, LEAF);
   }
   function designClan(K) { U.ran.clan = (U.ran.clan || 0) + 1; U.at = [K.cx, K.gy, K.cz];
-    if (K.kind === 'clanIre' || K.kind === 'clanEA') return designClanGrand(K);   /* the map clan castles get the grand keep; the base-world castle keeps this one */
+    if (K.kind === 'clanIre' || K.kind === 'clanEA' || K.kind === 'human') return designClanGrand(K);   /* every Clansman castle gets the grand keep: both map castles and the in-world keep (C151 'human') players actually walk to */
     // every special-model block the design stamps (torch, lamp, fence, railing, chest, door, furnace, bed, cauldron) is
     // recorded castle-relative, like the hall posts, so the model keeper below can draw it at the map castles
     { const SP = new Uint8Array(1024); for (const v of ENT_IDS()) SP[v] = 1; const seen = new Set(), L = [], B0 = K.B;
@@ -111542,6 +111542,7 @@ try {
       G6.designs.mossy = function (K) { if (on() && SCOPE.mossy) { try { return designSkeleton(K); } catch (e) { ERR('mossy', e); } } return d0.mossy.apply(this, arguments); };
       G6.designs.black = function (K, H0) { if (on() && SCOPE.black) { try { return designBlackSK(K, H0); } catch (e) { ERR('black', e); } } return d0.black.apply(this, arguments); };
       G6.specFor = k => (on() && SCOPE.clan && (k === 'clanIre' || k === 'clanEA')) ? {RM: 54, CR: 32} : null;   // the grand keep needs a wider flat top and a longer slope (RMAX is 56)
+      U.clearR = k => (on() && SCOPE.clan && k === 'human') ? 34 : 0;   // the in-world keep (C151) clears a wider plot for the grand footprint (default 22)
       if (SCOPE.black) G6.headBlack = () => on() ? 40 : 31;
       U.hooks++; } } catch (e) { ERR('gb6', e); }
 
