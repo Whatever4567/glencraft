@@ -1,0 +1,11 @@
+import {serve,open,gen,flat} from './boot.mjs';
+const port=+process.env.PORT||17311; const s=await serve(process.argv[2],port);
+const {b,p,errs,cerr}=await open(`http://127.0.0.1:${port}/game.html?glen=1&nosw=1`);
+console.log('ver',await p.evaluate(()=>GAME_VERSION));
+console.log('gen',await gen(p)); console.log('flat',await flat(p));
+await p.evaluate(()=>{camMode=1;}); await p.waitForTimeout(6000);
+const r=await p.evaluate(()=>{const out={keys:Object.keys(window).filter(k=>/pilot|Pilot|mdl|Mdl/.test(k))};
+ const P=window.__pilot1235; out.P=P&&Object.keys(P);
+ return out;});
+console.log(JSON.stringify(r,null,1)); console.log('errs',errs,cerr.slice(0,5));
+await b.close(); s.kill();

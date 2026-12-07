@@ -1,0 +1,267 @@
+<script id="glx-mdlneck">
+/* GLX-MDLNECK (v__VER__, Modelz phase 3): face and neck finish on the approved Scottish player.
+   All at runtime, once per geometry or material (never per frame); nothing in the GLB is rewritten:
+   - the shirt-opening edge (the linen collar boundary loop round the neck, ~114 verts) is smoothed along
+     the loop and eased outward off the skin, at most 9 mm, so the collar line stops stepping and no longer
+     cuts into the neck; the first ring inside the edge follows at half strength;
+   - collar contact shading on the neck skin (a per-vertex term from each skin vertex's distance to the
+     shirt) and cavity shading (per-vertex concavity from the head mesh itself: eye sockets, nostrils,
+     ears, under the jaw) darken the albedo and raise roughness a touch;
+   - a procedural, tileable 512 px skin detail texture (pores, fine relief, mottle, faint redness;
+     generated for Glencraft, CC0, tools/face-source/gen_skin_detail_mdl.py) as a micro bump and mottle,
+     triplanar in bind space on 4K quality, one planar fetch on Phone quality;
+   - Phone quality: the face uses a 1024 px copy of the 2048 head-skin atlas, made ONCE at load with
+     createImageBitmap (resize in the browser's image decoder; no canvas, no per-frame work).
+   Runs straight after __pilot1235.sync (and after GLX-MDLFACE / GLX-MDLHAIR in the same wrapper chain).
+   Bones, rest pose, morph targets, __fpa, guns, grips, jitter fixes and Animations layers are untouched;
+   no morphTargetInfluences writes. The far model (16 m+) is left alone.
+   window.__noMdlNeck = true puts the old neck back (switches live). No per-frame allocations. */
+(function mdlNeck(W) {
+  const U = W.__mdlNeck = {err: null, on: 0, ready: 0, models: 0, edgeVerts: 0, ringVerts: 0, maxMove: 0, aoVerts: 0, cavVerts: 0, mats: 0,
+    phone: 0, phoneTex: 0, swaps: 0,
+    TEX: 'assets/tex/skin-detail-mdl.webp', EDGE_MAX: 0.009, OUT: 0.004, ITER: 4, TILE: 0.014, UVREP: 18.0,
+    MICRO: 0.00009, AO: 0.34, CAV: 0.26, MOTTLE: 0.16, RED: 0.05};
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && e.stack || e).slice(0, 240); };
+  const T_ = () => W.THREE;
+  const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  let tex = null, phoneMap = null; const made = new Map(); const doneGeo = new WeakMap();
+  const uni = {uMdlNTex: {value: null}, uMdlNScale: {value: 1 / 0.014}, uMdlNMicro: {value: 0.00009}, uMdlNAO: {value: 0.34},
+    uMdlNCav: {value: 0.26}, uMdlNMot: {value: 0.16}, uMdlNRed: {value: 0.05}, uMdlNUV: {value: 18.0}};
+  function isPhone() { try { return typeof QUALITY !== 'undefined' && QUALITY === 'phone'; } catch (_) { return false; } }
+  function loadTex() {
+    const T = T_(); if (!T || tex) return;
+    tex = new T.TextureLoader().load(U.TEX, t => { t.needsUpdate = true; U.ready = 1; }, undefined, e => ERR('tex', e));
+    tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.anisotropy = 4; tex.generateMipmaps = true;
+    tex.minFilter = T.LinearMipmapLinearFilter; tex.magFilter = T.LinearFilter;   // data texture: linear
+    uni.uMdlNTex.value = tex;
+  }
+  // Phone: one 1024 px copy of the head atlas, built once with createImageBitmap
+  function phoneCopy(src) {
+    if (phoneMap || U.phoneTex || !src || !src.image || typeof createImageBitmap !== 'function') return;
+    const img = src.image; if (!(img.width > 1024)) return;
+    U.phoneTex = -1;   // building
+    createImageBitmap(img, {resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'high', imageOrientation: 'none', premultiplyAlpha: 'none'}).then(bmp => {
+      const T = T_(), t = new T.Texture(bmp);
+      t.flipY = src.flipY; t.encoding = src.encoding; t.wrapS = src.wrapS; t.wrapT = src.wrapT; t.anisotropy = src.anisotropy;
+      t.minFilter = src.minFilter; t.magFilter = src.magFilter; t.generateMipmaps = true;
+      t.offset.copy(src.offset); t.repeat.copy(src.repeat); t.center.copy(src.center); t.rotation = src.rotation;
+      t.needsUpdate = true; phoneMap = t; U.phoneTex = 1024;
+      for (const m of made.values()) if (m.map === src) { m.map = t; }
+    }).catch(e => { U.phoneTex = 0; ERR('phoneTex', e); });
+  }
+  const VERT = `
+attribute vec2 mdlNeck;
+varying vec2 vMdlNk;
+varying vec3 vMdlNP;
+varying vec3 vMdlNN;
+`;
+  const FRAG_DECL = `
+varying vec2 vMdlNk;
+varying vec3 vMdlNP;
+varying vec3 vMdlNN;
+uniform sampler2D uMdlNTex;
+uniform float uMdlNScale, uMdlNMicro, uMdlNAO, uMdlNCav, uMdlNMot, uMdlNRed, uMdlNUV;
+vec3 mdlNDetail() {
+#ifdef MDLN_PHONE
+  #ifdef USE_UV
+  return texture2D(uMdlNTex, vUv * uMdlNUV).rgb;
+  #else
+  return vec3(0.5, 0.5, 0.0);
+  #endif
+#else
+  vec3 tw = pow(abs(normalize(vMdlNN)), vec3(4.0)); tw /= (tw.x + tw.y + tw.z);
+  vec3 p = vMdlNP * uMdlNScale;
+  return texture2D(uMdlNTex, p.yz).rgb * tw.x + texture2D(uMdlNTex, p.zx).rgb * tw.y + texture2D(uMdlNTex, p.xy).rgb * tw.z;
+#endif
+}
+`;
+  const FRAG_ALBEDO = `
+  vec3 mdlNd = mdlNDetail();
+  {
+    float occ = 1.0 - vMdlNk.x * uMdlNAO - vMdlNk.y * uMdlNCav;
+    diffuseColor.rgb *= clamp(occ, 0.45, 1.0) * (1.0 + (mdlNd.g - 0.5) * uMdlNMot);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, 0.93, 0.92), clamp(mdlNd.b * uMdlNRed * 4.0, 0.0, 0.25));
+  }
+`;
+  const FRAG_ROUGH = `
+  roughnessFactor = clamp(roughnessFactor + vMdlNk.y * 0.10 + vMdlNk.x * 0.05 + (0.5 - mdlNd.r) * 0.06, 0.04, 1.0);
+`;
+  const FRAG_BUMP = `
+  {
+    float H = (mdlNd.r - 0.5) * uMdlNMicro;
+    vec3 sP = -vViewPosition; vec3 sX = dFdx(sP), sY = dFdy(sP);
+    vec2 dHv = vec2(dFdx(H), dFdy(H));
+    vec3 r1 = cross(sY, normal), r2 = cross(normal, sX);
+    float det = dot(sX, r1);
+    if (abs(det) > 1.0e-12) { vec3 grd = sign(det) * (dHv.x * r1 + dHv.y * r2); normal = normalize(abs(det) * normal - grd); }
+  }
+`;
+  function makeMat(src) {
+    let m = made.get(src); if (m) return m;
+    m = src.clone(); m.name = src.name + '_mdlneck';
+    const phone = isPhone(); U.phone = phone ? 1 : 0;
+    const prev = src.onBeforeCompile, prevKey = src.customProgramCacheKey;
+    m.onBeforeCompile = function (sh, r) {
+      if (typeof prev === 'function') prev.call(this, sh, r);
+      try {
+        if (sh.vertexShader.indexOf('mdlNeck') >= 0) return;
+        const seams = ['#include <begin_vertex>', '#include <map_fragment>', '#include <roughnessmap_fragment>', '#include <normal_fragment_maps>'];
+        if (sh.vertexShader.indexOf(seams[0]) < 0 || seams.slice(1).some(s => sh.fragmentShader.indexOf(s) < 0)) { U.noHook = (U.noHook || 0) + 1; return; }
+        for (const k in uni) sh.uniforms[k] = uni[k];
+        sh.vertexShader = VERT + sh.vertexShader.replace(seams[0], seams[0] + '\nvMdlNk = mdlNeck; vMdlNP = transformed; vMdlNN = objectNormal;');
+        let f = (phone ? '#define MDLN_PHONE\n' : '') + FRAG_DECL + sh.fragmentShader;
+        f = f.replace(seams[1], seams[1] + FRAG_ALBEDO).replace(seams[2], seams[2] + FRAG_ROUGH).replace(seams[3], seams[3] + FRAG_BUMP);
+        // normal_fragment_maps runs before map_fragment in r128's meshphysical: hoist the detail fetch above it
+        const nIdx = f.indexOf(seams[3]), mIdx = f.indexOf(seams[1]);
+        if (nIdx >= 0 && mIdx > nIdx) {
+          f = f.replace('vec3 mdlNd = mdlNDetail();', 'mdlNd = mdlNDetail();');
+          f = f.replace('void main() {', 'void main() {\n  vec3 mdlNd = vec3(0.5, 0.5, 0.0);');
+          f = f.replace(seams[3] + FRAG_BUMP, seams[3] + '\n  mdlNd = mdlNDetail();' + FRAG_BUMP);
+        }
+        sh.fragmentShader = f; U.hooked = (U.hooked || 0) + 1;
+      } catch (e) { ERR('obc', e); }
+    };
+    if (prev) for (const k of Object.keys(prev)) m.onBeforeCompile[k] = prev[k];
+    m.customProgramCacheKey = function () { return (typeof prevKey === 'function' ? prevKey.call(this) : '') + '|mdlneck1' + (phone ? 'p' : ''); };
+    m.extensions = Object.assign({}, src.extensions || {}, {derivatives: true});
+    m.needsUpdate = true;
+    if (phone) { if (phoneMap && src.map && src.map.image && src.map.image.width > 1024) m.map = phoneMap; else phoneCopy(src.map); }
+    made.set(src, m); U.mats = made.size; return m;
+  }
+  // ---------- geometry (once per geometry) ----------
+  function weld(pos) {
+    const id = new Int32Array(pos.count), map = new Map(), rep = [];
+    for (let i = 0; i < pos.count; i++) { const k = Math.round(pos.getX(i) * 1e4) + ',' + Math.round(pos.getY(i) * 1e4) + ',' + Math.round(pos.getZ(i) * 1e4);
+      let w = map.get(k); if (w === undefined) { w = rep.length; map.set(k, w); rep.push(i); } id[i] = w; }
+    return {id, rep, n: rep.length};
+  }
+  function adjacency(idx, wid, n) {
+    const adj = Array.from({length: n}, () => new Set());
+    for (let t = 0; t < idx.length; t += 3) { const a = wid[idx[t]], b = wid[idx[t + 1]], c = wid[idx[t + 2]];
+      adj[a].add(b); adj[a].add(c); adj[b].add(a); adj[b].add(c); adj[c].add(a); adj[c].add(b); }
+    return adj;
+  }
+  // shirt opening: the boundary loop of the linen torso that passes closest to the neck bone
+  function prepTorso(g) {
+    let r = doneGeo.get(g); if (r) return r;
+    r = {pos: g.attributes.position, orig: null, smooth: null, cur: 0}; doneGeo.set(g, r);
+    const pos = g.attributes.position; if (!g.index) return r;
+    const idx = g.index.array, W_ = weld(pos), id = W_.id, n = W_.n;
+    const ec = new Map();
+    for (let t = 0; t < idx.length; t += 3) for (let e = 0; e < 3; e++) { const a = id[idx[t + e]], b = id[idx[t + (e + 1) % 3]]; const k = a < b ? a * n + b : b * n + a; ec.set(k, (ec.get(k) || 0) + 1); }
+    const bn = Array.from({length: n}, () => []);
+    for (const [k, c] of ec) if (c === 1) { const a = Math.floor(k / n), b = k % n; bn[a].push(b); bn[b].push(a); }
+    // seed: boundary vertex near the neck axis, front or back, above the clavicles
+    let seed = -1, best = 1e9;
+    for (let w = 0; w < n; w++) { if (!bn[w].length) continue; const i = W_.rep[w], x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      if (y < 1.40) continue; const d = Math.abs(x) + Math.abs(z + 0.095) * 0.5 + Math.abs(y - 1.50); if (d < best) { best = d; seed = w; } }
+    if (seed < 0) return r;
+    const loop = new Set([seed]), st = [seed];
+    while (st.length) { const w = st.pop(); for (const v of bn[w]) if (!loop.has(v)) { const i = W_.rep[v]; if (pos.getY(i) > 1.30 && Math.abs(pos.getX(i)) < 0.16) { loop.add(v); st.push(v); } } }
+    U.edgeVerts = loop.size;
+    if (loop.size < 20 || loop.size > 400) { U.edgeSkip = loop.size; return r; }
+    // welded positions
+    const P = new Float32Array(n * 3); for (let w = 0; w < n; w++) { const i = W_.rep[w]; P[w * 3] = pos.getX(i); P[w * 3 + 1] = pos.getY(i); P[w * 3 + 2] = pos.getZ(i); }
+    const Q = P.slice(), L = [...loop];
+    for (let it = 0; it < U.ITER; it++) {   // Laplacian along the loop (taubin-ish: smooth then slight inflate keeps the length)
+      for (const lam of [0.5, -0.2]) { const tmp = Q.slice();
+        for (const w of L) { const nb = bn[w].filter(v => loop.has(v)); if (nb.length !== 2) continue;
+          for (let c = 0; c < 3; c++) { const avg = (Q[nb[0] * 3 + c] + Q[nb[1] * 3 + c]) * 0.5; tmp[w * 3 + c] = Q[w * 3 + c] + lam * (avg - Q[w * 3 + c]); } }
+        Q.set(tmp); }
+    }
+    // ease outward, away from the neck axis (x = 0, z = -0.01), then cap the whole move at EDGE_MAX
+    const mv = new Float32Array(n * 3); let maxM = 0;
+    for (const w of L) { const x = Q[w * 3], z = Q[w * 3 + 2] + 0.01, h = Math.hypot(x, z) || 1;
+      let dx = Q[w * 3] - P[w * 3] + x / h * U.OUT, dy = Q[w * 3 + 1] - P[w * 3 + 1], dz = Q[w * 3 + 2] - P[w * 3 + 2] + z / h * U.OUT;
+      const m = Math.hypot(dx, dy, dz); if (m > U.EDGE_MAX) { const s = U.EDGE_MAX / m; dx *= s; dy *= s; dz *= s; }
+      mv[w * 3] = dx; mv[w * 3 + 1] = dy; mv[w * 3 + 2] = dz; if (Math.min(m, U.EDGE_MAX) > maxM) maxM = Math.min(m, U.EDGE_MAX); }
+    // first ring inside follows at half strength (no crease)
+    const adj = adjacency(idx, id, n), ring = new Set();
+    for (const w of L) for (const v of adj[w]) if (!loop.has(v)) ring.add(v);
+    for (const v of ring) { let sx = 0, sy = 0, sz = 0, c = 0; for (const w of adj[v]) if (loop.has(w)) { sx += mv[w * 3]; sy += mv[w * 3 + 1]; sz += mv[w * 3 + 2]; c++; }
+      if (c) { mv[v * 3] = sx / c * 0.5; mv[v * 3 + 1] = sy / c * 0.5; mv[v * 3 + 2] = sz / c * 0.5; } }
+    U.ringVerts = ring.size; U.maxMove = +(maxM * 1000).toFixed(2);
+    r.orig = new Float32Array(pos.array); r.smooth = new Float32Array(pos.array);
+    for (let i = 0; i < pos.count; i++) { const w = id[i]; r.smooth[i * 3] += mv[w * 3]; r.smooth[i * 3 + 1] += mv[w * 3 + 1]; r.smooth[i * 3 + 2] += mv[w * 3 + 2]; }
+    return r;
+  }
+  function nearest(srcPos, dstPos, filter, cell, maxD, out) {
+    const grid = new Map(), key = (x, y, z) => x * 73856093 ^ y * 19349663 ^ z * 83492791;
+    for (let i = 0; i < dstPos.count; i++) { const y = dstPos.getY(i); if (!filter(y)) continue; const k = key(Math.floor(dstPos.getX(i) / cell), Math.floor(y / cell), Math.floor(dstPos.getZ(i) / cell)); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(i); }
+    const R = Math.ceil(maxD / cell);
+    for (let i = 0; i < srcPos.count; i++) {
+      const x = srcPos.getX(i), y = srcPos.getY(i), z = srcPos.getZ(i), cx = Math.floor(x / cell), cy = Math.floor(y / cell), cz = Math.floor(z / cell); let best = maxD * maxD;
+      for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (let c = -R; c <= R; c++) { const l = grid.get(key(cx + a, cy + b, cz + c)); if (!l) continue;
+        for (const j of l) { const dx = dstPos.getX(j) - x, dy = dstPos.getY(j) - y, dz = dstPos.getZ(j) - z, d = dx * dx + dy * dy + dz * dz; if (d < best) best = d; } }
+      out[i] = Math.sqrt(best);
+    }
+    return out;
+  }
+  function prepSkin(g, torsoG) {
+    if (doneGeo.has(g)) return;
+    doneGeo.set(g, 1);
+    const T = T_(), pos = g.attributes.position, nrm = g.attributes.normal, cnt = pos.count, k = new Float32Array(cnt * 2);
+    // collar contact: distance to the shirt, neck band only
+    if (torsoG) {
+      const d = nearest(pos, torsoG.attributes.position, y => y > 1.36, 0.01, 0.045, new Float32Array(cnt));
+      for (let i = 0; i < cnt; i++) { const y = pos.getY(i); const a = (1 - sstep(0.004, 0.040, d[i])) * (1 - sstep(1.52, 1.58, y)); k[i * 2] = a; if (a > 0.15) U.aoVerts++; }
+    }
+    // cavity: concavity along the normal from the welded one-ring
+    if (g.index && nrm) {
+      const W_ = weld(pos), id = W_.id, n = W_.n, adj = adjacency(g.index.array, id, n), cav = new Float32Array(n);
+      for (let w = 0; w < n; w++) { const i = W_.rep[w], x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); let sx = 0, sy = 0, sz = 0, el = 0, c = 0;
+        for (const v of adj[w]) { const j = W_.rep[v], dx = pos.getX(j) - x, dy = pos.getY(j) - y, dz = pos.getZ(j) - z; sx += dx; sy += dy; sz += dz; el += Math.hypot(dx, dy, dz); c++; }
+        if (!c || el < 1e-9) continue; el /= c;
+        const lap = (sx * nrm.getX(i) + sy * nrm.getY(i) + sz * nrm.getZ(i)) / c;
+        cav[w] = Math.max(0, Math.min(1, lap / el * 2.2)); }
+      const sm = new Float32Array(n);   // one smoothing pass
+      for (let w = 0; w < n; w++) { let s = cav[w] * 2, c = 2; for (const v of adj[w]) { s += cav[v]; c++; } sm[w] = s / c; }
+      for (let i = 0; i < cnt; i++) { const c = sstep(0.06, 0.55, sm[id[i]]); k[i * 2 + 1] = c; if (c > 0.2) U.cavVerts++; }
+    }
+    g.setAttribute('mdlNeck', new T.Float32BufferAttribute(k, 2));
+  }
+  function rec(model, p) {
+    let s = model.userData.mdlNeck;
+    if (s && s.near === p.near) return s;
+    s = model.userData.mdlNeck = {near: p.near, skin: null, torso: null, tg: null, off: null};
+    const R = p.near.regions || {};
+    const head = R.visual_head_hair_eyes && R.visual_head_hair_eyes.o, torso = R.visual_torso_outfit && R.visual_torso_outfit.o;
+    if (torso) torso.traverse(o => { if (!s.torso && o.isMesh && /^Scottish_Linen/.test(o.material && o.material.name || '') && o.name !== 'torsoSides1262' && o.geometry.index) s.torso = o; });
+    if (head) head.traverse(o => { if (!s.skin && o.isMesh && /^HeadSkin/.test(o.material && o.material.name || '')) s.skin = o; });
+    if (s.torso) s.tg = prepTorso(s.torso.geometry);
+    if (s.skin) prepSkin(s.skin.geometry, s.torso && s.torso.geometry);
+    U.models++; return s;
+  }
+  function isMine(m) { for (const v of made.values()) if (v === m) return true; return false; }
+  function apply(model) {
+    const p = model && model.userData && model.userData.pilot; if (!p || !p.near) return;
+    const off = W.__noMdlNeck === true;
+    if (!U.ready && !off) return;
+    const s = rec(model, p);
+    // collar edge (per geometry, swaps whole arrays only when the switch changes)
+    const g = s.tg; if (g && g.orig) { const want = off ? 0 : 1; if (g.cur !== want) { g.pos.array.set(want ? g.smooth : g.orig); g.pos.needsUpdate = true; g.cur = want; } }
+    // skin material (re-wraps whatever GLX-MDLHAIR or the pilot set, only when it changes)
+    const o = s.skin; if (!o) return;
+    const cur = o.material;
+    if (off) { if (s.src && cur === s.mine) { o.material = s.src; U.swaps++; } U.on = 0; return; }
+    if (cur === s.mine) { U.on = 1; return; }
+    if (isMine(cur)) { s.mine = cur; U.on = 1; return; }
+    s.src = cur; s.mine = makeMat(cur); o.material = s.mine; U.swaps++; U.on = 1;
+  }
+  U.apply = apply;
+  function install() {
+    const P = W.__pilot1235;
+    if (!P || typeof P.sync !== 'function' || !T_()) return false;
+    if (P.sync.mdlNeck) return true;
+    const prior = P.sync;
+    const wrapped = function (model) { const r = prior.call(this, model); try { apply(model); } catch (e) { ERR('apply', e); } return r; };
+    for (const k in prior) wrapped[k] = prior[k];   // keep markers such as .mdlFace / .mdlHair
+    wrapped.mdlNeck = true; P.sync = wrapped;
+    return true;
+  }
+  try {
+    if (W.__noMdlNeck === true) U.skipped = 1; else loadTex();
+    if (!install()) { let n = 0; const iv = setInterval(() => { if (!tex && W.__noMdlNeck !== true) loadTex(); if (install() || ++n > 120) clearInterval(iv); }, 500); }
+  } catch (e) { ERR('install', e); }
+})(typeof window !== 'undefined' ? window : this);
+</script>
