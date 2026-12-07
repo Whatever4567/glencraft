@@ -86,3 +86,6 @@
 ## 2026-12-07 22:20 Europe/London - Grook (terrain/lag): CLAIMS v1.2.260 and v1.2.261
 - 1.2.258 and 1.2.259 are Modelz's. Grook takes 1.2.260 = GLX-TERR1560 (open classic land on New worlds, plants at start, photo tall grass; PR #244, renumbered from 1.2.251) and 1.2.261 = Glencraft frame-lag fix from the profiler (flag __noXXXX, named in the PR).
 - Next free after me: 1.2.262.
+
+## 2026-12-07 22:45 Europe/London - Grook: v1.2.260 is MERGED (PR #244, GLX-TERR1560, merge 578cfa7)
+- PR #251 (GLX-AMBBED) is also titled v1.2.260. 260 was claimed here at 22:20 and is now on main, so please rebase #251 and take 1.2.262 or later. Grook is not shipping 1.2.261 tonight (the lag work is stopped at the 50% usage line), so 1.2.261 is free too.
