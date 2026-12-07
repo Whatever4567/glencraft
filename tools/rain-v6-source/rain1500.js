@@ -133,10 +133,17 @@
     const G = typeof GFX !== 'undefined' ? GFX : 'fancy';
     const PF = typeof PERF !== 'undefined' && PERF;
     const TIER = U.tier = (PF || G === 'fast') ? 'low' : (!LOW && (G === 'realistic' || G === 'photo') ? 'full' : 'mid');
-    const N_SHEET = TIER === 'low' ? 3 : TIER === 'mid' ? 5 : 7;
-    const N_RING = TIER === 'low' ? 24 : TIER === 'mid' ? 40 : 72;
-    const N_MIST = TIER === 'low' ? 4 : TIER === 'mid' ? 7 : 10;
-    const N_DRIP = TIER === 'low' ? 12 : TIER === 'mid' ? 24 : 40;
+    // phone cost trim (v6 perf pass): fewer sheets / rings / mist banks / drips on mid and low; old counts kept in N_*_OLD
+    const N_SHEET_OLD = TIER === 'low' ? 3 : TIER === 'mid' ? 5 : 7, N_RING_OLD = TIER === 'low' ? 24 : TIER === 'mid' ? 40 : 72;
+    const N_MIST_OLD = TIER === 'low' ? 4 : TIER === 'mid' ? 7 : 10, N_DRIP_OLD = TIER === 'low' ? 12 : TIER === 'mid' ? 24 : 40;
+    const TRIM = !WIN.__noRainTrim1500;
+    const N_SHEET = TRIM ? (TIER === 'low' ? 2 : TIER === 'mid' ? 3 : 7) : N_SHEET_OLD;
+    const N_RING = TRIM ? (TIER === 'low' ? 14 : TIER === 'mid' ? 24 : 72) : N_RING_OLD;
+    const N_MIST = TRIM ? (TIER === 'low' ? 3 : TIER === 'mid' ? 4 : 10) : N_MIST_OLD;
+    const N_DRIP = TRIM ? (TIER === 'low' ? 8 : TIER === 'mid' ? 12 : 40) : N_DRIP_OLD;
+    const HALF = TRIM && TIER !== 'full';   // mist + drips step at half rate on mid / low
+    let halfF = 0, mistDt = 0, dripDt = 0;
+    U.trim = TRIM ? 1 : 0;
     const ON = {
       gust: !WIN.__noRainGust1500, sheet: !WIN.__noRainSheet1500, ring: !WIN.__noRainRing1500, cloud: !WIN.__noRainCloud1500,
       bolt: !WIN.__noRainBolt1500, mist: !WIN.__noRainMist1500, drip: !WIN.__noRainDrip1500, dry: !WIN.__noRainDry1500, bow: !WIN.__noRainbow1500
@@ -218,7 +225,7 @@
     };
     function buildClouds() {
       if (cloudMesh || !ON.cloud) return;
-      const two = TIER !== 'low';
+      const two = TRIM ? TIER === 'full' : TIER !== 'low';   // trim: one cloud layer on phones / mid
       const mat = new THREE.ShaderMaterial({
         uniforms: Object.assign({uTex: uni.uTex, uK: uni.uK, uFogCol: uni.uFogCol}, cUni),
         transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.BackSide,
@@ -402,7 +409,7 @@
       gndAcc += dt * 14 * rate;
       let tries = 0;
       if (gndAcc >= 1) camera.getWorldDirection(fwd);
-      while (gndAcc >= 1 && tries < 6) {
+      while (gndAcc >= 1 && tries < (HALF ? 3 : 6)) {
         tries++; gndAcc -= 1;
         const inView = Math.random() < 0.8, d = 1.5 + Math.random() * 7;
         let ax, az;
@@ -737,7 +744,7 @@
       const r = uw.apply(this, arguments);
       try {
         const fdt = Math.min(dt || 0.016, 0.1), tNow = now();
-        uni.uTime.value = tNow % 10000; flashDone = false;
+        uni.uTime.value = tNow % 10000; flashDone = false; halfF++;
         const t = wType(), snow = isSnow(), dim = inDim(), dk = caveDeep();
         const precip = !!PREC[t] && !dim && dk < 0.6;
         const r0 = R0();
@@ -778,12 +785,15 @@
             afterK += ((raining ? 1 : 0) - afterK) * Math.min(1, fdt / 20);
             const mk = Math.min(1, Math.max(precipK * 0.9, wet * 0.75, dawn * (0.3 + 0.7 * wet), afterK * 0.6)) * (1 - clamp01(dk)) * (dim ? 0 : 1) * (WS.type === "sandstorm" ? 0 : 1);
             if (!mistMesh && mk > 0.02) buildMist();
-            stepMist(fdt, mk); mistLvl = mk;
+            mistDt += fdt;
+            if (!HALF || (halfF & 1) === 0) { stepMist(Math.min(mistDt, 0.2), mk); mistDt = 0; }
+            mistLvl = mk;
           }
           if (ON.drip) {
             const dkK = raining ? rainK : (!snow && !dim ? Math.max(0, wet - 0.25) * 0.8 : 0);
             if (!dripMesh && dkK > 0.03) buildDrips();
-            stepDrips(fdt, dkK, tNow);
+            dripDt += fdt;
+            if (!HALF || (halfF & 1) === 1) { stepDrips(Math.min(dripDt, 0.2), dkK, tNow); dripDt = 0; }
           }
           try { rUni.uSky.value.copy(uni.uFogCol.value).multiplyScalar(1.7).addScalar(0.1); } catch (_) {}
         }

@@ -13960,7 +13960,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.245';
+const GAME_VERSION = '1.2.248';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65363,6 +65363,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.248", "d": "2026-12-07", "notes": "Weather looks far more real. Gusts swing the rain angle, and grey rain curtains sweep across the hills on the wind. Rain rings ripple across puddles and faint splash rings dot open wet ground. Heavy storms bring a moving deck of dark, layered cloud undersides. Lightning now flickers in several strokes, lights up the clouds around the bolt and flashes the ground and trees; storms also have distant sheet lightning. Soft mist banks settle in the valleys and drift with the wind. Drops fall from leaf and roof edges while it rains and for a while after. After the rain the ground dries slowly over a few minutes, and sometimes a rainbow appears opposite the sun when it comes back out. Phones and TVs use fewer, cheaper effects. Off: window.__noRain1500, or localStorage glen_rain1500 = off."},
 {"v": "v1.2.245", "d": "2026-12-07", "notes": "GlenTheftAuto fix: on foot the view now follows you again. Since 1.2.237 the camera stayed at the menu spot far outside the city, so after loading you only saw a plain white screen. Off: window.__noCrashFix = 1 or ?nocrashfix."},
 {"v": "v1.2.242", "d": "2026-12-07", "notes": "A live player-state snapshot (window.__aniState) is now updated every frame with speed, stride, footfalls, jump and land, swim, crouch, what is held, aim, sprint fatigue, hits, and first-person, so cloth and other layers can follow it. Off: window.__noAniState = 1. A hook list (window.__glxAniHooks) fires on footfalls, landings and mining hits so other layers can react without changing the core."},
 {"v":"v1.2.239","d":"2026-12-07","notes":"New weather sounds, all made in the game itself with no recordings. Rain now sounds like real drops: light rain is a soft patter, heavy rain thickens into a wash, and a storm adds gusting wind. Rain is quieter than before, and under a roof it turns into a soft drumming on the roof. Thunder follows the lightning, with a delay that grows with distance: a close strike gives a sharp crack then a long rumble, and a far one is a low roll. The rain keeps going under the thunder. Drips carry on for a while after the rain stops. Snow brings a muffled hush with cold Highland wind that whistles and howls in the gusts, and sandstorms hiss with blowing sand over a roaring wind. Mist is soft and damp. In clear weather you hear crickets at night and the odd grasshopper by day, and the birds stop singing in a downpour. It is all silent on menus, when paused, in GlenTheftAuto and with the sound volume at 0. Off switch: window.__noWeatherAmb = 1, ?noweatheramb, or localStorage.noWeatherAmb = '1'."},
@@ -125859,10 +125860,17 @@ diffuseColor.rgb *= tx;`);
     const G = typeof GFX !== 'undefined' ? GFX : 'fancy';
     const PF = typeof PERF !== 'undefined' && PERF;
     const TIER = U.tier = (PF || G === 'fast') ? 'low' : (!LOW && (G === 'realistic' || G === 'photo') ? 'full' : 'mid');
-    const N_SHEET = TIER === 'low' ? 3 : TIER === 'mid' ? 5 : 7;
-    const N_RING = TIER === 'low' ? 24 : TIER === 'mid' ? 40 : 72;
-    const N_MIST = TIER === 'low' ? 4 : TIER === 'mid' ? 7 : 10;
-    const N_DRIP = TIER === 'low' ? 12 : TIER === 'mid' ? 24 : 40;
+    // phone cost trim (v6 perf pass): fewer sheets / rings / mist banks / drips on mid and low; old counts kept in N_*_OLD
+    const N_SHEET_OLD = TIER === 'low' ? 3 : TIER === 'mid' ? 5 : 7, N_RING_OLD = TIER === 'low' ? 24 : TIER === 'mid' ? 40 : 72;
+    const N_MIST_OLD = TIER === 'low' ? 4 : TIER === 'mid' ? 7 : 10, N_DRIP_OLD = TIER === 'low' ? 12 : TIER === 'mid' ? 24 : 40;
+    const TRIM = !WIN.__noRainTrim1500;
+    const N_SHEET = TRIM ? (TIER === 'low' ? 2 : TIER === 'mid' ? 3 : 7) : N_SHEET_OLD;
+    const N_RING = TRIM ? (TIER === 'low' ? 14 : TIER === 'mid' ? 24 : 72) : N_RING_OLD;
+    const N_MIST = TRIM ? (TIER === 'low' ? 3 : TIER === 'mid' ? 4 : 10) : N_MIST_OLD;
+    const N_DRIP = TRIM ? (TIER === 'low' ? 8 : TIER === 'mid' ? 12 : 40) : N_DRIP_OLD;
+    const HALF = TRIM && TIER !== 'full';   // mist + drips step at half rate on mid / low
+    let halfF = 0, mistDt = 0, dripDt = 0;
+    U.trim = TRIM ? 1 : 0;
     const ON = {
       gust: !WIN.__noRainGust1500, sheet: !WIN.__noRainSheet1500, ring: !WIN.__noRainRing1500, cloud: !WIN.__noRainCloud1500,
       bolt: !WIN.__noRainBolt1500, mist: !WIN.__noRainMist1500, drip: !WIN.__noRainDrip1500, dry: !WIN.__noRainDry1500, bow: !WIN.__noRainbow1500
@@ -125944,7 +125952,7 @@ diffuseColor.rgb *= tx;`);
     };
     function buildClouds() {
       if (cloudMesh || !ON.cloud) return;
-      const two = TIER !== 'low';
+      const two = TRIM ? TIER === 'full' : TIER !== 'low';   // trim: one cloud layer on phones / mid
       const mat = new THREE.ShaderMaterial({
         uniforms: Object.assign({uTex: uni.uTex, uK: uni.uK, uFogCol: uni.uFogCol}, cUni),
         transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.BackSide,
@@ -126128,7 +126136,7 @@ diffuseColor.rgb *= tx;`);
       gndAcc += dt * 14 * rate;
       let tries = 0;
       if (gndAcc >= 1) camera.getWorldDirection(fwd);
-      while (gndAcc >= 1 && tries < 6) {
+      while (gndAcc >= 1 && tries < (HALF ? 3 : 6)) {
         tries++; gndAcc -= 1;
         const inView = Math.random() < 0.8, d = 1.5 + Math.random() * 7;
         let ax, az;
@@ -126463,7 +126471,7 @@ diffuseColor.rgb *= tx;`);
       const r = uw.apply(this, arguments);
       try {
         const fdt = Math.min(dt || 0.016, 0.1), tNow = now();
-        uni.uTime.value = tNow % 10000; flashDone = false;
+        uni.uTime.value = tNow % 10000; flashDone = false; halfF++;
         const t = wType(), snow = isSnow(), dim = inDim(), dk = caveDeep();
         const precip = !!PREC[t] && !dim && dk < 0.6;
         const r0 = R0();
@@ -126504,12 +126512,15 @@ diffuseColor.rgb *= tx;`);
             afterK += ((raining ? 1 : 0) - afterK) * Math.min(1, fdt / 20);
             const mk = Math.min(1, Math.max(precipK * 0.9, wet * 0.75, dawn * (0.3 + 0.7 * wet), afterK * 0.6)) * (1 - clamp01(dk)) * (dim ? 0 : 1) * (WS.type === "sandstorm" ? 0 : 1);
             if (!mistMesh && mk > 0.02) buildMist();
-            stepMist(fdt, mk); mistLvl = mk;
+            mistDt += fdt;
+            if (!HALF || (halfF & 1) === 0) { stepMist(Math.min(mistDt, 0.2), mk); mistDt = 0; }
+            mistLvl = mk;
           }
           if (ON.drip) {
             const dkK = raining ? rainK : (!snow && !dim ? Math.max(0, wet - 0.25) * 0.8 : 0);
             if (!dripMesh && dkK > 0.03) buildDrips();
-            stepDrips(fdt, dkK, tNow);
+            dripDt += fdt;
+            if (!HALF || (halfF & 1) === 1) { stepDrips(Math.min(dripDt, 0.2), dkK, tNow); dripDt = 0; }
           }
           try { rUni.uSky.value.copy(uni.uFogCol.value).multiplyScalar(1.7).addScalar(0.1); } catch (_) {}
         }
