@@ -9,14 +9,14 @@
      shade for dark undersides; they move with the wind and darken as the storm builds (__noRainCloud1500).
    - Lightning: strike() is wrapped; multi-stroke flicker, the clouds light up around the bolt, and the sun light
      flashes blue-white from the bolt's side for a moment (ground and trees). Distant sheet lightning in storms.
-     Event 'glencraft-lightning' {distance, x, z, kind} (__noRainBolt1500).
+     Event 'glencraft-lightning' {distance, intensity} (visual flash flag __noRainBolt1500).
    - Mist: soft valley mist banks sit in the low ground and drift with the wind, most in and after rain (__noRainMist1500).
    - Drips: drops fall from leaf and roof edges near you while it rains and for a while after (__noRainDrip1500).
    - Drying: after rain, __rainWet now decays over about two and a half minutes instead of 20 s (__noRainDry1500).
    - Rainbow: sometimes, when the rain stops and the sun is out and low enough, a primary and faint secondary bow
      appear opposite the sun (__noRainbow1500). ?rainbow=1 always shows one after rain.
-   - Audio hooks for the sound designer (no audio here): window.__weatherState (kept updated) and the lightning event
-     (__noWeatherHooks1500 turns the hooks off; they keep running even if the visuals are switched off).
+   - Audio hooks for the sound designer (no audio here): window.__weatherState {type, intensity, wind, windDir, sheltered, snow}
+     every ~250 ms and the 'glencraft-lightning' event {distance, intensity}. Neither exists when __noRain1500 is set.
    Off: window.__noRain1500 = 1, or localStorage glen_rain1500 = 'off'. Grass, foliage, the hand, the rig and guns are not touched. ===================== */
 (function rain1500(WIN) {
   const U = WIN.__rain1500 = {err: null, on: false, k: 0, cloud: 0, sheets: 0, rings: 0, mist: 0, drips: 0, bolts: 0, sheet: 0, rainbow: 0, dry: 0, tier: '', hooks: 0, vis: 0};
@@ -24,8 +24,8 @@
   let OFF = false;
   try { if (WIN.__noRain1500 || (typeof localStorage !== 'undefined' && localStorage.getItem('glen_rain1500') === 'off')) OFF = true; } catch (_) {}
   if (WIN.__noRain1440) OFF = true;
+  if (OFF) { U.off = 1; U.info = () => ({off: 1}); return; }
   if (typeof THREE === 'undefined' || typeof scene === 'undefined') { U.err = 'no three'; return; }
-  const HOOKS = !WIN.__noWeatherHooks1500;
   const now = () => (typeof performance !== 'undefined' ? performance.now() * 0.001 : Date.now() * 0.001);
   const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
   const R0 = () => WIN.__rain1440, R1 = () => WIN.__rain1471, R5 = () => WIN.__rain1490;
@@ -48,15 +48,20 @@
     return null;
   }
 
-  // ---------- audio hooks: window.__weatherState + 'glencraft-lightning' ----------
-  const WS = {type: 'clear', intensity: 0, wind: {x: 0, z: 0, speed: 0, gust: 0, dir: 0}, sheltered: false, snow: false,
-    sand: false, open: 1, cave: 0, wet: 0, storm: 0, rainbow: 0, lightning: 0, v: 1500, t: 0};
+  // ---------- audio hooks (spec agreed with the sound designer, see tools/rain-v6-source/AUDIO-HOOKS.md) ----------
+  // window.__weatherState = {type, intensity, wind, windDir, sheltered, snow}, refreshed about every 250 ms.
+  // type: 'clear'|'rain'|'storm'|'snow'|'sandstorm'|'mist'; intensity 0-1; wind 0-1; windDir radians.
+  // 'glencraft-lightning' CustomEvent on window, detail {distance (blocks, ~20-400), intensity 0-1}, at flash time.
+  // Neither exists when __noRain1500 is set (we return before this point).
+  const HOOKS = !OFF;
+  const WS = {type: 'clear', intensity: 0, wind: 0, windDir: 0, sheltered: false, snow: false};
   if (HOOKS) { WIN.__weatherState = WS; U.hooks = 1; }
-  let shelT = 0, lastKey = '';
-  function fireLightning(distance, x, z, kind) {
-    WS.lightning = now();
+  let stT = 0, intS = 0, mistLvl = 0;
+  function fireLightning(distance, intensity) {
     if (!HOOKS) return;
-    try { WIN.dispatchEvent(new CustomEvent('glencraft-lightning', {detail: {distance: Math.round(distance * 10) / 10, x: Math.round(x), z: Math.round(z), kind: kind || 'strike'}})); } catch (_) {}
+    const d = Math.max(20, Math.min(400, distance)), it = clamp01(intensity);
+    U.lastBolt = {distance: Math.round(d * 10) / 10, intensity: Math.round(it * 100) / 100};
+    try { WIN.dispatchEvent(new CustomEvent('glencraft-lightning', {detail: {distance: U.lastBolt.distance, intensity: U.lastBolt.intensity}})); } catch (_) {}
   }
   function updateState(dt, precipK, snow) {
     if (!HOOKS) return;
@@ -68,28 +73,26 @@
         const ramp = clamp01((typeof weather !== 'undefined' ? weather.dark : def) / Math.max(0.01, def));
         target = PREC[t] * ramp * (1 - clamp01(cave));
       }
-      WS.intensity += (target - WS.intensity) * Math.min(1, dt * 1.5);
-      if (Math.abs(target - WS.intensity) < 0.002) WS.intensity = target;
-      WS.intensity = Math.round(WS.intensity * 1000) / 1000;
-      WS.type = t; WS.snow = !!snow;
-      const sp = Math.hypot(windV.x, windV.z);
-      WS.wind.x = Math.round(windV.x * 100) / 100; WS.wind.z = Math.round(windV.z * 100) / 100; WS.wind.speed = Math.round(sp * 100) / 100;
-      WS.wind.dir = Math.round(Math.atan2(windV.z, windV.x) * 100) / 100;
-      try { const r0 = R0(); WS.wind.gust = Math.round(((r0 && r0.gust) || 0) * 100 + squall * 50) / 100; } catch (_) {}
-      WS.cave = Math.round(clamp01(cave) * 100) / 100;
-      WS.wet = typeof WIN.__rainWet === 'number' ? Math.round(WIN.__rainWet * 1000) / 1000 : 0;
-      WS.storm = Math.round(precipK * 1000) / 1000;
-      try { WS.sand = !!(WIN.__c243 && WIN.__c243.desert && (WIN.__c243.storm || 0) > 0.05); } catch (_) {}
-      if ((shelT -= dt) <= 0 && typeof P !== 'undefined') {
-        shelT = 0.25;
-        let cov = false;
-        try { cov = typeof skyTop === 'function' && skyTop(Math.floor(P.x), Math.floor(P.z)) > P.y + 1.6; } catch (_) {}
-        WS.sheltered = cov || dim;
-        try { WS.open = (WIN.__c216 && WIN.__c216.cov) ? Math.round((WIN.__c216.open || 0) * 100) / 100 : (cov ? 0 : 1); } catch (_) {}
-      }
-      WS.t = Math.round(now() * 100) / 100;
-      const key = t + '|' + (snow ? 1 : 0) + '|' + (WS.sand ? 1 : 0);
-      if (key !== lastKey) { lastKey = key; try { WIN.dispatchEvent(new CustomEvent('glencraft-weather', {detail: {type: t, snow: !!snow, sand: WS.sand}})); } catch (_) {} }
+      intS += (target - intS) * Math.min(1, dt * 1.5);
+      if (Math.abs(target - intS) < 0.002) intS = target;
+      if ((stT -= dt) > 0) return;
+      stT = 0.25;
+      let sand = false, sandK = 0;
+      try { const c = WIN.__c243; if (c && c.desert && (c.storm || 0) > 0.05) { sand = true; sandK = clamp01(c.storm); } } catch (_) {}
+      let above = false; try { above = P.y >= ((typeof SEA === 'number' ? SEA : 41) + 30); } catch (_) {}
+      const snowNow = !!snow || above;
+      let type = 'clear', inten = 0;
+      if (sand) { type = 'sandstorm'; inten = sandK; }
+      else if (PREC[t] && !dim && snow) { type = 'snow'; inten = intS; }
+      else if (t === 'thunder' && !dim) { type = 'storm'; inten = intS; }
+      else if (PREC[t] && !dim) { type = 'rain'; inten = intS; }
+      else if (mistLvl > 0.25 && !dim) { type = 'mist'; inten = mistLvl; }
+      WS.type = type; WS.intensity = Math.round(clamp01(inten) * 1000) / 1000;
+      WS.wind = Math.round(clamp01(Math.hypot(windV.x, windV.z) / 10) * 1000) / 1000;
+      WS.windDir = Math.round(Math.atan2(windV.z, windV.x) * 1000) / 1000;
+      let cov = false;
+      try { cov = typeof skyTop === 'function' && skyTop(Math.floor(P.x), Math.floor(P.z)) > P.y + 1.6; } catch (_) {}
+      WS.sheltered = !!cov; WS.snow = snowNow;
     } catch (e) { ERR(e); }
   }
 
@@ -112,24 +115,15 @@
           const d = Math.hypot(P.x - x, P.z - z);
           boltInfo = {x, y, z, d, t0: now(), kind: 'strike', seq: ++boltSeq};
           U.bolts++;
-          fireLightning(d, x, z, 'strike');
+          fireLightning(d, 1 - Math.min(0.7, d / 120));
         } catch (e) { ERR(e); }
         return r;
       };
     }
   } catch (e) { ERR(e); }
-  U.testBolt = (dist) => { const a = Math.random() * 6.283, d = dist == null ? 25 : dist; boltInfo = {x: P.x + Math.cos(a) * d, y: P.y, z: P.z + Math.sin(a) * d, d, t0: now(), kind: 'test', seq: ++boltSeq}; fireLightning(d, boltInfo.x, boltInfo.z, 'test'); };
+  U.testBolt = (dist) => { const a = Math.random() * 6.283, d = dist == null ? 25 : dist; boltInfo = {x: P.x + Math.cos(a) * d, y: P.y, z: P.z + Math.sin(a) * d, d, t0: now(), kind: 'test', seq: ++boltSeq}; fireLightning(d, 1 - Math.min(0.7, d / 120)); };
 
   let squall = 0;
-  if (OFF) {
-    U.off = 1;
-    if (HOOKS && typeof updateWeather === 'function') {
-      const uw0 = updateWeather;
-      updateWeather = function (dt) { const r = uw0.apply(this, arguments); try { readWind(); updateState(Math.min(dt || 0.016, 0.1), 0, isSnow()); } catch (e) { ERR(e); } return r; };
-    }
-    U.info = () => ({off: 1, hooks: U.hooks, err: U.err, state: WS});
-    return;
-  }
 
   try {
     const PH = typeof touchMode !== 'undefined' && !!touchMode;
@@ -638,7 +632,6 @@
         bowMesh.visible = bUni.uA.value > 0.01;
       }
       U.rainbow = Math.round(bUni.uA.value * 100) / 100;
-      WS.rainbow = U.rainbow;
     }
     U.forceBow = () => { bowState = 1; bowT = 0; bowHold = 90; };
 
@@ -708,9 +701,9 @@
       if (wType() === 'thunder' && k > 0.3 && !isSnow()) {
         if ((sheetT -= dt) <= 0) {
           sheetT = 7 + Math.random() * 14;
-          const a = Math.random() * 6.283, d = 1500 + Math.random() * 3500;
+          const a = Math.random() * 6.283, d = 220 + Math.random() * 180;
           boltInfo = {x: P.x + Math.cos(a) * 400, y: P.y, z: P.z + Math.sin(a) * 400, d, t0: tNow, kind: 'sheet', seq: ++boltSeq}; U.sheet++;
-          fireLightning(d, P.x + Math.cos(a) * d, P.z + Math.sin(a) * d, 'sheet');
+          fireLightning(d, 0.15 + Math.random() * 0.25);
         }
       }
     }
@@ -781,9 +774,9 @@
             const day = typeof daylight === 'number' ? daylight : 1;
             const dawn = (day > 0.15 && day < 0.75) ? 0.35 : 0;
             afterK += ((raining ? 1 : 0) - afterK) * Math.min(1, fdt / 20);
-            const mk = Math.min(1, Math.max(precipK * 0.9, wet * 0.75, dawn * (0.3 + 0.7 * wet), afterK * 0.6)) * (1 - clamp01(dk)) * (dim ? 0 : 1) * (WS.sand ? 0 : 1);
+            const mk = Math.min(1, Math.max(precipK * 0.9, wet * 0.75, dawn * (0.3 + 0.7 * wet), afterK * 0.6)) * (1 - clamp01(dk)) * (dim ? 0 : 1) * (WS.type === "sandstorm" ? 0 : 1);
             if (!mistMesh && mk > 0.02) buildMist();
-            stepMist(fdt, mk);
+            stepMist(fdt, mk); mistLvl = mk;
           }
           if (ON.drip) {
             const dkK = raining ? rainK : (!snow && !dim ? Math.max(0, wet - 0.25) * 0.8 : 0);
