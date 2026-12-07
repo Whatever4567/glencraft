@@ -11,8 +11,10 @@
      generated for Glencraft, CC0, tools/face-source/gen_skin_detail_mdl.py) as a micro bump and mottle,
      triplanar in bind space with a micro bump on 4K quality; on Phone quality one planar fetch for the
      mottle and no bump (cheaper per pixel);
-   - Phone quality: the face uses a 1024 px copy of the 2048 head-skin atlas, made ONCE at load with
-     createImageBitmap (resize in the browser's image decoder; no canvas, no per-frame work).
+   - Phone quality (lite, after the phone A/B): only the collar smoothing and the per-vertex collar/cavity
+     shading; no detail texture (not even downloaded), no bump, no derivatives and no extra head-map copy.
+     window.__mdlNeckFullPhone = true (before load) brings back the earlier phone path (planar detail fetch and a
+     1024 px head-map copy made once with createImageBitmap).
    Runs straight after __pilot1235.sync (and after GLX-MDLFACE / GLX-MDLHAIR in the same wrapper chain).
    Bones, rest pose, morph targets, __fpa, guns, grips, jitter fixes and Animations layers are untouched;
    no morphTargetInfluences writes. The far model (16 m+) is left alone.
@@ -31,6 +33,7 @@
   function isPhone() { try { return typeof QUALITY !== 'undefined' && QUALITY === 'phone'; } catch (_) { return false; } }
   function loadTex() {
     const T = T_(); if (!T || tex) return;
+    if (isPhone() && W.__mdlNeckFullPhone !== true) { U.ready = 1; U.lite = 1; return; }   // phone lite: no detail texture
     tex = new T.TextureLoader().load(U.TEX, t => { t.needsUpdate = true; U.ready = 1; }, undefined, e => ERR('tex', e));
     tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.anisotropy = 4; tex.generateMipmaps = true;
     tex.minFilter = T.LinearMipmapLinearFilter; tex.magFilter = T.LinearFilter;   // data texture: linear
@@ -99,6 +102,22 @@ vec3 mdlNDetail() {
   }
   #endif
 `;
+  // Phone lite (v__VER__ trim): per-vertex collar AO + cavity only. No detail texture, no bump, no derivatives,
+  // no extra head-map copy (the 1024 px copy added a second head texture in memory and a texture fetch per pixel).
+  const VERT_LITE = `
+attribute vec2 mdlNeck;
+varying vec2 vMdlNk;
+`;
+  const FRAG_DECL_LITE = `
+varying vec2 vMdlNk;
+uniform float uMdlNAO, uMdlNCav;
+`;
+  const FRAG_ALBEDO_LITE = `
+  diffuseColor.rgb *= clamp(1.0 - vMdlNk.x * uMdlNAO - vMdlNk.y * uMdlNCav, 0.45, 1.0);
+`;
+  const FRAG_ROUGH_LITE = `
+  roughnessFactor = clamp(roughnessFactor + vMdlNk.y * 0.10 + vMdlNk.x * 0.05, 0.04, 1.0);
+`;
   function makeMat(src) {
     let m = made.get(src); if (m) return m;
     m = src.clone(); m.name = src.name + '_mdlneck';
@@ -111,6 +130,12 @@ vec3 mdlNDetail() {
         const seams = ['#include <begin_vertex>', '#include <map_fragment>', '#include <roughnessmap_fragment>', '#include <normal_fragment_maps>'];
         if (sh.vertexShader.indexOf(seams[0]) < 0 || seams.slice(1).some(s => sh.fragmentShader.indexOf(s) < 0)) { U.noHook = (U.noHook || 0) + 1; return; }
         for (const k in uni) sh.uniforms[k] = uni[k];
+        if (phone && W.__mdlNeckFullPhone !== true) {
+          sh.vertexShader = VERT_LITE + sh.vertexShader.replace(seams[0], seams[0] + '\nvMdlNk = mdlNeck;');
+          sh.fragmentShader = sh.fragmentShader.replace('void main() {', FRAG_DECL_LITE + 'void main() {')
+            .replace(seams[1], seams[1] + FRAG_ALBEDO_LITE).replace(seams[2], seams[2] + FRAG_ROUGH_LITE);
+          U.hooked = (U.hooked || 0) + 1; U.lite = 1; return;
+        }
         sh.vertexShader = VERT + sh.vertexShader.replace(seams[0], seams[0] + '\nvMdlNk = mdlNeck; vMdlNP = transformed; vMdlNN = objectNormal;');
         const uvp = '#include <uv_pars_fragment>';
         if (sh.fragmentShader.indexOf(uvp) < 0) { U.noHook = (U.noHook || 0) + 1; return; }
@@ -127,10 +152,11 @@ vec3 mdlNDetail() {
       } catch (e) { ERR('obc', e); }
     };
     if (prev) for (const k of Object.keys(prev)) m.onBeforeCompile[k] = prev[k];
-    m.customProgramCacheKey = function () { return (typeof prevKey === 'function' ? prevKey.call(this) : '') + '|mdlneck1' + (phone ? 'p' : ''); };
-    m.extensions = Object.assign({}, src.extensions || {}, {derivatives: true});
+    m.customProgramCacheKey = function () { return (typeof prevKey === 'function' ? prevKey.call(this) : '') + '|mdlneck1' + (phone ? (W.__mdlNeckFullPhone === true ? 'p' : 'l') : ''); };
+    const lite = phone && W.__mdlNeckFullPhone !== true;
+    if (!lite) m.extensions = Object.assign({}, src.extensions || {}, {derivatives: true});
     m.needsUpdate = true;
-    if (phone) { if (phoneMap && src.map && src.map.image && src.map.image.width > 1024) m.map = phoneMap; else phoneCopy(src.map); }
+    if (phone && !lite) { if (phoneMap && src.map && src.map.image && src.map.image.width > 1024) m.map = phoneMap; else phoneCopy(src.map); }
     made.set(src, m); U.mats = made.size; return m;
   }
   // ---------- geometry (once per geometry) ----------

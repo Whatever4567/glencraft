@@ -33,3 +33,7 @@
 
 ## 19:55 Europe/London - cloth v1.2.254 ready: claimed in NOTICES, branch modelz/cloth 6e5d2ed on main 1.2.253 (419bd30), test v1506 13/13, bump + patch note. PR form shown to Frankie (not created by me); parent handles merge. Do not re-create.
 - Next: neck phone trim (keep collar smoothing), one A/B v2 re-measure, then 1.2.255 if it passes.
+
+## 20:02 Europe/London - neck phone trim + re-measure (lab/ab3)
+- Phone lite: per-vertex collar AO + cavity only; no detail texture (not loaded), no bump/derivatives, no 1024 head-map copy. Collar smoothing kept. __mdlNeckFullPhone=true restores the old phone path. Lab n6 clean (hooked 2, lite 1, no errors), lab/n6/zoom.png.
+- A/B v2: run1 js50 9.5->10.1 js95 37.5->34.1 (d95 -3.4, d50 +0.6); run2 9.2->9.1, 30.7->30.4 (d95 -0.3, d50 -0.1). PASS -> prepare 1.2.255.
