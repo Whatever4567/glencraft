@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(root, fs.existsSync(path.join(root, 'game.html')) ? 'game.html' : 'index.html'), 'utf8');   // the game moved to game.html (index.html is the lobby)
 let n = 0;
 const ok = (c, l) => { assert.ok(c, l); console.log('ok ' + (++n) + ' ' + l); };
 const END = "})(typeof window !== 'undefined' ? window : this);";
@@ -49,8 +49,18 @@ const posts = win.__skc.halls.clanEA;
 ok(posts && posts.length === 2 && posts.every(q => g2(q[0], q[1] - 1, q[2]) && !g2(q[0], q[1], q[2]) && !g2(q[0], q[1] + 1, q[2]) && q[2] < 0 && q[2] > -13), 'two hall posts on the hall floor, standing room above');
 ok(src.includes("spawnMob('clansman')") && src.includes('a.skcHall === k') && src.includes('st.lost[a.skcPost] = 1') && src.includes('mobs are not saved'), 'hall clansmen: the game clansman, once per castle, not replaced when killed, no duplicates on reload');
 ok(src.includes("for (const k of ['clanIre', 'clanEA'])") && src.includes('if (!on() ||'), 'hall clansmen at both map clan castles, only when the new castle is on');
-// ---- grand pass: the map clan castles get the bigger keep; the base-world castle keeps the earlier design ----
-ok(src.includes("if (K.kind === 'clanIre' || K.kind === 'clanEA') return designClanGrand(K);") && g2(15, b0 + 20, -20) && g2(-15, b0 + 20, -30) && !blocks.get('15,' + (b0 + 20) + ',-30'), 'grand keep (31 x 33) only at the map clan castles; the base-world castle keeps its size');
+// ---- grand pass: every Clansman castle (both map castles and the in-world C151 keep) gets the bigger keep ----
+ok(src.includes("if (K.kind === 'clanIre' || K.kind === 'clanEA' || K.kind === 'human') return designClanGrand(K);") && g2(15, b0 + 20, -20) && g2(-15, b0 + 20, -30) && !blocks.get('15,' + (b0 + 20) + ',-30'), 'grand keep (31 x 33) at the clan castles; a design call without a kind still gets the earlier keep');
+{ const b3 = new Map(); const K3 = {cx: 700, cz: 1100, gy: 52, kind: 'human', B: (x, y, z, v) => b3.set(x + ',' + y + ',' + z, v), G: (x, y, z) => b3.has(x + ',' + y + ',' + z) ? b3.get(x + ',' + y + ',' + z) : (y < 52 ? 1 : 0), meta() {}, lamp() {}, chest() {}, door() {}, wp: (x, y, z) => [700 + x, 52 + y, 1100 + z]};   // C151 levels the plot at gy: solid ground below, air above
+  win.__skc.ents.human = null; win.__skc.designs.clan(K3); const g3 = (x, y, z) => b3.get(x + ',' + y + ',' + z) || 0; let s3 = 0; for (const v of b3.values()) if (v) s3++;
+  console.log('  in-world human keep blocks', s3, 'models', (win.__skc.ents.human || []).length);
+  ok(!win.__skc.err && g3(15, b0 + 20, -20) && g3(-15, b0 + 20, -30) && s3 > 60000 && s3 <= 78600 && (win.__skc.ents.human || []).length <= 330, 'the in-world Clansman keep (C151 kind human, the one near spawn) is the grand keep too, inside the phone budget'); }
+ok(src.includes('function islandKeep()') && src.includes('W !== ISL_W') && src.includes('g9PlaceCastles = function') && src.includes('Math.hypot(X - q[0], Z - q[1]) < 92') && src.includes("const c = ['human', X, Z]; C1.clearSite(c, gy, 34, 62);"), 'Creative/Test World island worlds (448) get the grand keep too, clear of spawn, only when the new look is on');
+{ const DK = tid('DSBRICK', 228), IR = tid('IRONBLOCK', 74); let chim = false; for (let y = b0 + 36; y <= b0 + 80; y++) if (g2(-15, y, -15) === DK && g2(-15, y + 1, -15) === DK) chim = true;
+  ok(src.includes('4b) exterior detail') && g2(16, b0, -15) && g2(16, b0 + 8, -13) === DK && g2(-16, b0 + 10, 10) && chim && g2(0, b0 + 9, 13) === IR && g2(0, b0 + 12, 13) === IR && g2(-2, b0 + 7, 13) === IR && !g2(0, b0 + 2, 13),
+    'exterior detail: battered base, dark string course, flanking drum tower, gable chimney stack and iron-tied portcullis on the grand keep'); }
+ok(!/BAR\);\s*}\s*\/\/ chimney/.test(src) && (win.__skc.ents.clanEA || []).length <= 330, 'exterior pass adds no model blocks (still within the 330 model budget)');
+ok(html.includes("R = {human: (window.__skc && __skc.clearR && __skc.clearR('human')) || 22, mossy: 22, black: 23}") && src.includes("U.clearR = k => (on() && SCOPE.clan && k === 'human') ? 34 : 0;"), 'C151 clears a 34-block plot for the grand in-world keep only when the new castle is on (else 22 as before)');
 ok(html.includes('sp = Object.assign({}, SPEC[k], (U.specFor && U.specFor(k)) || {})') && src.includes("G6.specFor = k => (on() && SCOPE.clan && (k === 'clanIre' || k === 'clanEA')) ? {RM: 54, CR: 32} : null;") && /const RMAX = 56/.test(html), 'GB6 raises a wider, longer mound under the bigger castle (RM 54 inside RMAX 56), only when the new castle is on');
 { let xs = [0, 0], zs = [0, 0], ym = 0, sol = 0; for (const [kk, v] of b2) { if (!v) continue; sol++; const [x, y, z] = kk.split(',').map(Number); xs = [Math.min(xs[0], x), Math.max(xs[1], x)]; zs = [Math.min(zs[0], z), Math.max(zs[1], z)]; ym = Math.max(ym, y); }
   console.log('  grand blocks', sol, 'x', xs, 'z', zs, 'top', ym);

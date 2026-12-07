@@ -6,14 +6,14 @@ import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(root, fs.existsSync(path.join(root, 'game.html')) ? 'game.html' : 'index.html')   /* since 1.2.227 the game lives in game.html; index.html is the lobby */, 'utf8');
 const tool = fs.readFileSync(path.join(root, 'tools/glx-sandnightost.js'), 'utf8');
 const ver = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).v;
 let k = 0;
 const ok = (c, l) => { assert.ok(c, l); console.log('ok ' + (++k) + ' ' + l); };
 
-ok(ver === '1.2.214', 'version.json is 1.2.214 (got ' + ver + ')');
-ok(html.includes("const GAME_VERSION = '1.2.214';"), 'GAME_VERSION is 1.2.214');
+ok(/^1\.2\.\d+$/.test(ver) && +ver.split('.')[2] >= 214, 'version.json is 1.2.214 or later (got ' + ver + ')');
+ok(html.includes("const GAME_VERSION = '" + ver + "';"), 'GAME_VERSION matches version.json (' + ver + ')');
 ok(html.includes('window.__noSandNightOst') && html.includes('nosandnightost'),
   'off switch window.__noSandNightOst and ?nosandnightost are in index.html');
 ok(html.includes('window.__noPickOst') && html.includes('nopickost'),
@@ -52,8 +52,8 @@ ok(html.includes('sandNightOstAudio') || html.includes("id = 'sandNightOstAudio'
   'single audio element id sandNightOstAudio');
 ok(tool.includes("createElement('audio')") && tool.includes('a.loop = true'),
   'streams one looping audio element');
-ok(tool.includes('scr-pick') && tool.includes("return 'pick'") && tool.includes("return 'sand'"),
-  'pick-screen and sand-night are separate start conditions');
+ok(tool.includes('scr-pick') && tool.includes("return 'sand'") && (tool.includes("return 'pick'") || (fs.existsSync(path.join(root, 'game.html')) && !fs.readFileSync(path.join(root, 'index.html'), 'utf8').includes('glx-sandnightost'))),
+  'sand-night start condition; Choose a game is its own start condition (since 1.2.227 it is the lobby page, which loads no game audio)');
 ok(tool.includes('showScreen') && (tool.includes("name === 'gta'") || tool.includes('inGtaWorld')),
   'theme stops when leaving the pick screen for GlenTheftAuto');
 ok(tool.includes("DIM.cur === 'egypt'") || tool.includes("D === 'egypt'"),
@@ -73,7 +73,7 @@ ok(!/khinsider|Fireboy|Watergirl|Orange Roulette|Rockstar|Soviet Connection/i.te
 const notesStart = html.indexOf('window.PATCH_NOTES = [');
 ok(notesStart > 0, 'PATCH_NOTES present');
 const n0 = html.indexOf('{"v":"v1.2.214"', notesStart);
-ok(n0 > 0 && n0 - notesStart < 500, 'PATCH_NOTES opens with v1.2.214');
+ok(n0 > 0 && (ver !== '1.2.214' || n0 - notesStart < 500), 'PATCH_NOTES has v1.2.214 (and opens with it when that is the live version)');
 const n1 = html.indexOf('},', n0) + 2;
 ok(!/haggis|food|sausage|pie\b|bread|meat|stew/i.test(html.slice(n0, n1)), '1.2.214 notes have no food words');
 ok(/night/i.test(html.slice(n0, n1)) && /__noSandNightOst/.test(html.slice(n0, n1)) && /__noPickOst/.test(html.slice(n0, n1)),
