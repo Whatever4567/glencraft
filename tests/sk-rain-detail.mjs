@@ -81,7 +81,7 @@ const buildPorch = page => page.evaluate(() => {   // a test porch by the player
 });
 const GROUND = 'window.__gnd = (x, z) => { const s = skyTop(Math.floor(x), Math.floor(z)); return s > 0 ? s + 0.02 : P.y; };';
 const setRain = (page, w) => page.evaluate(w => { window.__labRain = w; const f = () => { try { if (window.__labRain === 'clear') { if (weather.type !== 'clear') setWeather('clear'); } else if (weather.type !== window.__labRain) { if (window.__c164 && __c164.force) __c164.force(window.__labRain); else setWeather(window.__labRain); } weather.pending = null; } catch (e) {} }; f(); if (!window.__labRainI) window.__labRainI = setInterval(f, 1000); }, w);
-const info = page => page.evaluate(() => ({sk: window.__skRain && __skRain.info && __skRain.info(), flag: window.__skRainDetail, ws: window.__weatherState && Object.assign({}, __weatherState), wet: window.__rainWet, pud: (window.__rainPuddles && __rainPuddles.list || []).length, pos: [+P.x.toFixed(1), +P.y.toFixed(1), +P.z.toFixed(1)], geo: renderer.info.memory.geometries, mine: (() => { const u = []; __skRain.scene.traverse(o => { if (/^skrain-/.test(o.name)) u.push(o.geometry.uuid + o.material.uuid); }); return u.sort().join(','); })(), prog: (renderer.info.programs || []).length, ver: GAME_VERSION}));
+const info = page => page.evaluate(() => ({sk: window.__skRain && __skRain.info && __skRain.info(), flag: window.__skRainDetail, ws: window.__weatherState && Object.assign({}, __weatherState), wet: window.__rainWet, pud: (window.__rainPuddles && __rainPuddles.list || []).length, pos: [+P.x.toFixed(1), +P.y.toFixed(1), +P.z.toFixed(1)], geo: renderer.info.memory.geometries, mine: (() => { const u = []; __skRain.scene.traverse(o => { if (o.geometry && /^skrain-/.test(o.name)) u.push(o.geometry.uuid + o.material.uuid); }); return u.sort().join(','); })(), prog: (renderer.info.programs || []).length, ver: GAME_VERSION}));
 const hud = page => page.evaluate(() => { try { paused = false; menuOpen = false; if (held) held.visible = false; } catch (_) {} ['hotbar','statBar','xpBar','hearts','hungerPips','acts','crosshair','loadTip','scr-loading','scr-title','touchUI','joy','tbtns'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; }); });
 
 try {
@@ -106,7 +106,7 @@ try {
     ok(s.spread > 0, 'puddle spread growing: ' + s.spread);
     ok(!s.err, 'no patch error: ' + s.err);
     ok(b.mine === a.mine && b.mine.split(',').length <= 6, 'pooled: same ' + b.mine.split(',').length + ' skrain geometries/materials reused while raining (game total ' + a.geo + ' -> ' + b.geo + ')');
-    const caps = await page.evaluate(() => { const c = __skRain.caps, out = {}; __skRain.scene.traverse(o => { if (/^skrain-/.test(o.name)) { const g = o.geometry; out[o.name] = g.isInstancedBufferGeometry ? g.instanceCount : g.attributes.position.count; } }); return {c, out}; });
+    const caps = await page.evaluate(() => { const c = __skRain.caps, out = {}; __skRain.scene.traverse(o => { if (o.geometry && /^skrain-/.test(o.name)) { const g = o.geometry; out[o.name] = g.isInstancedBufferGeometry ? g.instanceCount : g.attributes.position.count; } }); return {c, out}; });
     log('caps', JSON.stringify(caps));
     const cm = {'skrain-crowns': 'crown', 'skrain-drops': 'drop', 'skrain-ripples': 'ring', 'skrain-drips': 'drip', 'skrain-runoff': 'stream', 'skrain-puddle-spread': 'film'};
     ok(Object.keys(caps.out).every(n => caps.out[n] <= caps.c[cm[n]]), 'every pool within its hard cap');
