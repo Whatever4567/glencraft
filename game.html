@@ -13960,7 +13960,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.257';
+const GAME_VERSION = '1.2.258';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65363,6 +65363,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.258", "d": "2026-12-07", "notes": "The kilt, sash and sporran now swing as you move: the kilt flares and trails behind when you run, settles when you stop, floats a little when you swim and stays clear of your legs. It sits still while you hold a gun, and leg armour still hides it."},
 {"v": "v1.2.257", "d": "2026-12-07", "notes": "Jumping and landing now move the first-person hand: it lags down on the way up and dips on landing, then springs back. Guns are unchanged. Off: window.__noAniJump."},
 {"v": "v1.2.256", "d": "2026-12-07", "notes": "Placing a block has a short reach with anticipation and follow-through, debris at the block, and a brief pause on a mining hit. Off: window.__noAniPlace. The viewmodel draw hook now ignores later replacements so it cannot loop."},
 {"v": "v1.2.253", "d": "2026-12-07", "notes": "The grand Clansman castle looks properly Scottish from outside: a sloping stone base, dark string courses, corbelled machicolations and a gallery over the gate, an iron-barred portcullis, cross arrow slits, window sills and hood moulds, two drum towers with slate caps flanking the gatehouse, chimney stacks on the gables and a little roof turret. Same blocks as before, inside unchanged - new worlds only."},
@@ -128258,6 +128259,186 @@ diffuseColor.rgb *= tx;`);
   U.disable = () => { U.forced = null; try { clearInterval(U.iv); } catch (_) {} try { if (E) { E.out.gain.setTargetAtTime(0, E.ctx.currentTime, 0.1); setTimeout(() => { try { E.sleep(); } catch (_) {} }, 500); } } catch (_) {} duckOld(false); WIN.__noWeatherAmb = 1; U.on = 0; U.oldQuiet = 0; };
   U.on = 1; U.iv = setInterval(() => { wrapBirds(); tick(); }, 100); U.tick = tick;
   try { document.addEventListener('visibilitychange', tick); } catch (_) {}
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-mdlcloth">
+/* GLX-MDLCLOTH (v1.2.258, Modelz phase 4): the kilt, its pin and the sporran swing with movement.
+   The player rig has no cloth bones (40 bones, frozen), so this is a vertex-shader sway applied after
+   skinning: one per-vertex weight per cloth geometry (0 at the belt, 1 at the hem, computed once) and one
+   small per-model spring state, stepped at draw time from the kilt's own onBeforeRender, which runs after
+   __pilot1235.syncAll and after Animations' Gait / Swim / Spring / Idle layers. Inputs:
+   - window.__aniState when present (speed, stridePhase, footfallL/R, airborne, landImpact, swimming,
+     heldKind, dead, fp): drag, stride-synced side sway, footfall kicks, airborne lift, landing bounce;
+   - otherwise the model's own velocity (and a stride phase integrated from distance).
+   Shape: the hem trails behind the motion (trailing side fully, leading side a quarter), flares outward
+   (so the front never folds into the legs), lifts a little to keep its length, and sways with the stride;
+   the sporran only swings outward and sideways, never into the apron. Capped: drag <= 5 cm, flare <= 3 cm.
+   Stable at idle (springs settle to exactly zero), off while a gun is held or when dead, eased in and out.
+   Leg armour hides the kilt as before (this patch only adds to visible cloth). Only the local player's
+   avatar sways (its cloth materials are cloned once; other avatars keep the shared materials); one program. No bones, rest pose, morphs, __fpa, guns,
+   grips or Animations layers are touched; no morphTargetInfluences writes; no per-frame allocations.
+   window.__noMdlCloth = true switches it off live. */
+(function mdlCloth(W) {
+  const U = W.__mdlCloth = {err: null, on: 0, models: 0, geos: 0, mats: 0, steps: 0, src: '', amp: 0, drag: 0, flare: 0, lat: 0,
+    DRAG: 0.05, FLARE: 0.03, LAT: 0.014, VMAX: 6.0, K: 55, ZETA: 0.42, STRIDE: 1.5};
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && e.stack || e).slice(0, 240); };
+  const T_ = () => W.THREE;
+  const geoDone = new WeakMap();
+  const VERT_DECL = `
+attribute vec3 mdlCloth;
+uniform vec4 uMdlC;
+uniform vec2 uMdlCL;
+`;
+  // mdlCloth: x = hem weight, y/z = radial direction in bind space (x, z); uMdlC = (dragX, dragZ, flare, lat), uMdlCL = (lift, kind)
+  const VERT_SWAY = `
+  {
+    float cw = mdlCloth.x;
+    if (cw > 0.0) {
+      vec2 rad = mdlCloth.yz;
+      vec2 dr = uMdlC.xy; float dl = length(dr);
+      float trail = dl > 1e-5 ? clamp(dot(rad, dr / dl), 0.0, 1.0) : 0.0;
+      vec2 d = dr * (0.25 + 0.75 * trail) + rad * (uMdlC.z + dl * 0.35);
+      transformed.x += (d.x + uMdlC.w) * cw;
+      transformed.z += d.y * cw;
+      transformed.y += (dl * 0.30 + uMdlC.z * 0.25) * cw * cw;
+    }
+  }
+`;
+  function cloneFor(s, src) {
+    const m = src.clone(); m.name = src.name + '_mdlcloth';
+    const prev = src.onBeforeCompile, prevKey = src.customProgramCacheKey, u = s.u;
+    m.onBeforeCompile = function (sh, r) {
+      if (typeof prev === 'function') prev.call(this, sh, r);
+      try {
+        const seam = '#include <skinning_vertex>';
+        if (sh.vertexShader.indexOf(seam) < 0 || sh.vertexShader.indexOf('mdlCloth') >= 0) { U.noHook = (U.noHook || 0) + 1; return; }
+        sh.uniforms.uMdlC = u.uMdlC; sh.uniforms.uMdlCL = u.uMdlCL;
+        sh.vertexShader = VERT_DECL + sh.vertexShader.replace(seam, seam + VERT_SWAY);
+        U.hooked = (U.hooked || 0) + 1;
+      } catch (e) { ERR('obc', e); }
+    };
+    if (prev) for (const k of Object.keys(prev)) m.onBeforeCompile[k] = prev[k];
+    m.customProgramCacheKey = function () { return (typeof prevKey === 'function' ? prevKey.call(this) : '') + '|mdlcloth1'; };
+    m.needsUpdate = true; U.mats++; return m;
+  }
+  // per-geometry weights (once): kind 0 = kilt (weight from the kilt's belt-to-hem span), 1 = sporran (outward only)
+  function prepGeo(g, kind, span) {
+    if (geoDone.has(g)) return; geoDone.set(g, 1);
+    const T = T_(), pos = g.attributes.position, n = pos.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      let w = (span.top - y) / (span.top - span.hem); w = w < 0 ? 0 : w > 1 ? 1 : w;
+      let rx = x - span.cx, rz = z - span.cz; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
+      if (kind === 1) { w = Math.pow(w, 1.2) * 0.8; rx *= 0.35; rz = 1; const l = Math.hypot(rx, rz); rx /= l; rz /= l; }
+      else w = Math.pow(w, 1.6);
+      a[i * 3] = w; a[i * 3 + 1] = rx; a[i * 3 + 2] = rz;
+    }
+    g.setAttribute('mdlCloth', new T.Float32BufferAttribute(a, 3)); U.geos++;
+  }
+  function spanOf(g, top) {
+    g.computeBoundingBox(); const b = g.boundingBox;
+    return {top: top === undefined ? b.max.y - 0.04 : top, hem: b.min.y, cx: (b.min.x + b.max.x) / 2, cz: (b.min.z + b.max.z) / 2};
+  }
+  function rec(model, p) {
+    let s = model.userData.mdlCloth;
+    if (s && s.near === p.near) return s;
+    const T = T_();
+    s = model.userData.mdlCloth = {near: p.near, list: [], orig: [], mine: [], made: new Map(), driver: null, off: null,
+      u: {uMdlC: {value: new T.Vector4(0, 0, 0, 0)}, uMdlCL: {value: new T.Vector2()}},
+      t: -1, px: 0, py: 0, pz: 0, has: 0, vx: 0, vz: 0, spd: 0, ph: 0,
+      dx: 0, dz: 0, dvx: 0, dvz: 0, fl: 0, fv: 0, la: 0, lv: 0, g: 0, air: 0, land: 0, lastFF: 0};
+    const R = p.near.regions || {}, kilt = R.visual_kilt_clothing && R.visual_kilt_clothing.o, spor = R.visual_sporran_clothing && R.visual_sporran_clothing.o;
+    let tartan = null;
+    if (kilt) kilt.traverse(o => { if (!tartan && o.isMesh && /KiltTartan/.test(o.material && o.material.name || '')) tartan = o; });
+    if (!tartan) return s;
+    const kspan = spanOf(tartan.geometry);
+    const add = (o, kind, span) => { prepGeo(o.geometry, kind, span); let c = s.made.get(o.material); if (!c) { c = cloneFor(s, o.material); s.made.set(o.material, c); } s.list.push(o); s.orig.push(o.material); s.mine.push(c); };
+    add(tartan, 0, kspan);
+    kilt.traverse(o => { if (o.isMesh && o !== tartan && /Silver/.test(o.material && o.material.name || '')) add(o, 0, kspan); });   // kilt pin and fittings follow the apron
+    if (spor) { let top = -1e9, bot = 1e9; spor.traverse(o => { if (!o.isMesh) return; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; if (b.max.y > top) top = b.max.y; if (b.min.y < bot) bot = b.min.y; });
+      const sspan = {top: top - 0.02, hem: bot, cx: kspan.cx, cz: kspan.cz};
+      spor.traverse(o => { if (o.isMesh) add(o, 1, sspan); }); }
+    s.driver = tartan;
+    const prevOBR = tartan.onBeforeRender;
+    tartan.onBeforeRender = function (r, sc, cam, geo, mat, grp) {
+      try { step(model, s); } catch (e) { ERR('step', e); }
+      if (prevOBR) return prevOBR.call(this, r, sc, cam, geo, mat, grp);
+    };
+    U.models++; return s;
+  }
+  const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+  function step(model, s) {
+    if (s.off) return;
+    const now = performance.now() / 1000; let dt = s.t < 0 ? 0 : now - s.t; s.t = now; if (dt > 0.05) dt = 0.05; if (dt <= 0) return;
+    U.steps++;
+    const e = s.driver.matrixWorld.elements, sx = Math.hypot(e[0], e[1], e[2]) || 1, sz = Math.hypot(e[8], e[9], e[10]) || 1;
+    const me = model.matrixWorld.elements, wx = me[12], wy = me[13], wz = me[14];
+    let vx = 0, vz = 0;
+    if (s.has) { vx = (wx - s.px) / dt; vz = (wz - s.pz) / dt; if (vx * vx + vz * vz > 400) { vx = 0; vz = 0; } }   // teleport guard
+    s.px = wx; s.py = wy; s.pz = wz; s.has = 1;
+    const k = 1 - Math.exp(-dt * 10); s.vx += (vx - s.vx) * k; s.vz += (vz - s.vz) * k;
+    // local (mesh) direction of travel
+    let lx = (s.vx * e[0] + s.vz * e[2]) / (sx * sx), lz = (s.vx * e[8] + s.vz * e[10]) / (sz * sz);
+    const A = (!W.__noAniState && (model === W.worldModel || (typeof worldModel !== 'undefined' && model === worldModel))) ? W.__aniState : null;   // read-only; pooled, never kept
+    let spd = Math.hypot(s.vx, s.vz), phase, ffL = 0, ffR = 0, air = 0, land = 0, swim = 0, gun = 0, dead = 0;
+    if (A && typeof A.speed === 'number') {
+      U.src = '__aniState'; spd = A.speed; phase = A.stridePhase; ffL = A.footfallL ? 1 : 0; ffR = A.footfallR ? 1 : 0;
+      air = A.airborne ? 1 : 0; land = A.landImpact || 0; swim = A.swimming ? 1 : 0; gun = A.heldKind === 'gun' ? 1 : 0; dead = A.dead ? 1 : 0;
+      if (swim && typeof A.swimPhase === 'number') phase = A.swimPhase;
+    } else {
+      U.src = 'velocity'; s.ph = (s.ph + spd * dt / U.STRIDE) % 1; phase = s.ph;
+      try { gun = (model === worldModel && typeof GUN !== 'undefined' && !!GUN[selId]) ? 1 : 0; } catch (_) { gun = 0; }
+    }
+    const ll = Math.hypot(lx, lz); if (ll > 1e-4) { lx /= ll; lz /= ll; } else { lx = 0; lz = 0; }
+    const sp = clamp(spd / U.VMAX, 0, 1);
+    // ease the whole effect out while a gun is held or when dead
+    const gT = (gun || dead) ? 0 : 1; s.g += (gT - s.g) * (1 - Math.exp(-dt * 6)); if (Math.abs(gT - s.g) < 1e-3) s.g = gT;
+    // springs (damped, slightly under-damped so the hem swings past and settles)
+    const K = U.K, C = 2 * Math.sqrt(K) * U.ZETA;
+    const tdx = -lx * sp * U.DRAG, tdz = -lz * sp * U.DRAG;
+    s.dvx += (K * (tdx - s.dx) - C * s.dvx) * dt; s.dvz += (K * (tdz - s.dz) - C * s.dvz) * dt; s.dx += s.dvx * dt; s.dz += s.dvz * dt;
+    const tf = sp * 0.010 + swim * 0.012 + air * 0.010;
+    if (land > s.land + 0.05) s.fv += 0.35 * land;   // landing bounce (latched rising edge)
+    s.land = land;
+    s.fv += (K * (tf - s.fl) - C * s.fv) * dt; s.fl += s.fv * dt;
+    const ff = (ffL && !(s.lastFF & 1)) ? -1 : (ffR && !(s.lastFF & 2)) ? 1 : 0; s.lastFF = ffL | (ffR << 1);   // footfall kicks
+    if (ff) s.lv += ff * 0.10 * sp;
+    const tl = Math.sin(6.2832 * (phase || 0)) * U.LAT * clamp(spd / 3, 0, 1) * (swim ? 0.5 : 1);
+    s.lv += (K * (tl - s.la) - C * s.lv) * dt; s.la += s.lv * dt;
+    // settle to exact zero at rest
+    if (spd < 0.05 && !air && Math.abs(s.dx) + Math.abs(s.dz) + Math.abs(s.fl) + Math.abs(s.la) < 2e-4 && Math.abs(s.dvx) + Math.abs(s.dvz) + Math.abs(s.fv) + Math.abs(s.lv) < 2e-3) { s.dx = s.dz = s.fl = s.la = s.dvx = s.dvz = s.fv = s.lv = 0; }
+    let dx = s.dx, dz = s.dz; const dl = Math.hypot(dx, dz); if (dl > U.DRAG) { dx *= U.DRAG / dl; dz *= U.DRAG / dl; }
+    const fl = clamp(s.fl, -0.006, U.FLARE), la = clamp(s.la, -U.LAT * 1.5, U.LAT * 1.5), g = s.g;
+    s.u.uMdlC.value.set(dx * g, dz * g, fl * g, la * g);
+    if (model === W.worldModel || (typeof worldModel !== 'undefined' && model === worldModel)) { U.drag = +(Math.hypot(dx, dz) * g).toFixed(4); U.flare = +(fl * g).toFixed(4); U.lat = +(la * g).toFixed(4); U.amp = g; }
+  }
+  function isLocal(model) { try { return model === W.worldModel || (typeof worldModel !== 'undefined' && model === worldModel); } catch (_) { return false; } }
+  function apply(model) {
+    const p = model && model.userData && model.userData.pilot; if (!p || !p.near) return;
+    if (!isLocal(model) && !model.userData.mdlCloth) return;   // the local player only (other avatars keep shared materials: fewer state changes per frame)
+    const off = W.__noMdlCloth === true;
+    const s = rec(model, p); if (!s.list.length) return;
+    if (s.off === off) {
+      if (!off) for (let i = 0; i < s.list.length; i++) { const cur = s.list[i].material; if (cur === s.mine[i]) continue;   // someone else swapped it: wrap theirs (cached, bounded)
+        let c = s.made.get(cur); if (!c) { if (s.made.size >= 24) continue; c = cloneFor(s, cur); s.made.set(cur, c); }
+        s.orig[i] = cur; s.mine[i] = c; s.list[i].material = c; }
+      return; }
+    s.off = off; U.on = off ? 0 : 1;
+    for (let i = 0; i < s.list.length; i++) s.list[i].material = off ? s.orig[i] : s.mine[i];
+    if (off) { s.u.uMdlC.value.set(0, 0, 0, 0); s.t = -1; s.has = 0; }
+  }
+  U.apply = apply;
+  function install() {
+    const P = W.__pilot1235;
+    if (!P || typeof P.sync !== 'function' || !T_()) return false;
+    if (P.sync.mdlCloth) return true;
+    const prior = P.sync;
+    const wrapped = function (model) { const r = prior.call(this, model); try { apply(model); } catch (e) { ERR('apply', e); } return r; };
+    for (const k in prior) wrapped[k] = prior[k];
+    wrapped.mdlCloth = true; P.sync = wrapped;
+    return true;
+  }
+  try { if (!install()) { let n = 0; const iv = setInterval(() => { if (install() || ++n > 120) clearInterval(iv); }, 500); } } catch (e) { ERR('install', e); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </html>
