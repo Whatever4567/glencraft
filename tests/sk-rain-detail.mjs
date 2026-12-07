@@ -172,7 +172,7 @@ try {
       await page.evaluate(() => { const w = window.__wat; P.x = w.x; P.z = w.z + 3.5; P.y = w.wy + 1.2; P.yaw = 0; P.pitch = -0.75; dayClock = CYCLE * 0.3; __skRain.solo('skrain-ripples');
         __skRain.dbg(); window.__pin = setInterval(() => [-0.12, -0.02, 0.1].forEach((dy, i) => __skRain.testRing(w.x - 1.2 + i * 1.2, w.wy + dy, w.z + 1.5, 1.4, 1.5)), 400); });
       await page.waitForTimeout(2500); log('PROBE0', JSON.stringify((await page.evaluate(() => __skRain.dbg())).drawn)); await page.waitForTimeout(1500); await page.screenshot({path: `${SHOT_DIR}/probe-water-heights.jpg`, type: 'jpeg', quality: 90});
-      log('PROBE', JSON.stringify(await page.evaluate(() => { clearInterval(window.__pin); const d = __skRain.dbg(); return {rs: __skRain.rs, camIsCamera: true, draws: __skRain.draws, drawn: d.drawn, vis: d.vis, rings: d.rings.slice(-4), cam: camera.position.toArray(), layers: camera.layers.mask}; })));
+      log('PROBE', JSON.stringify(await page.evaluate(() => { clearInterval(window.__pin); const d = __skRain.dbg(); return {err: __skRain.err, kids: __skRain.scene.children.map(c => c.name + ":" + c.visible).join(","), rs: __skRain.rs, draws: __skRain.draws, drawn: d.drawn, vis: d.vis, rings: d.rings.slice(-4), cam: camera.position.toArray(), layers: camera.layers.mask}; })));
     }
     if (process.env.DIAG) {   // one shot per skrain mesh (solo) from the porch and the water
       for (const view of ['porch', 'water']) {

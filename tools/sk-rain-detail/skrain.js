@@ -86,14 +86,14 @@
     function addMesh(m, name, order) { m.frustumCulled = false; m.renderOrder = order; m.visible = false; m.name = name; skScene.add(m); return m; }
     U.scene = skScene; U.draws = 0; const RS = U.rs = {n: 0, sc: 0, cam: 0, rt0: 0, last: ''};
     try {
-      const RR = THREE.WebGLRenderer.prototype.render, prevR = renderer.render;
+      const prevR = renderer.render;   // r128 render is an instance method (no prototype one); the wrappers below pass other scenes straight through
       renderer.render = function (sc, cam) {
         const r = prevR.apply(this, arguments);
         try {
           RS.n++; if (sc === scene) RS.sc++; if (cam === camera) RS.cam++; if (renderer.getRenderTarget() === null) RS.rt0++; RS.last = (cam && cam.type) + '/' + (sc && (sc.name || sc.type));
           if (sc === scene && cam === camera && skScene.children.length && renderer.getRenderTarget() === null) {
             let any = false; for (let i = 0; i < skScene.children.length; i++) if (skScene.children[i].visible) { any = true; break; }
-            if (any) { const ac = renderer.autoClear; renderer.autoClear = false; try { RR.call(renderer, skScene, cam); U.draws++; } finally { renderer.autoClear = ac; } }
+            if (any) { const ac = renderer.autoClear; renderer.autoClear = false; try { prevR.call(renderer, skScene, cam); U.draws++; } finally { renderer.autoClear = ac; } }
           }
         } catch (e) { ERR(e); }
         return r;
