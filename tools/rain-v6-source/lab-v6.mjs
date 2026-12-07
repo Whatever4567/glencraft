@@ -32,9 +32,10 @@ page.on('pageerror', e => { const s = String(e && e.stack || e && e.message || e
 page.on('console', msg => { const t = msg.type(), s = (msg.text() || '').slice(0, 300); if (t === 'error') { consErrs.push(s); log('CONSERR', s); } else if (/rain1500/.test(s)) log('CONS', s); });
 await page.addInitScript(() => {
   // per-frame JS time: time every requestAnimationFrame callback
-  window.__jsT = []; window.__jsOn = false;
+  // per-frame JS time = sum of every rAF callback that runs in the same frame (same timestamp)
+  window.__jsT = []; window.__jsOn = false; let curTs = -1, acc = 0;
   const raf = window.requestAnimationFrame.bind(window);
-  window.requestAnimationFrame = function (cb) { return raf(function (ts) { const t0 = performance.now(); try { return cb(ts); } finally { if (window.__jsOn) window.__jsT.push(performance.now() - t0); } }); };
+  window.requestAnimationFrame = function (cb) { return raf(function (ts) { if (ts !== curTs) { if (window.__jsOn && curTs >= 0 && acc > 0) window.__jsT.push(acc); curTs = ts; acc = 0; } const t0 = performance.now(); try { return cb(ts); } finally { acc += performance.now() - t0; } }); };
 });
 if (INIT) await page.addInitScript(INIT);
 const info = () => page.evaluate(() => {
@@ -174,6 +175,7 @@ try {
 
 
   result.gen = gen; result.ready = ready; result.enter = enter;
+  try { await page.touchscreen.tap(30, 30); } catch (_) {}
   const clampY = () => page.evaluate(() => { try { const s = (typeof SEA === 'number' ? SEA + 30 : 71); if (P.y >= s - 0.2) { P.y = s - 1.05; P.vy = 0; } } catch (_) {} });
   const setRain = w => page.evaluate(w => { window.__labRain = w; const f = () => { try { if (window.__labRain === 'clear') { if (weather.type !== 'clear') setWeather('clear'); } else if (weather.type !== window.__labRain) { if (window.__c164 && __c164.force) __c164.force(window.__labRain); else setWeather(window.__labRain); } weather.pending = null; } catch (e) { console.log('rainerr', e); } }; f(); if (!window.__labRainI) window.__labRainI = setInterval(f, 1000); }, w);
   const hud = () => page.evaluate(() => { try { paused = false; menuOpen = false; } catch (_) {} ['hotbar','statBar','xpBar','hearts','hungerPips','acts','loadTip','scr-loading','scr-title'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; }); try { if (held) held.visible = false; } catch (_) {} });
@@ -185,6 +187,7 @@ try {
     const pf = await page.evaluate(async (ms) => {
       const sx = P.x, sz = P.z, t0 = performance.now(); let yaw = P.yaw;
       window.__jsT = []; window.__jsOn = true;
+      window.__rJs = []; const rd = renderer.render.bind(renderer); const rw = function () { const t = performance.now(); const r = rd.apply(this, arguments); window.__rJs.push(performance.now() - t); return r; }; const prevR = renderer.render; renderer.render = rw;
       const snowY = (typeof SEA === 'number' ? SEA + 30 : 71);
       await new Promise(res => { const iv = setInterval(() => {
         const t = (performance.now() - t0) / 1000; yaw += 0.01; P.yaw = yaw;
@@ -192,9 +195,10 @@ try {
         const a = t * 0.075; const nx = sx + Math.sin(a) * 20, nz = sz + (1 - Math.cos(a)) * 20;
         try { const gy = groundTop(Math.floor(nx), Math.floor(nz)) + 1; P.x = nx; P.z = nz; P.y = Math.min(Math.max(gy, P.y - 0.5), snowY - 1.05); P.vy = 0; } catch (_) {}
         if (performance.now() - t0 > ms) { clearInterval(iv); res(); } }, 50); });
-      window.__jsOn = false;
+      window.__jsOn = false; renderer.render = prevR;
+      const rj = window.__rJs.slice().sort((a, b) => a - b), rq = p => rj.length ? +rj[Math.min(rj.length - 1, Math.floor(p * rj.length))].toFixed(1) : null;
       const j = window.__jsT.slice().sort((a, b) => a - b), q = p => j.length ? +j[Math.min(j.length - 1, Math.floor(p * j.length))].toFixed(1) : null;
-      return {frames: j.length, js50: q(0.5), js95: q(0.95), jsMean: j.length ? +(j.reduce((s, x) => s + x, 0) / j.length).toFixed(2) : null, jsMax: q(1), secs: ms / 1000};
+      return {frames: j.length, js50: q(0.5), js95: q(0.95), jsMean: j.length ? +(j.reduce((s, x) => s + x, 0) / j.length).toFixed(2) : null, jsMax: q(1), secs: ms / 1000, render95: rq(0.95), renderN: rj.length};
     }, WALK_MS);
     const i = await info();
     result.perf = pf; result.info = i;
@@ -218,10 +222,10 @@ try {
     await page.waitForTimeout(170); await shot('lightning');
     await page.waitForTimeout(2500); result.afterBolt = await info(); log('AFTERBOLT', JSON.stringify({wamb: result.afterBolt.wamb, lastBolt: result.afterBolt.lastBolt, ws: result.afterBolt.ws}));
     if (process.env.BOW !== '0') {
-      await page.evaluate(() => { try { dayClock = CYCLE * 0.06; } catch (_) {} });
+      await page.evaluate(() => { try { dayClock = CYCLE * 0.03; } catch (_) {} });
       await setRain('clear');
       await page.waitForTimeout(6000);
-      await page.evaluate(() => { try { if (window.__rain1500 && __rain1500.forceBow) __rain1500.forceBow(); } catch (_) {} try { const s = skyUniforms.sunDir.value; P.yaw = Math.atan2(s.x, s.z); P.pitch = 0.22; } catch (_) {} });
+      await page.evaluate(() => { try { if (window.__rain1500 && __rain1500.forceBow) __rain1500.forceBow(); } catch (_) {} try { const s = skyUniforms.sunDir.value; P.yaw = Math.atan2(s.x, s.z); P.pitch = 0.45; } catch (_) {} });
       await page.waitForTimeout(12000); await shot('rainbow');
     }
   }
