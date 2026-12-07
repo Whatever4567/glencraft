@@ -59,7 +59,7 @@
     K.B(x, y0 + n, z, LEAF); K.B(x, y0 + n + 1, z, LEAF);
   }
   function designClan(K) { U.ran.clan = (U.ran.clan || 0) + 1; U.at = [K.cx, K.gy, K.cz];
-    if (K.kind === 'clanIre' || K.kind === 'clanEA') return designClanGrand(K);   /* the map clan castles get the grand keep; the base-world castle keeps this one */
+    if (K.kind === 'clanIre' || K.kind === 'clanEA' || K.kind === 'human') return designClanGrand(K);   /* every Clansman castle gets the grand keep: both map castles and the in-world keep (C151 'human') players actually walk to */
     // every special-model block the design stamps (torch, lamp, fence, railing, chest, door, furnace, bed, cauldron) is
     // recorded castle-relative, like the hall posts, so the model keeper below can draw it at the map castles
     { const SP = new Uint8Array(1024); for (const v of ENT_IDS()) SP[v] = 1; const seen = new Set(), L = [], B0 = K.B;
@@ -949,8 +949,42 @@
       G6.designs.mossy = function (K) { if (on() && SCOPE.mossy) { try { return designSkeleton(K); } catch (e) { ERR('mossy', e); } } return d0.mossy.apply(this, arguments); };
       G6.designs.black = function (K, H0) { if (on() && SCOPE.black) { try { return designBlackSK(K, H0); } catch (e) { ERR('black', e); } } return d0.black.apply(this, arguments); };
       G6.specFor = k => (on() && SCOPE.clan && (k === 'clanIre' || k === 'clanEA')) ? {RM: 54, CR: 32} : null;   // the grand keep needs a wider flat top and a longer slope (RMAX is 56)
+      U.clearR = k => (on() && SCOPE.clan && k === 'human') ? 34 : 0;   // the in-world keep (C151) clears a wider plot for the grand footprint (default 22)
       if (SCOPE.black) G6.headBlack = () => on() ? 40 : 31;
       U.hooks++; } } catch (e) { ERR('gb6', e); }
+
+  /* ---------- island worlds (Creative / Test World, 448 wide): no map clan castles there, so the grand keep is built on the island ----------
+     A Creative New World is the small 448 island (GB6 builds no map castles there and C151 places none); its only castle was the
+     grey stone Peak tower house. When the new look is on, the grand Clansman keep is built once at generation on the best dry, level
+     plot of the island well away from spawn, gate toward spawn, through the C151 builder kit. Saved blocks only (nothing on load). */
+  U.isle = null;
+  try { if (typeof g9PlaceCastles === 'function') { const pc0 = g9PlaceCastles; g9PlaceCastles = function () { const r = pc0.apply(this, arguments);
+      try { islandKeep(); } catch (e) { if (WIN.__glenLoad && __glenLoad.isYield && __glenLoad.isYield(e)) throw e; ERR('isle', e); } return r; }; U.hooks++; } } catch (e) { ERR('isleHook', e); }
+  function islandKeep() {
+    if (!on() || !SCOPE.clan || typeof g9Island === 'undefined' || !g9Island || typeof ISL_W === 'undefined' || W !== ISL_W) return;
+    if (typeof DIM !== 'undefined' && DIM && DIM.cur) return;
+    const C1 = WIN.__c151; if (!C1 || !C1.ctx || !C1.clearSite || typeof g9top !== 'function') return;
+    const list = (typeof g9castles !== 'undefined' && g9castles) || []; if (list.some(c => isClan(c[0]))) return;
+    const IC = (typeof ISL_C !== 'undefined' && ISL_C) || [W >> 1, D >> 1], SP = SEA;
+    const dry = (x, z) => x > 2 && z > 2 && x < W - 3 && z < D - 3 && g9top(x, z) > SP + 1;
+    const SPS = [[W >> 1, D >> 1], [IC[0], IC[1]]]; try { const q = typeof g9findSpawn === 'function' && g9findSpawn(); if (q) SPS.push([q[0], q[2]]); } catch (_) {}   // the keep and its terraces stay clear of every spawn spot
+    let best = null, bs = -1e9;
+    for (let r = 72; r <= 126; r += 6) for (let a = 0; a < 24; a++) { const X = Math.round(IC[0] + Math.cos(a * 0.2618) * r), Z = Math.round(IC[1] + Math.sin(a * 0.2618) * r);
+      if (X < 40 || Z < 40 || X > W - 60 || Z > D - 40) continue;
+      if (SPS.some(q => Math.hypot(X - q[0], Z - q[1]) < 92)) continue;
+      if (typeof MT_C !== 'undefined' && Math.hypot(X - MT_C[0], Z - MT_C[1]) < (MT_R || 58) + 40) continue;   // keep off the sea mountain and its hollow
+      let lo = 1e9, hi = -1e9, ok = true;
+      for (let q = 0; q < 16 && ok; q++) for (const rr of [0, 16, 34]) { const x = Math.round(X + Math.cos(q * 0.3927) * rr), z = Math.round(Z + Math.sin(q * 0.3927) * rr); if (!dry(x, z)) { ok = false; break; } const t = g9top(x, z); if (t < lo) lo = t; if (t > hi) hi = t; }
+      if (!ok) continue; const sc = -(hi - lo) * 4 - Math.abs(r - 96); if (sc > bs) { bs = sc; best = [X, Z]; } }
+    if (!best) { U.isle = {skip: 'no plot'}; return; }
+    const [X, Z] = best, hs = []; for (let a = -12; a <= 12; a += 4) for (let b = -12; b <= 12; b += 4) hs.push(g9top(X + a, Z + b)); hs.sort((a, b) => a - b);
+    const gy = Math.min(H - 60, hs[hs.length >> 1] + 1);
+    // gate (local +z) toward spawn, like C151's approach()
+    const ux = IC[0] - X, uz = IC[1] - Z; let rot = 0, bd = -9; for (let q = 0; q < 4; q++) { let x = 0, z = 1; for (let i = 0; i < q; i++) { const t = x; x = -z; z = t; } const d = x * ux + z * uz; if (d > bd) { bd = d; rot = q; } }
+    const c = ['human', X, Z]; C1.clearSite(c, gy, 34, 62);
+    const K = C1.ctx(c, list.length, gy, rot); designClan(K);
+    list.push(c); U.isle = {x: X, z: Z, gy, rot};
+  }
 
   /* ---------- GLX-SKCASTLE pass 5: two clansmen keep the great hall of each map clan castle ----------
      The game's own clansman (spawnMob('clansman'): kilt, cyan eyes, own hair, normal friendly folk brain) is spawned
