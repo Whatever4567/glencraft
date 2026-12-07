@@ -26,7 +26,7 @@ import match_photos
 import parse_facades
 import bake_params
 
-UA = 'glencraft-facade-baker/1.0 (https://github.com/Whatever4567/glencraft-clean)'
+UA = 'glencraft-facade-baker/1.0 (https://github.com/Whatever4567/glencraft)'
 BBOX = (55.893, -4.43, 55.915, -4.38)   # S, W, N, E
 # Mapillary Graph API: ~2000 cap per bbox request; small tiles stay under it.
 
