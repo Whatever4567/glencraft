@@ -25,3 +25,8 @@
 
 ## 19:55 Europe/London - obrfix NOT shipped: Animations shipped 1.2.252 (PR #245, idempotent hookObr); 1.2.251 was taken by PR #243 (weather amb). obrfix gate 2 had passed (js95 41.7/40.8/29.0 vs 43.4/46.5/44.2). Live check Pages 1.2.252: syncAll 25/25 frames, farActive false @4.3 m, near visible, pose changes while walking, no page errors. Shot lab/live252/idle-front.png, run-front.png. NOTICES entry written (withdraw 1.2.251, explain re-capture).
 - neck2 and cloth rebuilt on main 1.2.252 (4d9bca4); pushed. Running A/B v2 (3 s flips, 100 s walks) lab/ab2.
+
+## 19:54 Europe/London - A/B v2 done (lab/ab2, 3 s flips, 100 s walk, main 1.2.252 base)
+- cloth: run1 js50 8.6->9.0 js95 29.8->28.9 (d95 -0.9, d50 +0.4); run2 9.3->9.5, 26.3->26.3 (d95 0.0, d50 +0.2). PASS -> ship.
+- neck: run1 js50 11.4->10.6 js95 34.2->42.7 (d95 +8.5); run2 9.9->10.0, 29.9->34.1 (d95 +4.2). Costs more -> phone trim, re-measure once.
+- lab c5 (cloth on 1.2.252): steps 163 from __aniState, idle max 0.0003, gun amp 0.027, leg armour hides kilt, chest ok, no errors; one run clip sample 14->17 verts of 1747 (others on<=off).
