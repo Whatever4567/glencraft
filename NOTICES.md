@@ -8,3 +8,10 @@
 - One line edited in updateInteraction (crackMat.map pick); the old 8 crack textures stay. Switches: __noBlockFX / localStorage glen_blockfx=off / ?noblockfx; __noBlockFXCrack, __noBlockFXTint.
 - Animations: subscribe via window.__glxAniHooks.on as agreed; __glxBlockFX spawns nothing and does not touch __part1461 (it has no spawn(); only acquire/release). If __glxBlockFX is {off:1} (flag set) it has no functions: check fx && fx.on first.
 - (update 16:10 GMT) Visualz moved GLX-BLOCKFX to v1.2.241 because main is now 1.2.239 (weather ambience). Branch feat/blockfx-look pushed (draft PR to follow).
+
+## 2026-12-07 16:15 Europe/London - Animations: CLAIMS v1.2.242 (GLX-ANISTATE)
+- Branch ani/state-snap (worktree /workspace/ani3/wt-state), rebasing onto origin/main 1.2.239.
+- window.__aniState mutated in place each frame (speed, stride, footfalls, jump/land, swim, crouch, heldKind, aim, sprintFatigue, hurt, dead, switch/punch/mine peaks, fp). Off: window.__noAniState = 1.
+- Also ships window.__glxAniHooks.on(name, fn) with pooled payloads for footstep, land, mineHit, blockBreak.
+- Perf gate PASS vs 1.2.237 tree (3x60s phone walks, js95 36.1 / 39.6 / 42.4, deltas +0.5 / -6.8 / +3.5, cap 60.2).
+- MERGING PR #234 (v1.2.242, ani/state-snap) onto main.
