@@ -126439,6 +126439,15 @@ diffuseColor.rgb *= tx;`);
     for (const gr of G.groups || []) g.addGroup(gr.start, gr.count, gr.materialIndex);
     if (G.groups && G.groups.length && XI.length) g.groups[g.groups.length - 1].count += XI.length;
     g.computeBoundingBox(); g.computeBoundingSphere(); g.userData.sculpt1548 = f; g.userData.near = Uint32Array.from(XNEAR); g.userData.nBase = N;
+    // 'off' twin: the ORIGINAL (undisplaced) positions and normals, base triangles only, sharing everything else. Used for the off switch and for sheared sheep,
+    // so the game's own original geometry object is never swapped back in.
+    { const po = new Float32Array(NT * 3), no = new Float32Array(NT * 3); po.set(pos); no.set(nor);
+      for (let i = 0; i < N; i++) { V.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).applyMatrix4(BI); po[i * 3] = V.x; po[i * 3 + 1] = V.y; po[i * 3 + 2] = V.z;
+        V.set(Nn[i * 3], Nn[i * 3 + 1], Nn[i * 3 + 2]).applyMatrix3(NMI).normalize(); no[i * 3] = V.x; no[i * 3 + 1] = V.y; no[i * 3 + 2] = V.z; }
+      const go = new THREE.BufferGeometry(); for (const k of ['uv', 'skinIndex', 'skinWeight', 'aSc1548']) go.setAttribute(k, g.attributes[k]);
+      go.setAttribute('position', new THREE.BufferAttribute(po, 3)); go.setAttribute('normal', new THREE.BufferAttribute(no, 3)); go.setIndex(g.index);
+      go.setDrawRange(0, idx.length); for (const gr of g.groups || []) go.addGroup(gr.start, Math.min(gr.count, idx.length - gr.start), gr.materialIndex);
+      go.computeBoundingBox(); go.computeBoundingSphere(); go.userData.sculpt1548off = f; g.userData.off = go; }
     // the original geometry gets a neutral shade attribute so the patched shader is a no-op on it
     if (!G.attributes.aSc1548) G.setAttribute('aSc1548', new THREE.BufferAttribute(new Float32Array(N * 3).fill(1), 3));
     U.tris[f] = {before: Math.round(T), after: Math.round(all.length / 3), pieces: Math.round(XI.length / 3)};
@@ -126450,7 +126459,7 @@ diffuseColor.rgb *= tx;`);
     const mx = c.array instanceof Uint8Array ? 255 : c.array instanceof Uint16Array ? 65535 : 1, get = (i, k) => { const v = c.isInterleavedBufferAttribute ? c.data.array[i * c.data.stride + c.offset + k] : c.array[i * it + k]; return nz ? v / mx : v; };
     for (let i = 0; i < nb; i++) for (let k = 0; k < it; k++) arr[i * it + k] = get(i, k);
     for (let j = 0; j < near.length; j++) for (let k = 0; k < it; k++) arr[(nb + j) * it + k] = get(near[j], k);
-    g.setAttribute('color', new THREE.BufferAttribute(arr, it)); }
+    const ca = new THREE.BufferAttribute(arr, it); g.setAttribute('color', ca); if (g.userData.off) g.userData.off.setAttribute('color', ca); }
   // ---------- material: multiply the existing (textured) colour by the baked shade, plus a lit rim ----------
   function patchMat(m) {
     if (!m || m.userData.sc1548) return; m.userData.sc1548 = {on: {value: 1}, rim: {value: 0.22}};
@@ -126473,8 +126482,9 @@ diffuseColor.rgb *= tx;`);
       if (!g) return; o.userData.geo1_1548 = g; syncColor(src, g); for (const x of [].concat(o.material)) patchMat(x);
       live.add({a, o}); sync1(a, o); U.applied++; }); }
   function ensure(o) { if (o.userData.geo1_1548) return; const src = o.userData.geo0_1548; if (!src || o.geometry !== src) return; let g = U.built[src.uuid]; if (g === undefined) { try { g = U.built[src.uuid] = build(o.userData.f1548, o); } catch (e) { U.err = String(e && e.message || e); g = U.built[src.uuid] = null; } } if (!g) return; o.userData.geo1_1548 = g; syncColor(src, g); for (const x of [].concat(o.material)) patchMat(x); }
-  function sync1(a, o) { if (U.on()) ensure(o); try { syncColor(o.userData.geo0_1548, o.userData.geo1_1548); } catch (_) {} const want = U.on() && !(a.kind === 'sheep' && a.sheared) ? o.userData.geo1_1548 : o.userData.geo0_1548; if (want && o.geometry !== want) o.geometry = want;
-    const on = o.geometry === o.userData.geo1_1548 ? 1 : 0; for (const x of [].concat(o.material)) if (x && x.userData.sc1548) x.userData.sc1548.on.value = on; }
+  function sync1(a, o) { if (U.on()) ensure(o); const g1 = o.userData.geo1_1548; try { syncColor(o.userData.geo0_1548, g1); } catch (_) {}
+    const wantOn = U.on() && !(a.kind === 'sheep' && a.sheared), want = g1 ? (wantOn ? g1 : (g1.userData.off || o.userData.geo0_1548)) : o.userData.geo0_1548; if (want && o.geometry !== want) o.geometry = want;
+    const on = g1 && o.geometry === g1 ? 1 : 0; for (const x of [].concat(o.material)) if (x && x.userData.sc1548) x.userData.sc1548.on.value = on; }
   U.apply = apply; U.build = build; U.patchMat = patchMat; U.live = live;
   function hook() { const C = WIN.__c135; if (!C || !C.post) return false; if (C.post.__sc1548) return true; C.post.push((a, c, M, m) => { try { apply(a, c, m); } catch (e) { U.err = String(e && e.message || e); } }); C.post.__sc1548 = 1; return true; }
   if (!hook()) { let n = 0; const t = setInterval(() => { if (hook() || ++n > 60) clearInterval(t); }, 500); }
