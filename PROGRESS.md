@@ -22,3 +22,6 @@
 - Local: syncAll 18/18 frames, farActive false, chain [orig, tick, rain, gungrip], retakes 1, no errors. Test v1507 8/8. Gate running lab/g-obr.
 
 ## 19:22 Europe/London - obrfix gate 1 (unlocked, load ~9.5): new js95 52.5/46.1/65.8 vs base 43.8/59.6/43.5; js50 11.0/10.4/13.2 vs 12.8/12.5/12.3. Pair 3 over 60.2 -> FAIL on the cap. Profile: whole restored chain ~2.6 ms/frame (syncAll 0.66) at 64 ms/render on this box. Rerunning one gate.
+
+## 19:55 Europe/London - obrfix NOT shipped: Animations shipped 1.2.252 (PR #245, idempotent hookObr); 1.2.251 was taken by PR #243 (weather amb). obrfix gate 2 had passed (js95 41.7/40.8/29.0 vs 43.4/46.5/44.2). Live check Pages 1.2.252: syncAll 25/25 frames, farActive false @4.3 m, near visible, pose changes while walking, no page errors. Shot lab/live252/idle-front.png, run-front.png. NOTICES entry written (withdraw 1.2.251, explain re-capture).
+- neck2 and cloth rebuilt on main 1.2.252 (4d9bca4); pushed. Running A/B v2 (3 s flips, 100 s walks) lab/ab2.
