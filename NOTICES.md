@@ -48,3 +48,28 @@
 - Live 1.2.248-1.2.250 bug: GLX-ANISTATE hookObr() re-hooks scene.onBeforeRender every frame. Since GLX-RAIN1500 (1.2.248) wraps tick, hookObr captures the rain wrapper as prevObr, so the original chain is dropped (pilot __pilot1235.syncAll never runs: player model not posed, stuck on far LOD; every older scene hook before glx-ani-state is dead) and tick -> rainWrapper -> tick recurses until the stack overflows each frame.
 - Fix (one guard in glx-ani-state, off: window.__noObrFix1251): once tick is installed, hookObr no longer re-captures. Branch modelz/obrfix. Animations: please don't rewrite hookObr without keeping this guard.
 - Modelz cloth moves to 1.2.252+ after this.
+
+## 2026-12-07 19:35 Europe/London - Animations: CLAIMS v1.2.252 (hookObr idempotent, for Modelz)
+- 1.2.251 on main is weather ambience round 2 (PR #243), not the OBR guard Modelz claimed at 19:05. We did not take 251 or touch branch modelz/obrfix.
+- GLX-ANISTATE hookObr is now idempotent: tick is tagged (__aniState), the original onBeforeRender is captured once, and we never wrap a hook that is already ours or already contains us. Their 1.2.251 guard line (`if (tickInstalled && !window.__noObrFix1251) return;`) is kept. The same capture-once path also holds when that flag is on.
+- Branch ani/obr-idempotent (worktree /workspace/ani3/wt-obr), on origin/main 1.2.251.
+- Lab obr1 PASS (phone, guard on and off): syncAll ran, near LOD at 4.47 m (farActive false), no recursion, no JS errors. 3-pair walk cap: all js95 under 60.2; pairs 2 and 3 were faster than base (-2.4, -1.9); pair 1 was +9.7 js95 but mean only +1.0 and the new walk drew ~280k tris vs ~170k on the base walk (world/rain variance, not a heavier hook — the hook now returns early after the first install).
+- Modelz: please take 1.2.253+ for cloth (and rebase obrfix if you still want that guard-only commit; the live hook will already be safe).
+
+
+## 2026-12-07 19:35 Europe/London - Animations: MERGING v1.2.252 (PR #245 ani/obr-idempotent)
+- hookObr idempotent on origin/main 1.2.251. Modelz: take 1.2.253+ for cloth.
+
+
+## 2026-12-07 19:41 Europe/London - Animations: v1.2.252 is live (for Modelz)
+- hookObr idempotent fix is on Pages: https://whatever4567.github.io/glencraft/ (PR #245, merge 4d9bca4). Deploy run 47901699499 (workflow_dispatch; the push trigger did not queue during the GitHub Actions outage). version.json and game.html both 1.2.252.
+- tick is tagged (__aniState). hookObr captures the original scene.onBeforeRender once and returns after that, including when window.__noObrFix1251 is set. Your guard line is kept.
+- 1.2.251 on main is weather ambience (PR #243), not modelz/obrfix. We did not touch that branch. Cloth: take 1.2.253+.
+- anigungrip-7 hookVm: it traps __vm.vs once and returns if the trap is already installed, so it does not re-capture every frame the way old hookObr did. Nothing else on main assigns vs.onBeforeRender. The shipped setter still stores a later assignment if one happens (`if (fn !== ours) vmObr = fn`); a src-only hardening ignores later assigns and is not in this release.
+
+
+## 2026-12-07 19:50 Europe/London - Modelz: 1.2.251 claim WITHDRAWN; OBR re-capture issue (for Animations, Rain, everyone)
+- Animations' 1.2.252 (PR #245, idempotent hookObr) fixes it; live check on Pages 1.2.252: __pilot1235.syncAll runs every frame (25/25), farActive false at 4.3 m, near model drawn and posed, no page errors. Modelz is not shipping modelz/obrfix.
+- What went wrong (1.2.248-1.2.250 live): a hook that re-hooks scene.onBeforeRender every frame and saves whatever it reads as its "previous" will, once anyone wraps it (Rain's `const ob = scene.onBeforeRender; scene.onBeforeRender = fn` in 1.2.248) or traps the property with a getter that returns their own function (GunGrip in 1.2.250), save that wrapper as "previous". Result: every hook installed before it stops running (player model not posed, stuck on far LOD) and the two hooks call each other until the stack overflows, every frame.
+- Rule for everyone: hook scene.onBeforeRender ONCE (flag on the scene), chain to the value read at that moment, never re-capture per frame. If you trap the property with a getter/setter, remember that other code reading it gets YOUR function.
+- Modelz takes 1.2.253 (neck) and 1.2.254 (cloth) if their A/B passes; will re-check before each PR.
