@@ -20,7 +20,7 @@ const KNOWN = /Unexpected token '<'|Failed to load resource|404|net::ERR|bg\/.*\
 mkdirSync(SHOT_DIR, {recursive: true});
 const browser = await chromium.launch({
   executablePath: '/usr/bin/google-chrome', headless: true,
-  args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-sandbox', '--no-sandbox', '--disable-dev-shm-usage'],
+  args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-sandbox', '--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required'],
 });
 const context = await browser.newContext({
   viewport: {width: 844, height: 390}, deviceScaleFactor: 1, isMobile: true, hasTouch: true,
@@ -44,7 +44,7 @@ const info = () => page.evaluate(() => {
   return {ver: typeof GAME_VERSION !== 'undefined' ? GAME_VERSION : null, w: weather && weather.type, pos: [+P.x.toFixed(2), +P.y.toFixed(2), +P.z.toFixed(2)],
     snowy, snowY, below: P.y < snowY, quality: typeof QUALITY !== 'undefined' ? QUALITY : null, gfx: typeof GFX !== 'undefined' ? GFX : null,
     r1440: g(window.__rain1440), r1490: g(window.__rain1490), v6: g(window.__rain1500), ws: window.__weatherState || null,
-    wet: window.__rainWet, pud: window.__rainPuddles ? (window.__rainPuddles.list || []).length : null,
+    wamb: (window.__weatherAmb && __weatherAmb.status) ? (() => { try { const s = __weatherAmb.status(); return {on: s.on, active: s.active, awake: s.awake, src: s.src, S: s.S, thunders: __weatherAmb.thunders, lightningEv: __weatherAmb.lightningEv, swallowed: __weatherAmb.swallowed, lastEv: __weatherAmb.lastEv, err: __weatherAmb.err}; } catch (e) { return {err: String(e)}; } })() : null, lastBolt: window.__rain1500 && __rain1500.lastBolt, wet: window.__rainWet, pud: window.__rainPuddles ? (window.__rainPuddles.list || []).length : null,
     fog: scene.fog ? [Math.round(scene.fog.near), Math.round(scene.fog.far), '#' + scene.fog.color.getHexString()] : null};
 });
 let code = 0;
@@ -181,6 +181,7 @@ try {
   if (MODE === 'perf') {
     await setRain(RAIN);
     await page.waitForTimeout(25000); await clampY();
+    result.wambRain = (await info()).wamb;
     const pf = await page.evaluate(async (ms) => {
       const sx = P.x, sz = P.z, t0 = performance.now(); let yaw = P.yaw;
       window.__jsT = []; window.__jsOn = true;
@@ -215,6 +216,7 @@ try {
     await page.waitForTimeout(2500); await shot('puddle');
     await page.evaluate(() => { P.yaw = 0.7; P.pitch = 0.05; try { if (window.__rain1500 && __rain1500.testBolt) __rain1500.testBolt(30); else if (typeof strike === 'function') strike(); } catch (_) {} });
     await page.waitForTimeout(170); await shot('lightning');
+    await page.waitForTimeout(2500); result.afterBolt = await info(); log('AFTERBOLT', JSON.stringify({wamb: result.afterBolt.wamb, lastBolt: result.afterBolt.lastBolt, ws: result.afterBolt.ws}));
     if (process.env.BOW !== '0') {
       await page.evaluate(() => { try { dayClock = CYCLE * 0.06; } catch (_) {} });
       await setRain('clear');
