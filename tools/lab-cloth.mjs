@@ -40,7 +40,9 @@ await p.evaluate(()=>{ for(const k in keys)keys[k]=false; selId=0; try{setHeld(0
 const st=()=>p.evaluate(()=>{const U=window.__mdlCloth; return U&&{on:U.on,err:U.err,models:U.models,geos:U.geos,mats:U.mats,hooked:U.hooked,steps:U.steps,src:U.src,drag:U.drag,flare:U.flare,lat:U.lat,amp:U.amp,noHook:U.noHook||0};});
 const sample=async(ms,clip)=>{const out={max:[0,0,0],nz:0,clip:[]}; const t0=Date.now(); while(Date.now()-t0<ms){ const s1=await st(); if(s1){out.max[0]=Math.max(out.max[0],s1.drag);out.max[1]=Math.max(out.max[1],Math.abs(s1.flare));out.max[2]=Math.max(out.max[2],Math.abs(s1.lat)); if(s1.drag||s1.flare||s1.lat)out.nz++;}
   if(clip) out.clip.push(await p.evaluate(()=>window.__clip())); await p.waitForTimeout(250);} return out;};
-await p.evaluate(()=>{camMode=1;P.pitch=-0.1;}); await p.waitForTimeout(4000);
+for(let i=0;i<20;i++){ const ok=await p.evaluate(()=>{try{if(!worldModel){toggleCamera();toggleCamera();}}catch(_){} return !!(typeof worldModel!=='undefined'&&worldModel);}); if(ok)break; await p.waitForTimeout(1500); }
+await p.evaluate(()=>{ for(let i=0;i<3&&camMode!==1;i++){try{toggleCamera();}catch(_){}} if(camMode!==1)camMode=1; P.pitch=-0.1;}); await p.waitForTimeout(4000);
+log('cam',await p.evaluate(()=>({camMode,wm:!!worldModel,ani:!!window.__aniState})));
 log('state0',await st());
 log('idle',await sample(3000,false));
 await p.evaluate(()=>{window.__labSide=1;}); await p.waitForTimeout(800); await p.screenshot({path:`${OUT}/idle-side.png`});
@@ -53,19 +55,19 @@ await p.evaluate(()=>{window.__labSide=2;}); await p.waitForTimeout(600); await 
 await p.evaluate(()=>{keys.KeyW=false;keys.ShiftLeft=false;});
 log('settle',await sample(3000,false)); log('afterSettle',await st());
 // gun held
-await p.evaluate(()=>{try{const g=Object.keys(GUN).map(Number).find(k=>GUN[k]);inv[g]=Math.max(inv[g]||0,1);selId=g;setHeld(g);}catch(e){window.__labErr='gun '+e;} keys.KeyW=true;});
-await p.waitForTimeout(2500); log('gunRun',await st()); await p.evaluate(()=>{keys.KeyW=false;selId=0;try{setHeld(0);}catch(_){}});
+await p.evaluate(()=>{try{const g=GUN[213]?213:Object.keys(GUN).map(Number).find(k=>GUN[k]);window.__hbB=MODE.hotbar;MODE.hotbar=new Array(9).fill(g);inv[g]=Math.max(inv[g]||0,1);selId=g;setHeld(g);renderHotbar();}catch(e){window.__labErr='gun '+e;} keys.KeyW=true;});
+await p.waitForTimeout(2500); log('gunRun',Object.assign(await st(),await p.evaluate(()=>({held:window.__aniState&&__aniState.heldKind,selId,gun:!!(typeof GUN!=='undefined'&&GUN[selId])})))); await p.evaluate(()=>{keys.KeyW=false;try{MODE.hotbar=window.__hbB;selId=0;setHeld(0);renderHotbar();}catch(_){}});
 // swim
 const wt=await p.evaluate(()=>{for(let r=2;r<300;r+=2)for(let a=0;a<64;a++){const x=Math.round(P.x+Math.cos(a/64*6.283)*r),z=Math.round(P.z+Math.sin(a/64*6.283)*r); if(x<2||z<2||x>W-3||z>D-3)continue; const y=SEA; if(world[(x*H+y)*D+z]===T.WATER&&world[(x*H+y-2)*D+z]===T.WATER){P.x=x+0.5;P.z=z+0.5;P.y=y+0.3;P.vy=0;return [x,y,z];}} return null;});
 log('water',wt);
 if(wt){ await p.waitForTimeout(2000); await p.evaluate(()=>{keys.KeyW=true;}); await p.waitForTimeout(1500); log('swim',await sample(3000,true)); await p.screenshot({path:`${OUT}/swim-side.png`}); await p.evaluate(()=>{keys.KeyW=false;}); }
 await flat(p); await p.waitForTimeout(2000);
 // leg armour hides the kilt; chest armour over the sash
-const arm=await p.evaluate(async()=>{ const ks=Object.keys(T).filter(k=>/LEGS$/.test(k)), cs=Object.keys(T).filter(k=>/CHEST|PLATE$/.test(k)); armour[2]=T[ks.includes('ILEGS')?'ILEGS':ks[0]];
+const arm=await p.evaluate(async()=>{ const ks=['ILEGS'], cs=['ICHEST']; armour[2]=IT.ILEGS; try{__pilot1235.dressed(worldModel);}catch(e){window.__labErr='dressed '+e;}
   await new Promise(r=>setTimeout(r,1500)); let kv=null; worldModel.traverse(o=>{if(o.name==='visual_kilt_clothing'&&o.parent&&o.parent.type!=='Scene'&&kv===null)kv=o.visible;}); const p_=worldModel.userData.pilot; const kr=p_.near.regions.visual_kilt_clothing.o.visible;
   return {legKeys:ks,chestKeys:cs,legsId:armour[2],kiltRegionVisible:kr}; });
 log('legArmour',arm); await p.evaluate(()=>{window.__labSide=1;}); await p.waitForTimeout(800); await p.screenshot({path:`${OUT}/legarmour-side.png`});
-const ch=await p.evaluate(async()=>{ armour[2]=0; const cs=Object.keys(T).filter(k=>/CHEST/.test(k)); armour[1]=T[cs.includes('ICHEST')?'ICHEST':cs[0]]; await new Promise(r=>setTimeout(r,1500)); const R_=worldModel.userData.pilot.near.regions; return {chestId:armour[1],chestVisible:R_.gear_chest_slot0.o.visible||R_.gear_chest_harness.o.visible,torsoVisible:R_.visual_torso_outfit.o.visible}; });
+const ch=await p.evaluate(async()=>{ armour[2]=0; armour[1]=IT.ICHEST; try{__pilot1235.dressed(worldModel);}catch(e){window.__labErr='dressed '+e;} await new Promise(r=>setTimeout(r,1500)); const R_=worldModel.userData.pilot.near.regions; return {chestId:armour[1],chestVisible:R_.gear_chest_slot0.o.visible||R_.gear_chest_harness.o.visible,torsoVisible:R_.visual_torso_outfit.o.visible}; });
 log('chestArmour',ch); await p.evaluate(()=>{window.__labSide=2;}); await p.waitForTimeout(800); await p.screenshot({path:`${OUT}/chestarmour-front.png`});
 log('final',await st()); log('labErr',await p.evaluate(()=>window.__labErr||null)); log('errs',errs); log('cerr',cerr.slice(0,8));
 await b.close(); s&&s.kill();

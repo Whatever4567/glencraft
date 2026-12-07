@@ -7,3 +7,4 @@
 - 2026-12-07 16:08 GMT: lab n1 (face on/off shots) queued on headless.lock behind ~8 jobs; next free version is 1.2.242+ per NOTICES.md.
 - 16:32 GMT: main is 1.2.242 (__aniState live). neck2 and cloth rebuilt on top of it (clean re-apply, no rebase conflicts). Requeued neck cycle n2 + cloth lab c1.
 - 17:29 GMT: neck fixed (vUv compile error; collar loop now 120 verts, max move 7.5 mm), lab n4 clean: face shots lab/n4/zoom.png. Queued hold1 (cloth lab + neck gate).
+- 17:50 GMT: cloth lab c3 clean on __aniState: idle 0 sway, run drag<=5 cm, kilt-in-leg vertex counts on<=off every sample, swim ok, gun fades out (amp 0.05), leg armour hides kilt, chest armour covers sash. Shots lab/c3. Test tests/v1506-mdlcloth.cjs.
