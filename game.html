@@ -125398,8 +125398,11 @@ diffuseColor.rgb *= tx;`);
     if (typeof strike === 'function') {
       const st0 = strike;
       strike = function () {
+        let b0 = null; try { b0 = typeof bolt !== 'undefined' ? bolt : null; } catch (_) {}
         const r = st0.apply(this, arguments);
         try {
+          const b1 = typeof bolt !== 'undefined' ? bolt : null;
+          if (!b1 || b1 === b0) return r;
           let x = P.x, y = P.y, z = P.z;
           if (typeof bolt !== 'undefined' && bolt && bolt.geometry && bolt.geometry.attributes.position) {
             const a = bolt.geometry.attributes.position.array, n = a.length;
@@ -125568,7 +125571,7 @@ diffuseColor.rgb *= tx;`);
       shB = new THREE.InstancedBufferAttribute(new Float32Array(N_SHEET * 4), 4); shB.setUsage(THREE.DynamicDrawUsage);
       geo.setAttribute('aA', shA); geo.setAttribute('aB', shB); geo.instanceCount = N_SHEET;
       const mat = new THREE.ShaderMaterial({
-        uniforms: {uTex: uni.uTex, uStreak: uni.uStreak, uK: uni.uK, uTime: uni.uTime, uWind: uni.uWind, uFogCol: uni.uFogCol, uFogNear: uni.uFogNear, uFogFar: uni.uFogFar, uLight: uni.uLight},
+        uniforms: {uTex: uni.uTex, uStreak: uni.uStreak, uK: {value: 0}, uTime: uni.uTime, uWind: uni.uWind, uFogCol: uni.uFogCol, uFogNear: uni.uFogNear, uFogFar: uni.uFogFar, uLight: uni.uLight},
         transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.DoubleSide,
         vertexShader:
           'attribute vec4 aA; attribute vec4 aB; uniform vec2 uWind; varying vec2 vUv; varying float vD; varying float vA; varying float vPh; varying float vW;\n' +
@@ -125605,6 +125608,7 @@ diffuseColor.rgb *= tx;`);
     }
     function stepSheets(dt, k) {
       if (!sheetMesh) return;
+      sheetMesh.material.uniforms.uK.value = k;
       sheetMesh.visible = k > 0.02;
       if (!sheetMesh.visible) return;
       const sp = Math.hypot(windV.x, windV.z) || 1, dx = windV.x / sp, dz = windV.z / sp, v = 3 + sp * 1.6;
@@ -125664,7 +125668,8 @@ diffuseColor.rgb *= tx;`);
       if (!ringMesh) return;
       const i = ringI; ringI = (ringI + 1) % N_RING;
       const A = rgA.array, B = rgB.array;
-      A[i * 4] = x; A[i * 4 + 1] = y; A[i * 4 + 2] = z; A[i * 4 + 3] = tNow;
+      A[i * 4] = x; A[i * 4 + 1] = y; A[i * 4 + 2] = z; A[i * 4 + 3] = uni.uTime.value;
+      lastRingT = tNow;
       B[i * 4] = size; B[i * 4 + 1] = strength; B[i * 4 + 2] = dur; B[i * 4 + 3] = 0;
       rgA.needsUpdate = true; rgB.needsUpdate = true;
       U.rings++;
@@ -125958,23 +125963,25 @@ diffuseColor.rgb *= tx;`);
     }
 
     // ---------- 8. gust squalls on the shared wind ----------
+    const gustSet = {x: NaN, z: NaN};
     function stepGust(t, k, wU) {
       const s1 = Math.sin(t * 0.21) * Math.sin(t * 0.057 + 2.1);
       squall = Math.pow(Math.max(0, s1), 0.6);
       if (!ON.gust || !wU || k < 0.02) return;
+      if (wU.value.x === gustSet.x && wU.value.y === gustSet.z) return;   // 1440 did not refresh the wind this frame
       const flutter = 0.12 * Math.sin(t * 2.7) + 0.08 * Math.sin(t * 4.3 + 1.1);
       const boost = 1 + (0.9 * squall + flutter) * k;
       const swing = 0.4 * squall * Math.sin(t * 0.11 + 0.5) * k;
       const x = wU.value.x, z = wU.value.y, c = Math.cos(swing), s = Math.sin(swing);
       let nx = (x * c - z * s) * boost, nz = (x * s + z * c) * boost;
       const L = Math.hypot(nx, nz); if (L > 10) { nx *= 10 / L; nz *= 10 / L; }
-      wU.value.set(nx, nz);
+      wU.value.set(nx, nz); gustSet.x = wU.value.x; gustSet.z = wU.value.y;
       try { const r1 = R1(); if (r1 && r1.u && r1.u.uWind && r1.u.uWind !== wU) r1.u.uWind.value.set(nx, nz); } catch (_) {}
       windV.x = nx; windV.z = nz;
     }
 
     // ---------- 9. lightning: flicker, cloud glow, sun-light flash ----------
-    let flashCloud = 0, flashLight = 0, sheetT = 8 + Math.random() * 10;
+    let flashDone = false, flashCloud = 0, flashLight = 0, sheetT = 8 + Math.random() * 10;
     const PULSES = [[0, 1], [0.075, 0.45], [0.16, 0.85], [0.3, 0.35], [0.46, 0.6]];
     let pulseI = 99, lastSeq = 0;
     const flashDir = new THREE.Vector3(0, 1, 0), FLASH_COL = new THREE.Color(0xdfe8ff);
@@ -126013,7 +126020,8 @@ diffuseColor.rgb *= tx;`);
         try { if (ob) ob.apply(this, arguments); } catch (_) {}
         try {
           if (scene.fog) { uni.uFogCol.value.copy(scene.fog.color); uni.uFogNear.value = scene.fog.near; uni.uFogFar.value = scene.fog.far; }
-          if (flashLight > 0.01 && typeof sunL !== 'undefined' && sunL) {
+          if (flashLight > 0.01 && !flashDone && typeof sunL !== 'undefined' && sunL) {
+            flashDone = true;
             const cave = clamp01(typeof caveL === 'number' ? caveL : caveDeep());
             sunL.color.lerp(FLASH_COL, Math.min(1, flashLight));
             sunL.intensity += flashLight * 1.7 * (1 - cave);
@@ -126033,7 +126041,7 @@ diffuseColor.rgb *= tx;`);
       const r = uw.apply(this, arguments);
       try {
         const fdt = Math.min(dt || 0.016, 0.1), tNow = now();
-        uni.uTime.value = tNow % 10000;
+        uni.uTime.value = tNow % 10000; flashDone = false;
         const t = wType(), snow = isSnow(), dim = inDim(), dk = caveDeep();
         const precip = !!PREC[t] && !dim && dk < 0.6;
         const r0 = R0();
