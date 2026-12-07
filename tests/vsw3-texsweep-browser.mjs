@@ -23,8 +23,13 @@ async function open(ctxOpt, init) {
   page.on('pageerror', e => errs.push('pageerror: ' + String(e.message || e).slice(0, 200)));
   page.on('console', m => { const t = m.text(); if ((m.type() === 'error' && !/Failed to load resource/.test(t)) || /shader error|WebGLProgram|ERROR: 0:/i.test(t)) errs.push('console: ' + t.slice(0, 200)); });
   if (init) await page.addInitScript(init);
-  await page.goto(`http://127.0.0.1:${PORT}/game.html?nosw=1&t=${Date.now()}`, {waitUntil: 'domcontentloaded', timeout: 180000});
-  await page.waitForFunction(() => { try { return texTotal > 0 && texDone >= texTotal; } catch (e) { return false; } }, null, {timeout: 180000});
+  await page.goto(`http://127.0.0.1:${PORT}/game.html?glen=1&nosw=1&t=${Date.now()}`, {waitUntil: 'domcontentloaded', timeout: 180000});
+  try {
+    await page.waitForFunction(() => { try { return texTotal > 0 && texDone >= texTotal; } catch (e) { return false; } }, null, {timeout: 180000});
+  } catch (e) {
+    const st = await page.evaluate(() => ({href: location.href, title: document.title, texTotal: typeof texTotal==='undefined'? 'undef': texTotal, texDone: typeof texDone==='undefined'? 'undef': texDone, lobbyGlen: window.__lobbyGlen||0, lobbyGta: window.__lobbyGta||0})).catch(()=>({}));
+    throw new Error('textures never finished: ' + JSON.stringify(st) + ' / ' + e.message);
+  }
   await page.waitForFunction(() => { try { return !!(window.__texSweep3 && (__texSweep3.loaded || __texSweep3.off)); } catch (e) { return false; } }, null, {timeout: 90000}).catch(() => {});
   await page.waitForTimeout(Number(process.env.SETTLE || 20000));
   return {ctx, page, errs};
