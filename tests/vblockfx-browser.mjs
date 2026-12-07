@@ -90,13 +90,14 @@ try {
   ok(tintRes.cachedObj, 'tint(id) without out returns a cached object');
 
   /* allocation-free: 1M tint + 1M dustFor calls, sampling heap profiler incl. collected objects */
+  await page.evaluate(() => { const o = {r: 0, g: 0, b: 0}; for (const id of [3, 79, 6, 2, 133, 29, 1, 9, 52, 5]) { __glxBlockFX.tint(id, o); __glxBlockFX.dustFor(id, 0); __glxBlockFX.dustFor(id, 1); } });
   await cdp.send('HeapProfiler.enable'); await cdp.send('HeapProfiler.collectGarbage');
   await cdp.send('HeapProfiler.startSampling', {samplingInterval: 64, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true});
   const loopMs = await page.evaluate(() => { const f = __glxBlockFX, out = {r: 0, g: 0, b: 0}, ids = [3, 79, 6, 2, 133, 29, 1, 9, 52, 5], t0 = performance.now(); let s = 0; for (let i = 0; i < 1000000; i++) { f.tint(ids[i % 10], out); s += out.r; } for (let i = 0; i < 1000000; i++) { s += f.dustFor(ids[i % 10], i & 1).r; } window.__bfSink = s; return performance.now() - t0; });
   const prof = (await cdp.send('HeapProfiler.stopSampling')).profile;
-  let allocBytes = 0; (function walk(nd) { allocBytes += nd.selfSize; (nd.children || []).forEach(walk); })(prof.head);
-  console.log('alloc during 2M calls (bytes, includes the evaluate wrapper):', allocBytes, 'loop ms', loopMs.toFixed(0));
-  ok(allocBytes < 20000, '2,000,000 tint/dustFor calls allocate < 20 KB total (' + allocBytes + ' B, ' + loopMs.toFixed(0) + ' ms)');
+  let allocBytes = 0, allocAll = 0; const MINE = new Set(['tint', 'dustFor', 'refresh', 'texOf', 'recolor', 'sample', 'NOW', 'mkEnt', 'famOf']); (function walk(nd, inMine) { const m = inMine || MINE.has(nd.callFrame.functionName); allocAll += nd.selfSize; if (m) allocBytes += nd.selfSize; (nd.children || []).forEach(c => walk(c, m)); })(prof.head, false);
+  console.log('alloc during 2M calls: in BLOCKFX functions', allocBytes, 'B, whole page incl. the game loop between CDP calls', allocAll, 'B;', 'loop ms', loopMs.toFixed(0));
+  ok(allocBytes < 2000, '2,000,000 tint/dustFor calls: no allocation attributed to tint/dustFor/refresh/sample (' + allocBytes + ' B, ' + loopMs.toFixed(0) + ' ms)');
 
   /* dustFor: families, cached, wet, glow, live colour */
   const dust = await page.evaluate(() => { const f = __glxBlockFX; const pick = re => __bfIdByKey(re); const ids = {stone: 3, cobble: 12, deepslate: 133, bricks: 28, mud: 79, dirt: 2, peat: 7, sand: 6, sandstone: 77, grass: 1, leaves: 9, planks: 10, log: 8, wool: 32, glass: 63, iron: 74, water: 5, lava: 52, coal: 49, snow: pick(/snow/), gravel: pick(/gravel/), glowgrass: pick(/glowgrass/), podzol: pick(/podzol/), magma: pick(/magma/)};
@@ -119,12 +120,12 @@ try {
   ok(near([dust.stone.dry.r, dust.stone.dry.g, dust.stone.dry.b], tintRes.stone.tint, 0.01) && near([dust.mud.dry.r, dust.mud.dry.g, dust.mud.dry.b], tintRes.mud.tint.map(v => v * 0.88), 0.01), 'dustFor colours come from tint (stone exact, mud x0.88)');
 
   /* texture pack swap: image swap, and needsUpdate on the same canvas */
-  const swap = await page.evaluate(async () => { const f = __glxBlockFX, out = {r: 0, g: 0, b: 0}, t = BLOCK_MATS[3].map || BLOCK_MATS[3][0].map, orig = t.image, w = orig.width || 64, res = {};
-    f.tint(3, out); res.before = [out.r, out.g, out.b];
+  const swap = await page.evaluate(async () => { const f = __glxBlockFX, out = {r: 0, g: 0, b: 0}, t = (Array.isArray(BLOCK_MATS[71]) ? BLOCK_MATS[71][0] : BLOCK_MATS[71]).map, orig = t.image, w = orig.width || 64, res = {};
+    f.tint(71, out); res.before = [out.r, out.g, out.b];
     const red = document.createElement('canvas'); red.width = red.height = w; const g = red.getContext('2d'); g.fillStyle = 'rgb(220,30,30)'; g.fillRect(0, 0, w, w);
-    t.image = red; t.needsUpdate = true; await new Promise(r => setTimeout(r, 400)); f.tint(3, out); res.red = [out.r, out.g, out.b]; res.dustRed = (d => [d.r, d.g, d.b])(f.dustFor(3));
-    g.fillStyle = 'rgb(20,40,200)'; g.fillRect(0, 0, w, w); t.needsUpdate = true; await new Promise(r => setTimeout(r, 400)); f.tint(3, out); res.blue = [out.r, out.g, out.b];
-    t.image = orig; t.needsUpdate = true; await new Promise(r => setTimeout(r, 400)); f.tint(3, out); res.back = [out.r, out.g, out.b]; res.samples = f.samples; return res; });
+    t.image = red; t.needsUpdate = true; await new Promise(r => setTimeout(r, 400)); f.tint(71, out); res.red = [out.r, out.g, out.b]; res.dustRed = (d => [d.r, d.g, d.b])(f.dustFor(71));
+    g.fillStyle = 'rgb(20,40,200)'; g.fillRect(0, 0, w, w); t.needsUpdate = true; await new Promise(r => setTimeout(r, 400)); f.tint(71, out); res.blue = [out.r, out.g, out.b];
+    t.image = orig; t.needsUpdate = true; await new Promise(r => setTimeout(r, 400)); f.tint(71, out); res.back = [out.r, out.g, out.b]; res.samples = f.samples; return res; });
   ok(near(swap.red, [0.863, 0.118, 0.118], 0.03) && near(swap.dustRed, swap.red, 0.01), 'tint re-samples when the texture image is swapped (red ' + swap.red.map(v => v.toFixed(2)) + ')');
   ok(near(swap.blue, [0.078, 0.157, 0.784], 0.03), 'tint re-samples when the same canvas is repainted and needsUpdate is set (blue ' + swap.blue.map(v => v.toFixed(2)) + ')');
   ok(near(swap.back, swap.before, 0.01), 'tint returns to the original colour when the pack is swapped back');
@@ -193,29 +194,29 @@ try {
   const dataUrl = await cp.evaluate(async (D) => {
     const load = s => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = s; });
     const W = 1380, TS = 104, GAP = 6, X0 = 150;
-    const rowsN = Math.ceil(D.rows.length / 2), H = 40 + 4 * (TS + 26) + 150 + 36 + 28 + rowsN * 66 + 30 + 330;
+    const rowsN = Math.ceil(D.rows.length / 2), H = 100 + 4 * (TS + 26) + 150 + 36 + 28 + rowsN * 66 + 30 + 330;
     const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
     g.fillStyle = '#101216'; g.fillRect(0, 0, W, H); g.fillStyle = '#f3ead0'; g.font = 'bold 20px system-ui,sans-serif'; g.fillText('GLX-BLOCKFX v1.2.247  -  crack overlay (old vs new) and per-block tint + debris descriptors', 16, 28);
     let y = 44; const lab = (t, yy) => { g.fillStyle = '#e9b649'; g.font = 'bold 13px system-ui,sans-serif'; g.fillText(t, 10, yy); };
     const tiles = {}; for (const k in D.tiles) tiles[k] = await load(D.tiles[k]);
     const olds = []; for (const s of D.oldPng) olds.push(await load(s)); const news = []; for (const s of D.newPng) news.push(await load(s)); const desk = []; for (const s of D.deskPng) desk.push(await load(s));
-    const band = async (title, base, list, labels) => { lab(title, y + 14); lab('on ' + base, y + 30); for (let i = 0; i < list.length; i++) { const x = X0 + i * (TS + GAP); g.drawImage(tiles[base], x, y, TS, TS); g.drawImage(list[i], x, y, TS, TS); g.fillStyle = '#aab'; g.font = '11px system-ui,sans-serif'; g.fillText(labels[i], x + 2, y + TS + 12); } y += TS + 22; };
+    const band = async (title, base, list, labels) => { lab(title + '  (on ' + base + ')', y + 12); y += 16; for (let i = 0; i < list.length; i++) { const x = X0 + i * (TS + GAP); g.drawImage(tiles[base], x, y, TS, TS); g.drawImage(list[i], x, y, TS, TS); g.fillStyle = '#aab'; g.font = '11px system-ui,sans-serif'; g.fillText(labels[i], x + 2, y + TS + 12); } y += TS + 22; };
     await band('OLD: 8 pixel stages', 'stone', olds, olds.map((_, i) => 'stage ' + i + '/7'));
     await band('NEW: 10 stages (phone 128)', 'stone', news, news.map((_, i) => 'stage ' + i));
     await band('NEW 256 (desktop)', 'stone', desk, desk.map((_, i) => 'stage ' + i));
-    g.fillStyle = '#e9b649'; g.font = 'bold 13px system-ui,sans-serif'; g.fillText('NEW on other blocks (stages 3, 6, 9)', 10, y + 14);
+    g.fillStyle = '#e9b649'; g.font = 'bold 13px system-ui,sans-serif'; g.fillText('NEW on other blocks (stages 3, 6, 9): mud, sand, deep slate, mossy bricks', 10, y + 12); y += 16;
     for (const [bi, base] of ['mud', 'sand', 'deepslate', 'moss'].entries()) for (const [si, s] of [3, 6, 9].entries()) { const x = X0 + (bi * 3 + si) * (TS * 0.8 + GAP), sz = TS * 0.8; g.drawImage(tiles[base], x, y, sz, sz); g.drawImage(news[s], x, y, sz, sz); } y += TS * 0.8 + 18;
     /* swatch grid */
     g.fillStyle = '#e9b649'; g.font = 'bold 14px system-ui,sans-serif'; g.fillText('tint(blockId) and dustFor(blockId[, wet]) per block family   (swatch = tint; dots = debris, dry then wet; each dot is one particle, drawn at its size)', 10, y + 16); y += 28;
     const colW = (W - 20) / 2, hex = (r, gg, b, k) => `rgb(${Math.round(Math.min(255, r * 255 * k))},${Math.round(Math.min(255, gg * 255 * k))},${Math.round(Math.min(255, b * 255 * k))})`;
     let rr = 7;
-    const dots = (d, x0, y0) => { g.fillStyle = '#1a1d22'; g.fillRect(x0, y0, 62, 56); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < d.count; i++) { const k = 0.82 + rnd() * 0.36, side = Math.max(3, d.size * 70), px = x0 + 4 + rnd() * (62 - 8 - side), py = y0 + 4 + rnd() * (56 - 8 - side); g.fillStyle = hex(d.r, d.g, d.b, k); if (d.kind === 'puff') { g.globalAlpha = 0.75; g.beginPath(); g.arc(px + side / 2, py + side / 2, side * 0.65, 0, 7); g.fill(); g.globalAlpha = 1; } else if (d.kind === 'splash') { g.beginPath(); g.arc(px + side / 2, py + side / 2, side * 0.5, 0, 7); g.fill(); } else g.fillRect(px, py, side, side); if (d.glow) { g.strokeStyle = 'rgba(255,200,90,.8)'; g.strokeRect(px - 1, py - 1, side + 2, side + 2); } } };
+    const dots = (d, x0, y0) => { g.fillStyle = '#6d727b'; g.fillRect(x0, y0, 62, 56); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < d.count; i++) { const k = 0.82 + rnd() * 0.36, side = Math.max(4, d.size * 110), px = x0 + 4 + rnd() * (62 - 8 - side), py = y0 + 4 + rnd() * (56 - 8 - side); g.fillStyle = hex(d.r, d.g, d.b, k); if (d.kind === 'puff') { g.globalAlpha = 0.75; g.beginPath(); g.arc(px + side / 2, py + side / 2, side * 0.65, 0, 7); g.fill(); g.globalAlpha = 1; } else if (d.kind === 'splash') { g.beginPath(); g.arc(px + side / 2, py + side / 2, side * 0.5, 0, 7); g.fill(); } else g.fillRect(px, py, side, side); if (d.glow) { g.strokeStyle = 'rgba(255,200,90,.8)'; g.strokeRect(px - 1, py - 1, side + 2, side + 2); } } };
     for (let i = 0; i < D.rows.length; i++) { const R = D.rows[i], col = i % 2, row = (i / 2) | 0, x = 10 + col * colW, yy = y + row * 66;
       g.fillStyle = '#171a20'; g.fillRect(x, yy, colW - 10, 62);
       const th = await load(R.thumb); if (th) g.drawImage(th, x + 3, yy + 3, 56, 56);
       g.fillStyle = hex(R.tint[0], R.tint[1], R.tint[2], 1); g.fillRect(x + 64, yy + 3, 56, 56); g.strokeStyle = '#000'; g.strokeRect(x + 64, yy + 3, 56, 56);
       dots(R.dry, x + 128, yy + 3); dots(R.wet, x + 196, yy + 3);
-      g.fillStyle = '#f3ead0'; g.font = 'bold 12px system-ui,sans-serif'; g.fillText('#' + R.id + ' ' + String(R.name).slice(0, 22), x + 264, yy + 16);
+      g.fillStyle = '#f3ead0'; g.font = 'bold 12px system-ui,sans-serif'; g.fillText('#' + R.id + ' ' + (String(R.name) + ' ' + R.key).slice(0, 26), x + 264, yy + 16);
       g.fillStyle = '#9fb0c8'; g.font = '11px system-ui,sans-serif'; g.fillText(R.fam + ': ' + R.dry.kind + (R.glow || R.dry.glow ? ' +glow' : '') + '  |  wet: ' + R.wet.kind, x + 264, yy + 32);
       g.fillText('size ' + R.dry.size + ' n ' + R.dry.count + ' g ' + R.dry.gravity + ' drag ' + R.dry.drag, x + 264, yy + 46);
       g.fillText('tint ' + R.tint.map(v => v.toFixed(2)).join(' '), x + 264, yy + 59 - 2); }

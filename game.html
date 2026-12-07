@@ -113283,11 +113283,12 @@ try {
     if (!t) return 0;
     const img = t.image;
     if (t === e.tex && img === e.img && t.version === e.ver && e.ok) return 0;
+    if (!e.ok && e.aImg === img && e.aVer === t.version) return 0;   /* last try found nothing readable and nothing has changed since */
     const now = NOW();
     if (e.ok && t === e.tex && now - e.t < 250) return 0;   /* animated textures set needsUpdate a lot: sample at most 4 times a second */
     e.t = now;
     if (sample(img, e)) { e.tex = t; e.img = img; e.ver = t.version; e.ok = 1; e.stamp++; }
-    else if (!e.ok) { e.tex = t; }
+    else if (!e.ok) { e.tex = t; e.aImg = img; e.aVer = t.version; }
     return 0;
   }
   function tint(blockId, out) {
@@ -113389,9 +113390,14 @@ try {
     /* 1 soft dark halo, 3 widths */
     const halos = [[4.6, 0.05], [3.0, 0.08], [1.9, 0.12]];
     for (let h = 0; h < halos.length; h++) { g.strokeStyle = 'rgba(10,8,6,' + halos[h][1] + ')'; for (let i = 0; i < list.length; i += 2) seg(list[i], list[i + 1], 0, 0, halos[h][0]); }
-    /* 2 light rim on the lit (lower-right) lip of every crack */
-    g.strokeStyle = 'rgba(255,246,228,' + (0.30 + 0.12 * (s / 9)).toFixed(2) + ')';
-    for (let i = 0; i < list.length; i += 2) seg(list[i], list[i + 1], 1.1, 1.1, 1.25);
+    /* 2 light rim on the lit (lower-right) lip of every crack: offset sideways by about the core's half width so it shows beside the core */
+    g.strokeStyle = 'rgba(255,246,228,' + (0.34 + 0.12 * (s / 9)).toFixed(2) + ')';
+    for (let i = 0; i < list.length; i += 2) {
+      const q = list[i], f = list[i + 1], dx = q.x1 - q.x0, dy = q.y1 - q.y0, L = Math.sqrt(dx * dx + dy * dy) || 1;
+      let nx = -dy / L, ny = dx / L; if (nx + ny < 0) { nx = -nx; ny = -ny; }
+      const wc = (q.w0 + (q.w1 - q.w0) * f) * wScale, off = wc * 0.62 + 0.5;
+      seg(q, f, nx * off, ny * off, 0.8);
+    }
     /* 3 dark core, then a thinner near-black groove */
     g.strokeStyle = 'rgba(14,11,9,0.88)'; for (let i = 0; i < list.length; i += 2) seg(list[i], list[i + 1], 0, 0, 1.0);
     g.strokeStyle = 'rgba(2,2,2,0.9)'; for (let i = 0; i < list.length; i += 2) seg(list[i], list[i + 1], 0, 0, 0.45);
