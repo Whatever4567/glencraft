@@ -96,6 +96,7 @@ h1{margin:0;font-size:clamp(22px,4vw,38px);letter-spacing:.14em;text-transform:u
     var last = '';
     try { last = localStorage.getItem(LAST) || ''; } catch (e) {}
     var want = (last === 'gta' || last === 'glen') ? last : 'gta';
+    if (SPLIT) want = 'glen';
     for (var i = 0; i < cards.length; i++) if (cards[i].getAttribute('data-game') === want) return i;
     return 0;
   }
@@ -106,15 +107,21 @@ h1{margin:0;font-size:clamp(22px,4vw,38px);letter-spacing:.14em;text-transform:u
       for (var i = 0; i < nodes.length; i++) { try { nodes[i].pause(); nodes[i].muted = true; } catch (e) {} }
     } catch (e) {}
   }
+  // v1.2.244 (GTA split): GlenTheftAuto lives on its own site. The GTA card only navigates there (same tab):
+  // no GTA code, screens or audio are loaded here. Restore the old in-site GTA: window.__noGtaSplit1551 = 1 or ?nogtasplit1551.
+  var GTA_SITE = 'https://whatever4567.github.io/GlenTheftAuto/';
+  var SPLIT = !(window.__noGtaSplit1551 || /[?&]nogtasplit1551\b/.test(location.search));
   function launch(el) {
     if (!el || el.classList.contains('go')) return;
     el.classList.add('go');
     stopPageAudio();
+    if (SPLIT && el.getAttribute('data-game') === 'gta') { location.href = GTA_SITE; return; }
     try { localStorage.setItem(LAST, el.getAttribute('data-game') || ''); } catch (e) {}
     var q = location.search.replace(/^\?/, '').split('&').filter(function (p) { return p && !/^(gta|glen)=/.test(p); });
     q.push(el.getAttribute('data-game') + '=1');
     location.href = 'game.html?' + q.join('&');
   }
+  window.addEventListener('pageshow', function (e) { if (e.persisted) cards.forEach(function (c) { c.classList.remove('go'); }); });
   cards.forEach(function (c, k) { c.addEventListener('click', function () { launch(c); }); c.addEventListener('focus', function () { cur = k; }); });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { focus(cur < 0 ? preferred() : cur - 1); e.preventDefault(); }
