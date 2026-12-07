@@ -20,6 +20,11 @@
     window.__noSandNightOst=1; window.__noPickOst=1;
     window.__glenOff=1;
     document.documentElement.classList.add('lobby-gta');
+    /* v1.2.238: cover the page from the first paint so the half-built Glencraft world is never visible while GlenTheftAuto boots (startCity removes it when its own loading screen is up). */
+    var cov=document.createElement('div'); cov.id='gtaBootCover';
+    cov.setAttribute('style','position:fixed;inset:0;z-index:2147483000;background:#05060a;color:#f3ead0;display:flex;align-items:center;justify-content:center;font:700 14px/1.3 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase');
+    cov.textContent='Loading Clydebank';
+    document.documentElement.appendChild(cov);
     var css=document.createElement('style'); css.id='lobby-gta-css';
     css.textContent='html.lobby-gta #menu,html.lobby-gta #scr-title,html.lobby-gta #scr-boot,html.lobby-gta #scr-pick,html.lobby-gta #scr-worlds,html.lobby-gta #scr-create,html.lobby-gta #scr-loading,html.lobby-gta #glenBg,html.lobby-gta #glenRotate,html.lobby-gta #hotbar,html.lobby-gta #pause{display:none!important;visibility:hidden!important;pointer-events:none!important}html.lobby-gta body{background:#05060a}';
     (document.head||document.documentElement).appendChild(css);
@@ -13955,7 +13960,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.237';
+const GAME_VERSION = '1.2.239';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65346,6 +65351,8 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v":"v1.2.239","d":"2026-12-07","notes":"New weather sounds, all made in the game itself with no recordings. Rain now sounds like real drops: light rain is a soft patter, heavy rain thickens into a wash, and a storm adds gusting wind. Rain is quieter than before, and under a roof it turns into a soft drumming on the roof. Thunder follows the lightning, with a delay that grows with distance: a close strike gives a sharp crack then a long rumble, and a far one is a low roll. The rain keeps going under the thunder. Drips carry on for a while after the rain stops. Snow brings a muffled hush with cold Highland wind that whistles and howls in the gusts, and sandstorms hiss with blowing sand over a roaring wind. Mist is soft and damp. In clear weather you hear crickets at night and the odd grasshopper by day, and the birds stop singing in a downpour. It is all silent on menus, when paused, in GlenTheftAuto and with the sound volume at 0. Off switch: window.__noWeatherAmb = 1, ?noweatheramb, or localStorage.noWeatherAmb = '1'."},
+{"v": "v1.2.238", "d": "2026-12-07", "notes": "GlenTheftAuto: a dark Loading Clydebank cover now shows from the first moment and carries the loading text, so the half-built Glencraft world no longer appears (and seems to freeze) while the city loads; the cover stays until the city is ready."},
 {"v": "v1.2.237", "d": "2026-12-07", "notes": "Removed the ad-supported map from the menu; the game is back on the main Glencraft site."},
 {"v": "v1.2.236", "d": "2026-12-07", "notes": "Choose a game no longer loads a MapChannels Google Maps panel or its ads. The Clydebank-Glasgow OpenStreetMap credit stays. The old map can still be turned on with ?mapchannels."},
 {"v": "v1.2.235", "d": "2026-12-05", "notes": "GlenTheftAuto: walk into the Clyde Shopping Centre. The concourses follow the real indoor pedestrian ways from OpenStreetMap (Sylvannia Way, Carinthia Way, Britannia Way and the cross passage) and the doors sit on the real entrance nodes (three ground-floor entrances: Sylvannia Way south, Carinthia Way east, Britannia Way). Inside: tiled floor, shopfronts with generic signs on both sides, glass roof strips, benches, planters and ceiling lights. Walls and shop units are solid, cars cannot drive in, and the whole thing is only built when you are within 60 m and removed beyond 110 m, so it costs nothing elsewhere (world/gta-mall.json, tools/gta-bake/bake-mall.py, © OpenStreetMap contributors, ODbL). Off: ?nogtamall."},
@@ -118705,6 +118712,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     const t = $('gtaLoadTip');
     loadReal = Math.max(loadReal, p);
     if (t && tip) t.textContent = tip;
+    try { const bc = document.getElementById('gtaBootCover'); if (bc && tip) bc.textContent = tip; } catch (_) {}   // v1.2.238: the cover is the visible loading screen
     if (!loadTimer) {
       loadT0 = performance.now(); loadShown = 0; loadI = 0; loadFront = 1;
       const bar = $('gtaLoadBar'), a = $('gtaLoadImg'), b = $('gtaLoadImg2');
@@ -122829,10 +122837,12 @@ diffuseColor.rgb *= tx;`);
       lastTile = ''; lastFarKey = '';
       try { refreshNear(); } catch (_) {}
       enterPlay();
+      try { const bc = document.getElementById('gtaBootCover'); if (bc) bc.remove(); } catch (_) {}
       setTimeout(stopLoad, 400);
     } catch (e) {
       G.err = String(e && e.message || e);
       console.warn('GlenTheftAuto failed', e);
+      try { const bc = document.getElementById('gtaBootCover'); if (bc) bc.remove(); } catch (_) {}
       const tip = $('gtaLoadTip');
       if (tip) tip.textContent = 'Could not load the city';
     }
@@ -126274,6 +126284,383 @@ diffuseColor.rgb *= tx;`);
     try { WIN.setTimeout(tickGive, 250); } catch (_) { setTimeout(tickGive, 250); }
   };
   try { tickGive(); } catch (_) {}
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-weatheramb">
+/* GLX-WAMB (v1.2.239): weather ambience, made in code (no recordings, no audio files).
+   Layers: rain (light / heavy / storm) built from dense granular drop textures (ticks on ground and leaves,
+   bubble plinks in puddles, heavier thuds) over a soft noise wash; sheltered rain (under a roof) is low-passed and
+   gets a resonant roof-drumming layer; wind with slow gust envelopes; Highland wind (cold whistle / howl band that
+   rises with each gust) on high ground and in snow; snow hush; sandstorm (gritty sand hiss + roaring wind); thunder
+   rendered from a physical model (N-wave pulses from a winding lightning channel, so near strikes crack then roll and
+   far ones only rumble), with a delay that grows with distance; drips after the rain that fade with window.__rainWet;
+   clear-weather insects (night crickets and a tree-cricket trill, the odd grasshopper by day) and the existing day
+   birds kept to clear weather.
+   Driven by GLX-RAIN1500 when present: window.__weatherState {type 'clear'|'rain'|'storm'|'snow'|'sandstorm'|'mist', intensity 0-1,
+   wind 0-1, windDir (radians, pans the gust band), sheltered, snow} (read every 100 ms, eased), the 'glencraft-lightning' event
+   {distance in blocks, intensity} (thunder distance / 340 s after the flash; near < 80 cracks then rumbles, far rolls low) and
+   window.__rainWet; mist gets a soft damp bed (quiet wind and hiss, the odd drip, insects and birds muted). Without it (or with
+   window.__noRain1500) the game's own weather / snow / desert / rainCover / caveK state drives everything.
+   One AudioContext (the game's), through the game master gain (the SFX volume), a handful of nodes, noise textures
+   generated once and reused, everything stopped while the tab is hidden, paused, on menus, on the Choose a game
+   screen, in GlenTheftAuto or with the SFX volume at 0. The older rain bus is held at 0 while this runs (not deleted),
+   and its recorded thunder is replaced by the synthesised one; rain never ducks for thunder.
+   Off: window.__noWeatherAmb = 1 before load, ?noweatheramb, or localStorage.noWeatherAmb = '1'.
+   Test helpers: window.__weatherAmb.force({type, intensity, wind, sheltered, wet, night}), .thunder(distance), .status(). */
+(function weatherAmb(WIN) {
+  'use strict';
+  const VER = '1.2.239';
+  let lsOff = false;
+  try { lsOff = !!(WIN.localStorage && WIN.localStorage.getItem('noWeatherAmb') === '1'); } catch (_) {}
+  const qs = (typeof location !== 'undefined' && location.search) || '';
+  const OFF = !!(WIN.__noWeatherAmb || /[?&]noweatheramb\b/i.test(qs) || lsOff);
+  const U = WIN.__weatherAmb = {ver: VER, on: 0, off: OFF ? 1 : 0, err: null, src: 'none', active: 0, awake: 0, gen: [], thunders: 0, swallowed: 0,
+    lightningEv: 0, drips: 0, chirps: 0, buzz: 0, birds: 0, birdSkip: 0, ducked: 0, forced: null, S: null, lv: {}};
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && e.stack || e).slice(0, 300); };
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+  /* ---------------- seeded generators (pure JS, run once, small buffers) ---------------- */
+  function rng(seed) { let a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function soft(chs, lim) { for (const c of chs) for (let i = 0; i < c.length; i++) c[i] = lim * Math.tanh(c[i] / lim); return chs; }
+  function norm(chs, rms) { let s = 0, n = 0; for (const c of chs) { for (let i = 0; i < c.length; i++) s += c[i] * c[i]; n += c.length; } const k = rms / Math.sqrt(s / n + 1e-12); for (const c of chs) for (let i = 0; i < c.length; i++) c[i] *= k; return chs; }
+  // a 2-pole resonator rung by an excitation, added into out (wrapping, so loops are seamless)
+  function ring(out, gl, gr, outR, t0, f, q, sr, ex, exLen, amp, maxLen) {
+    const N = out.length, w = 2 * Math.PI * f / sr, r = Math.exp(-Math.PI * (f / q) / sr), c1 = 2 * r * Math.cos(w), c2 = -r * r, g = (1 - r) * 2 * amp;
+    const len = Math.min(maxLen, exLen + Math.ceil(6.9 / (1 - r + 1e-9)));
+    let y1 = 0, y2 = 0;
+    for (let i = 0; i < len; i++) { const x = i < exLen ? ex[i] : 0, y = x + c1 * y1 + c2 * y2; y2 = y1; y1 = y; const v = y * g, j = (t0 + i) % N; out[j] += v * gl; if (outR) outR[j] += v * gr; }
+  }
+  const EX = new Float32Array(256);
+  function excite(R, n, tau) { for (let i = 0; i < n; i++) EX[i] = (R() * 2 - 1) * Math.exp(-i / tau); return n; }
+  // rain drop texture: P = {rate, amp, pow, plink, thud, bed}
+  function* genDrops(sr, secs, P, seed) {
+    const R = rng(seed), N = Math.round(sr * secs), L = new Float32Array(N), Rt = new Float32Array(N), n = Math.round(P.rate * secs);
+    for (let k = 0; k < n; k++) { if ((k & 127) === 127) yield;
+      const t0 = (R() * N) | 0, a = P.amp * Math.pow(R() + 1e-3, P.pow), pan = R() * 2 - 1, gl = Math.cos((pan + 1) * Math.PI / 4), gr = Math.sin((pan + 1) * Math.PI / 4), u = R();
+      if (u < P.plink) { // drop into a puddle: Minnaert bubble, a decaying sine that glides up
+        const f0 = 900 + R() * 2600, tau = (0.002 + R() * 0.007) * sr, len = Math.min(1400, Math.ceil(tau * 5)), rise = 0.5 + R() * 1.6; let ph = 0;
+        for (let i = 0; i < len; i++) { ph += 2 * Math.PI * f0 * (1 + rise * i / len) / sr; const v = Math.sin(ph) * Math.exp(-i / tau) * Math.min(1, i / 3) * a * 0.55, j = (t0 + i) % N; L[j] += v * gl; Rt[j] += v * gr; }
+        const m = excite(R, 12, 2); ring(L, gl, gr, Rt, t0, 4000 + R() * 3000, 1.2, sr, EX, m, a * 0.4, 200);
+      } else if (u < P.plink + P.thud) { // a heavy drop on leaves or soft ground
+        const m = excite(R, 40, 6 + R() * 10); ring(L, gl, gr, Rt, t0, 260 + R() * 700, 2 + R() * 3, sr, EX, m, a * 1.1, 900);
+        const m2 = excite(R, 16, 2); ring(L, gl, gr, Rt, t0, 1800 + R() * 2500, 1.5, sr, EX, m2, a * 0.5, 240);
+      } else { // a tick on stone, grass and leaves
+        const m = excite(R, 8 + ((R() * 40) | 0), 0.6 + R() * 3); ring(L, gl, gr, Rt, t0, 1100 + Math.pow(R(), 0.8) * 6500, 1 + R() * 2.5, sr, EX, m, a, 600);
+      }
+    }
+    if (P.bed) { // the far wash of countless drops: white noise, high-passed ~350 Hz, gently low-passed ~8 kHz
+      let h1 = 0, x1 = 0, l1 = 0, h2 = 0, x2 = 0, l2 = 0; const ah = Math.exp(-2 * Math.PI * 350 / sr), al = 1 - Math.exp(-2 * Math.PI * 8000 / sr);
+      const tmpL = new Float32Array(N), tmpR = new Float32Array(N);
+      yield; for (let pass = 0; pass < 2; pass++) for (let i = 0; i < N; i++) { const wl = R() * 2 - 1, wr = R() * 2 - 1;
+        h1 = ah * (h1 + wl - x1); x1 = wl; l1 += al * (h1 - l1); h2 = ah * (h2 + wr - x2); x2 = wr; l2 += al * (h2 - l2); if (pass) { tmpL[i] = l1; tmpR[i] = l2; } }
+      yield; norm([tmpL, tmpR], 1); let sd = 0; for (let i = 0; i < N; i++) sd += L[i] * L[i]; sd = Math.sqrt(sd / N); const k = P.bed * sd;
+      for (let i = 0; i < N; i++) { L[i] += tmpL[i] * k; Rt[i] += tmpR[i] * k; }
+    }
+    norm([L, Rt], 0.12); return {sr, ch: norm(soft([L, Rt], 0.6), 0.12)};
+  }
+  // roof drumming: resonant thuds of drops on slates / boards, muffled ticks and a low rumble, mono
+  function* genRoof(sr, secs, seed) {
+    const R = rng(seed), N = Math.round(sr * secs), O = new Float32Array(N);
+    for (let k = 0, n = Math.round(170 * secs); k < n; k++) { if ((k & 127) === 127) yield; const a = Math.pow(R() + 1e-3, 1.8); const m = excite(R, 24, 3 + R() * 6); ring(O, 1, 0, null, (R() * N) | 0, 170 + R() * 520, 3 + R() * 6, sr, EX, m, a, 2400); }
+    for (let k = 0, n = Math.round(420 * secs); k < n; k++) { if ((k & 127) === 127) yield; const a = 0.35 * Math.pow(R() + 1e-3, 2.2); const m = excite(R, 10, 1.5); ring(O, 1, 0, null, (R() * N) | 0, 700 + R() * 1800, 1.2, sr, EX, m, a, 500); }
+    yield; let b = 0; const rum = new Float32Array(N); for (let p = 0; p < 2; p++) for (let i = 0; i < N; i++) { b = (b + (R() * 2 - 1) * 0.02) * 0.995; if (p) rum[i] = b; }
+    yield; norm([rum], 1); let sd = 0; for (let i = 0; i < N; i++) sd += O[i] * O[i]; sd = Math.sqrt(sd / N); for (let i = 0; i < N; i++) O[i] += rum[i] * sd * 0.5;
+    norm([O], 0.12); return {sr, ch: norm(soft([O], 0.6), 0.12)};
+  }
+  // blown sand: dense tiny grain impacts, high band, with a flutter, stereo
+  function* genGrit(sr, secs, seed) {
+    const R = rng(seed), N = Math.round(sr * secs), L = new Float32Array(N), Rt = new Float32Array(N);
+    for (let k = 0, n = Math.round(4200 * secs); k < n; k++) { if ((k & 127) === 127) yield; const a = Math.pow(R() + 1e-3, 2.6), pan = R() * 2 - 1, gl = Math.cos((pan + 1) * Math.PI / 4), gr = Math.sin((pan + 1) * Math.PI / 4), m = excite(R, 3, 0.7);
+      ring(L, gl, gr, Rt, (R() * N) | 0, 2800 + R() * 8500, 0.8 + R() * 1.6, sr, EX, m, a, 120); }
+    const ph = [R() * 6, R() * 6, R() * 6]; let h = 0, x1 = 0; const ah = Math.exp(-2 * Math.PI * 2500 / sr);
+    yield; for (let i = 0; i < N; i++) { const t = i / sr, fl = 0.55 + 0.25 * Math.sin(2 * Math.PI * 3.1 * t + ph[0]) * Math.sin(2 * Math.PI * 0.7 * t + ph[1]) + 0.2 * Math.sin(2 * Math.PI * 7.3 * t + ph[2]), w = R() * 2 - 1;
+      h = ah * (h + w - x1); x1 = w; const v = h * fl * 0.05; L[i] += v; Rt[i] += v * (0.7 + 0.3 * R()); }
+    norm([L, Rt], 0.12); return {sr, ch: norm(soft([L, Rt], 0.55), 0.12)};
+  }
+  // pink noise (Paul Kellet), seamless loop, mono
+  function* genPink(sr, secs, seed) {
+    const R = rng(seed), N = Math.round(sr * secs), F = Math.round(sr * 0.3), O = new Float32Array(N + F); let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < N + F; i++) { const w = R() * 2 - 1; b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898; O[i] = b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362; b6 = w * 0.115926; }
+    const out = O.slice(0, N); for (let i = 0; i < F; i++) { const k = i / F; out[i] = out[i] * Math.sqrt(k) + O[N + i] * Math.sqrt(1 - k); }
+    return {sr, ch: norm([out], 0.15)};
+  }
+  // thunder from a physical model: N-wave pulses from each segment of a winding channel, delayed by path length
+  function* genThunder(sr, secs, near, seed) {
+    const R = rng(seed), N = Math.round(sr * secs), O = new Float32Array(N);
+    const D = near ? 90 + R() * 160 : 2600 + R() * 4200, az = R() * 6.283, Hc = 2200 + R() * 1800;
+    const main = []; let x = D * Math.cos(az), y = 0, z = D * Math.sin(az), dx = 0, dz = 0; const step = Hc / 240;
+    main.push([x, y, z]);
+    for (let i = 0; i < 240; i++) { dx = 0.6 * dx + (R() - 0.5) * step * 1.6; dz = 0.6 * dz + (R() - 0.5) * step * 1.6; x += dx; z += dz; y += step * (0.5 + R()); main.push([x, y, z]); }
+    const paths = [main];   // the stroke, then a few branches wandering through the cloud base (the long far rumble)
+    for (let br = 0; br < 3; br++) { let bx = x, by = y, bz = z; const ba = R() * 6.283, pth = [[bx, by, bz]]; for (let i = 0; i < 70; i++) { bx += Math.cos(ba) * step * 1.4 + (R() - 0.5) * step * 2; bz += Math.sin(ba) * step * 1.4 + (R() - 0.5) * step * 2; by += (R() - 0.5) * step; pth.push([bx, by, bz]); } paths.push(pth); }
+    const segs = []; let rmin = 1e9;
+    for (const pts of paths) for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 - 1.7, mz = (a[2] + b[2]) / 2, sx = b[0] - a[0], sy = b[1] - a[1], sz = b[2] - a[2];
+      const l = Math.hypot(sx, sy, sz) + 1e-6, r = Math.hypot(mx, my, mz), cs = (sx * mx + sy * my + sz * mz) / (l * r); segs.push([r, l, 0.06 + Math.pow(1 - cs * cs, 3)]); if (r < rmin) rmin = r; }
+    // each segment sends an N-wave (a sharp compression then rarefaction); a segment side-on to you is loudest, so the
+    // channel's wiggles give the claps and rolls; the pulses widen with range (air takes the highs first)
+    const pre = 0.04;
+    for (const [r, l, e] of segs) { const t0 = Math.round((pre + (r - rmin) / 343) * sr); if (t0 >= N) continue;
+      const T = Math.max(3, Math.round(clamp((0.0022 + 0.004 * R()) * (1 + r / 2500), 0.002, near ? 0.02 : 0.014) * sr)), amp = l * e / Math.sqrt(r * rmin) * (0.6 + 0.8 * R());
+      for (let i = 0; i < T && t0 + i < N; i++) { const p = i / T, w = 0.5 - 0.5 * Math.cos(2 * Math.PI * Math.min(1, p * 1.05)); O[t0 + i] += amp * (1 - 2 * p) * (0.35 + 0.65 * w); } }
+    // rolling body: low noise (50-250 Hz, where phone and TV speakers still play) following the pulse energy, with slow swells
+    yield; const env = new Float32Array(N); let e1 = 0; const ae = 1 - Math.exp(-2 * Math.PI * 4 / sr); for (let i = 0; i < N; i++) { e1 += ae * (Math.abs(O[i]) - e1); env[i] = e1; }
+    let pk = 0; for (let i = 0; i < N; i++) pk = Math.max(pk, env[i]);
+    yield; { let a1 = 0, a2 = 0; const al = 1 - Math.exp(-2 * Math.PI * (near ? 260 : 240) / sr), f1 = 0.35 + R() * 0.5, f2 = 0.9 + R() * 0.8, p1 = R() * 6, p2 = R() * 6, ns = new Float32Array(N); let s2 = 0;
+      for (let i = 0; i < N; i++) { a1 += al * ((R() * 2 - 1) - a1); a2 += al * (a1 - a2); ns[i] = a2; s2 += a2 * a2; } const k = 1 / Math.sqrt(s2 / N + 1e-12);
+      for (let i = 0; i < N; i++) { const t = i / sr, roll = 0.55 + 0.3 * Math.sin(2 * Math.PI * f1 * t + p1) + 0.15 * Math.sin(2 * Math.PI * f2 * t + p2); O[i] += ns[i] * k * Math.pow(env[i] / (pk + 1e-9), 0.6) * roll * pk * (near ? 1.3 : 2.2); } }
+    if (near) { // the ripping crack of a close strike: a few big sharp pulses and bright crackle bursts over the first few tenths of a second
+      yield; const c0 = Math.round(pre * sr), cl = Math.round((0.25 + R() * 0.25) * sr); let hp = 0, x1 = 0, mx = 0; for (let i = 0; i < N; i++) mx = Math.max(mx, Math.abs(O[i]));
+      for (let k = 0; k < 7; k++) { const t0 = c0 + Math.round(R() * R() * 0.12 * sr), T = Math.round((0.0008 + R() * 0.002) * sr), a = mx * (1.6 - k * 0.15) * (R() < 0.5 ? 1 : -1); for (let i = 0; i < T; i++) O[t0 + i] += a * (1 - 2 * i / T); }
+      for (let i = 0; i < cl; i++) { const p = i / cl, burst = R() < 0.07 ? 1 : 0.12, w = (R() * 2 - 1) * burst; hp = 0.55 * (hp + w - x1); x1 = w; O[c0 + i] += hp * mx * 2.2 * Math.pow(1 - p, 1.6) * Math.min(1, i / 12); } }
+    // air absorbs the highs with distance
+    yield; let l1 = 0, l2 = 0; const al = 1 - Math.exp(-2 * Math.PI * (near ? 5000 : 950) / sr); for (let i = 0; i < N; i++) { l1 += al * (O[i] - l1); l2 += al * (l1 - l2); O[i] = near ? l1 : l2; }
+    // a Schroeder reverb for the valley: four combs, two all-passes
+    const wet = new Float32Array(N), kk = sr / 44100, CD = [1557, 1617, 1491, 1422].map(v => Math.round(v * kk * (near ? 1.6 : 2.2))), fb = near ? 0.8 : 0.86;
+    yield; for (const d of CD) { const buf = new Float32Array(d); let p = 0, lp = 0; for (let i = 0; i < N; i++) { const o = buf[p]; lp = o * 0.6 + lp * 0.4; buf[p] = O[i] + lp * fb; p = (p + 1) % d; wet[i] += o * 0.25; } yield; }
+    yield; for (const d of [225, 556].map(v => Math.round(v * kk * 1.5))) { const buf = new Float32Array(d); let p = 0; for (let i = 0; i < N; i++) { const b = buf[p], v = wet[i] + b * 0.5; buf[p] = v; wet[i] = b - v * 0.5; p = (p + 1) % d; } }
+    const wm = near ? 0.35 : 0.5; let h1 = 0, hx1 = 0, h2 = 0, hx2 = 0; const ad = Math.exp(-2 * Math.PI * 45 / sr);
+    yield; for (let i = 0; i < N; i++) { const v = O[i] * (1 - wm * 0.5) + wet[i] * wm; h1 = ad * (h1 + v - hx1); hx1 = v; h2 = ad * (h2 + h1 - hx2); hx2 = h1; O[i] = h2; }
+    const fo = Math.round(sr * (near ? 2.6 : 2)); for (let i = 0; i < fo; i++) O[N - 1 - i] *= Math.pow(i / fo, 1.5); for (let i = 0; i < 16; i++) O[i] *= i / 16;
+    // level: the body to a set loudness, the crack kept by a soft clip rather than a hard peak normalise
+    yield; let s = 0; const n4 = Math.min(N, Math.round(sr * 4)); for (let i = 0; i < n4; i++) s += O[i] * O[i]; const k = (near ? 0.12 : 0.15) / Math.sqrt(s / n4 + 1e-12);
+    for (let i = 0; i < N; i++) O[i] = 0.95 * Math.tanh(O[i] * k / 0.95);
+    return {sr, ch: [O]};
+  }
+  const run = it => { let r; do { r = it.next(); } while (!r.done); return r.value; };
+  const GENI = {
+    pink: () => genPink(22050, 6.1, 11),
+    patter: () => genDrops(32000, 3.7, {rate: 95, amp: 1, pow: 2.4, plink: 0.18, thud: 0.12, bed: 0.35}, 21),
+    wash: () => genDrops(32000, 4.3, {rate: 1900, amp: 0.5, pow: 2.0, plink: 0.06, thud: 0.04, bed: 1.1}, 31),
+    roof: () => genRoof(22050, 3.9, 41),
+    grit: () => genGrit(32000, 3.3, 51),
+    thNear: () => genThunder(22050, 8.5, true, 61),
+    thFar: () => genThunder(16000, 9, false, 71),
+    thFar2: () => genThunder(16000, 9, false, 83)
+  };
+  const GEN = {}; for (const k in GENI) GEN[k] = () => run(GENI[k]());   // whole buffer at once (previews, tests)
+  const ORDER = ['pink', 'wash', 'patter', 'roof', 'grit', 'thFar', 'thNear', 'thFar2'];
+  U.GEN = GEN; U.GENI = GENI; U.ORDER = ORDER;
+
+  /* ---------------- the engine: one small graph on a given context (also OfflineAudioContext for previews) ---------------- */
+  // levels calibrated against the old rain (see tests/v239-weather-amb.mjs and qa/weather-amb): every layer is relative to the SFX master
+  const LV = {patter: 0.10, wash: 0.088, roof: 0.11, windLo: 0.24, howl: 0.16, hiss: 0.15, grit: 0.15, thunder: 0.36, drip: 0.13, cricket: 0.022, trill: 0.008, buzz: 0.02, bird: 0.04};
+  U.LV = LV;
+  function Engine(ctx, dest, opt) {
+    opt = opt || {}; const low = !!opt.low, R = rng((opt.seed || 7) * 2654435761);
+    const E = {ctx, B: {}, awake: false, S: null, g: 0.4, gT: 0.4, nextG: 0, nextDrip: 0, nextBuzz: 0, nextBird: 0, voices: 0, n: {thunder: 0, drips: 0, chirps: 0, buzz: 0, birds: 0}, cr: null, inten: 0, lv: {}};
+    const out = ctx.createGain(); out.gain.value = 1; out.connect(dest); E.out = out;
+    const bus = n => { const g = ctx.createGain(); g.gain.value = 1; g.connect(out); return g; };
+    const rainB = bus(), windB = bus(), thB = bus(), fxB = bus(), natB = bus(); E.thB = thB; E.rainB = rainB;
+    const buf = k => { if (E.B[k]) return E.B[k]; const d = GEN[k](), b = ctx.createBuffer(d.ch.length, d.ch[0].length, d.sr); d.ch.forEach((c, i) => b.getChannelData(i).set(c)); E.B[k] = b; return b; };
+    E.prep = k => { try { buf(k); return true; } catch (e) { ERR('gen ' + k, e); return false; } };
+    // build one texture in slices of about budget ms; true when it is done
+    let it = null, itK = null;
+    E.prepSlice = (k, budget) => { try { if (E.B[k]) return true; if (itK !== k) { it = GENI[k](); itK = k; } const t0 = performance.now(); let r;
+        do { r = it.next(); } while (!r.done && performance.now() - t0 < budget);
+        if (r.done) { const d = r.value, b = ctx.createBuffer(d.ch.length, d.ch[0].length, d.sr); d.ch.forEach((c, i) => b.getChannelData(i).set(c)); E.B[k] = b; it = null; itK = null; return true; } return false; } catch (e) { ERR('slice ' + k, e); it = null; itK = null; return true; } };
+    E.ready = () => ['pink', 'patter', 'wash', 'roof', 'grit'].every(k => E.B[k]);
+    const tgt = (p, v, t, tc) => { try { p.setTargetAtTime(v, t, tc || 0.25); } catch (_) { p.value = v; } };
+    const loop = (k, rate, off) => { const s = ctx.createBufferSource(); s.buffer = buf(k); s.loop = true; s.playbackRate.value = rate || 1; s.start(ctx.currentTime, off || 0); return s; };
+    const filt = (type, f, q) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+    const gn = v => { const g = ctx.createGain(); g.gain.value = v || 0; return g; };
+    let L = null;
+    E.wake = () => { if (L) return L; if (!E.ready()) return null;
+      const sP = loop('patter'), sP2 = loop('patter', 0.89, 1.7), sW = loop('wash', 1, 1.3), sR = loop('roof'), sN1 = loop('pink'), sN2 = loop('pink', 0.93, 2.7), sG = loop('grit');
+      // two copies of the near-drop loop at different speeds, slowly cross-faded, so the pattern never audibly repeats
+      const gP1 = gn(1), gP2 = gn(0); sP.connect(gP1); sP2.connect(gP2);
+      const gPat = gn(), gWash = gn(), shel = filt('lowpass', 16000, 0.6), gRoof = gn(), roofLP = filt('lowpass', 3000, 0.7);
+      gP1.connect(gPat); gP2.connect(gPat); sW.connect(gWash); gPat.connect(shel); gWash.connect(shel); shel.connect(rainB); sR.connect(roofLP); roofLP.connect(gRoof); gRoof.connect(rainB);
+      const wLP = filt('lowpass', 320, 0.8), gWlo = gn(), howl = filt('bandpass', 600, 7), gHowl = gn(), hiss = filt('bandpass', 1800, 0.7), gHiss = gn(), wShel = filt('lowpass', 16000, 0.5);
+      sN1.connect(wLP); wLP.connect(gWlo); gWlo.connect(wShel); sN2.connect(howl); howl.connect(gHowl); sN2.connect(hiss); hiss.connect(gHiss);
+      let pan = null; if (ctx.createStereoPanner) { pan = ctx.createStereoPanner(); gHowl.connect(pan); pan.connect(wShel); } else gHowl.connect(wShel);
+      gHiss.connect(wShel); wShel.connect(windB);
+      const gHP = filt('highpass', 2200, 0.6), gGrit = gn(); sG.connect(gHP); gHP.connect(gGrit); gGrit.connect(windB);
+      L = {src: [sP, sP2, sW, sR, sN1, sN2, sG], sR, gP1, gP2, gPat, gWash, shel, gRoof, wLP, gWlo, howl, gHowl, pan, hiss, gHiss, wShel, gGrit};
+      E.awake = true; return L; };
+    E.sleep = keepNat => { if (!keep(L)) { if (!keepNat) E.stopCrickets(ctx.currentTime); return; } for (const s of L.src) { try { s.stop(); s.disconnect(); } catch (_) {} } try { L.wShel.disconnect(); L.shel.disconnect(); L.gRoof.disconnect(); L.gGrit.disconnect(); } catch (_) {} L = null; E.awake = false; if (!keepNat) E.stopCrickets(ctx.currentTime); };
+    function keep(x) { return !!x; }
+    // ---------- per tick: S = {type: clear|rain|snow|sand, inten, wind, shel, cave, wet, night, highland, nature}
+    E.update = (S, t, dt, loops) => { E.S = S; if (loops !== false && !L) E.wake();
+      const I = S.inten, sh = clamp(S.shel, 0, 1), cave = clamp(S.cave || 0, 0, 1), dry = 1 - cave;
+      // gusts: a slow random walk towards new targets, quick to rise, slow to fall, plus a flutter
+      if (t >= E.nextG) { E.gT = 0.12 + 0.88 * Math.pow(R(), 0.8 - 0.4 * S.wind); E.nextG = t + 1.2 + R() * (5.5 - 3 * S.wind); }
+      E.g += (E.gT - E.g) * Math.min(1, dt / (E.gT > E.g ? 0.9 : 2.6)); const g = clamp(E.g * (0.88 + 0.12 * Math.sin(t * 2.3 + Math.sin(t * 0.7) * 2)), 0, 1);
+      const rain = S.type === 'rain', snow = S.type === 'snow', sand = S.type === 'sand', mist = S.type === 'mist';
+      if (L) {
+      // rain: patter for the near drops, a wash that thickens with intensity; under a roof the patter is low-passed and the roof drums
+      const pat = rain ? LV.patter * Math.sqrt(I) * (1 - 0.35 * sm(0.6, 1, I)) : 0, wash = rain ? LV.wash * sm(0.12, 1, I) * (0.75 + 0.25 * I) : 0;
+      const openK = 1 - 0.62 * sh;
+      tgt(L.gPat.gain, pat * openK * dry * (0.9 + 0.1 * g), t, 0.5); tgt(L.gWash.gain, wash * openK * dry * (0.85 + 0.15 * g), t, 0.5);
+      { const x = 0.5 + 0.5 * Math.sin(t * 2 * Math.PI / 23); tgt(L.gP1.gain, Math.sqrt(x), t, 0.5); tgt(L.gP2.gain, Math.sqrt(1 - x), t, 0.5); tgt(L.sR.playbackRate, 1 + 0.06 * Math.sin(t * 0.17), t, 0.5); }
+      tgt(L.shel.frequency, 16000 * Math.pow(1500 / 16000, sh), t, 0.35);
+      tgt(L.gRoof.gain, rain ? LV.roof * Math.pow(I, 0.8) * sh * dry : 0, t, 0.5);
+      // wind: low body always (rises in storms), the Highland howl band rides each gust, a cold hiss in snow and sandstorms
+      const w = clamp(S.wind, 0, 1), hl = clamp(S.highland || 0, 0, 1);
+      const lo = LV.windLo * Math.pow(w, 1.25) * (0.45 + 0.55 * g) * (snow ? 0.8 : 1);
+      const hw = LV.howl * Math.pow(w, 1.4) * Math.max(hl, snow ? 0.85 : sand ? 0.35 : rain ? 0.25 : 0.15) * g * g;
+      const hs = LV.hiss * w * (snow ? 0.9 : sand ? 0.6 : rain ? 0.3 : mist ? 1.8 : 0.25) * (0.5 + 0.5 * g);
+      tgt(L.gWlo.gain, lo * dry, t, 0.3); tgt(L.wLP.frequency, (snow ? 420 : sand ? 650 : 560) + 700 * g, t, 0.4);
+      tgt(L.gHowl.gain, hw * dry * (1 - 0.6 * sh), t, 0.3); tgt(L.howl.frequency, (snow || hl > 0.5 ? 520 : 420) + 820 * g * (0.55 + 0.45 * w), t, 0.45); tgt(L.howl.Q, 5 + 6 * hl, t, 1);
+      if (L.pan) tgt(L.pan.pan, typeof S.windPan === 'number' ? 0.65 * S.windPan * (0.6 + 0.4 * g) : 0.6 * Math.sin(t * 0.11 + 1.3), t, 0.8);
+      tgt(L.gHiss.gain, hs * dry, t, 0.4); tgt(L.hiss.frequency, snow ? 1300 + 700 * g : 2400 + 1200 * g, t, 0.5);
+      tgt(L.wShel.frequency, 16000 * Math.pow(900 / 16000, sh), t, 0.4);
+      tgt(L.gGrit.gain, sand ? LV.grit * I * (0.35 + 0.65 * g) * dry * (1 - 0.7 * sh) : 0, t, 0.25);
+      tgt(thB.gain, 1, t, 0.1);
+      E.lv = {pat: +(pat * openK).toFixed(3), wash: +(wash * openK).toFixed(3), roof: +(rain ? LV.roof * Math.pow(I, 0.8) * sh : 0).toFixed(3), wind: +lo.toFixed(3), howl: +hw.toFixed(3), grit: +(sand ? LV.grit * I : 0).toFixed(3), gust: +g.toFixed(2)};
+      }
+      // drips after the rain, and from the eaves while you shelter
+      const dr = (rain ? 0 : 2.6 * Math.pow(clamp(S.wet || 0, 0, 1), 1.3)) + (rain && sh > 0.5 ? 1.4 * I : 0) + (mist ? 0.4 + 0.5 * I : 0);   // mist: the odd drip off leaves
+      if (dr > 0.02 && cave < 0.6) { if (E.nextDrip < t) E.nextDrip = t + 0.05; while (E.nextDrip < t + 0.3) { drip(E.nextDrip, rain ? 0.7 : 0.6 + 0.4 * (S.wet || 0)); E.nextDrip += -Math.log(R() + 1e-6) / dr; } } else E.nextDrip = t;
+      // clear-weather nature
+      const nat = (S.type === 'clear' || mist) && (S.nature || 0) > 0.3 && sh < 0.4 && cave < 0.3;
+      if (natB.__m !== mist) { natB.__m = mist; tgt(natB.gain, mist ? 0.45 : 1, t, 1.5); }   // a damp mist mutes the insects and birds
+      if (nat && S.night) E.crickets(t); else E.stopCrickets(t);
+      if (nat && !S.night && t >= E.nextBuzz) { if (E.nextBuzz) buzz(t + 0.05); E.nextBuzz = t + 7 + R() * 20; }
+      if (nat && !S.night && S.synthBirds && t >= E.nextBird) { if (E.nextBird) bird(t + 0.05); E.nextBird = t + 9 + R() * 26; }
+    };
+    function drip(t, v) { try { const o = ctx.createOscillator(), g = ctx.createGain(), f0 = 650 + Math.pow(R(), 1.5) * 2300, d = 0.03 + R() * 0.07, a = LV.drip * v * (0.3 + 0.7 * Math.pow(R(), 1.6));
+        o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * (1.5 + R() * 0.9), t + d);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(a, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.04);
+        o.connect(g); let p = g; if (ctx.createStereoPanner) { p = ctx.createStereoPanner(); p.pan.value = R() * 1.6 - 0.8; g.connect(p); } p.connect(fxB); o.start(t); o.stop(t + d + 0.06); E.n.drips++; } catch (e) { ERR('drip', e); } }
+    // field crickets (regular 3-4 pulse chirps near 4.5 kHz) and a distant tree-cricket trill
+    E.crickets = t => { if (!E.cr) { E.cr = []; const n = low ? 2 : 3;
+        for (let i = 0; i < n; i++) { const o = ctx.createOscillator(), g = ctx.createGain(), f = 4200 + R() * 700; o.type = 'sine'; o.frequency.value = f; g.gain.value = 0; o.connect(g); let p = g; if (ctx.createStereoPanner) { p = ctx.createStereoPanner(); p.pan.value = (i / Math.max(1, n - 1)) * 1.4 - 0.7; g.connect(p); } p.connect(natB); o.start(t);
+          E.cr.push({o, g, next: t + R() * 0.8, per: 0.42 + R() * 0.35, np: 3 + (R() < 0.5 ? 1 : 0), a: LV.cricket * (0.4 + 0.6 * R()), rest: 0}); }
+        const o = ctx.createOscillator(), am = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain(); o.frequency.value = 2750 + R() * 300; lfo.frequency.value = 42 + R() * 8; lg.gain.value = 0.5; am.gain.value = 0.5; g.gain.value = 0;
+        o.connect(am); lfo.connect(lg); lg.connect(am.gain); am.connect(g); g.connect(natB); o.start(t); lfo.start(t); tgt(g.gain, LV.trill, t, 3); E.tr = {o, lfo, g}; }
+      for (const c of E.cr) { while (c.next < t + 0.6) { const t0 = Math.max(c.next, t + 0.01);
+          if (R() < 0.04) c.next = t0 + 2 + R() * 6; // a rest now and then
+          else { for (let k = 0; k < c.np; k++) { const tp = t0 + k * 0.034, a = c.a * (0.85 + 0.3 * R()); c.g.gain.setValueAtTime(0, tp); c.g.gain.linearRampToValueAtTime(a, tp + 0.003); c.g.gain.linearRampToValueAtTime(a * 0.7, tp + 0.014); c.g.gain.linearRampToValueAtTime(0, tp + 0.019); }
+            E.n.chirps++; c.next = t0 + c.per * (0.95 + 0.1 * R()); } } } };
+    E.stopCrickets = t => { if (!E.cr) return; for (const c of E.cr) { try { c.g.gain.cancelScheduledValues(t); c.g.gain.setTargetAtTime(0, t, 0.3); c.o.stop(t + 1.5); } catch (_) {} }
+      try { E.tr.g.gain.setTargetAtTime(0, t, 0.5); E.tr.o.stop(t + 2.5); E.tr.lfo.stop(t + 2.5); } catch (_) {} E.cr = null; E.tr = null; };
+    function buzz(t) { try { if (!E.B.grit) return; const s = ctx.createBufferSource(), bp = filt('bandpass', 6000 + R() * 2500, 3), g = gn(0), d = 0.8 + R() * 1.8, rate = 18 + R() * 14, a = LV.buzz * (0.4 + 0.6 * R());
+        s.buffer = E.B.grit; s.connect(bp); bp.connect(g); let p = g; if (ctx.createStereoPanner) { p = ctx.createStereoPanner(); p.pan.value = R() * 1.6 - 0.8; g.connect(p); } p.connect(natB);
+        for (let tp = t; tp < t + d; tp += 1 / rate) { const k = Math.sin(Math.PI * (tp - t) / d); g.gain.setValueAtTime(0, tp); g.gain.linearRampToValueAtTime(a * k, tp + 0.4 / rate); g.gain.linearRampToValueAtTime(0, tp + 0.9 / rate); }
+        s.start(t, R() * 2); s.stop(t + d + 0.1); E.n.buzz++; } catch (e) { ERR('buzz', e); } }
+    // synthesised songbird, only used when the recorded birds module is not there
+    function bird(t) { try { const o = ctx.createOscillator(), g = gn(0); o.type = 'sine'; let p = g; if (ctx.createStereoPanner) { p = ctx.createStereoPanner(); p.pan.value = R() * 1.6 - 0.8; g.connect(p); } o.connect(g); p.connect(natB);
+        let tp = t; const n = 6 + ((R() * 7) | 0), base = 3200 + R() * 1500, a = LV.bird * (0.4 + 0.6 * R());
+        for (let k = 0; k < n; k++) { const f1 = base * (1 - k * 0.035) * (0.95 + 0.1 * R()), f2 = f1 * (0.7 + 0.25 * R()), d = 0.045 + R() * 0.04;
+          o.frequency.setValueAtTime(f1, tp); o.frequency.exponentialRampToValueAtTime(f2, tp + d); g.gain.setValueAtTime(0, tp); g.gain.linearRampToValueAtTime(a, tp + 0.008); g.gain.linearRampToValueAtTime(0, tp + d); tp += d + 0.02 + R() * 0.03; }
+        const f3 = base * 1.25; o.frequency.setValueAtTime(f3, tp); o.frequency.exponentialRampToValueAtTime(f3 * 0.55, tp + 0.18); g.gain.setValueAtTime(0, tp); g.gain.linearRampToValueAtTime(a * 1.1, tp + 0.02); g.gain.linearRampToValueAtTime(0, tp + 0.2);
+        o.start(t); o.stop(tp + 0.25); E.n.birds++; } catch (e) { ERR('bird', e); } }
+    // thunder: near (crack then rumble) or far (low rolling rumble), muffled when you shelter; never touches the rain bus
+    E.thunder = (dist, when, o) => { try { o = o || {}; const t = Math.max(ctx.currentTime, when || ctx.currentTime); if (E.voices >= 3) return false; const near = o.near != null ? !!o.near : dist < 80;
+        const k = near ? 'thNear' : (R() < 0.5 ? 'thFar' : 'thFar2'); const b = buf(k), s = ctx.createBufferSource(), lp = filt('lowpass', 18000, 0.5), g = gn(LV.thunder * (o.vol != null ? clamp(o.vol, 0.15, 1) : clamp(1.1 - dist / 450, 0.22, 1)) * (o.inten != null ? 0.45 + 0.55 * clamp(o.inten, 0, 1) : 1) * (near ? 1 : 1.1));
+        s.buffer = b; s.playbackRate.value = 0.9 + R() * 0.18; const sh = E.S ? clamp(E.S.shel, 0, 1) : 0; lp.frequency.value = 18000 * Math.pow(1400 / 18000, sh * 0.8);
+        s.connect(lp); lp.connect(g); g.connect(thB); E.voices++; s.onended = () => { E.voices = Math.max(0, E.voices - 1); try { g.disconnect(); } catch (_) {} }; s.start(t); E.n.thunder++; return true; } catch (e) { ERR('thunder', e); return false; } };
+    return E;
+  }
+  U.Engine = Engine;
+  if (OFF) return;
+
+  /* ---------------- runtime: read the game, drive the engine ---------------- */
+  const LOW = (() => { try { return !!((typeof touchMode !== 'undefined' && touchMode) || (typeof PERF !== 'undefined' && PERF) || (navigator.deviceMemory && navigator.deviceMemory <= 3)); } catch (_) { return false; } })();
+  U.low = LOW ? 1 : 0;
+  let prevType = 'clear', E = null, eAC = null, inten = 0, last = 0, genI = 0, idleT = 0, ev = null, swallowUntil = 0, roofCut = 0, rbOrig = null;
+  const GET = {}; const g = k => { try { return (GET[k] || (GET[k] = Function('return typeof ' + k + " !== 'undefined' ? " + k + ' : undefined;')))(); } catch (_) { return undefined; } };   // read the game's script-level lets
+  const scrOn = id => { try { const el = document.getElementById(id); return !!(el && el.classList.contains('on')); } catch (_) { return false; } };
+  function inGta() { try { const G = WIN.__gta1524; if (G && (G.choice === 'gta' || G.active || G.paused)) return true; } catch (_) {} return scrOn('scr-gta') || scrOn('scr-gta-load') || (document.body && document.body.classList.contains('gta1524')); }
+  function gate() { // why the ambience is silent, or '' when it may play
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return 'hidden';
+    if (inGta()) return 'gta'; if (!g('started')) return 'menu'; if (g('paused')) return 'paused'; if (g('dead')) return 'dead';
+    if (scrOn('scr-pick') || scrOn('scr-title')) return 'menu';
+    const SET = g('SET'); if (!SET || !(Number(SET.sfx) > 0)) return 'sfx0';
+    try { if (WIN.__vac && WIN.__vac()) return 'space'; } catch (_) {}
+    return ''; }
+  // GLX-RAIN1500 types: 'clear' | 'rain' | 'storm' | 'snow' | 'sandstorm' | 'mist' (storm is heavy rain here; thunder comes from the lightning event)
+  function mapType(s) { s = String(s || '').toLowerCase(); if (/snow|blizzard/.test(s)) return 'snow'; if (/sand|dust/.test(s)) return 'sand'; if (/mist|fog|haar/.test(s)) return 'mist'; if (!s || /clear|none|sun|dry|fair|cloud/.test(s)) return 'clear'; return 'rain'; }
+  function sense(dt) {
+    const S = {type: 'clear', inten: 0, wind: 0.12, shel: 0, cave: 0, wet: 0, night: false, highland: 0, nature: 1, synthBirds: false};
+    const weather = g('weather'), WEATHER = g('WEATHER'), DIM = g('DIM'), P = g('P'), SEA = g('SEA');
+    const dim = DIM && DIM.cur; let ty = 'clear', I0 = 0, wind = null, shel = null;
+    try { if (weather && WEATHER && !dim) { const w = WEATHER[weather.type]; if (w && w.drops) { ty = 'rain'; I0 = (weather.type === 'light' ? 0.35 : weather.type === 'thunder' ? 1 : 0.72) * clamp(weather.dark / Math.max(0.01, w.dark) + 0.15, 0, 1); } } } catch (_) {}
+    try { if (ty === 'rain' && WIN.__snowWx && WIN.__snowWx()) ty = 'snow'; } catch (_) {}
+    try { const c = WIN.__c243; if (c && !dim && c.isDesert && c.isDesert()) { const st = +c.storm || 0; if (st > 0.02) { ty = 'sand'; I0 = clamp(st, 0, 1); } else if (ty !== 'clear') { ty = 'clear'; I0 = 0; } } } catch (_) {}
+    U.src = 'game';
+    const ws = WIN.__weatherState;   // Dezign's visual pass, when it is there
+    if (ws && typeof ws === 'object') { U.src = 'weatherState';
+      if (ws.type != null) ty = mapType(ws.type); if (ws.snow === true && ty === 'rain') ty = 'snow';
+      if (typeof ws.intensity === 'number' && isFinite(ws.intensity)) I0 = ty === 'clear' ? 0 : clamp(ws.intensity, 0, 1);
+      if (typeof ws.windDir === 'number' && isFinite(ws.windDir)) S.windDir = ws.windDir;
+      if (ws.snow === true) S.snowLine = 1;
+      if (typeof ws.wind === 'number' && isFinite(ws.wind)) wind = ws.wind > 1.5 ? clamp(ws.wind / 20, 0, 1) : clamp(Math.abs(ws.wind), 0, 1);
+      if (ws.sheltered != null) shel = typeof ws.sheltered === 'number' ? clamp(ws.sheltered, 0, 1) : (ws.sheltered ? 1 : 0); }
+    if (dim && !(ws && ws.type != null && dim === 'egypt')) { ty = 'clear'; I0 = 0; S.nature = 0; }
+    if (U.forced) { const f = U.forced; if (f.type != null) ty = mapType(f.type); if (typeof f.intensity === 'number') I0 = clamp(f.intensity, 0, 1); if (typeof f.wind === 'number') wind = clamp(f.wind, 0, 1); if (f.sheltered != null) shel = +f.sheltered; S.src = 'forced'; U.src = 'forced'; }
+    if (ty === 'clear') I0 = 0;
+    // ease intensity so rain swells and fades over a few seconds instead of switching
+    inten += (I0 - inten) * Math.min(1, dt / (I0 > inten ? 3 : 3.2)); if (ty === 'clear' && inten < 0.01) inten = 0;
+    S.type = ty === 'clear' && inten > 0.02 ? prevType : ty; S.inten = S.type === 'clear' ? 0 : inten; if (S.type !== 'clear') prevType = S.type;
+    try { const y = P ? P.y : 0, sea = typeof SEA === 'number' ? SEA : 41; S.highland = clamp((y - sea - 14) / 40, 0, 1); } catch (_) {}
+    if (ty === 'snow' || S.snowLine) S.highland = Math.max(S.highland, ty === 'snow' ? 0.75 : 0.6);
+    const typeWind = ty === 'mist' ? 0.08 + 0.12 * inten : ty === 'rain' ? 0.22 + 0.6 * inten : ty === 'snow' ? 0.3 + 0.65 * inten : ty === 'sand' ? 0.55 + 0.45 * inten : 0.1 + 0.3 * S.highland;
+    S.wind = wind != null ? wind : typeWind;
+    if (shel == null) { const rc = g('rainCover'); shel = typeof rc === 'number' ? rc : (WIN.__c216 && WIN.__c216.cov) || 0; }
+    S.shel = clamp(+shel || 0, 0, 1);
+    const ck = g('caveK'); S.cave = typeof ck === 'number' ? clamp(ck, 0, 1) : 0;
+    const wet = WIN.__rainWet; S.wet = typeof wet === 'number' && isFinite(wet) ? clamp(wet, 0, 1) : 0;
+    const isNight = g('isNight'), daylight = g('daylight'); S.night = U.forced && U.forced.night != null ? !!U.forced.night : (typeof isNight === 'boolean' ? isNight : typeof daylight === 'number' ? daylight < 0.3 : false);
+    if (U.forced && typeof U.forced.wet === 'number') S.wet = clamp(U.forced.wet, 0, 1);
+    if (typeof S.windDir === 'number') { try { const cam = g('camera'); if (cam && cam.getWorldDirection) { const v = cam.getWorldDirection(new (g('THREE').Vector3)()), h = Math.hypot(v.x, v.z) || 1;
+        // windDir is where the wind blows to (atan2(z, x)); the gust is heard from where it comes from; your right is (-fz, fx)
+        S.windPan = clamp((Math.cos(S.windDir) * v.z - Math.sin(S.windDir) * v.x) / h, -1, 1); } } catch (_) {} }
+    S.synthBirds = !WIN.__bird1377 || !!WIN.__bird1377.off || !!WIN.__noBird1377;
+    return S; }
+  // the older rain layers: held at 0 while this runs (the code stays; turning this off gives them back)
+  function duckOld(on) { try { const W = WIN.__wx1222; if (W && typeof W.RB_LEVEL === 'number') { if (on) { if (rbOrig == null) rbOrig = W.RB_LEVEL; if (W.RB_LEVEL !== 0) { W.RB_LEVEL = 0; U.ducked++; } } else if (rbOrig != null) { W.RB_LEVEL = rbOrig; rbOrig = null; } } } catch (e) { ERR('duck', e); }
+    try { const ro = g('roofOut'), master = g('master'); if (ro) { if (on && !roofCut) { ro.disconnect(); roofCut = 1; } else if (!on && roofCut && master) { ro.connect(master); roofCut = 0; } } } catch (e) { ERR('roof', e); } }
+  function engine() { const AC = g('AC'), master = g('master'); if (!AC || !master) return null; if (E && eAC === AC) return E;
+    try { E = Engine(AC, master, {low: LOW, seed: (Date.now() & 0xffff) + 1}); eAC = AC; U.E = E; } catch (e) { ERR('engine', e); E = null; } return E; }
+  let fadeOut = 0, pumping = 0;
+  // build the noise textures in small slices (about 8 ms every 40 ms) so a phone never stalls; not while hidden, muted or in GlenTheftAuto
+  function pump() { try { if (genI >= ORDER.length || !E) { pumping = 0; return; } const why = U.why;
+      if (why === '' || why === 'paused' || why === 'menu' || why === 'dead') { const k = ORDER[genI], t0 = performance.now(); if (E.prepSlice(k, LOW ? 6 : 8)) { U.gen.push(k); genI++; } U.genMs = Math.max(U.genMs || 0, Math.round(performance.now() - t0)); }
+    } catch (e) { ERR('pump', e); genI++; } setTimeout(pump, 40); }
+  function tick() {
+    try {
+      const now = performance.now() / 1000, dt = last ? Math.min(0.5, now - last) : 0.1; last = now;
+      const why = gate(); U.why = why;
+      const S = sense(dt); U.S = S;
+      const e = engine(); if (!e) return;
+      const AC = e.ctx; if (AC.state !== 'running') return;
+      duckOld(true);
+      // build the noise textures a piece at a time so a phone never stalls
+      if (!pumping && genI < ORDER.length) { pumping = 1; pump(); }
+      if (why) { U.active = 0; e.out.gain.setTargetAtTime(0, AC.currentTime, 0.12); if (e.awake || e.cr) { fadeOut += dt; if (fadeOut > 1.2) { e.sleep(); U.awake = 0; } } return; }
+      fadeOut = 0; if (!e.ready()) return;
+      // the looping beds (rain, wind, sand) only run when they have something to say; drips and insects are one-shots
+      const needLoops = !((S.type === 'clear' || (S.type === 'mist' && S.inten < 0.01)) && S.inten < 0.01 && S.highland < 0.25 && S.wind < 0.25);
+      if (needLoops) idleT = 0; else idleT += dt;
+      if (idleT > 6 && e.awake) e.sleep(true);
+      if (!e.awake && idleT <= 6) { if (!e.wake()) return; }
+      if (e.out.gain.value < 0.99) e.out.gain.setTargetAtTime(1, AC.currentTime, 0.6);
+      e.update(S, AC.currentTime + 0.02, dt, idleT <= 6); U.active = 1; U.awake = e.awake ? 1 : 0; U.lv = e.lv; U.n = e.n;
+    } catch (e) { ERR('tick', e); } }
+  // thunder: the synthesised one replaces the recorded one while this runs (the old code stays and plays when this is off)
+  function thunderAt(dist, delay, o) { const e = engine(); if (!e || gate()) return false; const AC = e.ctx; if (AC.state !== 'running') return false;
+    if (!e.awake && e.ready()) { e.wake(); e.out.gain.setValueAtTime(1, AC.currentTime); }
+    const ok = e.thunder(dist, AC.currentTime + Math.max(0, delay || 0), o); if (ok) U.thunders++; return ok; }
+  try { const ps = WIN.playSound || (typeof playSound === 'function' ? playSound : null);
+    if (ps && !ps.__wamb) { const wrapped = function (kind, vol) { try { if (kind === 'thunder' && !WIN.__noWeatherAmb) {
+            if (performance.now() < swallowUntil) { U.swallowed++; return; }   // already played from the lightning event
+            const v = vol == null ? 1 : +vol, d = clamp((1.2 - v) * 60, 2, 70); if (thunderAt(d, 0, {near: v > 0.7, vol: v})) return; } } catch (e) { ERR('ps', e); } return ps.apply(this, arguments); };
+      wrapped.__wamb = 1; playSound = wrapped; try { WIN.playSound = wrapped; } catch (_) {} } } catch (e) { ERR('wrap', e); }
+  // GLX-RAIN1500 lightning event {distance (blocks = metres, ~20-400), intensity 0-1}: the flash is now, the thunder comes distance / 340 s later;
+  // near (< 80) cracks then rumbles, far rolls low; the game's own thunder call for the same strike is skipped
+  try { WIN.addEventListener('glencraft-lightning', ev = function (e) { try { U.lightningEv++; const dt0 = (e && e.detail) || {}, d = clamp(+dt0.distance || 120, 1, 600), inI = typeof dt0.intensity === 'number' ? clamp(dt0.intensity, 0, 1) : 0.8;
+      const delay = d / 340; U.lastEv = {d: Math.round(d), delay: +delay.toFixed(2), inten: inI}; if (thunderAt(d, delay, {near: d < 80, inten: inI})) swallowUntil = performance.now() + 1000 * (Math.max(delay, 2.6) + 3); } catch (er) { ERR('ev', er); } }); } catch (e) { ERR('listen', e); }
+  // the recorded day birds keep to clear weather (no song in a downpour, a blizzard or a sandstorm)
+  let bw = 0; function wrapBirds() { try { const B = WIN.__bird1377; if (!B || bw || typeof B.play !== 'function') return; const p0 = B.play; bw = 1;
+      B.play = function () { try { const S = U.S; if (S && !WIN.__noWeatherAmb && (S.type === 'snow' || S.type === 'sand' || (S.type === 'rain' && S.inten > 0.3) || (S.type === 'mist' && Math.random() < 0.5))) { U.birdSkip++; return; } } catch (_) {} return p0.apply(this, arguments); }; } catch (e) { ERR('birds', e); } }
+  U.force = o => { U.forced = o ? Object.assign({}, U.forced || {}, o) : null; return U.forced; };
+  U.thunder = (d, delay) => thunderAt(d == null ? 10 : d, delay || 0);
+  U.status = () => ({ver: VER, on: U.on, off: U.off, why: U.why, src: U.src, active: U.active, awake: U.awake, S: U.S && {type: U.S.type, inten: +U.S.inten.toFixed(2), wind: +U.S.wind.toFixed(2), shel: +U.S.shel.toFixed(2), wet: +U.S.wet.toFixed(2), night: U.S.night, highland: +U.S.highland.toFixed(2)}, lv: U.lv, n: U.n, gen: U.gen.slice(), thunders: U.thunders, swallowed: U.swallowed, ducked: U.ducked, birdSkip: U.birdSkip, err: U.err});
+  U.disable = () => { U.forced = null; try { clearInterval(U.iv); } catch (_) {} try { if (E) { E.out.gain.setTargetAtTime(0, E.ctx.currentTime, 0.1); setTimeout(() => { try { E.sleep(); } catch (_) {} }, 500); } } catch (_) {} duckOld(false); WIN.__noWeatherAmb = 1; U.on = 0; };
+  U.on = 1; U.iv = setInterval(() => { wrapBirds(); tick(); }, 100); U.tick = tick;
+  try { document.addEventListener('visibilitychange', tick); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </html>
