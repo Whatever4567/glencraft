@@ -54,7 +54,7 @@ try {
   { const page = await world('&noweatheramb'); const r = await page.evaluate(() => ({off: __weatherAmb.off, st: !!__weatherAmb.status, rb: window.__wx1222 && __wx1222.RB_LEVEL}));
     ok(r.off === 1 && !r.st && r.rb > 0.3, '?noweatheramb: module off and the old rain bus keeps its level ' + JSON.stringify(r)); await page.context().close(); }
   const page = await world('');
-  await page.waitForFunction(() => __weatherAmb.status().gen.length >= 8, null, {timeout: 180000});
+  await page.waitForFunction(() => __weatherAmb.status().gen.length >= __weatherAmb.ORDER.length, null, {timeout: 180000});
   await page.evaluate(() => { const an = AC.createAnalyser(); an.fftSize = 2048; __weatherAmb.E.out.connect(an); window.__an = an; });
   const lvl = async () => { let m = -200; for (let i = 0; i < 6; i++) { m = Math.max(m, await page.evaluate(() => { const a = new Float32Array(2048); __an.getFloatTimeDomainData(a); let s = 0; for (const v of a) s += v * v; return 20 * Math.log10(Math.sqrt(s / a.length) + 1e-9); })); await sleep(200); } return +m.toFixed(1); };
   const st = () => page.evaluate(() => __weatherAmb.status());
