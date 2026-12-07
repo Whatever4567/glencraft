@@ -79,7 +79,25 @@
       geo.instanceCount = n;
       return {geo, a: out};
     }
-    function addMesh(m, name, order) { m.frustumCulled = false; m.renderOrder = order; m.visible = false; m.name = name; scene.add(m); return m; }
+    // Our meshes live in their own small scene, drawn straight after the main scene/camera pass (depth kept, no clear).
+    // In the live game the main scene pass goes through many render wrappers and our objects added to \`scene\` were never
+    // drawn (onAfterRender never fired; the same holds for rain1500's instanced rings), so we draw them ourselves.
+    const skScene = new THREE.Scene(); skScene.name = 'skrain-scene'; skScene.autoUpdate = true;
+    function addMesh(m, name, order) { m.frustumCulled = false; m.renderOrder = order; m.visible = false; m.name = name; skScene.add(m); return m; }
+    U.scene = skScene; U.draws = 0;
+    try {
+      const RR = THREE.WebGLRenderer.prototype.render, prevR = renderer.render;
+      renderer.render = function (sc, cam) {
+        const r = prevR.apply(this, arguments);
+        try {
+          if (sc === scene && cam === camera && skScene.children.length && renderer.getRenderTarget() === null) {
+            let any = false; for (let i = 0; i < skScene.children.length; i++) if (skScene.children[i].visible) { any = true; break; }
+            if (any) { const ac = renderer.autoClear; renderer.autoClear = false; try { RR.call(renderer, skScene, cam); U.draws++; } finally { renderer.autoClear = ac; } }
+          }
+        } catch (e) { ERR(e); }
+        return r;
+      };
+    } catch (e) { ERR(e); }
     const OFFSCREEN = ' gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }\n';
 
     // ---------- 1a. crown splashes (instanced open cylinder: rises, widens, jagged rim, fades) ----------
