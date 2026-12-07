@@ -125439,7 +125439,7 @@ diffuseColor.rgb *= tx;`);
   let prevUL = 0, prevUR = 0, lastHp = -1, lastSel = undefined, haveSel = 0;
   let lastPunchN = -1, lastPunchOn = 0, lastSwaps = -1;
   let lastMk = '', lastSt = -1, wrappedBreak = 0;
-  let prevObr = null, hookedRd = 0, tOff = 0;
+  let prevObr = null, hookedRd = 0, tOff = 0, tickInstalled = 0;
 
   function idle() {
     S.speed = 0; S.stridePhase = 0;
@@ -125727,8 +125727,13 @@ diffuseColor.rgb *= tx;`);
       if (typeof scene === 'undefined' || !scene) return;
       const cur = scene.onBeforeRender;
       if (cur !== tick) {
+        // v1.2.251 (Modelz, off: window.__noObrFix1251): once tick is installed, a later wrapper that chains to tick
+        // (e.g. GLX-RAIN1500) must not be re-captured as prevObr: that dropped the original chain (pilot syncAll,
+        // so the player model stopped posing and stayed on the far LOD) and made tick call itself until the stack ran out.
+        if (tickInstalled && !window.__noObrFix1251) return;
         if (cur && cur !== tick) prevObr = cur;
         scene.onBeforeRender = tick;
+        tickInstalled = 1;
       }
     } catch (e) { ERR('hook', e); }
   }
