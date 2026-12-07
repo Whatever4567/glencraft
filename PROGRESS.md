@@ -37,3 +37,5 @@
 ## 20:02 Europe/London - neck phone trim + re-measure (lab/ab3)
 - Phone lite: per-vertex collar AO + cavity only; no detail texture (not loaded), no bump/derivatives, no 1024 head-map copy. Collar smoothing kept. __mdlNeckFullPhone=true restores the old phone path. Lab n6 clean (hooked 2, lite 1, no errors), lab/n6/zoom.png.
 - A/B v2: run1 js50 9.5->10.1 js95 37.5->34.1 (d95 -3.4, d50 +0.6); run2 9.2->9.1, 30.7->30.4 (d95 -0.3, d50 -0.1). PASS -> prepare 1.2.255.
+
+## 20:03 Europe/London - neck v1.2.255 prepared: claimed in NOTICES, branch modelz/neck2 df31f90 on main 1.2.253 (419bd30), test v1505 14/14, bump + patch note. Creating PR next (same route as cloth).

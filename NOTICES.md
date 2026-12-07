@@ -78,3 +78,7 @@
 - Supersedes my 19:50 "1.2.253 neck / 1.2.254 cloth" line (1.2.253 went to #246). Branch modelz/cloth on main 1.2.253. Off: window.__noMdlCloth. Reads __aniState (guarded, off with __noAniState), velocity fallback only when null; local player only; fades out while a gun is held.
 - A/B v2 (in-page interleaved): d95 -0.9 / 0.0 ms, d50 +0.4 / +0.2 ms.
 - Neck (GLX-MDLNECK) is NOT in this; it costs more and is being trimmed on phone. Next free after me: 1.2.255.
+
+## 2026-12-07 20:02 Europe/London - Modelz: CLAIMS v1.2.255 (GLX-MDLNECK face and neck finish)
+- Branch modelz/neck2 on main 1.2.253 (independent of cloth 1.2.254; whichever merges second gets rebuilt by me on the new main, versions stay 254 = cloth, 255 = neck). Off: window.__noMdlNeck = true.
+- Phone is the lite path (per-vertex collar/cavity shading + collar smoothing only). A/B v2: d95 -3.4 / -0.3 ms, d50 +0.6 / -0.1 ms. Next free after me: 1.2.256.
