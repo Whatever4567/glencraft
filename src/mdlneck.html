@@ -9,7 +9,8 @@
      ears, under the jaw) darken the albedo and raise roughness a touch;
    - a procedural, tileable 512 px skin detail texture (pores, fine relief, mottle, faint redness;
      generated for Glencraft, CC0, tools/face-source/gen_skin_detail_mdl.py) as a micro bump and mottle,
-     triplanar in bind space on 4K quality, one planar fetch on Phone quality;
+     triplanar in bind space with a micro bump on 4K quality; on Phone quality one planar fetch for the
+     mottle and no bump (cheaper per pixel);
    - Phone quality: the face uses a 1024 px copy of the 2048 head-skin atlas, made ONCE at load with
      createImageBitmap (resize in the browser's image decoder; no canvas, no per-frame work).
    Runs straight after __pilot1235.sync (and after GLX-MDLFACE / GLX-MDLHAIR in the same wrapper chain).
@@ -87,6 +88,7 @@ vec3 mdlNDetail() {
   roughnessFactor = clamp(roughnessFactor + vMdlNk.y * 0.10 + vMdlNk.x * 0.05 + (0.5 - mdlNd.r) * 0.06, 0.04, 1.0);
 `;
   const FRAG_BUMP = `
+  #ifndef MDLN_PHONE
   {
     float H = (mdlNd.r - 0.5) * uMdlNMicro;
     vec3 sP = -vViewPosition; vec3 sX = dFdx(sP), sY = dFdy(sP);
@@ -95,6 +97,7 @@ vec3 mdlNDetail() {
     float det = dot(sX, r1);
     if (abs(det) > 1.0e-12) { vec3 grd = sign(det) * (dHv.x * r1 + dHv.y * r2); normal = normalize(abs(det) * normal - grd); }
   }
+  #endif
 `;
   function makeMat(src) {
     let m = made.get(src); if (m) return m;
