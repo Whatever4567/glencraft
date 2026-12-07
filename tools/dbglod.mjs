@@ -3,10 +3,12 @@ const URL=process.argv[2].startsWith('http')?process.argv[2]:null; const s=URL?{
 await gen(p);
 for(let i=0;i<20;i++){ const ok=await p.evaluate(()=>{try{if(!worldModel){toggleCamera();toggleCamera();}}catch(_){} return !!(typeof worldModel!=='undefined'&&worldModel);}); if(ok)break; await p.waitForTimeout(1500); }
 await flat(p); await p.evaluate(()=>{ for(let i=0;i<3&&camMode!==1;i++){try{toggleCamera();}catch(_){}} }); await p.waitForTimeout(3000);
-const r=await p.evaluate(()=>new Promise(res=>{const U=__pilot1235;let n=0;const o=U.syncAll;U.syncAll=function(){n++;return o.apply(this,arguments);};
- const A=window.__aniState; const t0=A&&A.t; const f0=renderer.info.render.frame; const ab=A?JSON.stringify(A).slice(0,0):'';
- setTimeout(()=>{U.syncAll=o;const F=window.__obrFix1251||{};res({ver:GAME_VERSION,frames:renderer.info.render.frame-f0,sync:n,far:worldModel.userData.pilot.farActive,nearVis:worldModel.userData.pilot.near.root.visible,
-  fix:{on:F.on,layers:F.layers,retakes:F.retakes,err:F.err,names:(F.chain||[]).map(f=>f&&(f.__aniGunGrip?'gungrip':String(f).slice(0,40).replace(/\s+/g,' ')))},
-  ani:A?{speed:A.speed,fp:A.fp,keys:Object.keys(A).length}:null, gg:window.__aniGunGrip&&{err:__aniGunGrip.err,tpN:__aniGunGrip.tpN}, rainErr:window.__rain1500&&__rain1500.err, errs:(window.__errs||[]).length})},2500);}));
+const r=await p.evaluate(()=>new Promise(res=>{const F=__obrFix1251,c=F.chain,orig=c.slice(),T=c.map(()=>0);let n=0;
+ for(let k=0;k<c.length;k++){const f=orig[k];c[k]=function(){const t=performance.now();try{return f.apply(this,arguments);}finally{T[k]+=performance.now()-t;if(k===c.length-1)n++;}};}
+ const U=__pilot1235,so=U.syncAll;let ts=0;U.syncAll=function(){const t=performance.now();try{return so.apply(this,arguments);}finally{ts+=performance.now()-t;}};
+ const ro=renderer.render;let tr=0,rn=0;renderer.render=function(){const t=performance.now();try{return ro.apply(this,arguments);}finally{tr+=performance.now()-t;rn++;}};
+ setTimeout(()=>{for(let k=0;k<c.length;k++)c[k]=orig[k];U.syncAll=so;renderer.render=ro;
+  const self=T.map((t,k)=>+(((t-(k>0?T[k-1]:0))/Math.max(1,n))).toFixed(2));
+  res({frames:n,incl:T.map(t=>+(t/Math.max(1,n)).toFixed(2)),self,syncAll:+(ts/Math.max(1,n)).toFixed(2),render:+(tr/Math.max(1,rn)).toFixed(2),rn});},4000);}));
 console.log(JSON.stringify(r));
 await b.close(); s.kill();

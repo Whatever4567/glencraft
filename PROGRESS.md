@@ -20,3 +20,5 @@
 - Also found: GLX-ANIGUNGRIP (1.2.250) setter trap makes the same re-capture permanent (ours <-> tick loop).
 - New: <script id="glx-obrfix1251"> just before glx-ani-state (captures original chain, stable dispatcher M + layer list, accessor) and <script id="glx-obrfix1251b"> at end (retakes the property from gungrip's trap, 1 s check). Off __noObrFix1251 / ?noobrfix. Diff vs main: +59 lines game.html, 0 deletions.
 - Local: syncAll 18/18 frames, farActive false, chain [orig, tick, rain, gungrip], retakes 1, no errors. Test v1507 8/8. Gate running lab/g-obr.
+
+## 19:22 Europe/London - obrfix gate 1 (unlocked, load ~9.5): new js95 52.5/46.1/65.8 vs base 43.8/59.6/43.5; js50 11.0/10.4/13.2 vs 12.8/12.5/12.3. Pair 3 over 60.2 -> FAIL on the cap. Profile: whole restored chain ~2.6 ms/frame (syncAll 0.66) at 64 ms/render on this box. Rerunning one gate.
