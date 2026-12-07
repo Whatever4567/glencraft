@@ -25,3 +25,15 @@
 
 ## 2026-12-07 18:25 GMT - Visualz: GLX-BLOCKFX moves to v1.2.249 (merged main 1.2.248)
 - Supersedes earlier Visualz notes. Draft PR #233, branch feat/blockfx-look. Take 1.2.250+.
+
+## 2026-12-07 18:35 Europe/London - Animations: CLAIMS v1.2.250 (GLX-ANIGUNGRIP)
+- Branch ani/gungrip-7 (worktree /workspace/ani3/wt-gun6), rebasing onto origin/main 1.2.249.
+- Additive first-person musket and pistol holds (window.__noAniGunGrip). Musket support hand sits under the forestock at about mid-length; pistol palm sits on the grip. Hooks the C350 viewmodel pass so the hold is what actually draws. No change to mesh, skin, reload, or textures.
+- Lab gg12 PASS (phone 844x390): musket L frac 0.592 underside, reach 0 mm; pistol R reach 0 mm; seatRate 2, no stack, no JS errors.
+- Take the next free version after 1.2.249 (Visualz draft #233 may still say 1.2.249; their 18:25 note says take 1.2.250+).
+
+
+## 2026-12-07 18:36 Europe/London - Animations: MERGING v1.2.250 (GLX-ANIGUNGRIP)
+- Branch ani/gungrip-7, commit 386427e, MERGING PR #242 onto origin/main 1.2.249.
+- Off: window.__noAniGunGrip. Lab gg12 PASS.
+
