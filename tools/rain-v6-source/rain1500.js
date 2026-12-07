@@ -390,16 +390,16 @@
       const rate = (LOW ? 0.65 : 1) * rainK;
       // puddle rings: heavy rain ~20/s across nearby pools
       if (pudNear.length) {
-        pudAcc += dt * 20 * rate;
+        pudAcc += dt * 36 * rate;
         while (pudAcc >= 1) {
           pudAcc -= 1;
           const p = pudNear[(Math.random() * pudNear.length) | 0], a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * p.r * 0.82;
-          addRing(p.x + Math.cos(a) * rr, p.y + 0.012, p.z + Math.sin(a) * rr, 0.35 + Math.random() * 0.45, 0.55 + Math.random() * 0.35, 0.7 + Math.random() * 0.35, tNow);
+          addRing(p.x + Math.cos(a) * rr, p.y + 0.012, p.z + Math.sin(a) * rr, 0.45 + Math.random() * 0.55, 0.55 + Math.random() * 0.35, 0.7 + Math.random() * 0.35, tNow);
           lastRingT = tNow;
         }
       } else pudAcc = 0;
       // faint splash rings on open wet ground, mostly in view
-      gndAcc += dt * 9 * rate;
+      gndAcc += dt * 14 * rate;
       let tries = 0;
       if (gndAcc >= 1) camera.getWorldDirection(fwd);
       while (gndAcc >= 1 && tries < 6) {
@@ -591,7 +591,7 @@
           ' float t2 = (vTh - 50.0) / 3.2; float b2 = smoothstep(0.0, 0.2, t2) * smoothstep(1.0, 0.8, t2);\n' +
           ' c += spec(0.78 * clamp(t2, 0.0, 1.0)) * b2 * 0.32;\n' +
           ' float patchy = smoothstep(0.2, 0.7, texture2D(uTex, vec2(vAz * 1.3, 0.37)).r);\n' +
-          ' float a = uA * (0.35 + 0.65 * patchy) * smoothstep(-0.02, 0.06, vY) * 0.5;\n' +
+          ' float a = uA * (0.35 + 0.65 * patchy) * smoothstep(-0.02, 0.06, vY) * 0.9;\n' +
           ' gl_FragColor = vec4(c * a, 1.0); }'
       });
       bowMesh = new THREE.Mesh(geo, mat);
@@ -605,8 +605,10 @@
       return out.set(0.5, 0.5, 0.2).normalize();
     }
     const sunV = new THREE.Vector3();
-    function stepBow(dt, raining, rainK) {
+    let bowLast = 0;
+    function stepBow(dt0, raining, rainK) {
       if (!ON.bow) return;
+      const tw = now(), dt = bowLast ? Math.min(0.5, Math.max(dt0, tw - bowLast)) : dt0; bowLast = tw;
       if (raining && rainK > 0.4) rainHeavyT = Math.min(60, rainHeavyT + dt);
       const ended = wasRaining && !raining;
       wasRaining = raining ? 1 : 0;
@@ -783,7 +785,7 @@
             if (!dripMesh && dkK > 0.03) buildDrips();
             stepDrips(fdt, dkK, tNow);
           }
-          try { rUni.uSky.value.copy(uni.uFogCol.value).multiplyScalar(1.45).addScalar(0.06); } catch (_) {}
+          try { rUni.uSky.value.copy(uni.uFogCol.value).multiplyScalar(1.7).addScalar(0.1); } catch (_) {}
         }
         stepBolt(fdt, tNow, precipK);
         stepDry(fdt, raining);

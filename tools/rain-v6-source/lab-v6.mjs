@@ -8,7 +8,7 @@ const {chromium} = pkg;
 const SHOT_DIR = process.env.SHOT_DIR || '/workspace/glencraft-main-out/shots';
 const MODE = process.env.MODE || 'shots';
 const TAG = process.env.TAG || 'v6-live';
-const URL = process.env.URL || `https://whatever4567.github.io/glencraft/game.html?rain=heavy&nosw=1&t=${Date.now()}`;
+const URL = process.env.URL || `https://whatever4567.github.io/glencraft/game.html?glen=1&rain=heavy&nosw=1&t=${Date.now()}`;
 const SEED = Number(process.env.SEED || 7);
 const RAIN = process.env.RAIN || 'heavy';
 const WALK_MS = Number(process.env.WALK_MS || 60000);

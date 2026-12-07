@@ -8,7 +8,7 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 mkdir -p "$OUT"; : > "$OUT/gate.out"
 run() { # name rain init
   env MODE=perf RAIN=$2 INIT="$3" WALK_MS=${WALK_MS:-60000} TAG=$1 SHOT_DIR="$OUT" OUT_JSON="$OUT/$1.json" \
-    URL="http://127.0.0.1:$PORT/game.html?nosw=1" timeout 900 node "$ROOT/tools/rain-v6-source/lab-v6.mjs" > "$OUT/$1.log" 2>&1
+    URL="http://127.0.0.1:$PORT/game.html?glen=1&nosw=1" timeout 900 node "$ROOT/tools/rain-v6-source/lab-v6.mjs" > "$OUT/$1.log" 2>&1
   echo "$1 rc=$? $(grep -h PERFWALK "$OUT/$1.log" | grep -oE '"(frames|js50|js95|jsMean|w|y|snowy|vis|tier)":[^,]*' | tr '\n' ' ')" >> "$OUT/gate.out"
 }
 flock /workspace/qa/headless.lock bash -c "$(declare -f run); ROOT='$ROOT' OUT='$OUT' PORT='$PORT' WALK_MS='${WALK_MS:-60000}'; \
