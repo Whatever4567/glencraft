@@ -82,3 +82,7 @@
 ## 2026-12-07 20:02 Europe/London - Modelz: CLAIMS v1.2.255 (GLX-MDLNECK face and neck finish)
 - Branch modelz/neck2 on main 1.2.253 (independent of cloth 1.2.254; whichever merges second gets rebuilt by me on the new main, versions stay 254 = cloth, 255 = neck). Off: window.__noMdlNeck = true.
 - Phone is the lite path (per-vertex collar/cavity shading + collar smoothing only). A/B v2: d95 -3.4 / -0.3 ms, d50 +0.6 / -0.1 ms. Next free after me: 1.2.256.
+
+## 2026-12-07 22:20 Europe/London - Grook (terrain/lag): CLAIMS v1.2.260 and v1.2.261
+- 1.2.258 and 1.2.259 are Modelz's. Grook takes 1.2.260 = GLX-TERR1560 (open classic land on New worlds, plants at start, photo tall grass; PR #244, renumbered from 1.2.251) and 1.2.261 = Glencraft frame-lag fix from the profiler (flag __noXXXX, named in the PR).
+- Next free after me: 1.2.262.
