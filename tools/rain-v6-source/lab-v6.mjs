@@ -221,6 +221,18 @@ try {
         k++;
       }
     }
+    const doToggle = async (tag) => {
+      // GLX-RAIN1501b diag: hide each candidate mesh in turn at the wide view
+      const groups = JSON.parse(process.env.TOGGLE);
+      for (const [nm, names] of groups) {
+        await page.evaluate(ns => { window.__tg = window.__tg || []; scene.traverse(o => { let hit = ns.includes(o.name); try { const r0 = window.__rain1440; if (ns.includes('pud1440') && r0 && r0.meshes && r0.meshes.puddles === o) hit = true; try { const r0b = window.__rain1440; if (ns.includes('mist1440') && r0b && r0b.meshes && r0b.meshes.mist === o) hit = true; } catch (_) {} const r5 = window.__rain1490; if (ns.includes('extra1490') && r5 && r5.meshes && r5.meshes.extra === o) hit = true; } catch (_) {} if (hit && o.material) { window.__tg.push(o.material); o.material.visible = false; } }); }, names);
+        await page.waitForTimeout(500); await hud(); await page.screenshot({path: `${SHOT_DIR}/${TAG}-tg${tag}-${nm}.png`}); log('TOGGLE' + tag, nm, names.join(','));
+        await page.evaluate(() => { (window.__tg || []).forEach(m => { m.visible = true; }); window.__tg = []; });
+      }
+      const lst = await page.evaluate(() => { const out = []; scene.traverse(o => { if (!(o.isMesh || o.isPoints)) return; const m = o.material; if (!m || Array.isArray(m) || !o.visible) return; if (!m.transparent) return; out.push([o.name || o.type, o.renderOrder, m.depthTest ? 1 : 0, m.opacity]); }); return out; });
+      log('TGLIST', JSON.stringify(lst));
+    }
+    if (process.env.TOGGLE) await doToggle('');
     await page.evaluate(() => { P.yaw = 2.2; P.pitch = 0.25; });
     await page.waitForTimeout(2500); await shot('clouds');
     const aim = await page.evaluate(() => {
@@ -327,6 +339,7 @@ try {
         }, [aim, dm]);
         log('PUD2', nm, JSON.stringify(pj));
         await page.waitForTimeout(1800); await shot(nm);
+        if (process.env.TOGGLE && nm === 'puddle2') await doToggle('-p2');
       }
     }
     await page.evaluate(() => { P.yaw = 0.7; P.pitch = 0.05; try { if (window.__rain1500 && __rain1500.testBolt) __rain1500.testBolt(30); else if (typeof strike === 'function') strike(); } catch (_) {} });
