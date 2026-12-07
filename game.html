@@ -13960,7 +13960,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.242';
+const GAME_VERSION = '1.2.245';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -19420,6 +19420,18 @@ if (window.__lobbyGta) {
         const L = G.lockCam;
         camera.position.set(L.x, L.y, L.z);
         camera.lookAt(L.lx, L.ly, L.lz);
+        camera.updateMatrixWorld(true);
+      }
+    } catch (_) {}
+    /* GLX-CRASHFIX (v1.2.245): on foot the GlenTheftAuto-only loop never moved the camera to the player,
+       so it stayed at the menu orbit spot far outside the city and the screen showed only white fog.
+       Place it from the player the same way Glencraft's render() does (cars and locked views are
+       still handled by the city's own camera hook). Off: window.__noCrashFix = 1 or ?nocrashfix */
+    try {
+      if (window.__noCrashFix === undefined) window.__noCrashFix = /[?&]nocrashfix(=1|=true)?(&|$)/.test(location.search) ? 1 : 0;
+      if (!window.__noCrashFix && !G.lockCam && !G.inCar && typeof camera !== 'undefined' && camera && typeof P !== 'undefined') {
+        camera.rotation.set(P.pitch, P.yaw, 0);
+        placeCamera(0, 0, Math.cos(P.yaw), -Math.sin(P.yaw));
         camera.updateMatrixWorld(true);
       }
     } catch (_) {}
@@ -65351,6 +65363,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.245", "d": "2026-12-07", "notes": "GlenTheftAuto fix: on foot the view now follows you again. Since 1.2.237 the camera stayed at the menu spot far outside the city, so after loading you only saw a plain white screen. Off: window.__noCrashFix = 1 or ?nocrashfix."},
 {"v": "v1.2.242", "d": "2026-12-07", "notes": "A live player-state snapshot (window.__aniState) is now updated every frame with speed, stride, footfalls, jump and land, swim, crouch, what is held, aim, sprint fatigue, hits, and first-person, so cloth and other layers can follow it. Off: window.__noAniState = 1. A hook list (window.__glxAniHooks) fires on footfalls, landings and mining hits so other layers can react without changing the core."},
 {"v":"v1.2.239","d":"2026-12-07","notes":"New weather sounds, all made in the game itself with no recordings. Rain now sounds like real drops: light rain is a soft patter, heavy rain thickens into a wash, and a storm adds gusting wind. Rain is quieter than before, and under a roof it turns into a soft drumming on the roof. Thunder follows the lightning, with a delay that grows with distance: a close strike gives a sharp crack then a long rumble, and a far one is a low roll. The rain keeps going under the thunder. Drips carry on for a while after the rain stops. Snow brings a muffled hush with cold Highland wind that whistles and howls in the gusts, and sandstorms hiss with blowing sand over a roaring wind. Mist is soft and damp. In clear weather you hear crickets at night and the odd grasshopper by day, and the birds stop singing in a downpour. It is all silent on menus, when paused, in GlenTheftAuto and with the sound volume at 0. Off switch: window.__noWeatherAmb = 1, ?noweatheramb, or localStorage.noWeatherAmb = '1'."},
 {"v": "v1.2.238", "d": "2026-12-07", "notes": "GlenTheftAuto: a dark Loading Clydebank cover now shows from the first moment and carries the loading text, so the half-built Glencraft world no longer appears (and seems to freeze) while the city loads; the cover stays until the city is ready."},
