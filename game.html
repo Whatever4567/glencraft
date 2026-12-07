@@ -126349,7 +126349,7 @@ diffuseColor.rgb *= tx;`);
         d -= L * 0.014 * G(zz, 0.075, 0.014) * G(yy, 0.43, 0.10);                                                       // crease ring behind the snout pad
         d -= L * 0.012 * (G(zz, 0.27, 0.014) + G(zz, 0.70, 0.014)) * Math.max(0, ny * 0.5 + 0.5) * G(yy, 0.62, 0.3);   // neck fold and ham fold
         if (yy > 0.5 && zz < 0.3 && ax > 0.12) d += L * 0.010 * Math.sin(ax * 70 + z * 20) * G(yy, 0.78, 0.12);        // ear folds
-        if (yy < 0.16) { d -= L * 0.014 * G(yy, 0.095, 0.022); d += L * 0.008 * G(yy, 0.04, 0.04); }                    // pastern crease above the trotter, trotter bulge
+        if (yy < 0.16) { d -= L * 0.014 * G(yy, 0.095, 0.022); d += L * 0.002 * G(yy, 0.04, 0.04); }                    // pastern crease above the trotter, trotter bulge
         if (ny < -0.35 && yy < 0.5) d += L * 0.016 * (-ny - 0.35);                                                      // heavier belly
         d = Math.max(-L * 0.02, Math.min(L * 0.045, d)); }
       disp[w] = d; }
@@ -126396,14 +126396,14 @@ diffuseColor.rgb *= tx;`);
       const ico = new THREE.IcosahedronGeometry(1, 0), ip = ico.attributes.position, iv = []; const im = new Map();
       for (let i = 0; i < ip.count; i++) { const k = ip.getX(i).toFixed(3) + ip.getY(i).toFixed(3) + ip.getZ(i).toFixed(3); if (!im.has(k)) im.set(k, iv.push([ip.getX(i), ip.getY(i), ip.getZ(i)]) - 1); }
       const ifc = []; for (let i = 0; i < ip.count; i += 3) ifc.push([0, 1, 2].map(o => im.get(ip.getX(i + o).toFixed(3) + ip.getY(i + o).toFixed(3) + ip.getZ(i + o).toFixed(3))));
-      const COUNT = 150;
-      for (let c = 0; c < COUNT; c++) { const S = surf(pick()), [t, b] = frame(S.n), r = L * (0.032 + 0.022 * rnd()), hn = 0.55 + 0.2 * rnd(), rot = rnd() * 6.283, cr = Math.cos(rot), sr = Math.sin(rot);
+      const COUNT = 180;
+      for (let c = 0; c < COUNT; c++) { const S = surf(pick()), [t, b] = frame(S.n), r = L * (0.028 + 0.02 * rnd()), hn = 0.62 + 0.2 * rnd(), rot = rnd() * 6.283, cr = Math.cos(rot), sr = Math.sin(rot);
         const ctr = [S.p[0] + S.n[0] * r * 0.12, S.p[1] + S.n[1] * r * 0.12, S.p[2] + S.n[2] * r * 0.12], base = [];
-        for (const v of iv) { const j = 1 + 0.18 * (rnd() - 0.5), lx = (v[0] * cr - v[2] * sr) * j, lz = (v[0] * sr + v[2] * cr) * j, ly = v[1] * hn * j;
+        for (const v of iv) { const j = 1 + 0.1 * (rnd() - 0.5), lx = (v[0] * cr - v[2] * sr) * j, lz = (v[0] * sr + v[2] * cr) * j, ly = v[1] * hn * j;
           const q2 = [0, 1, 2].map(k => ctr[k] + (t[k] * lx + b[k] * lz) * r + S.n[k] * ly * r);
           let nn = [0, 1, 2].map(k => t[k] * lx + b[k] * lz + S.n[k] * ly / (hn * hn)); const l = Math.hypot(...nn) || 1; nn = nn.map(x => x / l);
-          const sh = shade(q2[0], q2[1], q2[2], nn[0], nn[1], nn[2], 0, 1), ao = 0.74 + 0.3 * Math.max(0, Math.min(1, ly * 0.5 + 0.5));
-          base.push(pushV(q2, nn, S.uvAt(q2), S.near, sh.map(x => x * ao))); }
+          const sh = shade(q2[0], q2[1], q2[2], nn[0], nn[1], nn[2], 0, 1), ao = 0.84 + 0.2 * Math.max(0, Math.min(1, ly * 0.5 + 0.5));
+          base.push(pushV(q2, nn, S.uv, S.near, sh.map(x => x * ao))); }
         for (const fc of ifc) XI.push(base[fc[0]], base[fc[1]], base[fc[2]]); } }
     if (f === 'haggis2' && fur.length) { // fur locks: tapered three-sided strands from the coat, combed down and back by gravity (12 tris each)
       const COUNT = 150;
@@ -126412,9 +126412,9 @@ diffuseColor.rgb *= tx;`);
         const root = [], mid = [];
         for (let k = 0; k < 3; k++) { const a = k / 3 * 6.283 + rnd(), ca = Math.cos(a), sa = Math.sin(a); const off = [0, 1, 2].map(e => (t[e] * ca + b[e] * sa) * w), nn = [0, 1, 2].map(e => t[e] * ca * 0.4 + b[e] * sa * 0.4 + S.n[e] * 0.8);
           const rp = [0, 1, 2].map(e => S.p[e] + off[e] - S.n[e] * w * 0.6), mp = [0, 1, 2].map(e => S.p[e] + dir[e] * len * 0.5 + off[e] * 0.6);
-          root.push(pushV(rp, nn, S.uvAt(rp), S.near, shade(rp[0], rp[1], rp[2], nn[0], nn[1], nn[2], 0, 1).map(x => x * 0.72)));
-          mid.push(pushV(mp, nn, S.uvAt(rp), S.near, shade(mp[0], mp[1], mp[2], nn[0], nn[1], nn[2], 0, 1).map(x => x * 0.9))); }
-        const tp = [0, 1, 2].map(e => S.p[e] + dir[e] * len), tip = pushV(tp, dir, S.uvAt(S.p), S.near, shade(tp[0], tp[1], tp[2], dir[0], dir[1], dir[2], 0, 1).map(x => x * 1.06));
+          root.push(pushV(rp, nn, S.uv, S.near, shade(rp[0], rp[1], rp[2], nn[0], nn[1], nn[2], 0, 1).map(x => x * 0.72)));
+          mid.push(pushV(mp, nn, S.uv, S.near, shade(mp[0], mp[1], mp[2], nn[0], nn[1], nn[2], 0, 1).map(x => x * 0.9))); }
+        const tp = [0, 1, 2].map(e => S.p[e] + dir[e] * len), tip = pushV(tp, S.n, S.uv, S.near, shade(tp[0], tp[1], tp[2], dir[0], dir[1], dir[2], 0, 1).map(x => x * 1.06));
         for (let k = 0; k < 3; k++) { const k2 = (k + 1) % 3; XI.push(root[k], root[k2], mid[k2], root[k], mid[k2], mid[k], mid[k], mid[k2], tip); } } }
     // ---------- assemble: base (same vertex order, so nothing else changes) + pieces, back in the mesh's own space ----------
     const NT = N + XP.length / 3, pos = new Float32Array(NT * 3), nor = new Float32Array(NT * 3), uv = new Float32Array(NT * 2), si = new Uint16Array(NT * 4), sw = new Float32Array(NT * 4), sc = new Float32Array(NT * 3);
@@ -126424,7 +126424,7 @@ diffuseColor.rgb *= tx;`);
       const cx = e1[1] * e2[2] - e1[2] * e2[1], cy = e1[2] * e2[0] - e1[0] * e2[2], cz = e1[0] * e2[1] - e1[1] * e2[0]; for (const w of [A0, B0, C0]) { fn[w * 3] += cx; fn[w * 3 + 1] += cy; fn[w * 3 + 2] += cz; } }
     for (let i = 0; i < N; i++) { const w = W[i]; let nx = fn[w * 3], ny = fn[w * 3 + 1], nz = fn[w * 3 + 2]; const l = Math.hypot(nx, ny, nz);
       // keep hard original normals where the sculpt is flat (avoid smoothing intentional creases): blend 50/50 with the original normal
-      if (l > 0) { const bl = f === 'pig3' ? 0.85 : 0.5; nx = nx / l * bl + Nn[i * 3] * (1 - bl); ny = ny / l * bl + Nn[i * 3 + 1] * (1 - bl); nz = nz / l * bl + Nn[i * 3 + 2] * (1 - bl); } else { nx = Nn[i * 3]; ny = Nn[i * 3 + 1]; nz = Nn[i * 3 + 2]; }
+      if (l > 0) { const bl = f === 'pig3' ? 0.85 : 0; nx = nx / l * bl + Nn[i * 3] * (1 - bl); ny = ny / l * bl + Nn[i * 3 + 1] * (1 - bl); nz = nz / l * bl + Nn[i * 3 + 2] * (1 - bl); } else { nx = Nn[i * 3]; ny = Nn[i * 3 + 1]; nz = Nn[i * 3 + 2]; }
       V.set(np[i * 3], np[i * 3 + 1], np[i * 3 + 2]).applyMatrix4(BI); pos[i * 3] = V.x; pos[i * 3 + 1] = V.y; pos[i * 3 + 2] = V.z;
       V.set(nx, ny, nz).applyMatrix3(NMI).normalize(); nor[i * 3] = V.x; nor[i * 3 + 1] = V.y; nor[i * 3 + 2] = V.z;
       uv[i * 2] = UV[i * 2]; uv[i * 2 + 1] = UV[i * 2 + 1]; for (let k = 0; k < 4; k++) { si[i * 4 + k] = SI[i * 4 + k]; sw[i * 4 + k] = SW[i * 4 + k]; }
@@ -126467,11 +126467,13 @@ diffuseColor.rgb *= tx;`);
   function apply(a, c, m) {
     const f = c && c.f; if (!KINDS[f]) return;
     m.traverse(o => { if (!o.isSkinnedMesh || !o.geometry) return;
-      const src = o.userData.geo0_1548 || o.geometry; o.userData.geo0_1548 = src;
+      const src = o.userData.geo0_1548 || o.geometry; o.userData.geo0_1548 = src; o.userData.f1548 = f;
+      if (!U.on() && U.built[src.uuid] === undefined) { live.add({a, o}); return; }
       let g = U.built[src.uuid]; if (g === undefined) { try { g = U.built[src.uuid] = build(f, o); } catch (e) { U.err = f + ': ' + (e && e.message || e); g = U.built[src.uuid] = null; } }
       if (!g) return; o.userData.geo1_1548 = g; syncColor(src, g); for (const x of [].concat(o.material)) patchMat(x);
       live.add({a, o}); sync1(a, o); U.applied++; }); }
-  function sync1(a, o) { try { syncColor(o.userData.geo0_1548, o.userData.geo1_1548); } catch (_) {} const want = U.on() && !(a.kind === 'sheep' && a.sheared) ? o.userData.geo1_1548 : o.userData.geo0_1548; if (want && o.geometry !== want) o.geometry = want;
+  function ensure(o) { if (o.userData.geo1_1548) return; const src = o.userData.geo0_1548; if (!src || o.geometry !== src) return; let g = U.built[src.uuid]; if (g === undefined) { try { g = U.built[src.uuid] = build(o.userData.f1548, o); } catch (e) { U.err = String(e && e.message || e); g = U.built[src.uuid] = null; } } if (!g) return; o.userData.geo1_1548 = g; syncColor(src, g); for (const x of [].concat(o.material)) patchMat(x); }
+  function sync1(a, o) { if (U.on()) ensure(o); try { syncColor(o.userData.geo0_1548, o.userData.geo1_1548); } catch (_) {} const want = U.on() && !(a.kind === 'sheep' && a.sheared) ? o.userData.geo1_1548 : o.userData.geo0_1548; if (want && o.geometry !== want) o.geometry = want;
     const on = o.geometry === o.userData.geo1_1548 ? 1 : 0; for (const x of [].concat(o.material)) if (x && x.userData.sc1548) x.userData.sc1548.on.value = on; }
   U.apply = apply; U.build = build; U.patchMat = patchMat; U.live = live;
   function hook() { const C = WIN.__c135; if (!C || !C.post) return false; if (C.post.__sc1548) return true; C.post.push((a, c, M, m) => { try { apply(a, c, m); } catch (e) { U.err = String(e && e.message || e); } }); C.post.__sc1548 = 1; return true; }
