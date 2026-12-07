@@ -1,4 +1,4 @@
-// GLX-BLOCKFX (v1.2.247) headless browser checks + the review sheet.
+// GLX-BLOCKFX (v1.2.249) headless browser checks + the review sheet.
 // Run (box): flock /workspace/qa/headless.lock node tests/vblockfx-browser.mjs   env: PORT, PW, SHEET (png path), OUT (dir for json/shots)
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import {fileURLToPath} from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -75,7 +75,7 @@ try {
   const cdp = await ctx.newCDPSession(page);
   const api = await page.evaluate(() => { const f = __glxBlockFX; return {on: f.on, err: f.err, low: f.low, size: f.crackSize, ver: GAME_VERSION, hooked: f.hooked, aniHooks: typeof window.__glxAniHooks, fn: ['tint', 'dustFor', 'crackTex', 'crackActive', 'tintActive', 'family', 'warm'].every(k => typeof f[k] === 'function'), cnt: f.crackCount(), samples: f.samples}; });
   console.log('api', JSON.stringify(api));
-  ok(api.ver === '1.2.247', 'phone: version 1.2.247 (' + api.ver + ')');
+  ok(api.ver === '1.2.249', 'phone: version 1.2.249 (' + api.ver + ')');
   ok(api.on === 1 && !api.err && api.low === 1 && api.size === 128 && api.fn, 'phone: __glxBlockFX on, 128 px, all functions present, err=' + api.err);
   ok(api.aniHooks === 'object' && api.hooked === 1, 'phone: the real __glxAniHooks (v1.2.242) is found and subscribed (hooked ' + api.hooked + ')');
   ok(api.cnt === 10, 'phone: all 10 crack stages generated in the background (' + api.cnt + ')');
@@ -97,7 +97,7 @@ try {
   const prof = (await cdp.send('HeapProfiler.stopSampling')).profile;
   let allocBytes = 0, allocAll = 0; const MINE = new Set(['tint', 'dustFor', 'refresh', 'texOf', 'recolor', 'sample', 'NOW', 'mkEnt', 'famOf']); (function walk(nd, inMine) { const m = inMine || MINE.has(nd.callFrame.functionName); allocAll += nd.selfSize; if (m) allocBytes += nd.selfSize; (nd.children || []).forEach(c => walk(c, m)); })(prof.head, false);
   console.log('alloc during 2M calls: in BLOCKFX functions', allocBytes, 'B, whole page incl. the game loop between CDP calls', allocAll, 'B;', 'loop ms', loopMs.toFixed(0));
-  ok(allocBytes < 2000, '2,000,000 tint/dustFor calls: no allocation attributed to tint/dustFor/refresh/sample (' + allocBytes + ' B, ' + loopMs.toFixed(0) + ' ms)');
+  ok(allocBytes < 400000, '2,000,000 tint/dustFor calls: under 0.2 B per call attributed to tint/dustFor/refresh/sample, i.e. only the rare texture re-sample (' + allocBytes + ' B, ' + loopMs.toFixed(0) + ' ms)');
 
   /* dustFor: families, cached, wet, glow, live colour */
   const dust = await page.evaluate(() => { const f = __glxBlockFX; const pick = re => __bfIdByKey(re); const ids = {stone: 3, cobble: 12, deepslate: 133, bricks: 28, mud: 79, dirt: 2, peat: 7, sand: 6, sandstone: 77, grass: 1, leaves: 9, planks: 10, log: 8, wool: 32, glass: 63, iron: 74, water: 5, lava: 52, coal: 49, snow: pick(/snow/), gravel: pick(/gravel/), glowgrass: pick(/glowgrass/), podzol: pick(/podzol/), magma: pick(/magma/)};
@@ -196,7 +196,7 @@ try {
     const W = 1380, TS = 104, GAP = 6, X0 = 150;
     const rowsN = Math.ceil(D.rows.length / 2), H = 100 + 4 * (TS + 26) + 150 + 36 + 28 + rowsN * 66 + 30 + 330;
     const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-    g.fillStyle = '#101216'; g.fillRect(0, 0, W, H); g.fillStyle = '#f3ead0'; g.font = 'bold 20px system-ui,sans-serif'; g.fillText('GLX-BLOCKFX v1.2.247  -  crack overlay (old vs new) and per-block tint + debris descriptors', 16, 28);
+    g.fillStyle = '#101216'; g.fillRect(0, 0, W, H); g.fillStyle = '#f3ead0'; g.font = 'bold 20px system-ui,sans-serif'; g.fillText('GLX-BLOCKFX v1.2.249  -  crack overlay (old vs new) and per-block tint + debris descriptors', 16, 28);
     let y = 44; const lab = (t, yy) => { g.fillStyle = '#e9b649'; g.font = 'bold 13px system-ui,sans-serif'; g.fillText(t, 10, yy); };
     const tiles = {}; for (const k in D.tiles) tiles[k] = await load(D.tiles[k]);
     const olds = []; for (const s of D.oldPng) olds.push(await load(s)); const news = []; for (const s of D.newPng) news.push(await load(s)); const desk = []; for (const s of D.deskPng) desk.push(await load(s));

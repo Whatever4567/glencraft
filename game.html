@@ -13960,7 +13960,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.247';
+const GAME_VERSION = '1.2.249';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -17164,7 +17164,7 @@ function updateInteraction(dt) {
   mine.t += dt * speed;
   const k = mine.t / HARD[b];
   crackMesh.visible = !isPlant(b) && b !== T.CAULDRON; crackMesh.position.set(x + .5, y + .5, z + .5);
-  { const __bf = window.__glxBlockFX; crackMat.map = (__bf && __bf.crackActive && __bf.crackActive()) ? __bf.crackTex(Math.min(9, Math.floor(k * 10))) : crackTex[Math.min(7, Math.floor(k * 8))]; }   // GLX-BLOCKFX (v1.2.247): 10 natural crack stages; the original 8 stay in crackTex[] and come back with __noBlockFXCrack / __noBlockFX
+  { const __bf = window.__glxBlockFX; crackMat.map = (__bf && __bf.crackActive && __bf.crackActive()) ? __bf.crackTex(Math.min(9, Math.floor(k * 10))) : crackTex[Math.min(7, Math.floor(k * 8))]; }   // GLX-BLOCKFX (v1.2.249): 10 natural crack stages; the original 8 stay in crackTex[] and come back with __noBlockFXCrack / __noBlockFX
   { const tot = HARD[b] / Math.max(1e-6, speed), n = Math.max(1, Math.round(tot / 0.3)), per = Math.max(0.05, tot / n), beat = Math.floor((mine.t / Math.max(1e-6, speed)) / per); swingD = per; if (mine._swB !== beat) { mine._swB = beat; swingT = per; swingTick = per; } }
   if (Math.random() < dt * 8) burst(x + .5, y + .5, z + .5, blockColor(b), 1, 1.1);
   if (k >= 1) { mine.key = null; mine.t = 0; crackMesh.visible = false; breakAt(x, y, z); }
@@ -65363,7 +65363,8 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
-{"v":"v1.2.247","d":"2026-12-07","notes":["Block breaking looks more real: new natural-looking crack lines in ten stages instead of eight pixel cracks, and a colour service so the bits that fly off can take their colour from the block's own texture (stone chips look like stone, mud flecks like mud, sand dust like sand). Nothing moves or spawns by itself yet; the animation upgrades use it. Phone and TV use smaller crack images."]},
+{"v":"v1.2.249","d":"2026-12-07","notes":["Block breaking looks more real: new natural-looking crack lines in ten stages instead of eight pixel cracks, and a colour service so the bits that fly off can take their colour from the block's own texture (stone chips look like stone, mud flecks like mud, sand dust like sand). Nothing moves or spawns by itself yet; the animation upgrades use it. Phone and TV use smaller crack images."]},
+{"v": "v1.2.248", "d": "2026-12-07", "notes": "Weather looks far more real. Gusts swing the rain angle, and grey rain curtains sweep across the hills on the wind. Rain rings ripple across puddles and faint splash rings dot open wet ground. Heavy storms bring a moving deck of dark, layered cloud undersides. Lightning now flickers in several strokes, lights up the clouds around the bolt and flashes the ground and trees; storms also have distant sheet lightning. Soft mist banks settle in the valleys and drift with the wind. Drops fall from leaf and roof edges while it rains and for a while after. After the rain the ground dries slowly over a few minutes, and sometimes a rainbow appears opposite the sun when it comes back out. Phones and TVs use fewer, cheaper effects. Off: window.__noRain1500, or localStorage glen_rain1500 = off."},
 {"v": "v1.2.245", "d": "2026-12-07", "notes": "GlenTheftAuto fix: on foot the view now follows you again. Since 1.2.237 the camera stayed at the menu spot far outside the city, so after loading you only saw a plain white screen. Off: window.__noCrashFix = 1 or ?nocrashfix."},
 {"v": "v1.2.242", "d": "2026-12-07", "notes": "A live player-state snapshot (window.__aniState) is now updated every frame with speed, stride, footfalls, jump and land, swim, crouch, what is held, aim, sprint fatigue, hits, and first-person, so cloth and other layers can follow it. Off: window.__noAniState = 1. A hook list (window.__glxAniHooks) fires on footfalls, landings and mining hits so other layers can react without changing the core."},
 {"v":"v1.2.239","d":"2026-12-07","notes":"New weather sounds, all made in the game itself with no recordings. Rain now sounds like real drops: light rain is a soft patter, heavy rain thickens into a wash, and a storm adds gusting wind. Rain is quieter than before, and under a roof it turns into a soft drumming on the roof. Thunder follows the lightning, with a delay that grows with distance: a close strike gives a sharp crack then a long rumble, and a far one is a low roll. The rain keeps going under the thunder. Drips carry on for a while after the rain stops. Snow brings a muffled hush with cold Highland wind that whistles and howls in the gusts, and sandstorms hiss with blowing sand over a roaring wind. Mist is soft and damp. In clear weather you hear crickets at night and the odd grasshopper by day, and the birds stop singing in a downpour. It is all silent on menus, when paused, in GlenTheftAuto and with the sound volume at 0. Off switch: window.__noWeatherAmb = 1, ?noweatheramb, or localStorage.noWeatherAmb = '1'."},
@@ -113152,7 +113153,7 @@ try {
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-blockfx">
-/* ===================== GLX-BLOCKFX (v1.2.247, Visualz): the LOOK layer for mining, footstep and landing effects.
+/* ===================== GLX-BLOCKFX (v1.2.249, Visualz): the LOOK layer for mining, footstep and landing effects.
    Animations owns motion and timing (hit pause, squash, how bits fly, the pooled particle system __part1461).
    This file only answers "what does it look like":
      window.__glxBlockFX.tint(blockId, out)   colour (r,g,b 0..1) of a block, sampled from its LIVE texture canvas
@@ -113168,7 +113169,7 @@ try {
    Per part: window.__noBlockFXCrack (crack overlay back to the original), window.__noBlockFXTint (tint uses the game's old
    average colour, blockColor()). Both can be flipped at runtime. ===================== */
 (function blockFX(WIN) {
-  const U = WIN.__glxBlockFX = {v: 1, version: '1.2.247', on: 0, off: 0, err: null};
+  const U = WIN.__glxBlockFX = {v: 1, version: '1.2.249', on: 0, off: 0, err: null};
   const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && (e.stack || e.message) || e).slice(0, 240); };
   function offAll() {
     try { if (WIN.__noBlockFX) return true; } catch (_) {}
@@ -126026,6 +126027,824 @@ diffuseColor.rgb *= tx;`);
   }
   try { boot(); } catch (e) { ERR('boot', e); }
 })(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-rain1500">
+/* ===================== GLX-RAIN1500 (weather realism v6): wind-driven rain sheets, rain rings, storm cloud deck,
+   real lightning, drifting valley mist, drips, slow drying and the odd rainbow. Built on 1440 / 1471 / 1480 / 1490,
+   which stay in place. Everything is procedural (canvas textures, instanced quads, one Points cloud): no downloads,
+   no full-screen post effects, no normal or roughness maps.
+   - Gusts: squalls swing and strengthen the 1440 wind each frame, so the rain angle shifts with the gusts (__noRainGust1500).
+   - Rain sheets: a few tall ragged rain curtains sweep downwind across the hills; terrain hides them (__noRainSheet1500).
+   - Rings: expanding rain rings on puddle surfaces and faint splash rings on open wet ground (__noRainRing1500).
+   - Cloud deck: two cloud layers projected onto the far plane (flat-deck ray trick) with a one-tap light-offset
+     shade for dark undersides; they move with the wind and darken as the storm builds (__noRainCloud1500).
+   - Lightning: strike() is wrapped; multi-stroke flicker, the clouds light up around the bolt, and the sun light
+     flashes blue-white from the bolt's side for a moment (ground and trees). Distant sheet lightning in storms.
+     Event 'glencraft-lightning' {distance, intensity} (visual flash flag __noRainBolt1500).
+   - Mist: soft valley mist banks sit in the low ground and drift with the wind, most in and after rain (__noRainMist1500).
+   - Drips: drops fall from leaf and roof edges near you while it rains and for a while after (__noRainDrip1500).
+   - Drying: after rain, __rainWet now decays over about two and a half minutes instead of 20 s (__noRainDry1500).
+   - Rainbow: sometimes, when the rain stops and the sun is out and low enough, a primary and faint secondary bow
+     appear opposite the sun (__noRainbow1500). ?rainbow=1 always shows one after rain.
+   - Audio hooks for the sound designer (no audio here): window.__weatherState {type, intensity, wind, windDir, sheltered, snow}
+     every ~250 ms and the 'glencraft-lightning' event {distance, intensity}. Neither exists when __noRain1500 is set.
+   Off: window.__noRain1500 = 1, or localStorage glen_rain1500 = 'off'. Grass, foliage, the hand, the rig and guns are not touched. ===================== */
+(function rain1500(WIN) {
+  const U = WIN.__rain1500 = {err: null, on: false, k: 0, cloud: 0, sheets: 0, rings: 0, mist: 0, drips: 0, bolts: 0, sheet: 0, rainbow: 0, dry: 0, tier: '', hooks: 0, vis: 0};
+  const ERR = e => { if (!U.err) U.err = String(e && e.stack || e).slice(0, 300); try { console.warn('rain1500', e); } catch (_) {} };
+  let OFF = false;
+  try { if (WIN.__noRain1500 || (typeof localStorage !== 'undefined' && localStorage.getItem('glen_rain1500') === 'off')) OFF = true; } catch (_) {}
+  if (WIN.__noRain1440) OFF = true;
+  if (OFF) { U.off = 1; U.info = () => ({off: 1}); return; }
+  if (typeof THREE === 'undefined' || typeof scene === 'undefined') { U.err = 'no three'; return; }
+  const now = () => (typeof performance !== 'undefined' ? performance.now() * 0.001 : Date.now() * 0.001);
+  const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+  const R0 = () => WIN.__rain1440, R1 = () => WIN.__rain1471, R5 = () => WIN.__rain1490;
+
+  // ---------- shared weather readers ----------
+  const PREC = {clear: 0, light: 0.45, heavy: 0.8, thunder: 1};
+  function wType() { try { return (typeof weather !== 'undefined' && weather && weather.type) || 'clear'; } catch (_) { return 'clear'; } }
+  function isSnow() { try { return !!(WIN.__snowWx && WIN.__snowWx()); } catch (_) { return false; } }
+  function inDim() { try { return !!(typeof DIM !== 'undefined' && DIM && DIM.cur); } catch (_) { return false; } }
+  function caveDeep() { try { return (WIN.__c216 && WIN.__c216.deep) || (typeof caveK === 'number' ? caveK : 0) || 0; } catch (_) { return 0; } }
+  const windV = {x: 0.6, z: 0.3};
+  function readWind() {
+    try {
+      const r0 = R0(); const u = r0 && r0.meshes && r0.meshes.drops && r0.meshes.drops.material && r0.meshes.drops.material.uniforms;
+      const w = (u && u.uWind) || (R1() && R1().u && R1().u.uWind);
+      if (w && w.value) { windV.x = w.value.x; windV.z = w.value.y; return w; }
+    } catch (_) {}
+    const t = now(); const g = Math.max(0, Math.sin(t * 0.31) * Math.sin(t * 0.083 + 0.7) + 0.35 * Math.sin(t * 1.1));
+    const a = 0.7 + 0.45 * Math.sin(t * 0.045); windV.x = Math.cos(a) * (1.4 + 3.2 * g); windV.z = Math.sin(a) * (1.4 + 3.2 * g);
+    return null;
+  }
+
+  // ---------- audio hooks (spec agreed with the sound designer, see tools/rain-v6-source/AUDIO-HOOKS.md) ----------
+  // window.__weatherState = {type, intensity, wind, windDir, sheltered, snow}, refreshed about every 250 ms.
+  // type: 'clear'|'rain'|'storm'|'snow'|'sandstorm'|'mist'; intensity 0-1; wind 0-1; windDir radians.
+  // 'glencraft-lightning' CustomEvent on window, detail {distance (blocks, ~20-400), intensity 0-1}, at flash time.
+  // Neither exists when __noRain1500 is set (we return before this point).
+  const HOOKS = !OFF;
+  const WS = {type: 'clear', intensity: 0, wind: 0, windDir: 0, sheltered: false, snow: false};
+  if (HOOKS) { WIN.__weatherState = WS; U.hooks = 1; }
+  let stT = 0, intS = 0, mistLvl = 0;
+  function fireLightning(distance, intensity) {
+    if (!HOOKS) return;
+    const d = Math.max(20, Math.min(400, distance)), it = clamp01(intensity);
+    U.lastBolt = {distance: Math.round(d * 10) / 10, intensity: Math.round(it * 100) / 100};
+    try { WIN.dispatchEvent(new CustomEvent('glencraft-lightning', {detail: {distance: U.lastBolt.distance, intensity: U.lastBolt.intensity}})); } catch (_) {}
+  }
+  function updateState(dt, precipK, snow) {
+    if (!HOOKS) return;
+    try {
+      const t = wType(), cave = caveDeep(), dim = inDim();
+      let target = 0;
+      if (!dim && PREC[t]) {
+        const def = (typeof WEATHER !== 'undefined' && WEATHER[t]) ? WEATHER[t].dark : 0.5;
+        const ramp = clamp01((typeof weather !== 'undefined' ? weather.dark : def) / Math.max(0.01, def));
+        target = PREC[t] * ramp * (1 - clamp01(cave));
+      }
+      intS += (target - intS) * Math.min(1, dt * 1.5);
+      if (Math.abs(target - intS) < 0.002) intS = target;
+      if ((stT -= dt) > 0) return;
+      stT = 0.25;
+      let sand = false, sandK = 0;
+      try { const c = WIN.__c243; if (c && c.desert && (c.storm || 0) > 0.05) { sand = true; sandK = clamp01(c.storm); } } catch (_) {}
+      let above = false; try { above = P.y >= ((typeof SEA === 'number' ? SEA : 41) + 30); } catch (_) {}
+      const snowNow = !!snow || above;
+      let type = 'clear', inten = 0;
+      if (sand) { type = 'sandstorm'; inten = sandK; }
+      else if (PREC[t] && !dim && snow) { type = 'snow'; inten = intS; }
+      else if (t === 'thunder' && !dim) { type = 'storm'; inten = intS; }
+      else if (PREC[t] && !dim) { type = 'rain'; inten = intS; }
+      else if (mistLvl > 0.25 && !dim) { type = 'mist'; inten = mistLvl; }
+      WS.type = type; WS.intensity = Math.round(clamp01(inten) * 1000) / 1000;
+      WS.wind = Math.round(clamp01(Math.hypot(windV.x, windV.z) / 10) * 1000) / 1000;
+      WS.windDir = Math.round(Math.atan2(windV.z, windV.x) * 1000) / 1000;
+      let cov = false;
+      try { cov = typeof skyTop === 'function' && skyTop(Math.floor(P.x), Math.floor(P.z)) > P.y + 1.6; } catch (_) {}
+      WS.sheltered = !!cov; WS.snow = snowNow;
+    } catch (e) { ERR(e); }
+  }
+
+  // wrap strike() early so the event works even with the visuals off
+  let boltInfo = null, boltSeq = 0;
+  try {
+    if (typeof strike === 'function') {
+      const st0 = strike;
+      strike = function () {
+        let b0 = null; try { b0 = typeof bolt !== 'undefined' ? bolt : null; } catch (_) {}
+        const r = st0.apply(this, arguments);
+        try {
+          const b1 = typeof bolt !== 'undefined' ? bolt : null;
+          if (!b1 || b1 === b0) return r;
+          let x = P.x, y = P.y, z = P.z;
+          if (typeof bolt !== 'undefined' && bolt && bolt.geometry && bolt.geometry.attributes.position) {
+            const a = bolt.geometry.attributes.position.array, n = a.length;
+            if (n >= 3) { x = a[n - 3]; y = a[n - 2]; z = a[n - 1]; }
+          }
+          const d = Math.hypot(P.x - x, P.z - z);
+          boltInfo = {x, y, z, d, t0: now(), kind: 'strike', seq: ++boltSeq};
+          U.bolts++;
+          fireLightning(d, 1 - Math.min(0.7, d / 120));
+        } catch (e) { ERR(e); }
+        return r;
+      };
+    }
+  } catch (e) { ERR(e); }
+  U.testBolt = (dist) => { const a = Math.random() * 6.283, d = dist == null ? 25 : dist; boltInfo = {x: P.x + Math.cos(a) * d, y: P.y, z: P.z + Math.sin(a) * d, d, t0: now(), kind: 'test', seq: ++boltSeq}; fireLightning(d, 1 - Math.min(0.7, d / 120)); };
+
+  let squall = 0;
+
+  try {
+    const PH = typeof touchMode !== 'undefined' && !!touchMode;
+    const TV = /SMART-TV|SmartTV|BRAVIA|WebOS|webOS|Tizen|CrKey|AFT[A-Z0-9]|Android TV|AndroidTV|GoogleTV|HbbTV|Roku/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || '');
+    const PQ = typeof QUALITY !== 'undefined' && QUALITY === 'phone';
+    const LOW = PH || TV || PQ;
+    const G = typeof GFX !== 'undefined' ? GFX : 'fancy';
+    const PF = typeof PERF !== 'undefined' && PERF;
+    const TIER = U.tier = (PF || G === 'fast') ? 'low' : (!LOW && (G === 'realistic' || G === 'photo') ? 'full' : 'mid');
+    // phone cost trim (v6 perf pass): fewer sheets / rings / mist banks / drips on mid and low; old counts kept in N_*_OLD
+    const N_SHEET_OLD = TIER === 'low' ? 3 : TIER === 'mid' ? 5 : 7, N_RING_OLD = TIER === 'low' ? 24 : TIER === 'mid' ? 40 : 72;
+    const N_MIST_OLD = TIER === 'low' ? 4 : TIER === 'mid' ? 7 : 10, N_DRIP_OLD = TIER === 'low' ? 12 : TIER === 'mid' ? 24 : 40;
+    const TRIM = !WIN.__noRainTrim1500;
+    const N_SHEET = TRIM ? (TIER === 'low' ? 2 : TIER === 'mid' ? 3 : 7) : N_SHEET_OLD;
+    const N_RING = TRIM ? (TIER === 'low' ? 14 : TIER === 'mid' ? 24 : 72) : N_RING_OLD;
+    const N_MIST = TRIM ? (TIER === 'low' ? 3 : TIER === 'mid' ? 4 : 10) : N_MIST_OLD;
+    const N_DRIP = TRIM ? (TIER === 'low' ? 8 : TIER === 'mid' ? 12 : 40) : N_DRIP_OLD;
+    const HALF = TRIM && TIER !== 'full';   // mist + drips step at half rate on mid / low
+    let halfF = 0, mistDt = 0, dripDt = 0;
+    U.trim = TRIM ? 1 : 0;
+    const ON = {
+      gust: !WIN.__noRainGust1500, sheet: !WIN.__noRainSheet1500, ring: !WIN.__noRainRing1500, cloud: !WIN.__noRainCloud1500,
+      bolt: !WIN.__noRainBolt1500, mist: !WIN.__noRainMist1500, drip: !WIN.__noRainDrip1500, dry: !WIN.__noRainDry1500, bow: !WIN.__noRainbow1500
+    };
+    U.flags = ON;
+    let FORCE_BOW = false;
+    try { FORCE_BOW = /[?&]rainbow=1\b/.test(location.search) || !!WIN.__rainbow1500; } catch (_) {}
+
+    // ---------- shared uniforms ----------
+    const uni = {
+      uTime: {value: 0}, uK: {value: 0}, uFogCol: {value: new THREE.Color(0x6a7682)}, uFogNear: {value: 14}, uFogFar: {value: 70},
+      uWind: {value: new THREE.Vector2(1, 0)}, uTex: {value: null}, uStreak: {value: null}, uLight: {value: 1}
+    };
+    U.u = uni;
+
+    // ---------- procedural textures (built on first use) ----------
+    function canvasTex(c, wrap) {
+      const t = new THREE.CanvasTexture(c);
+      t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+      t.wrapS = t.wrapT = wrap ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.needsUpdate = true;
+      return t;
+    }
+    // tileable value-noise fbm: R = billowy clouds (5 octaves), G = fine detail (3 octaves, offset)
+    function makeNoiseTex() {
+      const S = LOW ? 128 : 256, c = document.createElement('canvas'); c.width = c.height = S;
+      const g = c.getContext('2d'), im = g.createImageData(S, S), a = im.data;
+      let seed = 1500;
+      const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      const grids = [];
+      for (let o = 0; o < 6; o++) { const n = 4 << o; const arr = new Float32Array(n * n); for (let i = 0; i < arr.length; i++) arr[i] = rnd(); grids.push({n, arr}); }
+      const vn = (gr, x, y) => {
+        const n = gr.n, fx = x * n, fy = y * n, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
+        const x0 = ((ix % n) + n) % n, y0 = ((iy % n) + n) % n, x1 = (x0 + 1) % n, y1 = (y0 + 1) % n, A = gr.arr;
+        const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+        const v0 = A[y0 * n + x0] + (A[y0 * n + x1] - A[y0 * n + x0]) * sx, v1 = A[y1 * n + x0] + (A[y1 * n + x1] - A[y1 * n + x0]) * sx;
+        return v0 + (v1 - v0) * sy;
+      };
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const u = x / S, v = y / S;
+        let f = 0, amp = 0.5, tot = 0;
+        for (let o = 0; o < 5; o++) { f += vn(grids[o], u, v) * amp; tot += amp; amp *= 0.5; }
+        f /= tot;
+        let d = 0; amp = 0.5; tot = 0;
+        for (let o = 2; o < 5; o++) { d += vn(grids[o + 1 > 5 ? 5 : o + 1], u + 0.37, v + 0.61) * amp; tot += amp; amp *= 0.55; }
+        d /= tot;
+        const o4 = (y * S + x) * 4;
+        a[o4] = Math.max(0, Math.min(255, (f - 0.5) * 1.8 * 255 + 128)); a[o4 + 1] = Math.max(0, Math.min(255, (d - 0.5) * 1.6 * 255 + 128));
+        a[o4 + 2] = 128; a[o4 + 3] = 255;
+      }
+      g.putImageData(im, 0, 0);
+      return canvasTex(c, true);
+    }
+    // rain streak strip for the curtains: thin vertical streaks of random brightness and length
+    function makeStreakTex() {
+      const Wd = 128, Hd = 256, c = document.createElement('canvas'); c.width = Wd; c.height = Hd;
+      const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, Wd, Hd);
+      let seed = 77; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      for (let i = 0; i < 420; i++) {
+        const x = rnd() * Wd, y = rnd() * Hd, L = 18 + rnd() * 70, a = 0.25 + rnd() * 0.75, w = rnd() < 0.2 ? 1.6 : 1;
+        const gr = g.createLinearGradient(0, y, 0, y + L); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.7, 'rgba(255,255,255,' + a + ')'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr; g.fillRect(x, y, w, L); if (y + L > Hd) g.fillRect(x, y - Hd, w, L);
+      }
+      return canvasTex(c, true);
+    }
+    let texReady = false;
+    function ensureTex() {
+      if (texReady) return true;
+      try { uni.uTex.value = makeNoiseTex(); uni.uStreak.value = makeStreakTex(); texReady = true; } catch (e) { ERR(e); }
+      return texReady;
+    }
+    const FOG_GLSL = 'uniform vec3 uFogCol; uniform float uFogNear, uFogFar;\n';
+    const FAR_VS = ' gl_Position.z = gl_Position.w * 0.99995;\n';
+
+    // ---------- 1. cloud deck: two flat cloud layers projected onto the far plane ----------
+    let cloudMesh = null;
+    const cUni = {
+      uOff1: {value: new THREE.Vector2()}, uOff2: {value: new THREE.Vector2()}, uSunOff: {value: new THREE.Vector2(0.01, 0.004)},
+      uFlash: {value: 0}, uFlashDir: {value: new THREE.Vector3(0, 1, 0)}, uCov: {value: 0.5}, uDay: {value: 1}
+    };
+    function buildClouds() {
+      if (cloudMesh || !ON.cloud) return;
+      const two = TRIM ? TIER === 'full' : TIER !== 'low';   // trim: one cloud layer on phones / mid
+      const mat = new THREE.ShaderMaterial({
+        uniforms: Object.assign({uTex: uni.uTex, uK: uni.uK, uFogCol: uni.uFogCol}, cUni),
+        transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.BackSide,
+        vertexShader: 'varying vec3 vDir;\nvoid main(){ vDir = position; vec4 wp = vec4(cameraPosition + position * 60.0, 1.0); gl_Position = projectionMatrix * viewMatrix * wp;\n' + FAR_VS + '}',
+        fragmentShader:
+          'uniform sampler2D uTex; uniform float uK, uFlash, uCov, uDay; uniform vec2 uOff1, uOff2, uSunOff; uniform vec3 uFlashDir, uFogCol; varying vec3 vDir;\n' +
+          'void main(){\n vec3 d = normalize(vDir); if (d.y < 0.005) discard;\n' +
+          ' float hz = smoothstep(0.0, 0.22, d.y);\n' +
+          ' vec2 p1 = d.xz / (d.y + 0.06) * 0.16 + uOff1;\n' +
+          ' float n1 = texture2D(uTex, p1).r * 0.72 + texture2D(uTex, p1 * 3.1 + 0.27).g * 0.28;\n' +
+          ' float ns = texture2D(uTex, p1 + uSunOff).r;\n' +
+          ' float den1 = smoothstep(uCov - 0.22, uCov + 0.2, n1);\n' +
+          ' float shade = clamp(0.5 + (ns - n1) * 2.2, 0.0, 1.0);\n' +
+          ' vec3 dark = uFogCol * 0.32, lit = uFogCol * 1.22 + vec3(0.03);\n' +
+          ' vec3 c1 = mix(lit, dark, clamp(den1 * 0.85 + (1.0 - shade) * 0.35, 0.0, 1.0));\n' +
+          (two ?
+          ' vec2 p2 = d.xz / (d.y + 0.03) * 0.07 + uOff2;\n' +
+          ' float n2 = texture2D(uTex, p2).r;\n' +
+          ' float den2 = smoothstep(uCov - 0.3, uCov + 0.3, n2) * 0.8;\n' +
+          ' vec3 c2 = mix(uFogCol * 1.05, uFogCol * 0.7, den2);\n'
+          : ' float den2 = 0.0; vec3 c2 = uFogCol;\n') +
+          ' vec3 c = mix(c2, c1, den1);\n' +
+          ' float a = max(den1, den2 * 0.85);\n' +
+          ' float fl = uFlash * pow(max(dot(d, uFlashDir), 0.0), 5.0);\n' +
+          ' c += vec3(0.78, 0.83, 1.0) * (fl * (0.35 + den1 * 1.25) + uFlash * 0.12 * den1);\n' +
+          ' c = mix(uFogCol, c, hz);\n' +
+          ' a *= uK * (0.35 + 0.65 * hz) * 0.92;\n' +
+          ' if (a < 0.01) discard;\n gl_FragColor = vec4(c, a);\n}'
+      });
+      const geo = new THREE.SphereGeometry(1, TIER === 'low' ? 16 : 24, TIER === 'low' ? 6 : 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
+      cloudMesh = new THREE.Mesh(geo, mat);
+      cloudMesh.frustumCulled = false; cloudMesh.renderOrder = -9.2; cloudMesh.visible = false; cloudMesh.name = 'rain1500-clouds';
+      scene.add(cloudMesh);
+    }
+
+    // ---------- 2. rain sheets: tall ragged curtains sweeping downwind ----------
+    let sheetMesh = null, shA = null, shB = null;
+    const sheets = [];
+    function buildSheets() {
+      if (sheetMesh || !ON.sheet) return;
+      const base = new THREE.PlaneGeometry(1, 1, 1, 1);
+      const geo = new THREE.InstancedBufferGeometry();
+      geo.index = base.index; geo.setAttribute('position', base.attributes.position); geo.setAttribute('uv', base.attributes.uv);
+      shA = new THREE.InstancedBufferAttribute(new Float32Array(N_SHEET * 4), 4); shA.setUsage(THREE.DynamicDrawUsage);
+      shB = new THREE.InstancedBufferAttribute(new Float32Array(N_SHEET * 4), 4); shB.setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute('aA', shA); geo.setAttribute('aB', shB); geo.instanceCount = N_SHEET;
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {uTex: uni.uTex, uStreak: uni.uStreak, uK: {value: 0}, uTime: uni.uTime, uWind: uni.uWind, uFogCol: uni.uFogCol, uFogNear: uni.uFogNear, uFogFar: uni.uFogFar, uLight: uni.uLight},
+        transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.DoubleSide,
+        vertexShader:
+          'attribute vec4 aA; attribute vec4 aB; uniform vec2 uWind; varying vec2 vUv; varying float vD; varying float vA; varying float vPh; varying float vW;\n' +
+          'void main(){ vUv = uv; vec3 r = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]) + vec3(1e-4, 0.0, 0.0));\n' +
+          ' float h = position.y + 0.5; vec3 wp = vec3(aA.x, aB.x, aA.y) + r * position.x * aA.z + vec3(0.0, h * aB.y, 0.0);\n' +
+          ' wp.xz -= uWind * h * aB.y * 0.045;\n' +
+          ' vD = distance(wp.xz, cameraPosition.xz); vA = aB.z; vPh = aA.w; vW = aA.z;\n' +
+          ' gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0); }',
+        fragmentShader:
+          'uniform sampler2D uTex, uStreak; uniform float uK, uTime, uLight; ' + FOG_GLSL +
+          'varying vec2 vUv; varying float vD; varying float vA; varying float vPh; varying float vW;\n' +
+          'void main(){\n float rag = texture2D(uTex, vec2(vUv.x * 0.55 + vPh, vUv.y * 0.18 + uTime * 0.012)).r;\n' +
+          ' float ex = pow(sin(vUv.x * 3.14159), 1.3) * smoothstep(0.18, 0.7, rag + 0.15);\n' +
+          ' float ey = smoothstep(0.0, 0.22, vUv.y) * smoothstep(1.0, 0.55, vUv.y);\n' +
+          ' float s = texture2D(uStreak, vec2(vUv.x * vW * 0.09 + vPh, vUv.y * 2.2 + uTime * 1.9)).r;\n' +
+          ' float nearF = smoothstep(9.0, 26.0, vD);\n' +
+          ' float fogF = smoothstep(uFogNear, uFogFar * 1.7, vD);\n' +
+          ' float a = uK * vA * ex * ey * (0.42 + 0.58 * s) * nearF * (1.0 - fogF * 0.55);\n' +
+          ' if (a < 0.01) discard;\n' +
+          ' vec3 c = mix(uFogCol * 0.78, uFogCol * 1.12 + vec3(0.03), s * 0.6) * (0.75 + 0.25 * uLight);\n' +
+          ' gl_FragColor = vec4(c, min(a * 1.25, 0.62));\n}'
+      });
+      sheetMesh = new THREE.Mesh(geo, mat);
+      sheetMesh.frustumCulled = false; sheetMesh.renderOrder = 6; sheetMesh.visible = false; sheetMesh.name = 'rain1500-sheets';
+      scene.add(sheetMesh);
+      for (let i = 0; i < N_SHEET; i++) sheets.push({x: 0, z: 0, w: 30, ph: Math.random(), y: 0, h: 48, a: 0, init: 0});
+    }
+    function respawnSheet(s, first) {
+      const sp = Math.hypot(windV.x, windV.z) || 1, dx = windV.x / sp, dz = windV.z / sp;
+      const along = first ? (Math.random() * 2 - 1) * 85 : -(80 + Math.random() * 25), side = (Math.random() * 2 - 1) * 80;
+      s.x = P.x + dx * along - dz * side; s.z = P.z + dz * along + dx * side;
+      s.w = 24 + Math.random() * 30; s.h = 44 + Math.random() * 14; s.ph = Math.random(); s.a = 0.45 + Math.random() * 0.55; s.init = 1;
+      s.y = P.y - 18;
+    }
+    function stepSheets(dt, k) {
+      if (!sheetMesh) return;
+      sheetMesh.material.uniforms.uK.value = k;
+      sheetMesh.visible = k > 0.02;
+      if (!sheetMesh.visible) return;
+      const sp = Math.hypot(windV.x, windV.z) || 1, dx = windV.x / sp, dz = windV.z / sp, v = 3 + sp * 1.6;
+      const A = shA.array, B = shB.array;
+      for (let i = 0; i < sheets.length; i++) {
+        const s = sheets[i];
+        if (!s.init) respawnSheet(s, true);
+        s.x += dx * v * dt; s.z += dz * v * dt;
+        const rx = s.x - P.x, rz = s.z - P.z, al = rx * dx + rz * dz, si = -rx * dz + rz * dx;
+        if (al > 105 || Math.abs(si) > 110 || Math.hypot(rx, rz) > 130) respawnSheet(s, false);
+        s.y += ((P.y - 18) - s.y) * Math.min(1, dt * 0.5);
+        A[i * 4] = s.x; A[i * 4 + 1] = s.z; A[i * 4 + 2] = s.w; A[i * 4 + 3] = s.ph;
+        B[i * 4] = s.y; B[i * 4 + 1] = s.h; B[i * 4 + 2] = s.a; B[i * 4 + 3] = 0;
+      }
+      shA.needsUpdate = true; shB.needsUpdate = true;
+      U.sheets = sheets.length;
+    }
+
+    // ---------- 3. rain rings on puddles and wet ground ----------
+    let ringMesh = null, rgA = null, rgB = null, ringI = 0;
+    const rUni = {uSky: {value: new THREE.Color(0xc8d2dc)}};
+    function buildRings() {
+      if (ringMesh || !ON.ring) return;
+      const base = new THREE.PlaneGeometry(1, 1, 1, 1); base.rotateX(-Math.PI / 2);
+      const geo = new THREE.InstancedBufferGeometry();
+      geo.index = base.index; geo.setAttribute('position', base.attributes.position); geo.setAttribute('uv', base.attributes.uv);
+      rgA = new THREE.InstancedBufferAttribute(new Float32Array(N_RING * 4), 4); rgA.setUsage(THREE.DynamicDrawUsage);
+      rgB = new THREE.InstancedBufferAttribute(new Float32Array(N_RING * 4), 4); rgB.setUsage(THREE.DynamicDrawUsage);
+      for (let i = 0; i < N_RING; i++) rgA.array[i * 4 + 3] = -99;
+      geo.setAttribute('aA', rgA); geo.setAttribute('aB', rgB); geo.instanceCount = N_RING;
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {uTime: uni.uTime, uSky: rUni.uSky, uFogCol: uni.uFogCol, uFogNear: uni.uFogNear, uFogFar: uni.uFogFar},
+        transparent: true, depthWrite: false, depthTest: true, fog: false,
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+        vertexShader:
+          'attribute vec4 aA; attribute vec4 aB; uniform float uTime; varying vec2 vUv; varying float vAge; varying float vS; varying float vD;\n' +
+          'void main(){ vUv = uv; vAge = (uTime - aA.w) / aB.z; vS = aB.y;\n' +
+          ' vec3 wp = aA.xyz + position * aB.x; vD = distance(wp, cameraPosition);\n' +
+          ' if (vAge < 0.0 || vAge > 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }\n' +
+          ' gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0); }',
+        fragmentShader:
+          'uniform vec3 uSky; ' + FOG_GLSL + 'varying vec2 vUv; varying float vAge; varying float vS; varying float vD;\n' +
+          'void main(){ if (vAge < 0.0 || vAge > 1.0) discard;\n' +
+          ' float r = length(vUv * 2.0 - 1.0); float rad = 0.08 + vAge * 0.88;\n' +
+          ' float e1 = (r - rad) * 16.0; float e2 = (r - rad * 0.62) * 20.0;\n' +
+          ' float ring = exp(-e1 * e1) + 0.55 * exp(-e2 * e2) * step(0.12, vAge);\n' +
+          ' float dot0 = exp(-r * r * 90.0) * max(0.0, 1.0 - vAge * 7.0) * 1.4;\n' +
+          ' float a = (ring + dot0) * pow(1.0 - vAge, 1.5) * vS * (1.0 - smoothstep(0.92, 1.0, r));\n' +
+          ' a *= 1.0 - smoothstep(uFogNear * 0.6, uFogFar * 0.5, vD);\n' +
+          ' if (a < 0.01) discard; gl_FragColor = vec4(uSky, min(a, 0.85)); }'
+      });
+      ringMesh = new THREE.Mesh(geo, mat);
+      ringMesh.frustumCulled = false; ringMesh.renderOrder = 5; ringMesh.visible = false; ringMesh.name = 'rain1500-rings';
+      scene.add(ringMesh);
+    }
+    function addRing(x, y, z, size, strength, dur, tNow) {
+      if (!ringMesh) return;
+      const i = ringI; ringI = (ringI + 1) % N_RING;
+      const A = rgA.array, B = rgB.array;
+      A[i * 4] = x; A[i * 4 + 1] = y; A[i * 4 + 2] = z; A[i * 4 + 3] = uni.uTime.value;
+      lastRingT = tNow;
+      B[i * 4] = size; B[i * 4 + 1] = strength; B[i * 4 + 2] = dur; B[i * 4 + 3] = 0;
+      rgA.needsUpdate = true; rgB.needsUpdate = true;
+      U.rings++;
+    }
+    let pudNear = [], pudT = 0, pudAcc = 0, gndAcc = 0;
+    function openTop(x, z) {   // surface Y on open ground (rain reaches it), or -1
+      try {
+        const ct = colTop(x, z); if (!(ct > 0)) return -1;
+        if (typeof skyTop === 'function' && skyTop(x, z) !== ct) return -1;
+        const b = getB(x, ct - 1, z); if (b === T.WATER || b === T.AIR || (LEAFY && LEAFY[b])) return -1;
+        return ct;
+      } catch (_) { return -1; }
+    }
+    const fwd = new THREE.Vector3();
+    function stepRings(dt, rainK, tNow) {
+      if (!ringMesh) return;
+      ringMesh.visible = rainK > 0.02 || (tNow - lastRingT) < 1.2;
+      if (rainK <= 0.02) return;
+      if ((pudT -= dt) <= 0) {
+        pudT = 0.5; pudNear = [];
+        try { const L = (WIN.__rainPuddles && WIN.__rainPuddles.list) || []; for (let i = 0; i < L.length; i++) { const p = L[i]; if (Math.hypot(p.x - P.x, p.z - P.z) < 20 && p.y < 200) pudNear.push(p); } } catch (_) {}
+      }
+      const rate = (LOW ? 0.65 : 1) * rainK;
+      // puddle rings: heavy rain ~20/s across nearby pools
+      if (pudNear.length) {
+        pudAcc += dt * 36 * rate;
+        while (pudAcc >= 1) {
+          pudAcc -= 1;
+          const p = pudNear[(Math.random() * pudNear.length) | 0], a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * p.r * 0.82;
+          addRing(p.x + Math.cos(a) * rr, p.y + 0.012, p.z + Math.sin(a) * rr, 0.45 + Math.random() * 0.55, 0.55 + Math.random() * 0.35, 0.7 + Math.random() * 0.35, tNow);
+          lastRingT = tNow;
+        }
+      } else pudAcc = 0;
+      // faint splash rings on open wet ground, mostly in view
+      gndAcc += dt * 14 * rate;
+      let tries = 0;
+      if (gndAcc >= 1) camera.getWorldDirection(fwd);
+      while (gndAcc >= 1 && tries < (HALF ? 3 : 6)) {
+        tries++; gndAcc -= 1;
+        const inView = Math.random() < 0.8, d = 1.5 + Math.random() * 7;
+        let ax, az;
+        if (inView) { const sp = (Math.random() - 0.5) * 1.6; const fx = fwd.x, fz = fwd.z, fl = Math.hypot(fx, fz) || 1; const cx = fx / fl, cz = fz / fl; ax = P.x + (cx * Math.cos(sp) - cz * Math.sin(sp)) * d; az = P.z + (cz * Math.cos(sp) + cx * Math.sin(sp)) * d; }
+        else { const a = Math.random() * 6.283; ax = P.x + Math.cos(a) * d; az = P.z + Math.sin(a) * d; }
+        const ix = Math.floor(ax), iz = Math.floor(az), y = openTop(ix, iz);
+        if (y < 0 || Math.abs(y - P.y) > 6) continue;
+        addRing(ax, y + 0.015, az, 0.22 + Math.random() * 0.25, 0.22 + 0.25 * clamp01(WIN.__rainWet || 0), 0.5 + Math.random() * 0.2, tNow);
+        lastRingT = tNow;
+      }
+      if (gndAcc > 4) gndAcc = 4;
+    }
+    let lastRingT = -9;
+
+    // ---------- 4. valley mist banks drifting with the wind ----------
+    let mistMesh = null, msA = null, msB = null;
+    const mists = [];
+    function buildMist() {
+      if (mistMesh || !ON.mist) return;
+      const base = new THREE.PlaneGeometry(1, 1, 1, 1);
+      const geo = new THREE.InstancedBufferGeometry();
+      geo.index = base.index; geo.setAttribute('position', base.attributes.position); geo.setAttribute('uv', base.attributes.uv);
+      msA = new THREE.InstancedBufferAttribute(new Float32Array(N_MIST * 4), 4); msA.setUsage(THREE.DynamicDrawUsage);
+      msB = new THREE.InstancedBufferAttribute(new Float32Array(N_MIST * 4), 4); msB.setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute('aA', msA); geo.setAttribute('aB', msB); geo.instanceCount = N_MIST;
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {uTex: uni.uTex, uMK: {value: 0}, uTime: uni.uTime, uFogCol: uni.uFogCol, uFogNear: uni.uFogNear, uFogFar: uni.uFogFar},
+        transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.DoubleSide,
+        vertexShader:
+          'attribute vec4 aA; attribute vec4 aB; varying vec2 vUv; varying float vD; varying float vA; varying float vPh;\n' +
+          'void main(){ vUv = uv; vec3 r = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]) + vec3(1e-4, 0.0, 0.0));\n' +
+          ' vec3 wp = aA.xyz + r * position.x * aA.w + vec3(0.0, (position.y + 0.5) * aB.x, 0.0);\n' +
+          ' vD = distance(wp, cameraPosition); vA = aB.z; vPh = aB.y;\n' +
+          ' gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0); }',
+        fragmentShader:
+          'uniform sampler2D uTex; uniform float uMK, uTime; ' + FOG_GLSL + 'varying vec2 vUv; varying float vD; varying float vA; varying float vPh;\n' +
+          'void main(){ float n = texture2D(uTex, vec2(vUv.x * 0.6 + vPh + uTime * 0.006, vUv.y * 0.32 + vPh * 0.7)).r;\n' +
+          ' float n2 = texture2D(uTex, vec2(vUv.x * 1.7 - uTime * 0.01, vUv.y * 0.9 + vPh)).g;\n' +
+          ' float shape = pow(sin(vUv.x * 3.14159), 1.4) * smoothstep(0.0, 0.4, vUv.y) * smoothstep(1.0, 0.45, vUv.y);\n' +
+          ' float a = smoothstep(0.32, 0.85, n * 0.75 + n2 * 0.35) * shape * vA * uMK * smoothstep(4.0, 16.0, vD);\n' +
+          ' if (a < 0.008) discard; gl_FragColor = vec4(uFogCol * 1.07 + vec3(0.02), min(a, 0.55)); }'
+      });
+      mistMesh = new THREE.Mesh(geo, mat);
+      mistMesh.frustumCulled = false; mistMesh.renderOrder = 4; mistMesh.visible = false; mistMesh.name = 'rain1500-mist';
+      scene.add(mistMesh);
+      for (let i = 0; i < N_MIST; i++) mists.push({x: 0, y: 0, z: 0, w: 26, h: 8, ph: Math.random(), a: 0, init: 0});
+    }
+    function groundAt(x, z) { try { const v = colTop(Math.floor(x), Math.floor(z)); return v > 0 ? v : P.y; } catch (_) { return P.y; } }
+    function respawnMist(m, first) {
+      const sp = Math.hypot(windV.x, windV.z) || 1, dx = windV.x / sp, dz = windV.z / sp;
+      let best = null, bestY = 1e9;
+      for (let k = 0; k < 4; k++) {
+        const along = first ? (Math.random() * 2 - 1) * 55 : -(45 + Math.random() * 20), side = (Math.random() * 2 - 1) * 55;
+        const x = P.x + dx * along - dz * side, z = P.z + dz * along + dx * side;
+        if (Math.hypot(x - P.x, z - P.z) < 14) continue;
+        const gy = groundAt(x, z);
+        if (gy < bestY) { bestY = gy; best = [x, z]; }
+      }
+      if (!best) { best = [P.x - dx * 50, P.z - dz * 50]; bestY = groundAt(best[0], best[1]); }
+      m.x = best[0]; m.z = best[1]; m.y = Math.min(bestY, P.y + 2) - 2.2; m.w = 22 + Math.random() * 20; m.h = 7 + Math.random() * 5; m.ph = Math.random();
+      m.a = (bestY < P.y - 2 ? 1 : 0.55) * (0.6 + Math.random() * 0.4); m.init = 1;
+    }
+    function stepMist(dt, mk) {
+      if (!mistMesh) return;
+      mistMesh.material.uniforms.uMK.value = mk;
+      mistMesh.visible = mk > 0.02;
+      if (!mistMesh.visible) return;
+      const A = msA.array, B = msB.array, v = 0.45;
+      for (let i = 0; i < mists.length; i++) {
+        const m = mists[i];
+        if (!m.init) respawnMist(m, true);
+        m.x += windV.x * v * dt + 0.15 * dt; m.z += windV.z * v * dt;
+        if (Math.hypot(m.x - P.x, m.z - P.z) > 75) respawnMist(m, false);
+        A[i * 4] = m.x; A[i * 4 + 1] = m.y; A[i * 4 + 2] = m.z; A[i * 4 + 3] = m.w;
+        B[i * 4] = m.h; B[i * 4 + 1] = m.ph; B[i * 4 + 2] = m.a; B[i * 4 + 3] = 0;
+      }
+      msA.needsUpdate = true; msB.needsUpdate = true;
+      U.mist = Math.round(mk * 100) / 100;
+    }
+
+    // ---------- 5. drips from leaf and roof edges ----------
+    let dripMesh = null, dPos = null, dAttr = null;
+    const drips = [];
+    function buildDrips() {
+      if (dripMesh || !ON.drip) return;
+      dPos = new Float32Array(N_DRIP * 3);
+      for (let i = 0; i < N_DRIP; i++) dPos[i * 3 + 1] = -9999;
+      const geo = new THREE.BufferGeometry();
+      dAttr = new THREE.BufferAttribute(dPos, 3); dAttr.setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute('position', dAttr);
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {uSky: rUni.uSky, uScale: {value: 300}},
+        transparent: true, depthWrite: false, depthTest: true, fog: false,
+        vertexShader: 'uniform float uScale; varying float vF; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; float dd = max(0.3, -mv.z); gl_PointSize = clamp(uScale * 0.06 / dd, 1.5, 22.0); vF = 1.0 - smoothstep(6.0, 12.0, dd); }',
+        fragmentShader: 'uniform vec3 uSky; varying float vF; void main(){ vec2 p = gl_PointCoord * 2.0 - 1.0; float e = p.x * p.x * 9.0 + p.y * p.y * 1.1; float a = (1.0 - smoothstep(0.55, 1.0, e)) * 0.75 * vF; if (a < 0.02) discard; gl_FragColor = vec4(mix(uSky, vec3(1.0), 0.35 * (1.0 - e)), a); }'
+      });
+      dripMesh = new THREE.Points(geo, mat);
+      dripMesh.frustumCulled = false; dripMesh.renderOrder = 7; dripMesh.visible = false; dripMesh.name = 'rain1500-drips';
+      scene.add(dripMesh);
+      for (let i = 0; i < N_DRIP; i++) drips.push({on: 0, x: 0, y: 0, z: 0, v: 0, floor: 0});
+    }
+    let dripAcc = 0;
+    function findDripSource() {
+      const x = Math.floor(P.x + (Math.random() * 2 - 1) * 7), z = Math.floor(P.z + (Math.random() * 2 - 1) * 7);
+      camera.getWorldDirection(fwd);
+      const ddx = x + 0.5 - P.x, ddz = z + 0.5 - P.z, dl = Math.hypot(ddx, ddz) || 1;
+      if ((ddx * fwd.x + ddz * fwd.z) / dl < -0.1) return null;
+      const y0 = Math.floor(P.y) + 7, y1 = Math.floor(P.y) - 1;
+      let st = 0; try { st = typeof skyTop === 'function' ? skyTop(x, z) : 0; } catch (_) {}
+      for (let y = y0; y > y1; y--) {
+        const b = getB(x, y, z);
+        if (b === T.AIR || b === T.WATER) continue;
+        const leaf = LEAFY && LEAFY[b];
+        if (!leaf && !solid(x, y, z)) continue;
+        if (getB(x, y - 1, z) !== T.AIR) return null;
+        if (!leaf && y + 1 < st) return null;          // roofs must be the top cover that the rain hits
+        let fx = x + 0.15 + Math.random() * 0.7, fz = z + 0.15 + Math.random() * 0.7;
+        if (!leaf) {                                    // roof: only drip from an open edge
+          const e = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(o => getB(x + o[0], y, z + o[1]) === T.AIR && getB(x + o[0], y - 1, z + o[1]) === T.AIR);
+          if (!e.length) return null;
+          const o = e[(Math.random() * e.length) | 0];
+          if (o[0]) fx = x + (o[0] > 0 ? 0.96 : 0.04); if (o[1]) fz = z + (o[1] > 0 ? 0.96 : 0.04);
+        }
+        let fl = y - 1; while (fl > y - 14 && getB(x, fl, z) === T.AIR) fl--;
+        if (y - fl < 2) return null;
+        return [fx, y - 0.02, fz, fl + 1];
+      }
+      return null;
+    }
+    function stepDrips(dt, k, tNow) {
+      if (!dripMesh) return;
+      let live = 0;
+      if (k > 0.03) {
+        dripAcc += dt * 16 * k * (LOW ? 0.6 : 1);
+        let tries = 0;
+        while (dripAcc >= 1 && tries < 4) {
+          dripAcc -= 1; tries++;
+          const s = findDripSource(); if (!s) continue;
+          for (let i = 0; i < drips.length; i++) if (!drips[i].on) { const d = drips[i]; d.on = 1; d.x = s[0]; d.y = s[1]; d.z = s[2]; d.floor = s[3]; d.v = 0.4; d.hang = Math.random() * 0.35; break; }
+        }
+        if (dripAcc > 3) dripAcc = 3;
+      }
+      for (let i = 0; i < drips.length; i++) {
+        const d = drips[i];
+        if (!d.on) { dPos[i * 3 + 1] = -9999; continue; }
+        live++;
+        if (d.hang > 0) d.hang -= dt; else { d.v += 9.8 * dt; d.y -= d.v * dt; }
+        if (d.y <= d.floor) { d.on = 0; dPos[i * 3 + 1] = -9999; addRing(d.x, d.floor + 0.015, d.z, 0.28, 0.45, 0.55, tNow); continue; }
+        dPos[i * 3] = d.x; dPos[i * 3 + 1] = d.y; dPos[i * 3 + 2] = d.z;
+      }
+      dripMesh.visible = live > 0;
+      if (live || dripMesh.visible) dAttr.needsUpdate = true;
+      U.drips = live;
+    }
+
+    // ---------- 6. rainbow: primary + faint secondary bow around the antisolar point ----------
+    let bowMesh = null;
+    const bUni = {uA: {value: 0}, uRot: {value: new THREE.Matrix3()}};
+    function buildBow() {
+      if (bowMesh || !ON.bow) return;
+      const SEG = 96, TH = [38.5, 40.4, 41.3, 42.2, 43.2, 46.5, 50.0, 51.6, 53.2, 54.6], pos = [], th = [], az = [], idx = [];
+      for (let s = 0; s <= SEG; s++) {
+        const a = s / SEG * Math.PI * 2;
+        for (let r = 0; r < TH.length; r++) {
+          const t = TH[r] * Math.PI / 180;
+          pos.push(Math.sin(t) * Math.cos(a), Math.sin(t) * Math.sin(a), Math.cos(t)); th.push(TH[r]); az.push(s / SEG);
+        }
+      }
+      const R = TH.length;
+      for (let s = 0; s < SEG; s++) for (let r = 0; r < R - 1; r++) { const i0 = s * R + r, i1 = (s + 1) * R + r; idx.push(i0, i1, i0 + 1, i1, i1 + 1, i0 + 1); }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('aTh', new THREE.Float32BufferAttribute(th, 1));
+      geo.setAttribute('aAz', new THREE.Float32BufferAttribute(az, 1));
+      geo.setIndex(idx);
+      const mat = new THREE.ShaderMaterial({
+        uniforms: Object.assign({uTex: uni.uTex}, bUni),
+        transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+        vertexShader: 'attribute float aTh; attribute float aAz; uniform mat3 uRot; varying float vTh; varying float vAz; varying float vY;\n' +
+          'void main(){ vTh = aTh; vAz = aAz; vec3 d = uRot * position; vY = d.y; gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + d * 60.0, 1.0);\n' + FAR_VS + '}',
+        fragmentShader: 'uniform sampler2D uTex; uniform float uA; varying float vTh; varying float vAz; varying float vY;\n' +
+          'vec3 spec(float h){ return clamp(abs(fract(vec3(h) + vec3(0.0, 2.0/3.0, 1.0/3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }\n' +
+          'void main(){ float t = (vTh - 40.4) / 2.8; float band = smoothstep(0.0, 0.18, t) * smoothstep(1.0, 0.8, t);\n' +
+          ' vec3 c = spec(0.78 * (1.0 - clamp(t, 0.0, 1.0))) * band;\n' +
+          ' c += vec3(0.9, 0.93, 1.0) * 0.12 * smoothstep(38.5, 40.4, vTh) * (1.0 - step(40.4, vTh));\n' +
+          ' float t2 = (vTh - 50.0) / 3.2; float b2 = smoothstep(0.0, 0.2, t2) * smoothstep(1.0, 0.8, t2);\n' +
+          ' c += spec(0.78 * clamp(t2, 0.0, 1.0)) * b2 * 0.32;\n' +
+          ' float patchy = smoothstep(0.2, 0.7, texture2D(uTex, vec2(vAz * 1.3, 0.37)).r);\n' +
+          ' float a = uA * (0.35 + 0.65 * patchy) * smoothstep(-0.02, 0.06, vY) * 0.9;\n' +
+          ' gl_FragColor = vec4(c * a, 1.0); }'
+      });
+      bowMesh = new THREE.Mesh(geo, mat);
+      bowMesh.frustumCulled = false; bowMesh.renderOrder = -9.1; bowMesh.visible = false; bowMesh.name = 'rain1500-rainbow';
+      scene.add(bowMesh);
+    }
+    const bowQ = new THREE.Quaternion(), bowM4 = new THREE.Matrix4(), ZV = new THREE.Vector3(0, 0, 1), antiV = new THREE.Vector3();
+    let bowState = 0, bowT = 0, bowHold = 0, wasRaining = 0, rainHeavyT = 0;
+    function sunDirV(out) {
+      try { if (typeof skyUniforms !== 'undefined' && skyUniforms && skyUniforms.sunDir) return out.copy(skyUniforms.sunDir.value).normalize(); } catch (_) {}
+      return out.set(0.5, 0.5, 0.2).normalize();
+    }
+    const sunV = new THREE.Vector3();
+    let bowLast = 0;
+    function stepBow(dt0, raining, rainK) {
+      if (!ON.bow) return;
+      const tw = now(), dt = bowLast ? Math.min(0.5, Math.max(dt0, tw - bowLast)) : dt0; bowLast = tw;
+      if (raining && rainK > 0.4) rainHeavyT = Math.min(60, rainHeavyT + dt);
+      const ended = wasRaining && !raining;
+      wasRaining = raining ? 1 : 0;
+      const day = typeof daylight === 'number' ? daylight : 1;
+      sunDirV(sunV);
+      if (ended && bowState === 0 && rainHeavyT > 6) {
+        if (FORCE_BOW || Math.random() < 0.6) { bowState = 1; bowT = 0; bowHold = 50 + Math.random() * 40; }
+        rainHeavyT = 0;
+      }
+      if (raining && bowState === 2) bowState = 3;
+      if (bowState === 0) { if (bowMesh) bowMesh.visible = false; U.rainbow = 0; return; }
+      const okSun = day > 0.55 && sunV.y > 0.03 && sunV.y < 0.68 && caveDeep() < 0.4 && !inDim() && !isSnow();
+      bowT += dt;
+      let a = bUni.uA.value;
+      if (bowState === 1) { a = Math.min(1, a + dt / 9); if (bowT > 1.5 && a >= 1) bowState = 2; }
+      else if (bowState === 2) { if (bowT > bowHold) bowState = 3; }
+      else if (bowState === 3) { a -= dt / 12; if (a <= 0) { a = 0; bowState = 0; } }
+      bUni.uA.value = a * (okSun ? 1 : 0);
+      if (!bowMesh) buildBow();
+      if (bowMesh) {
+        antiV.copy(sunV).multiplyScalar(-1);
+        bowQ.setFromUnitVectors(ZV, antiV); bowM4.makeRotationFromQuaternion(bowQ); bUni.uRot.value.setFromMatrix4(bowM4);
+        bowMesh.visible = bUni.uA.value > 0.01;
+      }
+      U.rainbow = Math.round(bUni.uA.value * 100) / 100;
+    }
+    U.forceBow = () => { bowState = 1; bowT = 0; bowHold = 90; };
+
+    // ---------- 7. slow drying ----------
+    let dryWet = 0, ownHold = false;
+    function stepDry(dt, raining) {
+      if (!ON.dry) return;
+      try {
+        const r1 = R1(); const cur = (r1 && typeof r1.wet === 'number') ? r1.wet : (typeof WIN.__rainWet === 'number' ? WIN.__rainWet : 0);
+        const foreign = WIN.__rainWetHold && !(ownHold && WIN.__rainWetHold === dryWet);
+        if (foreign) { ownHold = false; return; }
+        if (raining) {
+          if (ownHold) { try { delete WIN.__rainWetHold; } catch (_) { WIN.__rainWetHold = 0; } ownHold = false; }
+          dryWet = cur;
+          return;
+        }
+        if (!ownHold) { if (cur < 0.02) return; dryWet = cur; ownHold = true; }
+        dryWet = Math.max(0, dryWet - dt / 150);
+        if (dryWet <= 0.004) { try { delete WIN.__rainWetHold; } catch (_) { WIN.__rainWetHold = 0; } ownHold = false; dryWet = 0; U.dry = 0; return; }
+        WIN.__rainWetHold = dryWet;
+        U.dry = Math.round(dryWet * 1000) / 1000;
+      } catch (e) { ERR(e); }
+    }
+
+    // ---------- 8. gust squalls on the shared wind ----------
+    const gustSet = {x: NaN, z: NaN};
+    function stepGust(t, k, wU) {
+      const s1 = Math.sin(t * 0.21) * Math.sin(t * 0.057 + 2.1);
+      squall = Math.pow(Math.max(0, s1), 0.6);
+      if (!ON.gust || !wU || k < 0.02) return;
+      if (wU.value.x === gustSet.x && wU.value.y === gustSet.z) return;   // 1440 did not refresh the wind this frame
+      const flutter = 0.12 * Math.sin(t * 2.7) + 0.08 * Math.sin(t * 4.3 + 1.1);
+      const boost = 1 + (0.9 * squall + flutter) * k;
+      const swing = 0.4 * squall * Math.sin(t * 0.11 + 0.5) * k;
+      const x = wU.value.x, z = wU.value.y, c = Math.cos(swing), s = Math.sin(swing);
+      let nx = (x * c - z * s) * boost, nz = (x * s + z * c) * boost;
+      const L = Math.hypot(nx, nz); if (L > 10) { nx *= 10 / L; nz *= 10 / L; }
+      wU.value.set(nx, nz); gustSet.x = wU.value.x; gustSet.z = wU.value.y;
+      try { const r1 = R1(); if (r1 && r1.u && r1.u.uWind && r1.u.uWind !== wU) r1.u.uWind.value.set(nx, nz); } catch (_) {}
+      windV.x = nx; windV.z = nz;
+    }
+
+    // ---------- 9. lightning: flicker, cloud glow, sun-light flash ----------
+    let flashDone = false, flashCloud = 0, flashLight = 0, sheetT = 8 + Math.random() * 10;
+    const PULSES = [[0, 1], [0.075, 0.45], [0.16, 0.85], [0.3, 0.35], [0.46, 0.6]];
+    let pulseI = 99, lastSeq = 0;
+    const flashDir = new THREE.Vector3(0, 1, 0), FLASH_COL = new THREE.Color(0xdfe8ff);
+    function stepBolt(dt, tNow, k) {
+      if (!ON.bolt) return;
+      if (boltInfo && boltInfo.seq !== lastSeq) { lastSeq = boltInfo.seq; pulseI = 0; }
+      if (boltInfo && pulseI < PULSES.length) {
+        const el = tNow - boltInfo.t0, sheet = boltInfo.kind === 'sheet';
+        while (pulseI < PULSES.length && el >= PULSES[pulseI][0]) {
+          const a = PULSES[pulseI][1] * (sheet ? 0.55 : 1) * (0.8 + Math.random() * 0.4);
+          flashCloud = Math.max(flashCloud, a);
+          if (!sheet) { flashLight = Math.max(flashLight, a); try { if (typeof flashA === 'number') flashA = Math.max(flashA, a * 0.9); } catch (_) {} }
+          else { try { if (typeof flashA === 'number') flashA = Math.max(flashA, a * 0.12); } catch (_) {} }
+          pulseI++;
+        }
+        flashDir.set(boltInfo.x - P.x, 70, boltInfo.z - P.z).normalize();
+        if (pulseI >= PULSES.length) pulseI = 99;
+      }
+      flashCloud *= Math.exp(-9 * dt); flashLight *= Math.exp(-10 * dt);
+      if (flashCloud < 0.003) flashCloud = 0; if (flashLight < 0.003) flashLight = 0;
+      cUni.uFlash.value = flashCloud; cUni.uFlashDir.value.copy(flashDir);
+      // distant sheet lightning between strikes in a thunderstorm
+      if (wType() === 'thunder' && k > 0.3 && !isSnow()) {
+        if ((sheetT -= dt) <= 0) {
+          sheetT = 7 + Math.random() * 14;
+          const a = Math.random() * 6.283, d = 220 + Math.random() * 180;
+          boltInfo = {x: P.x + Math.cos(a) * 400, y: P.y, z: P.z + Math.sin(a) * 400, d, t0: tNow, kind: 'sheet', seq: ++boltSeq}; U.sheet++;
+          fireLightning(d, 0.15 + Math.random() * 0.25);
+        }
+      }
+    }
+    // last moment before the frame is drawn (after the 1490 storm pass): flash the sun light from the bolt's side, copy fog for our shaders
+    try {
+      const ob = scene.onBeforeRender;
+      scene.onBeforeRender = function (r, s, c) {
+        try { if (ob) ob.apply(this, arguments); } catch (_) {}
+        try {
+          if (scene.fog) { uni.uFogCol.value.copy(scene.fog.color); uni.uFogNear.value = scene.fog.near; uni.uFogFar.value = scene.fog.far; }
+          if (flashLight > 0.01 && !flashDone && typeof sunL !== 'undefined' && sunL) {
+            flashDone = true;
+            const cave = clamp01(typeof caveL === 'number' ? caveL : caveDeep());
+            sunL.color.lerp(FLASH_COL, Math.min(1, flashLight));
+            sunL.intensity += flashLight * 1.7 * (1 - cave);
+            sunL.position.set(P.x + flashDir.x * 50, P.y + Math.max(20, flashDir.y * 50), P.z + flashDir.z * 50);
+            if (typeof hemi !== 'undefined' && hemi) hemi.intensity += flashLight * 0.35 * (1 - cave);
+          }
+        } catch (e) { ERR(e); }
+      };
+      U.obr = 1;
+    } catch (e) { ERR(e); }
+
+    // ---------- per frame: wrap updateWeather last ----------
+    let precipK = 0, rainK = 0, afterK = 0, cloudOff1 = new THREE.Vector2(), cloudOff2 = new THREE.Vector2(0.37, 0.11);
+    const uw = (typeof updateWeather === 'function') ? updateWeather : null;
+    if (!uw) { U.err = U.err || 'no updateWeather'; }
+    else updateWeather = function (dt) {
+      const r = uw.apply(this, arguments);
+      try {
+        const fdt = Math.min(dt || 0.016, 0.1), tNow = now();
+        uni.uTime.value = tNow % 10000; flashDone = false; halfF++;
+        const t = wType(), snow = isSnow(), dim = inDim(), dk = caveDeep();
+        const precip = !!PREC[t] && !dim && dk < 0.6;
+        const r0 = R0();
+        const raining = precip && !snow && !!(r0 ? r0.on || r0.drops > 0 : true);
+        const pTarget = precip ? PREC[t] * (1 - clamp01(dk)) : 0;
+        precipK += (pTarget - precipK) * Math.min(1, fdt / 6);
+        if (Math.abs(pTarget - precipK) < 0.002) precipK = pTarget;
+        const rTarget = raining ? PREC[t] : 0;
+        rainK += (rTarget - rainK) * Math.min(1, fdt * 0.6);
+        if (rainK < 0.003) rainK = 0;
+        const wU = readWind();
+        stepGust(tNow, rainK, wU);
+        uni.uWind.value.set(windV.x, windV.z);
+        U.on = raining; U.k = Math.round(precipK * 1000) / 1000;
+        const wet = typeof WIN.__rainWet === 'number' ? WIN.__rainWet : 0;
+        const anyVis = precipK > 0.02 || wet > 0.05 || bowState;
+        if (anyVis && !texReady) ensureTex();
+        if (texReady) {
+          // clouds (rain and snow), moving with the wind
+          if (ON.cloud) {
+            if (!cloudMesh) buildClouds();
+            const ck = Math.min(1, precipK * 1.15);
+            uni.uK.value = ck;
+            cloudOff1.x += windV.x * fdt * 0.0016; cloudOff1.y += windV.z * fdt * 0.0016;
+            cloudOff2.x += windV.x * fdt * 0.0007; cloudOff2.y += windV.z * fdt * 0.0007;
+            cUni.uOff1.value.copy(cloudOff1); cUni.uOff2.value.copy(cloudOff2);
+            cUni.uCov.value = 0.62 - 0.3 * ck;
+            sunDirV(sunV); cUni.uSunOff.value.set(sunV.x * 0.012, sunV.z * 0.012);
+            if (cloudMesh) cloudMesh.visible = ck > 0.01;
+            U.cloud = Math.round(ck * 100) / 100;
+          }
+          if (ON.sheet) { if (!sheetMesh && rainK > 0.02) buildSheets(); stepSheets(fdt, rainK * (wType() === 'light' ? 0.6 : 1)); }
+          if (ON.ring) { if (!ringMesh && (rainK > 0.02)) buildRings(); stepRings(fdt, rainK, tNow); }
+          // mist: in rain, while the ground is still wet afterwards, and a little at dawn
+          if (ON.mist) {
+            const day = typeof daylight === 'number' ? daylight : 1;
+            const dawn = (day > 0.15 && day < 0.75) ? 0.35 : 0;
+            afterK += ((raining ? 1 : 0) - afterK) * Math.min(1, fdt / 20);
+            const mk = Math.min(1, Math.max(precipK * 0.9, wet * 0.75, dawn * (0.3 + 0.7 * wet), afterK * 0.6)) * (1 - clamp01(dk)) * (dim ? 0 : 1) * (WS.type === "sandstorm" ? 0 : 1);
+            if (!mistMesh && mk > 0.02) buildMist();
+            mistDt += fdt;
+            if (!HALF || (halfF & 1) === 0) { stepMist(Math.min(mistDt, 0.2), mk); mistDt = 0; }
+            mistLvl = mk;
+          }
+          if (ON.drip) {
+            const dkK = raining ? rainK : (!snow && !dim ? Math.max(0, wet - 0.25) * 0.8 : 0);
+            if (!dripMesh && dkK > 0.03) buildDrips();
+            dripDt += fdt;
+            if (!HALF || (halfF & 1) === 1) { stepDrips(Math.min(dripDt, 0.2), dkK, tNow); dripDt = 0; }
+          }
+          try { rUni.uSky.value.copy(uni.uFogCol.value).multiplyScalar(1.7).addScalar(0.1); } catch (_) {}
+        }
+        stepBolt(fdt, tNow, precipK);
+        stepDry(fdt, raining);
+        stepBow(fdt, raining, rainK);
+        updateState(fdt, precipK, snow);
+        U.vis = (cloudMesh && cloudMesh.visible ? 1 : 0) + (sheetMesh && sheetMesh.visible ? 2 : 0) + (ringMesh && ringMesh.visible ? 4 : 0) + (mistMesh && mistMesh.visible ? 8 : 0) + (dripMesh && dripMesh.visible ? 16 : 0) + (bowMesh && bowMesh.visible ? 32 : 0);
+      } catch (e) { ERR(e); }
+      return r;
+    };
+
+    U.info = () => ({
+      on: U.on, k: U.k, tier: U.tier, cloud: U.cloud, sheets: U.sheets, rings: U.rings, mist: U.mist, drips: U.drips,
+      bolts: U.bolts, sheet: U.sheet, rainbow: U.rainbow, dry: U.dry, vis: U.vis, hooks: U.hooks, err: U.err, off: U.off || 0,
+      wind: [Math.round(windV.x * 10) / 10, Math.round(windV.z * 10) / 10], squall: Math.round(squall * 100) / 100,
+      state: WS
+    });
+  } catch (e) { ERR(e); }
+})(window);
 </script>
 </body>
 

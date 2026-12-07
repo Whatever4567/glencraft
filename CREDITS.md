@@ -764,3 +764,7 @@ Built by `tools/audio-source/main-remix/` with open-source tools: **librosa** (I
 
 - Kilbowie Road lanes (`world/gta-road-lanes.json`, `tools/gta-bake/bake-road-lanes.py`): lane counts and one-way flags of the A8014 are from OpenStreetMap (© OpenStreetMap contributors, ODbL).
 - Clyde Shopping Centre walk-in (`world/gta-mall.json`, `tools/gta-bake/bake-mall.py`): corridor lines are the OpenStreetMap indoor pedestrian ways (Sylvannia Way, Carinthia Way, Britannia Way, cross passage) and door positions are the OSM `entrance=*` nodes on the centre's footprint (© OpenStreetMap contributors, ODbL). Shopfronts, signs, benches and planters are original generic kit pieces; no brand logos.
+
+## v1.2.248 weather realism v6 (GLX-RAIN1500)
+
+All textures (cloud noise, rain streaks) and shapes are generated in code; no third-party files. Technique references (ideas only, no code or assets copied) are listed in tools/rain-v6-source/SOURCES.md.
