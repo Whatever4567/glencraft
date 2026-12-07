@@ -62,7 +62,7 @@ function sim(opt = {}) {
     location: {search: opt.qs || ''}, navigator: {userAgent: 'Mozilla/5.0 (Linux; Android 12) Mobile'}, __glenLoad: GL,
   };
   ctx.buildChunk = function (cx, cz) { clock += opt.cost || 20; const id = cx * 64 + cz; chunkObjs.set(id, {userData: {}}); built.push(id); };
-  ctx.window = ctx; Object.assign(ctx, opt.pre || {});
+  ctx.window = ctx; if (!opt.noOptIn && !(opt.pre && opt.pre.__chunkSlice1470 === true)) ctx.__chunkSlice1470 = true; Object.assign(ctx, opt.pre || {});
   vm.createContext(ctx);
   vm.runInContext(src, ctx);
   const frame = () => { clock += 16.7; const b0 = built.length; const q = raf.splice(0); for (const f of q) f(clock); perFrame.push(built.length - b0); };
@@ -108,18 +108,22 @@ function sim(opt = {}) {
   const body = html.slice(a, b);
   ok(body.includes('__noPostScan1470') && body.includes('nopostscan'), 'POSTSCAN1470 has its off switches');
   ok(body.includes('world[idx(x, y, z)]'), 'old column loop kept as fallback');
-  const run = (off) => {
+  const run = (off, optIn) => {
     const W = 37, D = 37, H = 50, T = {WATER: 9, LAVA: 10, TORCH: 50};
     const world = new Uint16Array(W * H * D); let s = 12345; const r = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
     for (let i = 0; i < world.length; i++) { const v = r(); world[i] = v < 0.45 ? 0 : v < 0.6 ? 9 : v < 0.65 ? 10 : v < 0.7 ? 20 : v < 0.72 ? 50 : 1 + ((v * 1000) | 0) % 30; }
-    const N = W * D, ctx = {W, D, H, T, world, idx: (x, y, z) => (x * H + y) * D + z, PLANT: {20: 1}, LEAFY: {21: 1}, LOGGY: {22: 1}, performance, location: {search: off ? '?nopostscan' : ''}, window: {},
+    const N = W * D, ctx = {W, D, H, T, world, idx: (x, y, z) => (x * H + y) * D + z, PLANT: {20: 1}, LEAFY: {21: 1}, LOGGY: {22: 1}, performance, location: {search: (off ? '?nopostscan' : '') + (optIn ? (off ? '&' : '?') + 'chunkslice' : '')}, window: {__csOn1470: (noFlag, noUrl) => { const q = ctx0.location.search; return /[?&]chunkslice(?:[=&]|$)/.test(q) && !(noUrl && new RegExp('[?&]' + noUrl + '(?:[=&]|$)').test(q)) ? 1 : 0; }},
       surf: new Int16Array(N), wet: new Uint8Array(N), lowW: new Int16Array(N), hiW: new Int16Array(N)};
     ctx.ground = b => b && b !== T.WATER && b !== T.LAVA && !ctx.PLANT[b] && !ctx.LEAFY[b] && !ctx.LOGGY[b] && b !== T.TORCH;
+    const ctx0 = ctx;
     vm.runInNewContext('with (this) {' + html.slice(a, b) + '}', ctx);
     return ctx;
   };
   const f = run(false), o = run(true);
-  ok(f.window.__postScan1470.on === 1 && o.window.__postScan1470.on === 0, 'fast path on by default, ?nopostscan uses the old loop');
+  ok(f.window.__postScan1470.on === 0 && o.window.__postScan1470.on === 0, 'DEFAULT OFF: with no ?chunkslice the old column loop runs (no fast-path state recorded)');
+  const f2 = run(false, true);
+  ok(f2.window.__postScan1470 && f2.window.__postScan1470.on === 1, '?chunkslice opts the fast column scan in');
+  ok(['surf', 'wet', 'lowW', 'hiW'].every(k => f2[k].every((v, i) => v === o[k][i])), '?chunkslice fast scan == old loop');
   const same = ['surf', 'wet', 'lowW', 'hiW'].every(k => f[k].every((v, i) => v === o[k][i]));
   ok(same && f.wet.some(v => v) && f.surf.some(v => v), 'fast column scan gives exactly the old surf / wet / lowW / hiW');
 }
@@ -157,15 +161,37 @@ function sim(opt = {}) {
   const ps = html.slice(html.indexOf('function postSliced1470()'), html.indexOf('/* end GLX-POSTSLICE1470 */'));
   ok(ps.includes('__noPostSlice1470') && ps.includes('nopostslice') && ps.includes("GL.coop('c131post1470'"), 'POSTSLICE1470 off switches and coop resume');
   /* drive the generator protocol on a stand-in generator: yields until done, result cached by coop */
-  const ctx = {performance: {now: () => 0}, window: {}, location: {search: ''}, out: null};
+  const ON1470 = () => 1;
+  const ctx = {performance: {now: () => 0}, window: {__csOn1470: ON1470}, location: {search: ''}, out: null};
   let calls = 0; const GL = {held: 1, YIELD: {y: 1}, _passed: {}, sliceMs: () => -1, coop(id, l, p, fn) { this._r = this._r || {}; if (this._r[id]) return this._r[id].v; for (;;) { try { const v = fn(); this._r[id] = {v}; return v; } catch (e) { if (e !== this.YIELD) throw e; calls++; } } }};
   ctx.window.__glenLoad = GL;
   const src = 'function post() { return "old"; }\n  function* post1470g() { let x = 0; x++; yield 0; x++; yield 0; x++; return "new" + x; }\n' + ps.replace(/const GL = window.__glenLoad;/, 'const GL = window.__glenLoad;') + '\nout = postSliced1470();';
   vm.runInNewContext('const PS1470 = window.__postSlice1470 = {on: 0, steps: 0, slices: 0, runs: 0, err: null};\n' + src.replace(/^\s*const PS1470[^\n]*\n/m, ''), ctx);
   ok(ctx.out === 'new3' && calls === 2, 'sliced post resumes after each yield and returns the same result (' + ctx.out + ', ' + calls + ' yields)');
-  const c2 = {performance: {now: () => 0}, window: {__noPostSlice1470: 1, __glenLoad: GL}, location: {search: ''}, out: null};
+  const c2 = {performance: {now: () => 0}, window: {__csOn1470: ON1470, __noPostSlice1470: 1, __glenLoad: GL}, location: {search: ''}, out: null};
   vm.runInNewContext('const PS1470 = window.__postSlice1470 = {};\n' + src, c2);
   ok(c2.out === 'old', '__noPostSlice1470 calls the old post()');
+  const c3 = {performance: {now: () => 0}, window: {__glenLoad: GL}, location: {search: ''}, out: null};
+  vm.runInNewContext('const PS1470 = window.__postSlice1470 = {};\n' + src, c3);
+  ok(c3.out === 'old', 'DEFAULT OFF: with no ?chunkslice the old post() runs');
+}
+
+
+/* ---------- GLX-CHUNKSLICE-OPTIN1470: everything default OFF, ?chunkslice / window.__chunkSlice1470 = true opt in, kill switches win ---------- */
+{
+  const st = (opt) => { const S = sim(Object.assign({noOptIn: true}, opt)); return S; };
+  let S = st(); ok(!S.U.on && S.U.off === 1 && S.U.defaultOff === 1 && S.ctx.__csOptIn1470 === 0, 'DEFAULT OFF: block stays off with no ?chunkslice');
+  S.ctx.buildChunk(4, 4); S.ctx.buildChunk(4, 5); ok(S.built.length === 2 && S.U.q === 0, 'DEFAULT OFF: chunks build exactly as before (no queue)');
+  ok(typeof S.ctx.__csOn1470 === 'function' && S.ctx.__csOn1470('__noPostScan1470', 'nopostscan') === 0, 'DEFAULT OFF: opt-in helper says off');
+  ok(typeof S.ctx.__gt1470 !== 'function', 'DEFAULT OFF: no generation-throttle hook');
+  S = st({qs: '?glen=1&chunkslice'}); ok(S.U.on === 1 && S.ctx.__csOptIn1470 === 1 && S.ctx.__csOn1470('x') === 1, '?chunkslice turns the block on');
+  S = st({qs: '?chunkslice=1'}); ok(S.U.on === 1, '?chunkslice=1 turns the block on');
+  S = st({qs: '?chunkslices'}); ok(!S.U.on, '?chunkslices does not count as the opt-in');
+  S = st({pre: {__chunkSlice1470: true}}); ok(S.U.on === 1 && S.ctx.__csOptIn1470 === 1, 'window.__chunkSlice1470 = true before load turns it on');
+  S = st({qs: '?chunkslice&nochunkslice'}); ok(!S.U.on && S.U.off === 1 && S.ctx.__csOn1470('x') === 0, '?nochunkslice wins over ?chunkslice');
+  S = st({qs: '?chunkslice', pre: {__noChunkSlice1470: 1}}); ok(!S.U.on && S.ctx.__csOn1470('x') === 0, 'window.__noChunkSlice1470 wins over ?chunkslice');
+  S = st({qs: '?chunkslice&nopostscan'}); ok(S.U.on === 1 && S.ctx.__csOn1470('__noPostScan1470', 'nopostscan') === 0 && S.ctx.__csOn1470('__noPostSlice1470', 'nopostslice') === 1, '?nopostscan turns off only the column scan, opt-in kept for the rest');
+  S = st({qs: '?chunkslice', pre: {__noPostSlice1470: 1}}); ok(S.ctx.__csOn1470('__noPostSlice1470', 'nopostslice') === 0, 'window.__noPostSlice1470 turns off only the sliced carving');
 }
 
 /* ---------- browser (phone mode) ---------- */

@@ -28381,7 +28381,7 @@ var GFX = SET.gfx || (PERF ? 'fast' : 'fancy');
 /* ===================== GLX-C74 (v0.9.59): Cairngorm ore -> silver ore; Luckenbooth brooch = totem of undying ===================== */
 (function c74() {
   // ---- old saves: Cairngorm ore blocks and items become silver ----
-  function convertWorld() { try { let n = 0; if (!window.__noFastConv1470 && !window.__noChunkSlice1470 && world && typeof world.indexOf === 'function') { /* GLX-CHUNKSLICE1470 part 3: native search, same result */ for (let i = world.indexOf(179); i >= 0; i = world.indexOf(179, i + 1)) { world[i] = 181; n++; } } else for (let i = 0; i < world.length; i++) if (world[i] === 179) { world[i] = 181; n++; } window.__c74conv = n;
+  function convertWorld() { try { let n = 0; if (typeof window.__csOn1470 === 'function' && window.__csOn1470('__noFastConv1470') && !window.__noFastConv1470 && !window.__noChunkSlice1470 && world && typeof world.indexOf === 'function') { /* GLX-CHUNKSLICE1470 part 3; opt-in ?chunkslice; native search, same result */ for (let i = world.indexOf(179); i >= 0; i = world.indexOf(179, i + 1)) { world[i] = 181; n++; } } else for (let i = 0; i < world.length; i++) if (world[i] === 179) { world[i] = 181; n++; } window.__c74conv = n;
       if (n) { try { for (let cx = 0; cx * CH < W; cx++) for (let cz = 0; cz * CH < D; cz++) markDirty(cx * CH + 1, cz * CH + 1); } catch (_) {} } } catch (_) {} }
   function convertItems() { const map = {179: 181, 180: IT.RAWSILVER}; for (const k in map) { const n = inv[k] || 0; if (n) { inv[map[k]] = (inv[map[k]] || 0) + n; delete inv[k]; } }
     if (MODE.hotbar) MODE.hotbar = MODE.hotbar.map(v => map[v] || v);
@@ -37929,7 +37929,7 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
        read in memory order: for each x, rows from the top down, all z of a row in a row, with a ground lookup table.
        Off: window.__noPostScan1470 = 1 or ?nopostscan (the old loop below is kept and used). State: window.__postScan1470. */
     let __ps1470 = false;
-    try { if (!window.__noPostScan1470 && !/[?&]nopostscan\b/.test(location.search) && idx(0, 1, 0) === D && idx(1, 0, 0) === H * D) {
+    try { if (typeof window.__csOn1470 === 'function' && window.__csOn1470('__noPostScan1470', 'nopostscan') && !window.__noPostScan1470 && !/[?&]nopostscan\b/.test(location.search) && idx(0, 1, 0) === D && idx(1, 0, 0) === H * D) {
       const __t = performance.now(), GR = new Uint8Array(65536), WT = T.WATER; for (let b = 1; b < 65536; b++) GR[b] = ground(b) ? 1 : 0;
       const tp = new Int16Array(D), lw = new Int16Array(D), hw = new Int16Array(D);
       for (let x = 0; x < W; x++) { tp.fill(0); lw.fill(-1); hw.fill(-1); const bx = x * H * D;
@@ -38126,7 +38126,7 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
        read in memory order: for each x, rows from the top down, all z of a row in a row, with a ground lookup table.
        Off: window.__noPostScan1470 = 1 or ?nopostscan (the old loop below is kept and used). State: window.__postScan1470. */
     let __ps1470 = false;
-    try { if (!window.__noPostScan1470 && !/[?&]nopostscan\b/.test(location.search) && idx(0, 1, 0) === D && idx(1, 0, 0) === H * D) {
+    try { if (typeof window.__csOn1470 === 'function' && window.__csOn1470('__noPostScan1470', 'nopostscan') && !window.__noPostScan1470 && !/[?&]nopostscan\b/.test(location.search) && idx(0, 1, 0) === D && idx(1, 0, 0) === H * D) {
       const __t = performance.now(), GR = new Uint8Array(65536), WT = T.WATER; for (let b = 1; b < 65536; b++) GR[b] = ground(b) ? 1 : 0;
       const tp = new Int16Array(D), lw = new Int16Array(D), hw = new Int16Array(D);
       for (let x = 0; x < W; x++) { tp.fill(0); lw.fill(-1); hw.fill(-1); const bx = x * H * D;
@@ -38321,6 +38321,7 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
   function postSliced1470() {
     const GL = window.__glenLoad;
     let off = !!window.__noPostSlice1470; try { off = off || /[?&]nopostslice\b/.test(location.search); } catch (_) {}
+    if (!(typeof window.__csOn1470 === 'function' && window.__csOn1470('__noPostSlice1470', 'nopostslice'))) off = true;   /* GLX-CHUNKSLICE-OPTIN1470: default off */
     if (off || !GL || typeof GL.coop !== 'function' || !GL.YIELD || !(GL.held || GL._softHold)) return post();
     PS1470.on = 1;
     return GL.coop('c131post1470', '', 0, function () {
@@ -118353,12 +118354,30 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
    Off: window.__noChunkSlice1470 = 1 before load, or ?nochunkslice. State: window.__chunkSlice1470. ===================== */
 (function chunkSlice1470(WIN) {
   'use strict';
+  /* GLX-CHUNKSLICE-OPTIN1470: DEFAULT OFF. The 1470 freeze-fix parts (chunk-meshing budget, short background
+     slices, GenThrottle, FastConv, POSTSCAN, POSTSLICE) run only if opted in with ?chunkslice (the lobby carries it
+     over to game.html) or window.__chunkSlice1470 = true set before load. Kill switches (__no... / ?no...) still win.
+     With no opt-in the game behaves exactly as before. */
+  const OPTIN1470 = WIN.__csOptIn1470 === 1 || WIN.__chunkSlice1470 === true || /[?&]chunkslice(?:[=&]|$)/.test(String((WIN.location && WIN.location.search) || ''));
+  WIN.__csOptIn1470 = OPTIN1470 ? 1 : 0;
+  WIN.__csOn1470 = function (noFlag, noUrl) {
+    try {
+      if (!OPTIN1470) return 0;
+      if (WIN.__noChunkSlice1470 || WIN[noFlag]) return 0;
+      const q = String((WIN.location && WIN.location.search) || '');
+      if (/[?&]nochunkslice(?:[=&]|$)/.test(q)) return 0;
+      if (noUrl && new RegExp('[?&]' + noUrl + '(?:[=&]|$)').test(q)) return 0;
+      return 1;
+    } catch (_) { return 0; }
+  };
   const QS = String((WIN.location && WIN.location.search) || '');
   const qp = n => new RegExp('[?&]' + n + '(?:[=&]|$)').test(QS);
   const U = WIN.__chunkSlice1470 = {version: 'chunkslice-1470', on: 0, err: null, budget: 8, nearBlk: 10,
     genMs: 16, genSlices: 0, now: 0, deferred: 0, drained: 0, dropped: 0, q: 0, maxQ: 0, ema: 0, maxMs: 0, syncs: 0, frames: 0, tok: 0, hitch100: 0, ftMax: 0};
   const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && e.stack || e).slice(0, 240); };
   if (WIN.__noChunkSlice1470 || qp('nochunkslice')) { U.off = 1; return; }
+  U.optIn = OPTIN1470 ? 1 : 0;
+  if (!OPTIN1470) { U.off = 1; U.defaultOff = 1; return; }   /* GLX-CHUNKSLICE-OPTIN1470 */
   try {
     if (typeof buildChunk !== 'function' || typeof chunkObjs === 'undefined' || typeof dirtyCh === 'undefined' || typeof CH === 'undefined') { U.err = 'missing'; return; }
     const ua = (WIN.navigator && WIN.navigator.userAgent) || '';
