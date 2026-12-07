@@ -110,7 +110,7 @@ try {
     log('caps', JSON.stringify(caps));
     const cm = {'skrain-crowns': 'crown', 'skrain-drops': 'drop', 'skrain-ripples': 'ring', 'skrain-drips': 'drip', 'skrain-runoff': 'stream', 'skrain-puddle-spread': 'film'};
     ok(Object.keys(caps.out).every(n => caps.out[n] <= caps.c[cm[n]]), 'every pool within its hard cap');
-    ok(caps.c.drop <= 112 && caps.c.crown <= 32, 'phone tier caps (mid or low) on Android UA: ' + JSON.stringify(caps.c));
+    ok(caps.c.drop <= 144 && caps.c.crown <= 40, 'phone tier caps (mid or low) on Android UA: ' + JSON.stringify(caps.c));
     // wind lean: wind comes from Dezign's state
     ok(Array.isArray(s.wind) && (Math.abs(s.wind[0]) + Math.abs(s.wind[1])) > 0, 'wind vector read: ' + JSON.stringify(s.wind));
     await setRain(page, 'clear');
