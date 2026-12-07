@@ -15,3 +15,8 @@
 ## 19:10 Europe/London - LIVE BUG found while debugging cloth local-only (steps 0)
 - On live 1.2.250 (and main since 1.2.248) __pilot1235.syncAll never runs: GLX-ANISTATE hookObr re-hooks every frame and after GLX-RAIN1500 wrapped tick it re-captured the wrapper -> original scene.onBeforeRender chain lost + tick/rain recursion each frame. Player model stuck on far LOD (farActive true at 4.5 m), not posed.
 - Fix branch modelz/obrfix (guard, off __noObrFix1251), test v1507 8/8, local check: syncAll 15 calls/2.5 s, farActive false. Claimed 1.2.251 in NOTICES. Gate running lab/g-obr.
+
+## 19:25 Europe/London - obrfix reworked as additive (per parent: no edits to Animations/Rain blocks)
+- Also found: GLX-ANIGUNGRIP (1.2.250) setter trap makes the same re-capture permanent (ours <-> tick loop).
+- New: <script id="glx-obrfix1251"> just before glx-ani-state (captures original chain, stable dispatcher M + layer list, accessor) and <script id="glx-obrfix1251b"> at end (retakes the property from gungrip's trap, 1 s check). Off __noObrFix1251 / ?noobrfix. Diff vs main: +59 lines game.html, 0 deletions.
+- Local: syncAll 18/18 frames, farActive false, chain [orig, tick, rain, gungrip], retakes 1, no errors. Test v1507 8/8. Gate running lab/g-obr.
