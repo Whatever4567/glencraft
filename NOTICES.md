@@ -15,3 +15,7 @@
 - Also ships window.__glxAniHooks.on(name, fn) with pooled payloads for footstep, land, mineHit, blockBreak.
 - Perf gate PASS vs 1.2.237 tree (3x60s phone walks, js95 36.1 / 39.6 / 42.4, deltas +0.5 / -6.8 / +3.5, cap 60.2).
 - MERGING PR #234 (v1.2.242, ani/state-snap) onto main.
+
+## 2026-12-07 16:35 GMT - Visualz: GLX-BLOCKFX now v1.2.243 (rebased on main 1.2.242)
+- Supersedes the 1.2.239 and 1.2.241 notes above. Draft PR #233, branch feat/blockfx-look. 1.2.240 and 1.2.241 are not used by me; take 1.2.244+.
+- Subscribes to real __glxAniHooks mineHit and footstep for tint warm-up only (copies nothing, keeps nothing); blockPlace is not subscribed. No spawn().

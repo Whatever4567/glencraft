@@ -116,7 +116,7 @@ uniform vec2 uMdlCL;
     const k = 1 - Math.exp(-dt * 10); s.vx += (vx - s.vx) * k; s.vz += (vz - s.vz) * k;
     // local (mesh) direction of travel
     let lx = (s.vx * e[0] + s.vz * e[2]) / (sx * sx), lz = (s.vx * e[8] + s.vz * e[10]) / (sz * sz);
-    const A = (model === W.worldModel || (typeof worldModel !== 'undefined' && model === worldModel)) ? W.__aniState : null;
+    const A = (!W.__noAniState && (model === W.worldModel || (typeof worldModel !== 'undefined' && model === worldModel))) ? W.__aniState : null;   // read-only; pooled, never kept
     let spd = Math.hypot(s.vx, s.vz), phase, ffL = 0, ffR = 0, air = 0, land = 0, swim = 0, gun = 0, dead = 0;
     if (A && typeof A.speed === 'number') {
       U.src = '__aniState'; spd = A.speed; phase = A.stridePhase; ffL = A.footfallL ? 1 : 0; ffR = A.footfallR ? 1 : 0;
