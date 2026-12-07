@@ -13960,7 +13960,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.251';
+const GAME_VERSION = '1.2.252';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65363,6 +65363,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.252", "d": "2026-12-07", "notes": "The player model stays posed up close when rain is on: the state hook no longer re-wraps the draw hook each frame."},
 {"v": "v1.2.251", "d": "2026-12-07", "notes": "Weather sounds, round two. Rain is now a smooth steady wash with no loud plinking or dripping sounds in it. Drips after rain and under shelter are much quieter, soft and sparse, and the old high pitched rain drip is held back. Thunderstorms sound different from heavy rain: rain in sheets that surge and lean with the wind, a roaring howling wind, a low distant rumble underneath, and thunder made fresh each time: a tearing crackle then a boom and a long rumbling echo for close strikes, a soft low rumble for far ones. Off: window.__noWeatherAmb = 1, ?noweatheramb, or localStorage.noWeatherAmb = '1'."},
 {"v": "v1.2.250", "d": "2026-12-07", "notes": "Highland musket and pistol holds: the support hand sits under the forestock, the pistol sits in the palm. Off: window.__noAniGunGrip."},
 {"v": "v1.2.249", "d": "2026-12-07", "notes": "The grand Clansman castle now stands on Creative and Test World islands near spawn - new worlds only. Before, those island worlds had no Clansman castle at all (only the grey Peak tower house). Off: window.__noClansman = 1 or ?noClansman=1"},
@@ -125440,7 +125441,7 @@ diffuseColor.rgb *= tx;`);
   let prevUL = 0, prevUR = 0, lastHp = -1, lastSel = undefined, haveSel = 0;
   let lastPunchN = -1, lastPunchOn = 0, lastSwaps = -1;
   let lastMk = '', lastSt = -1, wrappedBreak = 0;
-  let prevObr = null, hookedRd = 0, tOff = 0;
+  let prevObr = null, hookedRd = 0, tOff = 0, tickInstalled = 0;
 
   function idle() {
     S.speed = 0; S.stridePhase = 0;
@@ -125722,15 +125723,26 @@ diffuseColor.rgb *= tx;`);
     if (prevObr) { try { prevObr.apply(this, arguments); } catch (e) { ERR('prev', e); } }
     try { step(); } catch (e) { ERR('step', e); }
   }
+  tick.__aniState = 1;
 
   function hookObr() {
     try {
       if (typeof scene === 'undefined' || !scene) return;
       const cur = scene.onBeforeRender;
-      if (cur !== tick) {
-        if (cur && cur !== tick) prevObr = cur;
-        scene.onBeforeRender = tick;
-      }
+      // Already our wrapper (or a tagged copy): do not wrap again.
+      if (cur === tick || (cur && cur.__aniState)) return;
+      // v1.2.251 (Modelz, off: window.__noObrFix1251): once tick is installed, a later
+      // wrapper that chains to tick (e.g. GLX-RAIN1500) must not be re-captured as
+      // prevObr: that dropped the original chain (pilot syncAll, so the player model
+      // stopped posing and stayed on the far LOD) and made tick call itself until
+      // the stack ran out.
+      if (tickInstalled && !window.__noObrFix1251) return;
+      // Idempotent even when that flag is set: never wrap a hook that already
+      // contains us, and capture the original only once.
+      if (tickInstalled) return;
+      if (cur && cur !== tick) prevObr = cur;
+      scene.onBeforeRender = tick;
+      tickInstalled = 1;
     } catch (e) { ERR('hook', e); }
   }
 
