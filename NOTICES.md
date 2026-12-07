@@ -22,3 +22,6 @@
 
 ## 2026-12-07 17:30 GMT - Visualz: GLX-BLOCKFX moves to v1.2.247 (rebased on main 1.2.245)
 - Supersedes my earlier 1.2.239/241/243 notes. Draft PR #233, branch feat/blockfx-look. Taken before me: 1.2.240 (#237), 1.2.244 (#235), 1.2.246 (#239). Take 1.2.248+.
+
+## 2026-12-07 18:25 GMT - Visualz: GLX-BLOCKFX moves to v1.2.249 (merged main 1.2.248)
+- Supersedes earlier Visualz notes. Draft PR #233, branch feat/blockfx-look. Take 1.2.250+.

@@ -9,3 +9,4 @@
 - 17:29 GMT: neck fixed (vUv compile error; collar loop now 120 verts, max move 7.5 mm), lab n4 clean: face shots lab/n4/zoom.png. Queued hold1 (cloth lab + neck gate).
 - 17:50 GMT: cloth lab c3 clean on __aniState: idle 0 sway, run drag<=5 cm, kilt-in-leg vertex counts on<=off every sample, swim ok, gun fades out (amp 0.05), leg armour hides kilt, chest armour covers sash. Shots lab/c3. Test tests/v1506-mdlcloth.cjs.
 - 18:08 GMT: neck gate 1 (no lock, load ~16): mean js50 10.77->11.63, js95 43.00->44.77, all <=60.2 -> FAIL by not-slower rule (pairs ranged -4.2..+6.3). Cut: phone skips micro bump. Gate 2 running.
+- 18:23 GMT: neck gate 2 (after phone bump cut; run without the lock, queue jammed): mean js50 10.10->10.30 (ok), js95 40.20->43.47 (pairs +9.5/-4.1/+4.4) -> FAIL by not-slower rule. Per brief: cut once done, neck stops here, reported as blocked. Moving to cloth on its own branch off main.
