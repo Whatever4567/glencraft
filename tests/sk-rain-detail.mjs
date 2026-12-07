@@ -167,9 +167,15 @@ try {
     });
     log('water', JSON.stringify(wat));
     if (wat) { await page.evaluate(w => { window.__wat = w; }, wat); await sv('ripples-water', () => { const w = window.__wat; P.x = w.x; P.z = w.z + 3.5; P.y = w.wy + 1.2; P.vy = 0; try { flying = true; if (MODE) MODE.fly = true; } catch (_) {} P.yaw = 0; P.pitch = -0.75; }, 2000); }
+    if (process.env.PROBE && wat) {   // rings pinned at three heights over the water to find the visible surface
+      await page.evaluate(() => { const w = window.__wat; P.x = w.x; P.z = w.z + 3.5; P.y = w.wy + 1.2; P.yaw = 0; P.pitch = -0.75; dayClock = CYCLE * 0.3; __skRain.solo('skrain-ripples');
+        [-0.12, -0.02, 0.1].forEach((dy, i) => __skRain.testRing(w.x - 1.2 + i * 1.2, w.wy + dy, w.z + 1.5, 1.0, 60)); });
+      await page.waitForTimeout(1200); await page.screenshot({path: `${SHOT_DIR}/probe-water-heights.jpg`, type: 'jpeg', quality: 90});
+      log('PROBE', JSON.stringify(await page.evaluate(() => __skRain.dbg())));
+    }
     if (process.env.DIAG) {   // one shot per skrain mesh (solo) from the porch and the water
       for (const view of ['porch', 'water']) {
-        await page.evaluate(v => { if (v === 'porch') { const c = window.__porch; P.x = c.bx + 2.5; P.z = c.bz - 4.5; P.y = __gnd(P.x, P.z); P.yaw = Math.PI; P.pitch = 0.12; } else if (window.__wat) { const w = window.__wat; P.x = w.x; P.z = w.z + 3.5; P.y = w.wy + 1.2; P.yaw = 0; P.pitch = -0.75; } }, view);
+        await page.evaluate(v => { try { dayClock = CYCLE * 0.3; } catch (_) {} if (v === 'porch') { const c = window.__porch; P.x = c.bx + 2.5; P.z = c.bz - 4.5; P.y = __gnd(P.x, P.z); P.yaw = Math.PI; P.pitch = 0.12; } else if (window.__wat) { const w = window.__wat; P.x = w.x; P.z = w.z + 3.5; P.y = w.wy + 1.2; P.yaw = 0; P.pitch = -0.75; } }, view);
         for (const n of ['skrain-crowns', 'skrain-drops', 'skrain-ripples', 'skrain-puddle-spread', 'skrain-drips', 'skrain-runoff']) {
           await page.evaluate(n => __skRain.solo(n), n); await page.waitForTimeout(1500);
           await page.screenshot({path: `${SHOT_DIR}/diag-${view}-${n}.jpg`, type: 'jpeg', quality: 80});

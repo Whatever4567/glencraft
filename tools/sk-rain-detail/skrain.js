@@ -191,9 +191,10 @@
           FOG + 'varying vec2 vUv; varying float vAge; varying float vS; varying float vD;\n' +
           'void main(){ if (vAge < 0.0 || vAge > 1.0) discard;\n' + TINT +
           ' float r = length(vUv * 2.0 - 1.0); float rad = 0.06 + vAge * 0.9;\n' +
-          ' float e1 = (r - rad) * 18.0, e2 = (r - rad * 0.66) * 22.0, e3 = (r - rad * 0.38) * 26.0;\n' +
+          ' float e1 = (r - rad) * 9.0, e2 = (r - rad * 0.66) * 11.0, e3 = (r - rad * 0.38) * 13.0;\n' +
           ' float ringv = exp(-e1 * e1) + 0.6 * exp(-e2 * e2) * step(0.1, vAge) + 0.35 * exp(-e3 * e3) * step(0.25, vAge);\n' +
-          ' float a = ringv * pow(1.0 - vAge, 1.3) * vS * (1.0 - smoothstep(0.9, 1.0, r)) * (1.0 - smoothstep(uFogNear * 0.6, uFogFar * 0.55, vD));\n' +
+          ' float dot0 = exp(-r * r * 60.0) * max(0.0, 1.0 - vAge * 6.0);\n' +
+          ' float a = (ringv + dot0) * pow(1.0 - vAge, 1.3) * vS * (1.0 - smoothstep(0.9, 1.0, r)) * (1.0 - smoothstep(uFogNear * 0.6, uFogFar * 0.55, vD));\n' +
           ' if (a < 0.012) discard; gl_FragColor = vec4(wc * 1.15 + 0.05, min(a, 0.8)); }'
       });
       ring.mesh = addMesh(new THREE.Mesh(ring.geo, mat), 'skrain-ripples', 6);
@@ -436,7 +437,7 @@
           ' float flow = 0.55 + 0.45 * sin((vUv.y * 9.0 + uTime * 11.0 + vPh * 30.0)) * sin(vUv.y * 23.0 + uTime * 17.0 + vPh * 11.0);\n' +
           ' float s = 1.0 - vUv.y; float brk = step(s * 0.85, fract(vUv.y * 7.0 + uTime * 4.5 + vPh * 5.0) * 0.6 + 0.4);\n' +   // breaks into drops lower down
           ' float a = smoothstep(0.1, 0.8, cx) * vK * (0.25 + 0.35 * flow) * brk * smoothstep(0.0, 0.08, s) * (1.0 - smoothstep(uFogNear * 0.6, uFogFar * 0.5, vD));\n' +
-          ' if (a < 0.015) discard; gl_FragColor = vec4(wc * (1.05 + 0.35 * flow * cx), min(a, 0.5)); }'
+          ' if (a < 0.015) discard; gl_FragColor = vec4(wc * (1.05 + 0.35 * flow * cx), min(a * 1.4, 0.6)); }'
       });
       strm.mesh = addMesh(new THREE.Mesh(strm.geo, mat), 'skrain-runoff', 6);
     }
@@ -466,7 +467,7 @@
         if (si >= 0) {
           const so = si * 6, x = src[so], z = src[so + 2], fx = x - Math.floor(x), fz = z - Math.floor(z);
           A[o] = x; A[o + 1] = src[so + 1]; A[o + 2] = z; A[o + 3] = Math.max(0.5, src[so + 1] - src[so + 3]);
-          B[o] = 0.045 + 0.012 * Math.min(4, src[so + 5]); B[o + 2] = (x * 0.17 + z * 0.29) % 1;
+          B[o] = 0.08 + 0.015 * Math.min(4, src[so + 5]); B[o + 2] = (x * 0.17 + z * 0.29) % 1;
           B[o + 3] = fx > 0.9 ? 0 : fx < 0.1 ? Math.PI : fz > 0.9 ? Math.PI * 0.5 : -Math.PI * 0.5;
         }
         B[o + 1] = strmK[s];
@@ -621,6 +622,8 @@
     };
     U.hide = v => { hidden = !!v; };
     U.solo = n => { solo = n || ''; };   // test helper: draw only the named skrain mesh
+    U.testRing = (x, y, z, size, dur) => { if (!ring) buildRings(); addRing(x, y, z, size || 1, 1, dur || 30, clock); };   // test helper
+    U.build = () => { if (ON.splash) { if (!crown) buildCrown(); if (!drop) buildDrops(); } if (ON.ripple && !ring) buildRings(); if (ON.drip && !drip) buildDrips(); if (ON.stream && !strm) buildStreams(); if (ON.puddle && !film) buildFilm(); };   // test helper: build every pool now (shader compile check)
     U.dbg = () => { const o = {t: clock, rings: [], crowns: 0}; if (ring) { const A = ring.a.aA.array, B = ring.a.aB.array; for (let i = 0; i < N_RING; i++) { const age = (clock - A[i * 4 + 3]) / B[i * 4 + 2]; if (age >= 0 && age <= 1) o.rings.push([+A[i * 4].toFixed(1), +A[i * 4 + 1].toFixed(2), +A[i * 4 + 2].toFixed(1), +age.toFixed(2), +B[i * 4].toFixed(2)]); } o.vis = ring.mesh.visible; o.inScene = !!ring.mesh.parent; o.uT = uni.uTime.value; o.fog = [uni.uFogNear.value, uni.uFogFar.value]; o.light = uni.uLight.value; } return o; };   // test/screenshot helper: hides every mesh this patch draws
     U.info = () => ({
       on: U.on, k: U.k, tier: U.tier, caps: U.caps, splashes: U.splashes, drops: U.drops, rings: U.rings, drips: U.drips,
