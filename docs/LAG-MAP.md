@@ -6,7 +6,7 @@ Nothing here was moved: each fix still lives where it was added. The hub only li
 
 At runtime: `__lagHub.table()` in the console, or open the overlay with `?lagdebug` (or 5 taps on the version label on the title screen).
 
-Total: **52** entries.
+Total: **55** entries.
 
 ## Frame loop and frame rate
 
@@ -29,6 +29,9 @@ Total: **52** entries.
 | C79 | 28975 | none (always on) | Lag fix: cave culling, render-distance streaming, idle lights skipped | before repo history (v0.9.64) |
 | PERF1261 | 80638 | none (always on) | Render distance caps the work: chunks past it are not meshed and get unloaded; fog and far plane stay inside it | [#63](https://github.com/Whatever4567/glencraft/pull/63) (v1.2.61) |
 | FIX1277 | 89807 | none (always on) | The laggy 1.2.76 cave / view-distance change reverted | [#79](https://github.com/Whatever4567/glencraft/pull/79) (v1.2.77) |
+| CHUNKSLICE1470 | 118127 | `window.__noChunkSlice1470` / `?nochunkslice` (parts: `window.__noGenSlice1470`, `window.__noFastConv1470`, `window.__noGenThrottle1470`) | New land never freezes: one shared chunk-meshing budget per frame for all chunk builders (far chunks queued, nearest/in-view first; chunks within 10 blocks still built at once); background world generation after Quick Resume runs in 10-16 ms slices while you play instead of 300-400 ms, and only after frames with headroom (or every 3rd frame on phones); the one-off silver-ore conversion scan uses native search | v1.2.251 |
+| POSTSLICE1470 | 38106 | `window.__noPostSlice1470` / `?nopostslice` | New worlds: the C131 cave/tunnel/ravine carving runs as resumable steps that pause between frames (exact copy of post() plus yield points) instead of one multi-second freeze | v1.2.251 |
+| POSTSCAN1470 | 37927 | `window.__noPostScan1470` / `?nopostscan` | New worlds: the C131 column scan reads the world in memory order with a lookup table (same result, much faster) | v1.2.251 |
 
 ## Level of detail
 
