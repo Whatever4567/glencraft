@@ -11,8 +11,8 @@
    (so the front never folds into the legs), lifts a little to keep its length, and sways with the stride;
    the sporran only swings outward and sideways, never into the apron. Capped: drag <= 5 cm, flare <= 3 cm.
    Stable at idle (springs settle to exactly zero), off while a gun is held or when dead, eased in and out.
-   Leg armour hides the kilt as before (this patch only adds to visible cloth). Materials are cloned per
-   model so every player sways on its own; programs are shared. No bones, rest pose, morphs, __fpa, guns,
+   Leg armour hides the kilt as before (this patch only adds to visible cloth). Only the local player's
+   avatar sways (its cloth materials are cloned once; other avatars keep the shared materials); one program. No bones, rest pose, morphs, __fpa, guns,
    grips or Animations layers are touched; no morphTargetInfluences writes; no per-frame allocations.
    window.__noMdlCloth = true switches it off live. */
 (function mdlCloth(W) {
@@ -149,8 +149,10 @@ uniform vec2 uMdlCL;
     s.u.uMdlC.value.set(dx * g, dz * g, fl * g, la * g);
     if (model === W.worldModel || (typeof worldModel !== 'undefined' && model === worldModel)) { U.drag = +(Math.hypot(dx, dz) * g).toFixed(4); U.flare = +(fl * g).toFixed(4); U.lat = +(la * g).toFixed(4); U.amp = g; }
   }
+  function isLocal(model) { try { return model === W.worldModel || (typeof worldModel !== 'undefined' && model === worldModel); } catch (_) { return false; } }
   function apply(model) {
     const p = model && model.userData && model.userData.pilot; if (!p || !p.near) return;
+    if (!isLocal(model) && !model.userData.mdlCloth) return;   // the local player only (other avatars keep shared materials: fewer state changes per frame)
     const off = W.__noMdlCloth === true;
     const s = rec(model, p); if (!s.list.length) return;
     if (s.off === off) {

@@ -11,3 +11,7 @@
 - 18:08 GMT: neck gate 1 (no lock, load ~16): mean js50 10.77->11.63, js95 43.00->44.77, all <=60.2 -> FAIL by not-slower rule (pairs ranged -4.2..+6.3). Cut: phone skips micro bump. Gate 2 running.
 - 18:23 GMT: neck gate 2 (after phone bump cut; run without the lock, queue jammed): mean js50 10.10->10.30 (ok), js95 40.20->43.47 (pairs +9.5/-4.1/+4.4) -> FAIL by not-slower rule. Per brief: cut once done, neck stops here, reported as blocked. Moving to cloth on its own branch off main.
 - 18:37 GMT: cloth gate (off main 1.2.248, unlocked): mean js50 9.57->9.67, js95 38.90->40.83 (pairs -5.3/+0.4/+10.7) FAIL by not-slower; box load 8-16 makes paired runs too noisy. Running an interleaved in-page A/B (flag flipped every 1 s in one walk) for neck and cloth to measure the real cost.
+
+## 19:10 Europe/London - LIVE BUG found while debugging cloth local-only (steps 0)
+- On live 1.2.250 (and main since 1.2.248) __pilot1235.syncAll never runs: GLX-ANISTATE hookObr re-hooks every frame and after GLX-RAIN1500 wrapped tick it re-captured the wrapper -> original scene.onBeforeRender chain lost + tick/rain recursion each frame. Player model stuck on far LOD (farActive true at 4.5 m), not posed.
+- Fix branch modelz/obrfix (guard, off __noObrFix1251), test v1507 8/8, local check: syncAll 15 calls/2.5 s, farActive false. Claimed 1.2.251 in NOTICES. Gate running lab/g-obr.

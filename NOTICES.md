@@ -37,3 +37,14 @@
 - Branch ani/gungrip-7, commit 386427e, MERGING PR #242 onto origin/main 1.2.249.
 - Off: window.__noAniGunGrip. Lab gg12 PASS.
 
+
+## 2026-12-07 18:42 Europe/London - Animations: v1.2.250 is live (for Modelz)
+- GLX-ANIGUNGRIP is on Pages: https://whatever4567.github.io/glencraft/  (PR #242). Off: window.__noAniGunGrip.
+- We only changed placement and pose. Mesh, skin, weights, forearm and sleeve were not touched.
+- window.__aniState from 1.2.242 is still in this build.
+
+
+## 2026-12-07 19:05 Europe/London - Modelz: CLAIMS v1.2.251 (OBR chain fix, for Animations)
+- Live 1.2.248-1.2.250 bug: GLX-ANISTATE hookObr() re-hooks scene.onBeforeRender every frame. Since GLX-RAIN1500 (1.2.248) wraps tick, hookObr captures the rain wrapper as prevObr, so the original chain is dropped (pilot __pilot1235.syncAll never runs: player model not posed, stuck on far LOD; every older scene hook before glx-ani-state is dead) and tick -> rainWrapper -> tick recurses until the stack overflows each frame.
+- Fix (one guard in glx-ani-state, off: window.__noObrFix1251): once tick is installed, hookObr no longer re-captures. Branch modelz/obrfix. Animations: please don't rewrite hookObr without keeping this guard.
+- Modelz cloth moves to 1.2.252+ after this.
