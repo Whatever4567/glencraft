@@ -129592,9 +129592,9 @@ uniform float uMdlNAO, uMdlNCav;
       const cw = 0.085, ch = 0.26; worley(x / cw, y / ch, z / cw, 31, WO); worley(x / 0.045 + 3.3, y / 0.11, z / 0.045, 41, WO2);
       const lock = (1 - Math.min(1, WO[0] / 0.85) ** 2) ** 1.5 * (0.6 + 0.6 * WO[2]), fine = (1 - Math.min(1, WO2[0] / 0.9) ** 2) ** 1.5;
       const low = sstep(0.35, -0.35, y);   // lower body: longer hanging coat
-      const h = m * (0.022 + 0.05 * lock + 0.012 * fine) * (1 + 0.5 * low), drop = m * low * (0.03 + 0.05 * lock) * (1 - Math.max(0, ny));
+      const h = m * (0.026 + 0.08 * lock + 0.014 * fine) * (1 + 0.7 * low), drop = m * low * (0.04 + 0.08 * lock) * (1 - Math.max(0, ny));
       const fr = m * sstep(0.4, 0.62, z) * sstep(0.3, 0.45, y) * Math.max(0, ny + 0.3) * (0.5 + lock);   // highland fringe: the fur on the brow falls forward and down
-      out[0] = nx * h; out[1] = ny * h - drop - 0.03 * fr; out[2] = nz * h + 0.035 * fr; return h + drop + 0.05 * fr; } };
+      out[0] = nx * h; out[1] = ny * h - drop - 0.045 * fr; out[2] = nz * h + 0.05 * fr; return h + drop + 0.05 * fr; } };
   R.pig3 = {levels: 0, maxTris: 40000,
     region: () => 1,
     disp: (M, x, y, z, nx, ny, nz, m, out) => { // z is flipped so the front is -z, ground y = 0, top ~1, half width ~0.5 (the bone weights on this file are unreliable, so this reads positions)
@@ -129605,31 +129605,31 @@ uniform float uMdlNAO, uMdlNCav;
       const snout = sstep(K.sz + 0.2, K.sz + 0.05, z) * sstep(1.6, 0.9, sd);   // the whole snout tube is drawn forward
       dz -= 0.07 * snout;
       const disc = sstep(K.sz + 0.05, K.sz + 0.01, z) * Math.max(0, -nz);
-      if (disc > 0) { h += 0.032 * disc * gauss(sd, 0.95, 0.16);   // rim
-        const nd = Math.min(Math.hypot((ax - K.sr * 0.38) / (K.sr * 0.17), (y - K.sy + K.sr * 0.04) / (K.sr * 0.26)), 3); dz += 0.04 * disc * Math.exp(-nd * nd); }   // nostrils pushed in
+      if (disc > 0) { h += 0.045 * disc * gauss(sd, 0.95, 0.16);   // rim
+        const nd = Math.min(Math.hypot((ax - K.sr * 0.38) / (K.sr * 0.17), (y - K.sy + K.sr * 0.04) / (K.sr * 0.26)), 3); dz += 0.05 * disc * Math.exp(-nd * nd); }   // nostrils pushed in
       // snout bridge wrinkles: soft ridges across the top of the snout
       const br = sstep(K.sz + 0.3, K.sz + 0.14, z) * sstep(K.sz + 0.04, K.sz + 0.12, z) * Math.max(0, ny) * gauss(xs, 0, 0.1);
       h += 0.009 * br * Math.sin((z - K.sz) * 90);
       // heavy jowls / cheeks below and behind the eyes
-      h += 0.06 * gauss(z, K.hz + 0.1, 0.1) * gauss(y, K.sy - 0.1, 0.11) * sstep(0.05, 0.2, ax);
+      h += 0.075 * gauss(z, K.hz + 0.1, 0.1) * gauss(y, K.sy - 0.1, 0.11) * sstep(0.05, 0.2, ax);
       // throat and neck folds: three rolls under and at the sides of the neck
       const sideLow = sstep(0.62, 0.45, y) * sstep(0.2, 0.32, y);
-      for (let k = 0; k < 3; k++) { const zc = K.nz - 0.04 + k * 0.08; h += 0.03 * gauss(z, zc, 0.034) * sideLow * (1 - 0.2 * k) - 0.016 * gauss(z, zc + 0.037, 0.012) * sideLow; }
+      for (let k = 0; k < 3; k++) { const zc = K.nz - 0.04 + k * 0.08; h += 0.045 * gauss(z, zc, 0.034) * sideLow * (1 - 0.2 * k) - 0.024 * gauss(z, zc + 0.037, 0.012) * sideLow; }
       // fat rolls over the top of the neck behind the ears
-      const topN = sstep(0.6, 0.75, y) * Math.max(0, ny) * gauss(xs, 0, 0.2); for (let k = 0; k < 2; k++) { const zc = K.nz + 0.02 + k * 0.07; h += 0.02 * gauss(z, zc, 0.028) * topN - 0.01 * gauss(z, zc + 0.035, 0.011) * topN; }
+      const topN = sstep(0.6, 0.75, y) * Math.max(0, ny) * gauss(xs, 0, 0.2); for (let k = 0; k < 2; k++) { const zc = K.nz + 0.02 + k * 0.07; h += 0.03 * gauss(z, zc, 0.028) * topN - 0.015 * gauss(z, zc + 0.035, 0.011) * topN; }
       // elbow folds behind the front legs
       h += 0.014 * gauss(z, -0.1, 0.03) * gauss(y, 0.36, 0.07) * sstep(0.2, 0.35, ax) - 0.008 * gauss(z, -0.06, 0.012) * gauss(y, 0.36, 0.07) * sstep(0.2, 0.35, ax);
       // round belly hanging low between the legs
       const bel = sstep(0.5, 0.32, y) * sstep(0.1, 0.24, y) * gauss(z, 0.05, 0.3) * sstep(0.34, 0.18, ax) * Math.max(0, 0.3 - ny);
-      dy -= 0.065 * bel; h += 0.025 * bel;
+      dy -= 0.1 * bel; h += 0.04 * bel;
       // shoulders and hams
-      h += 0.02 * gauss(z, -0.25, 0.14) * gauss(y, 0.58, 0.16) * Math.min(1, ax / 0.4) + 0.03 * gauss(z, 0.45, 0.16) * gauss(y, 0.55, 0.18) * Math.min(1, ax / 0.4);
+      h += 0.03 * gauss(z, -0.25, 0.14) * gauss(y, 0.58, 0.16) * Math.min(1, ax / 0.4) + 0.045 * gauss(z, 0.45, 0.16) * gauss(y, 0.55, 0.18) * Math.min(1, ax / 0.4);
       // leg creases: a ring just above each trotter and a fold at the knee
       if (y < 0.36) h -= 0.008 * gauss(y, 0.085, 0.016) + 0.006 * gauss(y, 0.25, 0.018);
       // ears: bigger, longer flaps that tip forward a little
       if (K.ear) { const ex = Math.sign(x || 1) * K.ear[0], ed = Math.hypot(x - ex, (y - K.ear[1]) * 0.8, z - K.ear[2]);
         if (ed < 0.2 && y > K.ear[1] - 0.05 && ax > 0.1) { const t = sstep(0.2, 0.06, ed) * sstep(K.ear[1] - 0.05, K.ear[1] + 0.02, y), r = [x - ex * 0.55, y - K.ear[1] + 0.07, z - K.ear[2] + 0.02];
-          dx += r[0] * 0.5 * t; dy += r[1] * 0.25 * t; dz += r[2] * 0.45 * t - 0.03 * t * sstep(K.ear[1], K.ear[1] + 0.1, y); } }
+          dx += r[0] * 0.7 * t; dy += r[1] * 0.35 * t; dz += r[2] * 0.6 * t - 0.05 * t * sstep(K.ear[1], K.ear[1] + 0.1, y); } }
       const ox = nx * h + dx, oz = nz * h + dz; out[0] = ox * K.rx - oz * K.fx; out[1] = ny * h + dy; out[2] = ox * K.rz - oz * K.fz; return Math.hypot(out[0], out[1], out[2]); } };
   // ---------- build: refine + displace, once per source geometry ----------
   // the build is a generator so it can run in small time slices (see buildSliced): it never stalls a frame on a slow phone
