@@ -13976,7 +13976,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.278';
+const GAME_VERSION = '1.2.277';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65642,6 +65642,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.277", "d": "2026-12-08", "notes": "Sheep fleece is no longer drawn too dark. The fleece picture was being shown at about half its painted brightness, so white sheep looked grey and dark sheep looked black; it now shows the colours it was painted with, the same way the blocks do. Only sheep change (pigs, haggis and everything else look the same). Off: window.__noSheepFix = true."},
 {"v": "v1.2.278", "d": "2026-12-08", "notes": "Third person: the musket is held ready across your chest. Your right hand is on the stock by your hip, your left hand is under the barrel, the barrel points up and across your body, and the gun stays in your hands as you move. First person: the pistol arm comes up from the lower right of the screen. Aiming still brings the sights to the centre. Off: window.__noAniGunPose2."},
 {"v": "v1.2.276", "d": "2026-12-08", "notes": "Phone: the player has a fuller, sculpted body with real chest and belly depth, a cleaner face and hair, and smoother hands. Phone only, for 2 GB phones. Off: window.__noMdlPhoneNear (GLX-MDLPHONENEAR)."},
 {"v": "v1.2.275", "d": "2026-12-08", "notes": "Guns are held properly. First person: the musket stock runs into your right shoulder off the bottom-right of the screen, the barrel points toward the crosshair, your right hand is on the stock by the trigger and your left hand is under the barrel, with both forearms coming up from below. The pistol is held out low right with your hand round the grip. Third person: the musket is held ready across the chest with the stock at the shoulder. Aiming still brings the sights to the centre. Off: window.__noAniGunPose."},
@@ -131038,6 +131039,44 @@ uniform float uMdlNAO, uMdlNCav;
   function tick() { try { hookSync(); attach(); U.on = off() ? 0 : 1; } catch (e) { ERR('tick', e); } }
   const iv = setInterval(tick, 250); tick();
   U.tick = tick; U.kill = function () { clearInterval(iv); off0 = 1; try { unapply(); } catch (_) {} try { if (sent && sent.parent) sent.parent.remove(sent); } catch (_) {} try { const P1 = W.__pilot1235; if (P1 && P1.sync && P1.sync.__agp2 && P1.sync.__orig) P1.sync = P1.sync.__orig; } catch (_) {} };
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-sheepfix">
+/* GLX-SHEEPFIX (v1.2.277, Visualz): the sheep's fleece was drawn about half as bright as the painted texture.
+   Cause: GLX-C313 (v1.1.23, `use()` in the block that starts "GLX-C313 (v1.1.23): our own haggis model") tags sheep2_2k/4k.webp as sRGB, but this
+   renderer outputs LINEAR (outputEncoding 3000) with ACES and never converts back, so a 160/255 fleece texel lands at 0.36 instead of 0.63. The baked
+   vertex colours (~0.64) then darken it again. Block textures are not tagged sRGB (used as-is), so the sheep was the odd one out.
+   Fix: on the sheep's own materials only, re-encode the sampled texel back to sRGB inside map_fragment (net = the painted value, like the blocks).
+   Per-material shader patch chained after the existing onBeforeCompile; it replaces map_fragment (3 lines in r128). No new texture, no extra
+   upload, no per-frame cost. Off: window.__noSheepFix = true (read live, once a second). Pig, cow, haggis and everything else are untouched. */
+(function glxSheepFix(W) {
+  'use strict';
+  const U = W.__glxSheepFix = {ver: 'sheepfix-1', err: null, patched: 0};
+  const SF = {value: 1};
+  const sync = () => { SF.value = W.__noSheepFix ? 0 : 1; };
+  sync(); setInterval(sync, 1000);
+  const MAPF = '#ifdef USE_MAP\n  /* sheepfix: as map_fragment, but undo the sRGB decode on the fleece texel */\n  vec4 texelColor = texture2D( map, vUv );\n  texelColor = mapTexelToLinear( texelColor );\n  texelColor = mix( texelColor, LinearTosRGB( texelColor ), sheepFixOn );\n  diffuseColor *= texelColor;\n#endif';
+  function patchMat(m) {
+    if (!m || !m.userData || m.userData.__sheepFix) return;
+    m.userData.__sheepFix = 1;
+    const prev = m.onBeforeCompile;
+    m.onBeforeCompile = function (sh) {
+      try { if (prev) prev.apply(this, arguments); } catch (_) {}
+      if (sh.fragmentShader.indexOf('#include <map_fragment>') < 0) return;
+      sh.uniforms.sheepFixOn = SF;
+      sh.fragmentShader = 'uniform float sheepFixOn;\n' + sh.fragmentShader.replace('#include <map_fragment>', MAPF);
+    };
+    m.needsUpdate = true; U.patched++;
+  }
+  function patchModel(root) { root.traverse(o => { if (o.isMesh) for (const mm of [].concat(o.material)) patchMat(mm); }); }
+  function install() {
+    const C = W.__c135; if (!C || !C.post) return false;
+    if (C.__sheepFix) return true; C.__sheepFix = 1;
+    C.post.push((a, c, M, m) => { try { if (a && a.kind === 'sheep' && c && c.f === 'sheep2' && m) patchModel(m); } catch (e) { U.err = U.err || String(e); } });
+    try { if (typeof mobs !== 'undefined') for (const a of mobs) if (a && a.kind === 'sheep' && a.__hd && a.__hd.m) patchModel(a.__hd.m); } catch (e) { U.err = U.err || String(e); }
+    return true;
+  }
+  try { if (!install()) { let n = 0; const iv = setInterval(() => { if (install() || ++n > 120) clearInterval(iv); }, 500); } } catch (e) { U.err = String(e); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </html>
