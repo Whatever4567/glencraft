@@ -129,3 +129,6 @@ Open idea: if more shag is wanted, add soft hanging locks to the lower body inst
 - sheep phone loft: 0.05 + 0.026*dome1 on phone, c1 0.085 (same 3676 tris).
 - b3662ed: merged origin/main, renumbered to v1.2.275 (live + main were 1.2.274; open PRs max 1.2.274 = ours). PR title updated.
 - next: verify9 under lock (queued behind other bots), sheets from raw9.
+## 08:55 GMT round 4 done
+- verify9 (raw9): perf off 5.19/js95 51.63, on 5.28/js95 51.85 (pairs fps on-off: +0.09/+0.05, +0.38, +0.69, -0.45 roughly); bounds OK (haggis on2 sculpt 429.94); lod OK; errs [].
+- sheets rebuilt from raw9 with /workspace/qa/skmobs/tools-sheet/sheet.py. PR body + title updated.
