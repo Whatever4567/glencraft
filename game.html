@@ -13976,7 +13976,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.273';
+const GAME_VERSION = '1.2.274';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65642,6 +65642,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.274", "d": "2026-12-08", "notes": "Phone players get the cleaner player look without extra load: on phone the shirt, sash and brogues now use smooth shading with no hard seams instead of extra detail, so the player stays light on phones. TV and desktop keep the smoother, rounder clothes."},
 {"v": "v1.2.273", "d": "2026-12-08", "notes": "Cleaner, rounder player up close: the shirt, sash and brogues are smoothed with no faceted edges or hard shading seams, and the player's clothes and skin look sharper at an angle. On TV and desktop quality the hose, sleeves, hands, knees and kilt are smoothed too. Phone stays light."},
 {"v": "v1.2.272", "d": "2026-12-08", "notes": "This site opens straight into the Glencraft menu, with no Choose a game screen. A small GTA text logo sits at the top right of that menu, just left of the full-screen button so the two do not overlap. Tap it, or move to it with the controller and press A, to go to the GlenTheftAuto site. Off: ?nogtasplit1551."},
 {"v": "v1.2.271", "d": "2026-12-08", "notes": "Rain look pass: fine, soft grey rain streaks (more of them, no white dashes), dark wet puddles on grass and stone, rain rings, soft rain curtains and grey mist only in the distance. Rain pieces that never showed before now draw properly. Off switches: window.__noRainFine1501, __noRainPoolB1501, __noRainOverlay1501, __noRainDrops1501, __noRainSoft1501, __noRainMistFar1501. Off: window.__noRainFix1501, or localStorage glen_rainfix1501 = off."},
@@ -130351,12 +130352,14 @@ uniform float uMdlNAO, uMdlNCav;
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-mdlsculpt">
-/* GLX-MDLSCULPT (v1.2.273, Modelz): a cleaner, rounder player up close (near LOD only, far LOD untouched).
+/* GLX-MDLSCULPT (v1.2.274, Modelz): a cleaner, rounder player up close (near LOD only, far LOD untouched).
    Done ONCE per geometry at load, nothing per frame:
    - one Loop smoothing subdivision (same method as GLX-MDLHANDMESH, welded by position so UV seams do not crack,
      skin weights merged from the same bones, every extra attribute and the leg morph targets carried over) of the
-     faceted clothing pieces: shirt, sash, brogues and soles on every quality; also hose, sleeves, hands, bare knees,
-     garters and the kilt on TV/desktop quality (phone stays light: about +29k triangles, local player only);
+     faceted clothing pieces on TV/desktop quality only: shirt, sash, brogues, soles, hose, sleeves, hands, bare knees,
+     garters and the kilt. Phone (since v1.2.274) gets NO subdivision (the base mesh is already ~108k tris): the shirt,
+     sash, brogues and soles only get the seam-welded smooth normals below (window.__mdlSculptPhoneSub = true before
+     load brings back the v1.2.273 phone subdivision);
    - smooth normals recomputed and averaged across UV seams (no hard shading seams on the shirt and boots);
    - sharper cloth and skin textures on the player: anisotropic filtering (max on TV/desktop, 4 on phone).
    Same mesh objects, bones, bind matrices, rest pose, morph slots and materials; only the geometry is swapped
@@ -130436,6 +130439,19 @@ uniform float uMdlNAO, uMdlNCav;
     U.ms = Math.round((U.ms + performance.now() - tA) * 10) / 10; U.tris[0] += nT; U.tris[1] += nT * 4; U.built++;
     return g;
   }
+  // Phone (Skulpter: the base mesh is already ~108k tris): no subdivision, only seam-welded smooth normals.
+  function weldNormals(src) {
+    const T = W.THREE, tA = performance.now(), g = src.clone(), P = g.attributes.position, Nn = g.attributes.normal;
+    if (!P || !Nn || Nn.isInterleavedBufferAttribute) return null;
+    const n = P.count, wk = new Map(), id = new Int32Array(n), sum = [];
+    for (let i = 0; i < n; i++) { const k = Math.round(P.getX(i) * 1e5) + ',' + Math.round(P.getY(i) * 1e5) + ',' + Math.round(P.getZ(i) * 1e5);
+      let c = wk.get(k); if (c === undefined) { c = sum.length / 3; wk.set(k, c); sum.push(0, 0, 0); } id[i] = c;
+      sum[c * 3] += Nn.getX(i); sum[c * 3 + 1] += Nn.getY(i); sum[c * 3 + 2] += Nn.getZ(i); }
+    for (let i = 0; i < n; i++) { const c = id[i], x = sum[c * 3], y = sum[c * 3 + 1], z = sum[c * 3 + 2], l = Math.hypot(x, y, z) || 1; Nn.setXYZ(i, x / l, y / l, z / l); }
+    Nn.needsUpdate = true; g.userData = Object.assign({}, src.userData, {mdlSculpt: 2}); g.name = (src.name || '') + '_mdlsculptN';
+    U.ms = Math.round((U.ms + performance.now() - tA) * 10) / 10; U.welded = (U.welded || 0) + 1;
+    return g;
+  }
   function isPhone() { try { return typeof QUALITY !== 'undefined' && QUALITY === 'phone'; } catch (_) { return false; } }
   function neckReady() { const n = W.__mdlNeck; return W.__noMdlNeck === true || !n || n.on === 1 || n.err || performance.now() - t0 > 20000; }
   function build(model) {
@@ -130448,7 +130464,8 @@ uniform float uMdlNAO, uMdlNCav;
       if (!(ALL.test(nm) || (!phone && HI.test(nm)))) return;
       if (phone && /^visual_arm_slot/.test(o.parent && o.parent.name || '')) return;   // phone: sleeves stay as they are
       if (g.attributes.position.count > 20000) return;
-      let s = cache.get(g); if (!s) { s = subdivide(g); if (!s) return; cache.set(g, s); }
+      const sub = !phone || W.__mdlSculptPhoneSub === true;   // v1.2.273 phone subdivision kept behind this flag
+      let s = cache.get(g); if (!s) { s = sub ? subdivide(g) : weldNormals(g); if (!s) return; cache.set(g, s); }
       o.userData.mdlSculpt = {orig: g, sub: s}; meshes.push(o);
       const m = o.material, t = m && m.map;
       if (t && texs.indexOf(t) < 0) texs.push(t);
