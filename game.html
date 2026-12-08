@@ -13960,7 +13960,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.268';
+const GAME_VERSION = '1.2.270';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65613,6 +65613,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.270", "d": "2026-12-08", "notes": ["A new main menu theme, made only from the original Glencraft menu theme. It opens with a soft stretched glow of the opening notes, plays the theme as written, then a quiet harmonic version, a slow held breath, and a fuller return with its own melody doubled an octave higher, before drifting back to the opening. Same single melody throughout, no added drums or new instruments, a warmer master, and it loops with no gap while you stay on the menu. It carries on into the world as before.", "Off: window.__noMenuTheme8 = 1, ?nomenutheme8, or localStorage glen_nomenutheme8 = 1 plays the previous launch song."]},
 {"v": "v1.2.268", "d": "2026-12-08", "notes": "Hands stay on what they hold. The musket and pistol are now drawn where the hands grip them (the hands no longer float beside the musket), the forearm follows the hand to the elbow instead of lying across the screen, the wrist bend is capped and fingers never bend past a full curl. Holding a gun does a little less work each frame. Off: window.__noAniHandMagnet."},
 
 
@@ -105150,6 +105151,13 @@ try {
   // Clean Edition: music/main/ removed. ?nomainostwarm / __noMainOstWarm also use music/main-warm/.
   const WARM = true;
   const BASE = 'music/main-warm/';
+  /* GLX-MENUTHEME8: the title-screen (launch) song is the upgraded menu theme, built only from menu_theme's own audio.
+     It loops seamlessly while you stay on the menu and carries on into the world like song 1 did. The shuffle, the
+     other songs and GLX-MENU1377 are unchanged. Off: window.__noMenuTheme8 = 1, ?nomenutheme8, or
+     localStorage glen_nomenutheme8 = '1' (song 1 from music/main-warm/ plays at launch again). */
+  const M8_SRC = 'music/menu_theme8.ogg';
+  const M8 = !(WIN.__noMenuTheme8 || (typeof location !== 'undefined' && /[?&]nomenutheme8\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nomenutheme8') === '1'; } catch (_) { return false; } })());
+  U.menu8 = M8 ? 1 : 0;
   const MAIN = /*MAIN_LIST*/[{"id":"glencraft_theme","file":"01_glencraft_theme.ogg","title":"Glencraft Theme","dur":776},{"id":"highland_mist","file":"02_highland_mist.ogg","title":"Highland Mist","dur":752},{"id":"glen_dawn","file":"03_glen_dawn.ogg","title":"Glen Dawn","dur":729},{"id":"loch_night","file":"04_loch_night.ogg","title":"Loch Night","dur":752},{"id":"heather_air","file":"05_heather_air.ogg","title":"Heather Air","dur":706},{"id":"under_the_glen","file":"06_under_the_glen.ogg","title":"Under the Glen","dur":729},{"id":"old_pine","file":"07_old_pine.ogg","title":"Old Pine","dur":706},{"id":"skye_embers","file":"08_skye_embers.ogg","title":"Skye Embers","dur":729},{"id":"stone_and_peat","file":"09_stone_and_peat.ogg","title":"Stone and Peat","dur":711},{"id":"cairn","file":"10_cairn.ogg","title":"Cairn","dur":729},{"id":"ember_sea","file":"11_ember_sea.ogg","title":"Ember Sea","dur":755}]/*END*/;
   const CAVES = /*CAVE_LIST*/{"cave1": "cave_deep.ogg", "blue": "cave_blue.ogg", "purple": "cave_purple.ogg", "agartha": "cave_agartha.ogg", "hell": "cave_hell.ogg"}/*END*/;
   const GAP_MIN = 180, GAP_MAX = 240;          // silence between songs, seconds
@@ -105176,7 +105184,7 @@ try {
         P.a = a;
       }
       P.item = item;
-      P.a.src = BASE + item.file;
+      P.a.src = item.src || (BASE + item.file);   /* GLX-MENUTHEME8: launch item may carry its own src */
       try { P.a.load(); } catch (_) {}
     };
     P.release = () => {
@@ -105205,7 +105213,8 @@ try {
       if (!U.hist.length && launchFirst) { id = launchFirst; U.launch = 1; U.bag = MAIN.map(s => s.id).filter(i => i !== launchFirst); for (let i = U.bag.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = U.bag[i]; U.bag[i] = U.bag[j]; U.bag[j] = t; } }
       else id = pickNext();
     } else { const k = U.bag.indexOf(id); if (k >= 0) U.bag.splice(k, 1); }
-    const item = MAIN.find(s => s.id === id) || MAIN[0];
+    let item = MAIN.find(s => s.id === id) || MAIN[0];
+    if (M8 && U.launch === 1 && U.plays === 0 && item.id === launchFirst) item = Object.assign({}, item, {src: M8_SRC, m8: 1});   /* GLX-MENUTHEME8 */
     U.hist.push(item.id); if (U.hist.length > 40) U.hist.shift();
     U.song = item.id; U.plays++;
     M.attach(item); M.vol = 1; M.tgt = 1; M.playing = 1; M.seek = 0; M.wantPlay = 1; M.gapAt = 0;
@@ -105299,6 +105308,7 @@ try {
         if (t - zoneSince >= settle) { zoneCur = raw; if (raw === 'cave' || raw === 'nether') caveEnterAt = t; }
       }
       U.zone = zoneCur; U.mood = moodNow;
+      try { if (M.a && M.item && M.item.m8) { const lp = zoneCur === 'menu'; if (M.a.loop !== lp) M.a.loop = lp; } } catch (_) {}   /* GLX-MENUTHEME8: seamless loop on the title screen only */
       const off = duckNow() || hiddenTab() || userVol() < 0.01;
       const inMain = (zoneCur === 'menu' || zoneCur === 'world');
       const inCave = (zoneCur === 'cave' || zoneCur === 'nether');
