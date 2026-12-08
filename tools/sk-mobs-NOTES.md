@@ -57,5 +57,9 @@ Branch `skulpter/v1.2.262-sk-mobs` = origin/main (1.2.261) + PR #239's GLX-SCULP
   at attach time); lab repro rc.html does.
 - 04:55 GMT b451a8f: pig + haggis shapes made stronger (owner feedback: too subtle at phone distance). Previous source kept at
   /workspace/qa/skmobs/skmobs.pre-strong.js. Lab dmax pig 0.132, haggis 0.16 (= cap). job2 (raw2/, verify2.log) re-queued on this build.
-  Then: side-by-side JPGs in /workspace/gc-skulpter-shots/mobs/after/, open PREVIEW PR (do not merge).
+- 05:20 GMT verify2 done on b451a8f (raw2/, verify2.log): bounds sane (431.5/430.7/431.9), LOD/sheared OK, no errors.
+  Perf off 6.33 fps / js95 41.3 vs on 5.80 / 42.7. Side-by-sides rebuilt from raw2 (no black frames; the pig q34 close-up
+  'after' render has a viewport-offset glitch, labelled; lab comparisons lab-*.jpg added). PR #254 body updated. Still a DRAFT, not merged.
+  Possible next: re-shoot pig q34 close; pig snout looks a bit long/pointy from the front quarter; beastie locks look jagged up close.
+  Done: side-by-side JPGs in /workspace/gc-skulpter-shots/mobs/after/, open PREVIEW PR (do not merge).
 - See the latest report in the PR description. Remaining ideas: haggis lock definition could be stronger; pig neck rolls tuning.
