@@ -92,3 +92,9 @@ verify4 (4b13143): bounds sane; perf off 6.84 / js95 24.8 vs on 6.40 / 25.8; pai
 The raw4 shots are unusable: the test's close-up called renderer.setViewport() with drawing-buffer pixels, which left the game view shrunk (sky band).
 Fixed in 70e7a11. In game the haggis coat looked like lumpy dough (too much relief + smoothed normals), so it is softened (lock 0.06, normals 35%, cells 0.1 x 0.42).
 Queued: job5 perfsplit (which animal costs fps -> perfsplit.log/json), job6 verify -> raw5/ + sheepdark -> sheepdark3/.
+
+## 07:00 GMT
+perfsplit (perfsplit.json) inconclusive: the staged animals were not held near (pig/haggis configs had near=0) and fps drifted 5 -> 6.5 during the run.
+verify5 (70e7a11): bounds sane (432.9/431.8/429.9), LOD ok; perf off 6.41 / js95 39.6 vs on 5.93 / 41.0; pairs -0.62, -0.53, -0.76, 0.00 -> still a loss.
+11d8c7d: phone budget cut again: sheep 1 level (3676 tris), haggis 0 levels (6418 tris, same as the game; soft look from smoothing + displacement),
+pig unchanged (no new vertices). Lab phone-path check: out14. Queued job7: verify -> raw6/ (verify6.log).
