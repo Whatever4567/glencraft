@@ -118,3 +118,8 @@ verify7 (1.2.271): shots + bounds OK (432.8/431.7/430.0), LOD OK; it hung at per
 Main moved to 1.2.273 meanwhile (1.2.271/272 were taken) -> merged again, renumbered to v1.2.274 (dc212a4).
 sheepdark4: live is 1.2.272/273; fleece 64.0 side / 71.2 3/4 vs 10.3 at 1.2.268. There is no Visualz sheep commit on main, and sheepdark does not pin the time of day,
 so the brightness between runs (and between off/on in one run) moves with the day cycle -> treat cross-run numbers as unreliable.
+
+## 08:20 GMT round 3 done
+verify8 (dc212a4, v1.2.274): perf off 5.01 / js95 66.5 vs on 4.94 / 50.9; pairs -0.61, +0.37, -0.16, +0.12. Bounds 432.8/431.8/430.0. LOD OK, no errors.
+Sheets rebuilt from raw8. PR #254 title/body updated (draft, on hold for Visualz). Haggis now reads smooth/rounded rather than shaggy; a few thin wisps remain.
+Open idea: if more shag is wanted, add soft hanging locks to the lower body instead of pulling tips in further.
