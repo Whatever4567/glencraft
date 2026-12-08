@@ -1128,7 +1128,7 @@
       on: U.on, k: U.k, fine: U.fine ? (U.fine.on + '' + U.fine.drops + U.fine.close + U.fine.far + U.fine.sheets) : '', tier: U.tier, cloud: U.cloud, sheets: U.sheets, rings: U.rings, mist: U.mist, drips: U.drips,
       bolts: U.bolts, sheet: U.sheet, rainbow: U.rainbow, dry: U.dry, vis: U.vis, hooks: U.hooks, err: U.err, off: U.off || 0,
       wind: [Math.round(windV.x * 10) / 10, Math.round(windV.z * 10) / 10], squall: Math.round(squall * 100) / 100,
-      fix: U.fix, ov: U.ov ? {on: U.ov.on, moved: U.ov.moved.join(','), draws: U.ov.draws, main: U.ov.mainN} : null, drops1501: U.drops1501, state: WS
+      fix: U.fix, dome: U.dome || 0, ov: U.ov ? {on: U.ov.on, moved: U.ov.moved.join(','), draws: U.ov.draws, main: U.ov.mainN} : null, drops1501: U.drops1501, state: WS
     });
   } catch (e) { ERR(e); }
 })(window);
