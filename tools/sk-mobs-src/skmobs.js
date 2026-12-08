@@ -248,9 +248,9 @@
     step(); }
   // keep vertex colours in step if the game rewrites the source colours later (same source vertices + weights)
   function syncColor(g) { const G = g.userData.skmSrc, c = G && G.attributes.color; if (!c) return; const ver = c.version + ':' + (c.data ? c.data.version : 0) + ':' + c.array.length; if (g.userData.cver === ver) return;
-    const first = g.userData.cver === undefined; g.userData.cver = ver; if (first) return; const r = reader(c), it = c.itemSize, {par, bw} = g.userData.skmPar, n = g.attributes.position.count, o = new Float32Array(n * it);
+    const first = g.userData.cver === undefined; g.userData.cver = ver; if (first) return; S.syncs = (S.syncs || 0) + 1; const r = reader(c), it = c.itemSize, {par, bw} = g.userData.skmPar, n = g.attributes.position.count, cur = g.attributes.color, inPlace = cur && cur.itemSize === it && cur.array.length === n * it, o = inPlace ? cur.array : new Float32Array(n * it);
     for (let v = 0; v < n; v++) for (let k = 0; k < it; k++) { let s = 0; for (let j = 0; j < 3; j++) if (bw[v * 3 + j]) s += r(par[v * 3 + j], k) * bw[v * 3 + j]; o[v * it + k] = s; }
-    g.setAttribute('color', new THREE.BufferAttribute(o, it)); }
+    if (inPlace) cur.needsUpdate = true; else g.setAttribute('color', new THREE.BufferAttribute(o, it)); }   // in place: no new GPU buffer
   S.build = build; S.buildSliced = buildSliced; S.R = R; S.reader = reader;
   // ---------- hook every HD sheep / pig / haggis as it gets its model ----------
   function apply(a, c, m) { const f = c && c.f; if (!KINDS[f]) return;
@@ -273,5 +273,5 @@
       if (want && g) { try { syncColor(g); } catch (_) {} if (o.geometry !== g) { o.geometry = g; S.swaps++; } n++; } else if (o.geometry !== src) { o.geometry = src; S.swaps++; } }
     S.near = n; }
   S.tick = tick; S.iv = setInterval(() => { try { tick(); } catch (e) { S.err = 'tick ' + String(e && e.message || e); } }, 400);
-  S.stat = () => ({ver: S.ver, off: off(), err: S.err, ms: S.ms, cpu: S.cpu, slices: S.slices, maxSlice: +S.maxSlice.toFixed(1), tris: S.tris, dmax: S.dmax, live: S.live.size, near: S.near, swaps: S.swaps, pig: S.pig});
+  S.stat = () => ({ver: S.ver, off: off(), err: S.err, ms: S.ms, cpu: S.cpu, slices: S.slices, maxSlice: +S.maxSlice.toFixed(1), tris: S.tris, dmax: S.dmax, live: S.live.size, near: S.near, swaps: S.swaps, syncs: S.syncs || 0, pig: S.pig});
 })(typeof window !== 'undefined' ? window : this);
