@@ -79,3 +79,10 @@ material colour is already white (no change). Material: MeshLambertMaterial 'Tex
 (mean texel 160/153/140 = light), map.encoding sRGB(3001) but renderer.outputEncoding Linear(3000) + ACES tone mapping (exposure 1.05): the texel is
 decoded to linear (~0.36) and never re-encoded; the baked vertex colours (glStyle, mean 0.64/0.60/0.55) multiply it down again. -> for Visualz.
 NOTE: live is already 1.2.266, so the 1.2.262 number on this branch is stale; renumber + rebase before any merge.
+
+## FPS round (06:00 GMT)
+verify3 (759c9e2, phone LOD 8/3, sheep 2 levels): off 6.17 fps / js95 27.1 vs on 5.89 / 30.4. Pairs on-minus-off: -0.64, +0.11, -0.33, -0.24.
+In verify3 the sheep wandered past 8 blocks during warm-up, so its shots were the game shape (invalid); verify now holds the animals near.
+Haggis level 0 tried in the lab (out11): the shards come back, so it stays at 1 level. Colour re-sync now writes in place (4b13143).
+Close-up 'sky band' frames: the capture rendered at 640x480 while a game render path assumes canvas size -> now captures at drawing-buffer size (b9f7208).
+job4.sh queued: verify -> raw4/ (verify4.log), sheepdark -> sheepdark2/ (sheepdark2.log).
