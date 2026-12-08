@@ -42,10 +42,11 @@
       const c1 = PHONE ? 0.085 : 0.125, c2 = 0.055; worley(x / c1, y / c1, z / c1, 11, WO); worley(x / c2 + 7.1, y / c2, z / c2, 23, WO2);
       const dome1 = Math.sqrt(Math.max(0, 1 - Math.min(1, WO[0] / 0.78) ** 2)), dome2 = Math.sqrt(Math.max(0, 1 - Math.min(1, WO2[0] / 0.8) ** 2));
       const top = 0.4 + 0.6 * sstep(-0.85, 0.2, ny);   // full loft on the back and sides, less under the belly
-      const h = PHONE ? m * top * (0.012 + 0.024 * dome1 * (0.9 + 0.2 * WO[2]) + 0.006 * dome2) : m * top * (0.024 + 0.05 * dome1 * (0.7 + 0.6 * WO[2]) + 0.012 * dome2);
+      const h = PHONE ? m * (0.3 + 0.7 * top) * (0.05 + 0.026 * dome1 * (0.9 + 0.2 * WO[2]) + 0.006 * dome2) :   // round 4: thick loft = visibly fuller, rounder silhouette on a phone
+        m * top * (0.024 + 0.05 * dome1 * (0.7 + 0.6 * WO[2]) + 0.012 * dome2);
       out[0] = nx * h; out[1] = ny * h; out[2] = nz * h; return h; } };
-  R.haggis2 = {levels: PHONE ? 0 : 1, maxTris: 30000,   // phone: no new vertices, the soft locks are displacement + smoothing only
-    smoothBase: 2, smoothDisp: 1, softNormals: 0.35, tips: {iters: 2, t0: 0.22, t1: 0.6, k: 0.5},
+  R.haggis2 = {levels: 1, maxTris: 30000,   // round 4: hanging locks need vertices (a partial refine left a seam line), phone and desktop
+    smoothBase: 2, smoothDisp: 0, softNormals: 0.2, tips: {iters: 2, t0: 0.22, t1: 0.6, k: 0.5},
     tipRegion: (M, i) => { const b = M.bone(i), c = M.col(i); if (c && (M.isHorn(c) || M.isFace(c))) return 0; return b === 'Body' ? 1 : 0; },   // body coat incl. the hanging lower fringe (the brow fringe over the eyes stays)
    
     region: (M, i) => { const b = M.bone(i), y = M.P[i * 3 + 1], c = M.col(i);
@@ -58,7 +59,11 @@
       const cw = 0.1, ch = 0.42; worley(x / cw, y / ch, z / cw, 31, WO); worley(x / 0.05 + 3.3, y / 0.18, z / 0.05, 41, WO2);
       const lock = sstep(0, 0.45, WO[1] - WO[0]) * (0.75 + 0.5 * WO[2]), fine = sstep(0, 0.5, WO2[1] - WO2[0]);
       const low = sstep(0.35, -0.35, y);   // lower body: longer hanging coat
-      const h = m * (0.026 + 0.06 * lock + 0.008 * fine) * (1 + 0.7 * low), drop = m * low * (0.04 + 0.08 * lock) * (1 - Math.max(0, ny));
+      // round 4: hanging locks: narrow vertical strands (cells 0.065 wide, 0.9 tall) that hang down with gravity, longer toward the bottom,
+      // soft tapered profile (0 between strands), so the hem and the sides break into clumped, drooping locks instead of a smooth ball
+      worley(x / 0.09 + 1.7, y / 0.9, z / 0.09, 57, WO2); const strand = sstep(0, 0.42, WO2[1] - WO2[0]) * (0.7 + 0.6 * WO2[2]);
+      const hang = sstep(0.45, -0.3, y), side = 1 - Math.max(0, ny);   // lower body and sides; not the top of the back
+      const h = m * (0.026 + 0.06 * lock + 0.004 * fine + 0.085 * strand * hang) * (1 + 0.5 * low), drop = m * (low * (0.03 + 0.04 * lock) + hang * side * strand * 0.16);
       const fr = m * sstep(0.4, 0.62, z) * sstep(0.3, 0.45, y) * Math.max(0, ny + 0.3) * (0.5 + lock);   // highland fringe: the fur on the brow falls forward and down
       out[0] = nx * h; out[1] = ny * h - drop - 0.045 * fr; out[2] = nz * h + 0.05 * fr; return h + drop + 0.05 * fr; } };
   R.pig3 = {levels: 0, maxTris: 40000,
@@ -184,7 +189,8 @@
     const grp = new Int16Array(T0); if (G.groups && G.groups.length) for (const g of G.groups) for (let t = g.start / 3; t < (g.start + g.count) / 3 && t < T0; t++) grp[t] = g.materialIndex || 0;
     let tris = []; for (let t = 0; t < T0; t++) tris.push(idx0[t * 3], idx0[t * 3 + 1], idx0[t * 3 + 2], grp[t]);
     yield; S.ph = 7;
-    const sel = t => gm[aG[tris[t * 4]]] > 0 || gm[aG[tris[t * 4 + 1]]] > 0 || gm[aG[tris[t * 4 + 2]]] > 0;
+    const yok = t => rec.refineMaxY === undefined || (gpos[aG[tris[t * 4]] * 3 + 1] < rec.refineMaxY && gpos[aG[tris[t * 4 + 1]] * 3 + 1] < rec.refineMaxY && gpos[aG[tris[t * 4 + 2]] * 3 + 1] < rec.refineMaxY);
+    const sel = t => yok(t) && (gm[aG[tris[t * 4]]] > 0 || gm[aG[tris[t * 4 + 1]]] > 0 || gm[aG[tris[t * 4 + 2]]] > 0);
     let selF = []; for (let t = 0; t < T0; t++) selF.push(rec.levels > 0 && sel(t) ? 1 : 0);
     const hard = new Set(); const ek = (a, b) => a < b ? a + ':' + b : b + ':' + a;
     if (rec.levels > 0) { const used = new Map(); for (let t = 0; t < T0; t++) { if ((t & 511) === 0 && YL()) yield; for (let e = 0; e < 3; e++) { const k = ek(aG[tris[t * 4 + e]], aG[tris[t * 4 + (e + 1) % 3]]); const u = used.get(k) || [0, 0]; u[selF[t]]++; used.set(k, u); } }
