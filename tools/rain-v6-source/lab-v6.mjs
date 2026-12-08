@@ -156,7 +156,10 @@ try {
             const t = top(x + i, z + j);
             if (t[0] === y && grass.has(t[1])) flat++;
           }
-          if (flat >= 18) { best = [x, y + 1, z, b, flat]; break; }
+          // GLX-RAIN1501d lab framing: also need open ground around (no houses / walls within ~14 blocks) so the storm reads from ground level
+          let open = 0;
+          if (flat >= 18 && !window.__labNoOpen) { for (let k = 0; k < 24; k++) { const an = k * 0.2618 * 1.0, rr = k < 12 ? 7 : 14; const t = top((x + Math.cos(an * 2) * rr) | 0, (z + Math.sin(an * 2) * rr) | 0); if (t[0] <= y + 3) open++; } }
+          if (flat >= 18 && (window.__labNoOpen || open >= 21)) { best = [x, y + 1, z, b, flat, open]; break; }
         }
         if (best) break;
       }
@@ -208,6 +211,23 @@ try {
     await page.evaluate(() => { P.yaw = 0.7; P.pitch = -0.1; });
     await page.waitForTimeout(32000);
     await shot('wide');
+    if (process.env.DRAWS) {
+      // GLX-RAIN1501d diag: how often each rain mesh is actually drawn (onBeforeRender fires only for real draws) over 3 s
+      const dc = await page.evaluate(async () => {
+        const out = {}, objs = [];
+        const add = (o, n) => { if (!o || o.__dcHook) return; o.__dcHook = 1; const prev = o.onBeforeRender; out[n] = {n: 0, vis: o.visible, inScene: false, cnt: null}; o.onBeforeRender = function () { out[n].n++; return prev.apply(this, arguments); }; objs.push([o, n]); };
+        try { const r0 = window.__rain1440; if (r0 && r0.meshes) for (const k in r0.meshes) add(r0.meshes[k], '1440.' + k); } catch (_) {}
+        try { const r8 = window.__rain1480; if (r8 && r8.meshes) for (const k in r8.meshes) add(r8.meshes[k], '1480.' + k); } catch (_) {}
+        try { const r5 = window.__rain1490; if (r5 && r5.meshes) for (const k in r5.meshes) add(r5.meshes[k], '1490.' + k); } catch (_) {}
+        scene.traverse(o => { if (/^rain1(4|5)\d\d|^skrain/.test(o.name || '')) add(o, o.name); });
+        try { const ov = window.__rain1500 && __rain1500.ovScene; if (ov) ov.traverse(o => { if (o !== ov) add(o, 'ov:' + (o.name || o.type)); }); } catch (_) {}
+        const i0 = {calls: renderer.info.render.calls, frame: renderer.info.render.frame};
+        await new Promise(r => setTimeout(r, 3000));
+        for (const [o, n] of objs) { let inS = false; let q = o; while (q) { if (q === scene) inS = true; q = q.parent; } out[n].inScene = inS; out[n].vis = o.visible; try { out[n].cnt = o.geometry && (o.geometry.instanceCount != null ? o.geometry.instanceCount : o.count); } catch (_) {} }
+        return {out, info: {calls: renderer.info.render.calls, frame: renderer.info.render.frame, i0}, drops: window.__rain1440 && __rain1440.drops, scale: window.__rain1440 && __rain1440.scale};
+      });
+      log('DRAWCOUNT', JSON.stringify(dc)); result.draws = dc;
+    }
     if (process.env.DIAG) {
       const list = await page.evaluate(() => { const out = []; scene.traverse(o => { const m = o.material; if (!o.isMesh && !o.isPoints && !o.isLine) return; if (!m || Array.isArray(m)) return; if (!m.transparent) return; if (!o.visible) return; if (o.renderOrder === 0 && m.depthWrite) return; const g = o.geometry; out.push({n: (o.name || '(' + o.type + ')') + ':' + (g && g.type) + ':' + (g && g.parameters ? JSON.stringify(g.parameters).slice(0, 80) : ''), ro: o.renderOrder, u: o.uuid, dw: m.depthWrite, op: m.opacity, side: m.side}); }); return out; });
       log('DIAGLIST', JSON.stringify(list));

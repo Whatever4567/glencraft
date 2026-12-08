@@ -315,6 +315,64 @@
       } catch (e) { ERR(e); }
     }
 
+    // ---------- 0c. GLX-RAIN1501d: draw-proof overlay + real drop count ----------
+    // Some live render wrappers never draw meshes added to the main scene (onBeforeRender never fires: Skulpter saw this for rain1500 rings).
+    // Every rain mesh is watched; one that stays visible for 1.5 s of main-scene frames without a single real draw is moved into a small
+    // overlay scene that is drawn straight after the main scene pass with the same camera, depth kept, no clear. Off: window.__noRainOverlay1501
+    const OVL = FIX && !WIN.__noRainOverlay1501;
+    const ovScene = new THREE.Scene(); ovScene.name = 'rain1501-overlay'; ovScene.autoUpdate = true;
+    U.ovScene = ovScene; U.ov = {on: OVL ? 1 : 0, moved: [], kept: [], draws: 0, mainN: 0};
+    const ovWatch = [];
+    let ovMain = 0;
+    function ovTrack(m, name) {
+      if (!OVL || !m || m.__ov1501) return;
+      const t = m.__ov1501 = {n: 0, vt: 0, f0: -1, name: name || m.name || 'mesh'};
+      const prev = m.onBeforeRender;
+      m.onBeforeRender = function () { t.n++; return prev.apply(this, arguments); };
+      ovWatch.push(m);
+    }
+    function ovStep(dt) {
+      if (!OVL) return;
+      for (let i = ovWatch.length - 1; i >= 0; i--) {
+        const m = ovWatch[i], t = m.__ov1501;
+        if (t.n > 0) { U.ov.kept.push(t.name); ovWatch.splice(i, 1); continue; }   // drawn normally: leave it where it is
+        if (!m.visible || m.parent !== scene) { t.f0 = -1; t.vt = 0; continue; }
+        if (t.f0 < 0) t.f0 = ovMain;
+        t.vt += dt;
+        if (t.vt > 1.5 && ovMain - t.f0 > 20) { scene.remove(m); ovScene.add(m); U.ov.moved.push(t.name); ovWatch.splice(i, 1); }
+      }
+    }
+    if (OVL) {
+      try {
+        const prevR = renderer.render;
+        renderer.render = function (sc, cam) {
+          const r = prevR.apply(this, arguments);
+          try {
+            if (sc === scene && cam === camera) {
+              ovMain++; U.ov.mainN = ovMain;
+              const ch = ovScene.children;
+              let any = false; for (let i = 0; i < ch.length; i++) if (ch[i].visible) { any = true; break; }
+              if (any) { const ac = renderer.autoClear; renderer.autoClear = false; try { prevR.call(renderer, ovScene, cam); U.ov.draws++; } finally { renderer.autoClear = ac; } }
+            }
+          } catch (e) { ERR(e); }
+          return r;
+        };
+      } catch (e) { ERR(e); }
+    }
+    // The old 1440 frame-rate guard drops to its 0.2 floor on phones (36 drops). Hold it at full and let the 1471 near cap (50 / 80 on phones) bound
+    // the count instead; each drop is 8 GPU streaks after fixFine. Off: window.__noRainDrops1501
+    const DROPS = FINE && !WIN.__noRainDrops1501;
+    U.drops1501 = DROPS ? 1 : 0;
+    let ovT = 0;
+    function fixDrops(dt) {
+      if (DROPS) { WIN.__rain1440Fixed = true; if (!WIN.__rainNearCap1471) WIN.__rainNearCap1471 = TIER === 'full' ? 180 : TIER === 'mid' ? 80 : 50; }
+      if (!OVL || (ovT -= dt) > 0) return;
+      ovT = 1;
+      try { const r0 = R0(); if (r0 && r0.meshes) { ovTrack(r0.meshes.drops, '1440.drops'); } } catch (_) {}
+      try { const r8 = WIN.__rain1480; if (r8 && r8.meshes) for (const k in r8.meshes) ovTrack(r8.meshes[k], '1480.' + k); } catch (_) {}
+      for (const m of [sheetMesh, ringMesh, poolMesh, poolB, mistMesh, dripMesh]) ovTrack(m);
+    }
+
     // ---------- 1. cloud deck: two flat cloud layers projected onto the far plane ----------
     let cloudMesh = null;
     const cUni = {
@@ -1055,6 +1113,8 @@
         }
         fixDome(fdt);
         fixFine(fdt);
+        fixDrops(fdt);
+        ovStep(fdt);
         stepBolt(fdt, tNow, precipK);
         stepDry(fdt, raining);
         stepBow(fdt, raining, rainK);
@@ -1068,7 +1128,7 @@
       on: U.on, k: U.k, fine: U.fine ? (U.fine.on + '' + U.fine.drops + U.fine.close + U.fine.far + U.fine.sheets) : '', tier: U.tier, cloud: U.cloud, sheets: U.sheets, rings: U.rings, mist: U.mist, drips: U.drips,
       bolts: U.bolts, sheet: U.sheet, rainbow: U.rainbow, dry: U.dry, vis: U.vis, hooks: U.hooks, err: U.err, off: U.off || 0,
       wind: [Math.round(windV.x * 10) / 10, Math.round(windV.z * 10) / 10], squall: Math.round(squall * 100) / 100,
-      fix: U.fix, state: WS
+      fix: U.fix, ov: U.ov ? {on: U.ov.on, moved: U.ov.moved.join(','), draws: U.ov.draws, main: U.ov.mainN} : null, drops1501: U.drops1501, state: WS
     });
   } catch (e) { ERR(e); }
 })(window);

@@ -14,7 +14,7 @@ ok(src.includes('WIN.__noRainFix1501') && src.includes('glen_rainfix1501'), 'kil
 ok(src.includes('__noRainPool1501'), 'pool sub-flag __noRainPool1501');
 ok(src.includes('smoothstep(26.0, 48.0, dist)'), 'rain sheets fade out within 26-48 blocks of the camera (per-fragment world distance)');
 ok(src.includes('if (hd < 45)'), 'sheets respawn at least 45 blocks away');
-ok(src.includes('gl_FragColor = vec4(c, min(a, 0.28));'), 'fixed sheet alpha cap 0.28, light colour (no dark multiply)');
+ok(src.includes('gl_FragColor = vec4(c, min(a, 0.09));'), 'fixed sheet alpha cap 0.09 (was 0.28), light colour (no dark multiply)');
 ok(src.includes('uFogCol * 0.78, uFogCol * 1.12'), 'old sheet shader kept');
 ok(src.includes('depthFunc: THREE.LessEqualDepth') && src.includes('cloudMesh.renderOrder = -9.2'), 'cloud deck depth-tested against the far plane');
 ok(src.includes("rain1490-storm-dome") && src.includes('m.depthTest = true') && src.includes('gl_Position.z = gl_Position.w * 0.99995'), 'v5 storm dome moved onto the far plane with depth test on (fixes the dark arch)');
@@ -22,4 +22,9 @@ ok(src.includes("poolMesh.name = 'rain1500-pools'"), 'reflective pool decals');
 ok(!/glencraft-thunder|\bthunder\(|sfx\(/.test(src.replace(/wType\(\) === 'thunder'/g, '')), 'no direct thunder calls');
 ok(!/__noGrass1435|grassMesh|__fpa\b|__noAniHand|__noMdlHand|__noWeatherAmb/.test(src), 'does not touch grass, rig, hand or audio flags');
 ok(['GLX-RAIN1440', 'GLX-RAIN1490', 'GLX-RAIN1500'].every(k => html.includes(k)), 'older rain passes still present');
+ok(src.includes('WIN.__noRainFine1501') && src.includes('WIN.__noRainPoolB1501'), 'fine streak + poolb flags __noRainFine1501 / __noRainPoolB1501');
+ok(src.includes('const OVL = FIX && !WIN.__noRainOverlay1501;') && src.includes("ovScene.name = 'rain1501-overlay'") && src.includes('renderer.autoClear = false; try { prevR.call(renderer, ovScene, cam);'), 'overlay scene for meshes the live wrappers never draw (__noRainOverlay1501), depth kept, no clear');
+ok(src.includes('const DROPS = FINE && !WIN.__noRainDrops1501;') && src.includes('WIN.__rain1440Fixed = true'), 'drop count no longer stuck on the 1440 guard floor (__noRainDrops1501)');
+ok(src.includes('const skDet = WIN.__skRainDetail === true;'), 'rings / drips step aside for Skulpter rain detail (__skRainDetail)');
+ok(src.includes('WIN.__weatherState = WS') && src.includes("'glencraft-lightning'") && src.includes('__rainWet') && src.includes('__rainPuddles'), 'audio hooks intact (__weatherState, glencraft-lightning, __rainWet, __rainPuddles)');
 console.log('v1501 static: ' + n + ' passed');
