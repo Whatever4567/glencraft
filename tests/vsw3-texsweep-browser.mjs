@@ -57,7 +57,7 @@ try {
   let {ctx, page, errs} = await open(PHONE, 'window.__noTexSweep3 = 1');
   const ref = await probe(page, DUMP); dumpPng(ref, 'before');
   ok(errs.length === 0, 'phone off: no page/console errors ' + errs.join(' | '));
-  ok(ref.ver === '1.2.260', 'version 1.2.260 (' + ref.ver + ')');
+  ok(ref.ver === '1.2.263', 'version 1.2.263 (' + ref.ver + ')');
   ok(ref.sw && ref.sw.off === 1 && KEYS.every(k => ref.keys[k] && !ref.keys[k].mark), 'phone off: __noTexSweep3 keeps every old map');
   await ctx.close();
 

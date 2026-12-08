@@ -770,5 +770,5 @@ Built by `tools/audio-source/main-remix/` with open-source tools: **librosa** (I
 
 All textures (cloud noise, rain streaks) and shapes are generated in code; no third-party files. Technique references (ideas only, no code or assets copied) are listed in tools/rain-v6-source/SOURCES.md.
 
-## Texture sweep batch 3 (GLX-TEXSWEEP3, v1.2.260)
+## Texture sweep batch 3 (GLX-TEXSWEEP3, v1.2.263)
 - `assets/tex/<key>-sw3.webp` (1024 px, seamless): mossy_bricks, deepslate_bricks, deepslate_tiles, peatbrick, hellbrick, mars_bricks, moon_bricks, road_white, basaltblk, columnar_basalt, mars_stone and moon_basalt, graded from CC0 Poly Haven scans (castle_brick_01, castle_brick_07, castle_brick_02_red, large_red_bricks, dark_rock_02, brown_mud_dry, brown_mud_03, burned_ground_01, ground_grey, white_stucco_02, concrete_floor_02, red_laterite_soil_stones, cracked_red_ground, rock_08). Brick bonds, grout, moss patches and hexagonal columns are kept. All CC0 (https://polyhaven.com/license). Built by `tools/tex-polish-source/make_texsweep3.py`; details in `tools/tex-polish-source/SOURCES.md`.
