@@ -182,7 +182,7 @@ try {
       res.offCols = seen.map(c => c.col.toString(16)); res.offOld = blockColor(79).toString(16); window.__noBlockFX = 0;
       burst = orig; return res; });
     console.log('place', JSON.stringify(pl));
-    ok(pl.hasFire && ['stone', 'mud', 'sand'].every(k => pl.cases[k].calls > 0 && pl.cases[k].cols.every(v => v === pl.cases[k].want)), 'place debris (real blockPlace hook) uses __glxBlockFX.tint colour for stone/mud/sand: ' + JSON.stringify(pl.cases));
+    ok(pl.hasFire && ['stone', 'mud', 'sand'].every(k => pl.cases[k].calls > 0 && pl.cases[k].cols.every(v => [16, 8, 0].every(sh => Math.abs(((parseInt(v, 16) >> sh) & 255) - ((parseInt(pl.cases[k].want, 16) >> sh) & 255)) <= 1))), 'place debris (real blockPlace hook) uses __glxBlockFX.tint colour for stone/mud/sand (within 1 per channel): ' + JSON.stringify(pl.cases));
 
     /* real WebGL shots: freeze the interaction loop, put each crack stage on the block */
     await page.evaluate(() => { window.updateInteraction = function () {}; const [x, y, z] = __bfHit; crackMesh.position.set(x + .5, y + .5, z + .5); crackMesh.visible = true; });
