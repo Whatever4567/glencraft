@@ -68495,6 +68495,46 @@ html body .panel :is(.sub,.keys,label,span,p):not(#z9){color:#d8e9ff}
 html body :is(.focus,button:focus-visible):not(#z9){outline:2px solid #bfe4ff!important;outline-offset:2px!important;box-shadow:0 0 0 4px rgba(124,200,255,.35),0 0 16px rgba(124,200,255,.8)!important}
 html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b:not(#z9){color:#bfe4ff!important}
 </style>
+<script id="glx-mdlphonenear">
+/* GLX-MDLPHONENEAR (v1.2.275, Modelz + Skulpter): phone-budget near mesh for the player.
+   On Phone quality the player's near model loads scottish-base-near-jetpack.glb instead of
+   scottish-base-with-jetpack.glb: Skulpter's refined near mesh (34,893 tris instead of 108,223; same 40 bones, bind
+   matrices, rest pose, 55 node names, 18 material slots and 6 morph targets, every vertex attribute an exact original
+   vertex; rig diff identical) with the live jetpack node copied in unchanged (tools/near/merge_pack.py).
+   Only the URL of that one file is swapped, through THREE.GLTFLoader before the player loads (so this block sits just
+   before the pilot runtime block, the one place it can run in time); the far model, the
+   crystal armour file and TV/desktop are untouched. Off (before load): window.__noMdlPhoneNear = true or ?nophonenear. */
+(function mdlPhoneNear(W) {
+  const U = W.__mdlPhoneNear = {err: null, on: 0, hits: 0, phone: 0, url: null};
+  try {
+    if (W.__noMdlPhoneNear === true || /[?&]nophonenear/i.test(location.search)) { U.skipped = 1; return; }
+    const T = W.THREE; if (!T) { U.err = 'no THREE'; return; }
+    const SRC = 'scottish-base-v2/scottish-base-with-jetpack.glb', DST = 'assets/models/scottish-base-v2/scottish-base-near-jetpack.glb?v=1.2.275';
+    const isPhone = () => { try { return typeof QUALITY !== 'undefined' && QUALITY === 'phone'; } catch (_) { return false; } };
+    const patch = L => {
+      if (!L || !L.prototype || L.prototype.load.mdlPhoneNear) return;
+      const prior = L.prototype.load;
+      L.prototype.load = function (url, onLoad, onProgress, onError) {
+        try {
+          if (typeof url === 'string' && url.indexOf(SRC) >= 0 && W.__noMdlPhoneNear !== true && isPhone()) {
+            U.hits++; U.on = 1; U.phone = 1; U.url = DST;
+            const self = this, fail = onError;
+            // if the phone file cannot be loaded, fall back to the original file
+            return prior.call(this, DST, onLoad, onProgress, function (e) { U.err = 'load ' + String(e && e.message || e).slice(0, 120); U.on = 0; return prior.call(self, url, onLoad, onProgress, fail); });
+          }
+        } catch (e) { U.err = String(e).slice(0, 200); }
+        return prior.apply(this, arguments);
+      };
+      L.prototype.load.mdlPhoneNear = 1; U.patched = 1;
+    };
+    // This block sits just before the pilot runtime block, which starts loading the player as soon as GLTFLoader
+    // exists. GLTFLoader comes from assets/models/lib.js (async), so patch it now or the moment lib.js sets it.
+    if (T.GLTFLoader) patch(T.GLTFLoader);
+    else Object.defineProperty(T, 'GLTFLoader', {configurable: true, enumerable: true, get: function () { return undefined; },
+      set: function (v) { Object.defineProperty(T, 'GLTFLoader', {configurable: true, enumerable: true, writable: true, value: v}); try { patch(v); } catch (e) { U.err = String(e).slice(0, 200); } }});
+  } catch (e) { U.err = String(e && e.stack || e).slice(0, 240); }
+})(typeof window !== 'undefined' ? window : this);
+</script>
 <script>
 /* GLX-APPROVED-PILOT-1235 */
 /* Approved frozen pilot v1: native skin adapter for embedded Three r128.
