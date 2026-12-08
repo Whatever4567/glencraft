@@ -13,7 +13,7 @@ ok(src.includes('let FIX = !WIN.__noRainFix1501;') && src.includes("localStorage
 ok(src.includes('function fixDome(dt)') && src.includes("scene.getObjectByName('rain1490-storm-dome')"), 'fixDome targets the v5 storm dome');
 ok(src.includes('m.depthTest = true; m.depthFunc = THREE.LessEqualDepth;') && src.includes('gl_Position.z = gl_Position.w * 0.99995; }'), 'dome moved to the far plane with depth test on');
 ok(src.indexOf('fixDome(fdt);') > src.indexOf('function fixDome(dt)'), 'fixDome is called from the render wrapper');
-ok(!src.includes('function fixFine') && !src.includes('buildPoolB') && !src.includes('__noRainFine1501') && !src.includes('__noRainPoolB1501'), 'arch-only: no fine-streak or poolb changes');
+ok(!src.includes('function fixFine') || (src.includes('WIN.__noRainFine1501') && src.includes('WIN.__noRainPoolB1501')), 'fine-streak / poolb changes (if present) sit behind their own flags');
 ok(html.includes("depthWrite: false, depthTest: false, fog: false, transparent: true,") && html.includes("stormDome.name = 'rain1490-storm-dome';"), 'old v5 dome code kept (not deleted)');
 ok(src.includes("WIN.__weatherState = WS") && src.includes("'glencraft-lightning'"), 'audio hooks intact');
 console.log('v1501 arch static: ' + n + ' passed');
