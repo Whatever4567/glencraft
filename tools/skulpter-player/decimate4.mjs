@@ -64,6 +64,7 @@ for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimi
   const matN = prim.getMaterial()?.getName() || '';
   const PROTECTED = /^(GLOVE |BODY |visual_torso_outfit|gear_white_pack)/.test(mesh.getName());
   if (PROTECTED) { after += n0; rep.push(`${mesh.getName()} | ${matN} : ${n0} (protected, untouched)`); continue; }
+  if (process.env.TV==='1' && mesh.getName().startsWith('visual_head_hair_eyes')) { after += n0; rep.push(`${mesh.getName()} | ${matN} : ${n0} (TV full detail)`); continue; }
   const isHardPrim = HARD && mesh.getName().startsWith('visual_sporran') && /Silver|Tassel/.test(matN);
   if (isHardPrim) { const kiltSilver = mesh.getName().startsWith('visual_kilt'); hardReduce(prim, kiltSilver ? 0.62 : HARD, kiltSilver ? 0.006 : undefined); n1 = prim.getIndices().getCount()/3; after += n1; rep.push(`${mesh.getName()} | ${matN} : ${n0} -> ${n1} (hard)`); continue; }
   if (k && T[k] * S < n0) {

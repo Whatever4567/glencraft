@@ -96,7 +96,7 @@ const inNose=c=>Math.abs(c[0])<0.021 && c[1]>1.627 && c[1]<1.652 && c[2]>0.082;
 const inEar=c=>Math.abs(c[0])>0.071 && c[1]>1.645 && c[1]<1.705 && c[2]<0.0 && c[2]>-0.045;
 const inLips=c=>Math.abs(c[0])<0.022 && c[1]>1.603 && c[1]<1.616 && c[2]>0.075;
 const inLid=c=>[EYE.L,EYE.R].some(e=>Math.abs(c[0]-e[0])<0.019 && c[1]>e[1]-0.004 && c[1]<e[1]+0.017 && c[2]>0.055);
-report.push('head subdiv +'+subdivide(head[0], c=>inNose(c)||inEar(c)||inLips(c)));
+report.push('head subdiv +'+(process.env.TV==='1'?0:subdivide(head[0], c=>inNose(c)||inEar(c)||inLips(c))));
 report.push('face disp '+JSON.stringify(displace(head, (p,n)=>{
   let d=0; const ax=Math.abs(p[0]);
   // nose: crisper tip + defined bridge ridge, deep alar groove, fuller wings, nostril shadow under the tip

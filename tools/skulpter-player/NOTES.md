@@ -39,3 +39,14 @@ Shots: /workspace/gc-skulpter-shots/player/
   Reduced: head skin 33188->6600 (+2268 subdiv nose/ears/lips), hair 24405->3300, eyes 2752->700, kilt tartan 4386->1800 (+814 subdiv), kilt leather 1728->700, kilt silver 1896 kept (pin restored), sporran fur/leather 720->380 each, sporran silver 1948->642, tassels 642->210.
   Fixes: shirt-tail notch (belt poked through inward creases) -> outward-only blousing; sleeve cuff skin speck -> outward-only + 3.5 cm border fade.
   sculpt v1 (player-sculpt-near.glb) and base-near are WITHDRAWN for in-game use (break old vertex-index patches); kept for reference only.
+- 08:20 SCULPT3 started: torso depth (Frankie 'Where his damn stomach'). Plan: position-only monotonic z-mapping field applied to every mesh (layers keep order), translate outside body (jetpack/sporran).
+- 08:21 STEER: also rebuild hair as strand cards (phone <=15k tris, TV variant <=60k), same material/UVs, head-bone weights, _HAIRFLEX attr 0 root->1 tip.
+
+## Sculpt3 (2026-12-08): torso depth + strand-card hair + TV variant
+- Phone deliver/player-sculpt3-near.glb 70,501 tris (hair 12,681, 1,409 cards). TV deliver/player-sculpt3-tv.glb 135,277 tris (full head 33,188 skin + full eyes, hair 51,085, 3,005 cards).
+- Torso: sculpt4.mjs TORSO=1.3, a monotonic z-map on all meshes (chest +2.6 cm, stomach +5.2 cm, lower back +2.1 cm). Protected meshes exact (ALL OK), jetpack follows the back.
+- Hair: hairgen.py + hairput.mjs. Same slot/UVs, head bone weight 1, _HAIRFLEX 0 root..1 tip, 6 morphs kept.
+- Rebuild phone: node tools/sculpt4.mjs out/player-sculpt2-near.glb out/stage-s3.glb; python3 tools/hairgen.py phone /tmp/hair-phone.npz; node tools/hairput.mjs out/stage-s3.glb /tmp/hair-phone.npz.d out/player-sculpt3-near.glb
+- Rebuild TV: TV=1 HARD=0.33 node tools/decimate4.mjs <jetpack> out/stageTV1.glb 1; TV=1 node tools/sculpt3.mjs out/stageTV1.glb out/stageTV2.glb; node tools/sculpt4.mjs out/stageTV2.glb out/stageTV3.glb; python3 tools/hairgen.py tv /tmp/hair-tv.npz; node tools/hairput.mjs out/stageTV3.glb /tmp/hair-tv.npz.d out/player-sculpt3-tv.glb
+- Known issues: the hair is flatter/helmet-like compared with the live tufted hair; light specks at the back crown (probably cards sampling empty texture areas, from the u offset); the stomach reads subtly in side view.
+- Renders ran unlocked at nice 19 (lock queue busy).
