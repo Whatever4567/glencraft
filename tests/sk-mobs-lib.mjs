@@ -88,6 +88,7 @@ export const pin = (page, idx, d, yawOff, side) => page.evaluate(([idx, d, yawOf
 // clean close-up: our own camera around the mob, rendered straight into the canvas and read back at once.
 // returns {url, stats} where stats = mean colour / dark share of the pixels that change when the mob is hidden.
 export const close = (page, idx, yawDeg, dist, lift, w, h) => page.evaluate(([idx, yawDeg, dist, lift, w, h]) => {
+  { const d = renderer.getDrawingBufferSize(new THREE.Vector2()); w = d.x; h = d.y; }   // render at the canvas' own size: some game render paths assume it (fixes the shifted 'sky band' frames)
   const a = window.__stage[idx]; a.g.updateMatrixWorld(true);
   const bb = new THREE.Box3(); a.__hd.hd.traverse(o => { if (o.isMesh && o.visible) { const s = window.__c135.sbox ? null : null; } });
   const b = window.__c135.sbox(a.__hd.m); const c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3());

@@ -8,7 +8,7 @@ const LOCAL = process.env.URL || 'http://127.0.0.1:15621/game.html?glen=1', LIVE
 const OUT = process.env.OUT || '/workspace/gc-skulpter-shots/mobs/after/sheepdark'; mkdirSync(OUT, {recursive: true});
 const R = {}; const save = () => writeFileSync(OUT + '/sheepdark.json', JSON.stringify(R, null, 1));
 const shot = (page, yawDeg, tag) => page.evaluate(([yawDeg, tag]) => {
-  const a = window.__stage[0], w = 640, h = 480; a.g.updateMatrixWorld(true); a.moving = false; a.timer = 9;
+  const a = window.__stage[0], dbs = renderer.getDrawingBufferSize(new THREE.Vector2()), w = dbs.x, h = dbs.y; a.g.updateMatrixWorld(true); a.moving = false; a.timer = 9;
   const b = window.__c135.sbox(a.__hd.m), c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3());
   const Rr = Math.max(sz.x, sz.y, sz.z) * 1.15, an = (a.g.rotation.y || 0) + yawDeg * Math.PI / 180, cam = new THREE.PerspectiveCamera(40, w / h, 0.05, 400);
   cam.position.set(c.x + Math.sin(an) * Rr, c.y + sz.y * 0.28 + 0.1, c.z + Math.cos(an) * Rr); cam.lookAt(c); cam.layers.mask = camera.layers.mask;
