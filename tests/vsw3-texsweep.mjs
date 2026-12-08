@@ -62,7 +62,7 @@ ok(cred.includes('GLX-TEXSWEEP3') && cred.includes('CC0'), 'CREDITS entry');
 const gv = (html.match(/const GAME_VERSION = '([^']+)'/) || [])[1];
 const jv = JSON.parse(fs.readFileSync(new URL('version.json', root), 'utf8')).v;
 ok(!!gv && gv === jv && gv === '1.2.267', 'GAME_VERSION matches version.json and is 1.2.267 (' + gv + ')');
-const note = /\{"v":"v1\.2\.263"[^\n]*\n/.exec(html);
+const note = /\{"v":"v1\.2\.267"[^\n]*\n/.exec(html);
 ok(!!note, 'patch note entry v1.2.267');
 ok(html.indexOf('{"v":"v1.2.267"') < html.indexOf('{"v":"v1.2.261"'), 'v1.2.267 note is above v1.2.261 (newest first)');
 ok(note && !/\b(food|eat|eats|bread|cake|crust|meat|cookie|pie|apple|soup|haggis|neep|tattie|porridge|cheese|sugar|candy|chocolate|biscuit|toast|butter|cream|honey|salt|pepper|spice|sauce|recipe|flavou?r|tasty|delicious|bake|baked|cook|chips?|crisps?|fruit|egg|jam|tea|coffee|milk)\b/i.test(note[0]), 'patch note has no food words');
