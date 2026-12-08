@@ -777,3 +777,7 @@ Storm sky arch fix is code only; no third-party files.
 ## v1.2.268 rain look pass (GLX-RAIN1501d)
 
 Fine streaks, dark puddles, overlay pass and distance mist are all generated in code; no third-party files.
+
+## v1.2.271 rain look pass (GLX-RAIN1501d)
+
+Fine streaks, dark puddles, overlay pass and distance mist are all generated in code; no third-party files.
