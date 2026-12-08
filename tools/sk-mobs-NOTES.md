@@ -112,3 +112,9 @@ c2d5fa8: merged origin/main (1.2.269) into the branch (no force-push; the repo m
 (1.2.270 claimed by #256 and #260). Live version.json = 1.2.268. No Visualz sheep colour fix on main yet.
 /workspace disk was full (0 B); I deleted only my own lab outputs; lab output now goes to /tmp/skmlab.
 job8 queued: verify -> after/raw7 (verify7.log), sheepdark -> after/sheepdark4 (live brightness check).
+
+## 07:55 GMT
+verify7 (1.2.271): shots + bounds OK (432.8/431.7/430.0), LOD OK; it hung at perfSetup (page stopped responding), so I killed it by PID; perf re-queued as job9 (raw8, verify8.log).
+Main moved to 1.2.273 meanwhile (1.2.271/272 were taken) -> merged again, renumbered to v1.2.274 (dc212a4).
+sheepdark4: live is 1.2.272/273; fleece 64.0 side / 71.2 3/4 vs 10.3 at 1.2.268. There is no Visualz sheep commit on main, and sheepdark does not pin the time of day,
+so the brightness between runs (and between off/on in one run) moves with the day cycle -> treat cross-run numbers as unreliable.
