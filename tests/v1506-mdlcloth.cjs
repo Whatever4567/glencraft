@@ -15,7 +15,10 @@ const stp = code.slice(code.indexOf('function step'), code.indexOf('function app
 ok(stp.length > 200 && !/new |\.map\(|\.slice\(|\.concat\(|\[\s*\]|\{\s*\}/.test(stp), 'no allocations in the per-frame step');
 ok(/DRAG: 0\.05/.test(src) && /FLARE: 0\.03/.test(src) && /U\.DRAG \/ dl/.test(src), 'drag capped at 5 cm, flare at 3 cm');
 ok(/s\.made\.size >= 24/.test(src), 'material re-wraps are cached and bounded');
-const gv = (html.match(/const GAME_VERSION = '([^']+)'/) || [])[1]; ok(!!gv && src.includes('(v' + gv + ','), 'block header names the shipped version ' + gv);
+const gvNow = (html.match(/const GAME_VERSION = '([^']+)'/) || [])[1];
+const gv = (src.match(/\(v(\d+\.\d+\.\d+),/) || [])[1];   // the block's own release; later game versions are fine
+const vn = v => (v || '0.0.0').split('.').map(Number).reduce((a, x) => a * 1000 + x, 0);
+ok(!!gv && !!gvNow && vn(gv) <= vn(gvNow), 'block header names a released version ' + gv + ' (game ' + gvNow + ')');
 const note = html.match(new RegExp('\\{"v": "v' + (gv || '').replace(/\./g, '\\.') + '", "d": "[^"]+", "notes": ("[^"]+")'));
 ok(note && /kilt/i.test(note[1]) && !/\b(food|eat|eating|meal|bread|cake|pie|apple|cheese|meat|soup|snack|tasty|chocolate|caramel|honey|coffee|cream|peach|butter)\b/i.test(note[1]), 'patch note is the kilt, no food words');
 console.log(fail ? 'FAIL' : 'PASS', pass + '/' + (pass + fail)); process.exit(fail ? 1 : 0);

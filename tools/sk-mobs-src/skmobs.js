@@ -1,4 +1,4 @@
-/* GLX-SKMOBS (v1.2.271, Skulpter): sculpted sheep, pig and haggis, shape only, on their CURRENT textures and colours.
+/* GLX-SKMOBS (v1.2.274, Skulpter): sculpted sheep, pig and haggis, shape only, on their CURRENT textures and colours.
    Replaces the look of GLX-SCULPTMOBS1548 (PR #239; its code is kept below it, but it no longer runs unless window.__sc1548v1 = 1).
    How: once per model file, the mob's own skinned geometry (as the game left it: same UVs, vertex colours, skin, morph targets)
    is refined where the sculpt needs detail (smooth midpoint subdivision inside the fleece / fur area only, crack-free edges) and
@@ -10,7 +10,7 @@
    geometry object untouched. Same mesh, same material: zero extra draw calls.
    Off: window.__noSkMobs = 1, ?noSkMobs=1 (also the old window.__noSculptMobs1548 / ?nosculptmobs). */
 (function (WIN) {
-  const S = WIN.__skMobs = {ver: '1.2.271', err: null, built: {}, ms: {}, cpu: {}, slices: {}, maxSlice: 0, maxChunk: 0, maxChunkAt: '', ph: 0, dl: Infinity, cpuAcc: 0, tris: {}, dmax: {}, live: new Set(), near: 0, swaps: 0, ticks: 0, building: 0};
+  const S = WIN.__skMobs = {ver: '1.2.274', err: null, built: {}, ms: {}, cpu: {}, slices: {}, maxSlice: 0, maxChunk: 0, maxChunkAt: '', ph: 0, dl: Infinity, cpuAcc: 0, tris: {}, dmax: {}, live: new Set(), near: 0, swaps: 0, ticks: 0, building: 0};
   try { if (/[?&]noSkMobs(=1|=true)?(&|$)/i.test(location.search) || /[?&]nosculptmobs\b/i.test(location.search)) WIN.__noSkMobs = 1; } catch (_) {}
   const off = () => !!(WIN.__noSkMobs || WIN.__noSculptMobs1548);
   const KINDS = {sheep2: 'sheep', pig3: 'pig', haggis2: 'haggis'};
