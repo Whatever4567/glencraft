@@ -71,3 +71,11 @@ Branch `skulpter/v1.2.262-sk-mobs` = origin/main (1.2.261) + PR #239's GLX-SCULP
   (flag off/on vs live, fleece band brightness, test-only factor isolation: no vertex colours / no map / white material colour).
   job3.sh queued: sheepdark (-> after/sheepdark/, sheepdark.log) then verify (-> after/raw3/, verify3.log). in /workspace/gc-skulpter-shots/mobs/after/, open PREVIEW PR (do not merge).
 - See the latest report in the PR description. Remaining ideas: haggis lock definition could be stronger; pig neck rolls tuning.
+
+## Sheep darkness (05:43 GMT, tests/sk-mobs-sheepdark.mjs, after/sheepdark/)
+Fleece-band luminance (0-255), same camera: side  off 41.3 / on 40.9 / live(1.2.266) 41.3;  3/4  off 36.2 / on 52.1 / live 41.2.
+-> the sculpt does NOT darken the sheep. Test-only isolation (side view): without vertex colours 41 -> 69.5 (live 101); without the colour map 41 -> 96 (live 128);
+material colour is already white (no change). Material: MeshLambertMaterial 'TexMap', color ffffff, vertexColors on, map assets/tex/sheep2_2k.webp
+(mean texel 160/153/140 = light), map.encoding sRGB(3001) but renderer.outputEncoding Linear(3000) + ACES tone mapping (exposure 1.05): the texel is
+decoded to linear (~0.36) and never re-encoded; the baked vertex colours (glStyle, mean 0.64/0.60/0.55) multiply it down again. -> for Visualz.
+NOTE: live is already 1.2.266, so the 1.2.262 number on this branch is stale; renumber + rebase before any merge.
