@@ -17,7 +17,8 @@ try {
   await hud(page);
   // warm-up: the sculpt builds in small slices the first time each kind is near; wait until all three are on
   R.warm = await page.evaluate(async () => { window.__noSkMobs = 0; const t0 = performance.now(); const on = () => window.__stage.every(a => { let s = false; a.__hd && a.__hd.m.traverse(o => { if (o.isSkinnedMesh && o.geometry.userData.skm) s = true; }); return s; });
-    while (performance.now() - t0 < 40000 && !on()) { window.__skMobs.tick(); await new Promise(r => setTimeout(r, 300)); } return {ms: Math.round(performance.now() - t0), allOn: on(), stat: window.__skMobs.stat()}; });
+    const hold = () => { const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw); window.__stage.forEach((a, k) => { const x = P.x + fx * 4 + rx * (k - 1) * 2, z = P.z + fz * 4 + rz * (k - 1) * 2; a.g.position.set(x, skyTop(Math.floor(x), Math.floor(z)) + 1, z); a.timer = 9; a.moving = false; }); };   // keep them near: phone LOD is 8 blocks now
+    while (performance.now() - t0 < 60000 && !on()) { hold(); window.__skMobs.tick(); await new Promise(r => setTimeout(r, 300)); } return {ms: Math.round(performance.now() - t0), allOn: on(), stat: window.__skMobs.stat()}; });
   log('warm', JSON.stringify(R.warm));
   const flag = (v) => page.evaluate(async v => { window.__noSkMobs = v; window.__skMobs.tick(); await new Promise(r => setTimeout(r, 120)); window.__skMobs.tick(); return window.__skMobs.stat(); }, v);
   const bounds = () => page.evaluate(() => { const out = [];
