@@ -98,3 +98,9 @@ perfsplit (perfsplit.json) inconclusive: the staged animals were not held near (
 verify5 (70e7a11): bounds sane (432.9/431.8/429.9), LOD ok; perf off 6.41 / js95 39.6 vs on 5.93 / 41.0; pairs -0.62, -0.53, -0.76, 0.00 -> still a loss.
 11d8c7d: phone budget cut again: sheep 1 level (3676 tris), haggis 0 levels (6418 tris, same as the game; soft look from smoothing + displacement),
 pig unchanged (no new vertices). Lab phone-path check: out14. Queued job7: verify -> raw6/ (verify6.log).
+
+## 07:25 GMT final for this round
+verify6 (11d8c7d): perf off 6.21 / js95 31.3 vs on 6.02 / 32.1; pairs -0.11, -0.91, +0.13, +0.11. Bounds sane, LOD ok, no errors, frames clean.
+sheepdark3: off 60.0 / on 64.8 (side), 52.0 / 75.9 (3/4); live 1.2.268 measured 10.3 (much darker; live changed since 1.2.266 = 41.3).
+Sheets rebuilt from raw6 + sheepdark3. PR #254 body updated (still a DRAFT). Open: the haggis phone path still shows a few sharp tips on the lower fringe
+(original fur cards); the sheep phone level 1 clumps are coarser; renumber/rebase vs live 1.2.268 before any merge.
