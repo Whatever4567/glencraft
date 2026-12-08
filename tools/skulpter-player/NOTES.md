@@ -50,3 +50,23 @@ Shots: /workspace/gc-skulpter-shots/player/
 - Rebuild TV: TV=1 HARD=0.33 node tools/decimate4.mjs <jetpack> out/stageTV1.glb 1; TV=1 node tools/sculpt3.mjs out/stageTV1.glb out/stageTV2.glb; node tools/sculpt4.mjs out/stageTV2.glb out/stageTV3.glb; python3 tools/hairgen.py tv /tmp/hair-tv.npz; node tools/hairput.mjs out/stageTV3.glb /tmp/hair-tv.npz.d out/player-sculpt3-tv.glb
 - Known issues: the hair is flatter/helmet-like compared with the live tufted hair; light specks at the back crown (probably cards sampling empty texture areas, from the u offset); the stomach reads subtly in side view.
 - Renders ran unlocked at nice 19 (lock queue busy).
+
+## Sculpt4 (2026-12-08): stronger torso + hair v4
+- deliver/player-sculpt4-near.glb has 72,814 tris (hair 14,994). deliver/player-sculpt4-tv.glb has 144,185 tris (full head, hair 59,993). deliver/player-sculpt4-livehair-near.glb is the fallback: sculpt4 body with the live hair (decimated as in sculpt2, 3,283 tris), 61,103 tris.
+- Torso: TORSO=1.7. Front at the navel is +5.9 cm versus live (z 7.3 -> 13.2 cm at y 1.15), chest +2.5 cm, back +1.5 to 2.7 cm. Protected meshes are exact.
+- Hair v4 (hairgen4.py):
+  - Fixed inverted card winding: 99.6% of the tris were back-facing, which made the hair render near-black and flat. This was the main sculpt3 hair bug.
+  - Cards now clear the OUTPUT head skin by at least 3.5 mm, which fixes skin poking through (the sculpt3 "specks").
+  - Crown fill cards; per-strand fringe jitter so the fringe isn't a straight bowl cut.
+  - Lift, clump convergence, and a light messy top.
+  - u stays within 0.02..0.98. The texture is a full tiling stripe, so the old specks were never a UV problem.
+- Rebuild:
+  - torso: TORSO=1.7 node tools/sculpt4.mjs out/player-sculpt2-near.glb out/stage-s4.glb (and stageTV2 -> stageTV4)
+  - phone hair: python3 tools/hairgen4.py phone /tmp/h4p.npz out/stage-s4.glb; node tools/hairput.mjs out/stage-s4.glb /tmp/h4p.npz.d out/player-sculpt4-near.glb
+  - TV hair: the same with tv / stageTV4 / player-sculpt4-tv.glb
+  - fallback: cp out/stage-s4.glb out/player-sculpt4-livehair-near.glb
+- Known issues:
+  - A small bright tuft/glare at the back crown.
+  - The new hair reads messier and less defined than the live sculpted clumps.
+  - In a pure side view the stomach is partly hidden by the arm.
+  - Renders ran unlocked at nice 19.
