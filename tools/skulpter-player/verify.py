@@ -13,4 +13,4 @@ for l,x,y in zip(['joint names+order (40)','parent hierarchy','rest pose TRS (to
   out.append(f"{l}: {'IDENTICAL' if same else 'DIFF'}")
 tri=lambda j,b: sum(len(acc(j,b,p['indices']))//3 for m in j['meshes'] for p in m['primitives'])
 out.append(f"tris: original {tri(A,ab)} -> new {tri(B,bb)}")
-print('\n'.join(out)); open('/workspace/gc-skplayer/out/rig-diff.txt','w').write('\n'.join(out)+'\n')
+print('\n'.join(out)); open(sys.argv[2] if len(sys.argv)>2 else '/workspace/gc-skplayer/out/rig-diff.txt','w').write('\n'.join(out)+'\n')

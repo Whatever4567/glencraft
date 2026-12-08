@@ -20,3 +20,13 @@ Shots: /workspace/gc-skulpter-shots/player/
 - Real sculpt refinements (face/nose/ears, hand knuckles, boot + kilt-hem silhouette, shirt folds) — none applied in this pass; geometry is a faithful reduction.
 - High-poly source: the original 108k GLB is effectively the high-poly source for baking (Modelz can bake 108k -> 35k normals/AO).
 - Reduce the ~8k flat-shaded hard-surface tris to free budget for face/hair.
+- 07:53 SCULPT PASS started (from 34.9k). Plan: hard-surface reduce (pos-weld+meshopt, flat normals) -> more head/hand budget; then sculpt.mjs: region subdivision (red-green, interpolated attrs/weights/morphs) + position-only displacement (seam-safe) + normal delta blend.
+- 08:0x SCULPT PASS v1 -> deliver/player-sculpt-near.glb (34,969 tris). Rebuild:
+    cd tools && HARD=0.33 node decimate2.mjs ../repo/assets/models/scottish-base-v2/scottish-base.glb ../out/stage1.glb 1 && node sculpt.mjs ../out/stage1.glb ../out/player-sculpt-near.glb   (CLOTH=2 default fold strength)
+  decimate2: hard-surface prims welded by position + meshopt (ratio 0.33, err 0.03) + flat normals (winding trusted; an early flip bug back-faced the kilt pin, fixed).
+    kilt silver 1896->625, sporran silver 1948->642, tassels 642->210, leg laces 1800 kept (meshopt couldn't reduce). Budget moved: head skin 7700, hands 2000 each, hair 3650 (was 3875 -> a bit chunkier).
+  sculpt.mjs: nose tip/bridge/alar groove, ear helix+concha (tiny, ~1.5 mm); knuckle bumps + finger creases (~2 mm); boot welt/heel/toe (~2-3 mm);
+    kilt: subdiv y<0.67 + 30 radial pleat creases (8 mm) + hem roll; shirt: subdiv waist band, radial blousing creases + armpit drag folds, border-masked; sleeves: subdiv hem, radial folds.
+  Fixes during pass: normal-direction displacement tore double-layer sleeve cuffs -> radial directions; shirt tail gap opened -> border mask.
+  Verdict: cloth changes visible (kilt hem pleats, back-waist creases, sleeve hem folds); face/hands/boots changes are NOT visibly different at 1-2 m. Small dark notch at shirt back tail near belt remains. Kilt pin shaft thinner.
+  Next: stronger face/hands work needs more density there (subdiv nose/ears/knuckles) -> needs budget from hair/legs; consider normal-map bake for fine detail instead.
