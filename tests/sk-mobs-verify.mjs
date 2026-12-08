@@ -36,7 +36,7 @@ try {
     await page.evaluate(() => { P.pitch = -0.3; dayClock = CYCLE * 0.3; });
     await pin(page, i, d, yo); await page.waitForTimeout(900);
     for (const [tag, v] of [['before', 1], ['after', 0]]) { await flag(v); await page.waitForTimeout(700);
-      await page.screenshot({path: `${OUT}/${kinds[i]}-${nm}-${tag}.jpg`, type: 'jpeg', quality: 88});
+      for (let tr = 0; tr < 4; tr++) { const buf = await page.screenshot({path: `${OUT}/${kinds[i]}-${nm}-${tag}.jpg`, type: 'jpeg', quality: 88}); if (buf.length > 30000) break; log('black frame, retake', kinds[i], nm, tag); await page.waitForTimeout(600); }
       const c = await close(page, i, nm === 'side' ? 90 : 40, 1.15, 0.28, 640, 480); await saveUrl(c.url, `${OUT}/${kinds[i]}-${nm}-close-${tag}.jpg`); (R.closeStats = R.closeStats || {})[`${kinds[i]}-${nm}-${tag}`] = c.stats; }
     log('shot', kinds[i], nm); }
   await page.evaluate(() => { if (window.__pinI) clearInterval(window.__pinI); });
