@@ -49,5 +49,11 @@ Branch `skulpter/v1.2.262-sk-mobs` = origin/main (1.2.261) + PR #239's GLX-SCULP
 - 2026-12-08 04:00 GMT: commit 44473f9 pushed (BI fix + time-sliced build: phone 3 ms/frame slices, worst chunk ~6 ms, sliced == sync).
   In-game verify queued: /workspace/qa/skmobs/job1.sh under flock (PR probe -> bounds-pr239.log, then verify -> verify1.log).
   Servers: :15621 (this worktree, /tmp/skm-http.pid), :15623 (PR #239 checkout, /tmp/skm-http-pr.pid). Kill by PID when done.
+- 04:20 GMT verify1 done (verify1.log, shots raw/): bounds sane (max |x| sculpt 431.5/430.9/432 world = mob position; game geometry
+  read with three's raw boneTransform gives 6.5e6 sheep / 5.0e6 haggis because their positions are Int16-normalized -> raw reader artifact,
+  so always measure with __c135.spos). Perf ABABx4: off fps 5.33 js95 45.9 / on fps 5.13 js95 43.7 (noise +-1 fps). LOD + sheared OK.
+  haggis q34 phone "after" shot was a black frame -> verify now retakes; re-run queued job2.sh -> raw2/, verify2.log.
+  PR #254 opened as DRAFT (do not merge). PR #239 in-game probe today (bounds-pr239.log) did NOT reproduce the blow-up (its builds ran
+  at attach time); lab repro rc.html does.
   Then: side-by-side JPGs in /workspace/gc-skulpter-shots/mobs/after/, open PREVIEW PR (do not merge).
 - See the latest report in the PR description. Remaining ideas: haggis lock definition could be stronger; pig neck rolls tuning.
