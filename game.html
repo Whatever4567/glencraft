@@ -129582,7 +129582,7 @@ uniform float uMdlNAO, uMdlNCav;
       const top = 0.4 + 0.6 * sstep(-0.85, 0.2, ny);   // full loft on the back and sides, less under the belly
       const h = m * top * (0.024 + 0.05 * dome1 * (0.7 + 0.6 * WO[2]) + 0.012 * dome2);
       out[0] = nx * h; out[1] = ny * h; out[2] = nz * h; return h; } };
-  R.haggis2 = {levels: 1, maxTris: 30000, smoothBase: 2, smoothDisp: 1, softNormals: 0.6,
+  R.haggis2 = {levels: 1, maxTris: 30000, smoothBase: 2, smoothDisp: 1, softNormals: 0.35,
     region: (M, i) => { const b = M.bone(i), y = M.P[i * 3 + 1], c = M.col(i);
       if (c && M.isHorn(c)) return 0;
       if (b === 'Body') return y > -0.5 ? 1 : 0;
@@ -129590,10 +129590,10 @@ uniform float uMdlNAO, uMdlNCav;
       return 0; },
     disp: (M, x, y, z, nx, ny, nz, m, out) => { // shaggy highland coat: long locks (cells stretched downwards), longer and droopier low down
       // soft clumped locks: the height goes to 0 at every cell border (f2 - f1 -> 0), so neighbouring locks never meet in a sharp step
-      const cw = 0.11, ch = 0.3; worley(x / cw, y / ch, z / cw, 31, WO); worley(x / 0.06 + 3.3, y / 0.14, z / 0.06, 41, WO2);
+      const cw = 0.1, ch = 0.42; worley(x / cw, y / ch, z / cw, 31, WO); worley(x / 0.05 + 3.3, y / 0.18, z / 0.05, 41, WO2);
       const lock = sstep(0, 0.45, WO[1] - WO[0]) * (0.75 + 0.5 * WO[2]), fine = sstep(0, 0.5, WO2[1] - WO2[0]);
       const low = sstep(0.35, -0.35, y);   // lower body: longer hanging coat
-      const h = m * (0.026 + 0.1 * lock + 0.02 * fine) * (1 + 0.7 * low), drop = m * low * (0.04 + 0.08 * lock) * (1 - Math.max(0, ny));
+      const h = m * (0.026 + 0.06 * lock + 0.008 * fine) * (1 + 0.7 * low), drop = m * low * (0.04 + 0.08 * lock) * (1 - Math.max(0, ny));
       const fr = m * sstep(0.4, 0.62, z) * sstep(0.3, 0.45, y) * Math.max(0, ny + 0.3) * (0.5 + lock);   // highland fringe: the fur on the brow falls forward and down
       out[0] = nx * h; out[1] = ny * h - drop - 0.045 * fr; out[2] = nz * h + 0.05 * fr; return h + drop + 0.05 * fr; } };
   R.pig3 = {levels: 0, maxTris: 40000,

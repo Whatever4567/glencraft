@@ -13,7 +13,7 @@ const shot = (page, yawDeg, tag) => page.evaluate(([yawDeg, tag]) => {
   const Rr = Math.max(sz.x, sz.y, sz.z) * 1.15, an = (a.g.rotation.y || 0) + yawDeg * Math.PI / 180, cam = new THREE.PerspectiveCamera(40, w / h, 0.05, 400);
   cam.position.set(c.x + Math.sin(an) * Rr, c.y + sz.y * 0.28 + 0.1, c.z + Math.cos(an) * Rr); cam.lookAt(c); cam.layers.mask = camera.layers.mask;
   const rt = new THREE.WebGLRenderTarget(w, h, {depthBuffer: true}); rt.texture.encoding = renderer.outputEncoding; rt.viewport.set(0, 0, w, h); rt.scissorTest = false;
-  const read = () => { renderer.setRenderTarget(rt); renderer.setViewport(0, 0, w, h); renderer.setScissorTest(false); renderer.setClearColor(0x9ec8ef, 1); renderer.clear(true, true, true); renderer.render(scene, cam); const px = new Uint8Array(w * h * 4); renderer.readRenderTargetPixels(rt, 0, 0, w, h, px); renderer.setRenderTarget(null); return px; };
+  const read = () => { renderer.setRenderTarget(rt); renderer.setClearColor(0x9ec8ef, 1); renderer.clear(true, true, true); renderer.render(scene, cam); const px = new Uint8Array(w * h * 4); renderer.readRenderTargetPixels(rt, 0, 0, w, h, px); renderer.setRenderTarget(null); return px; };
   const p1 = read(), vis = a.__hd.hd.visible; a.__hd.hd.visible = false; const p0 = read(); a.__hd.hd.visible = vis; rt.dispose();
   const m = new Uint8Array(w * h); let x0 = w, x1 = 0, y0 = h, y1 = 0, n = 0;
   for (let i = 0; i < w * h; i++) { const j = i * 4; if (Math.abs(p1[j] - p0[j]) + Math.abs(p1[j + 1] - p0[j + 1]) + Math.abs(p1[j + 2] - p0[j + 2]) > 24) { m[i] = 1; n++; const x = i % w, y = h - 1 - (i / w | 0); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
