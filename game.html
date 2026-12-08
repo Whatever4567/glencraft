@@ -126661,6 +126661,7 @@ diffuseColor.rgb *= tx;`);
     try { if (typeof localStorage !== 'undefined' && localStorage.getItem('glen_rainfine1501') === 'off') FINE = false; } catch (_) {}
     U.fine = {on: FINE ? 1 : 0, drops: 0, close: 0, far: 0, sheets: 0};
     const fineU = {uInvH: {value: 1 / 390}};
+    const SOFT = FINE && !WIN.__noRainSoft1501;
     let fineT = 0;
     function fixFine(dt) {
       if (!FINE) return;
@@ -126698,7 +126699,8 @@ diffuseColor.rgb *= tx;`);
             ' float a = vA * pow(ex, vT) * ey; if (a < 0.006) discard;\n' +
             ' vec3 gr = vec3(dot(uCol, vec3(0.333))) * vec3(0.84, 0.92, 1.06);\n' +
             ' vec3 c = mix(uCol, gr, 0.5) * (1.25 + 0.15 * uLight) + vec3(0.36, 0.39, 0.43);   // GLX-RAIN1501c: light grey-white hairlines, clearly visible\n' +
-            ' gl_FragColor = vec4(min(c, vec3(0.92, 0.94, 0.98)), min(a, 0.72));\n}';
+            (SOFT ? ' gl_FragColor = vec4(min(c * 0.86, vec3(0.80, 0.83, 0.87)), min(a * 0.8, 0.5));\n}' :   // GLX-RAIN1501d: softer grey hairlines, no white dashes (off: __noRainSoft1501)
+            ' gl_FragColor = vec4(min(c, vec3(0.92, 0.94, 0.98)), min(a, 0.72));\n}');
           m.needsUpdate = true; U.fine.drops = 1;
         }
       } catch (e) { ERR(e); }
@@ -126711,7 +126713,7 @@ diffuseColor.rgb *= tx;`);
             'void main() {\n float x = vUv.x * 2.0 - 1.0; float ex = exp(-x * x * 3.0); float ey = pow(sin(3.14159 * clamp(vUv.y, 0.0, 1.0)), 0.8);\n' +
             ' float a = vA * uK * ex * ey * 1.3; if (a < 0.006) discard;\n' +
             ' vec3 gr = vec3(dot(uCol, vec3(0.333))) * vec3(0.84, 0.92, 1.06);\n' +
-            ' gl_FragColor = vec4(min(mix(uCol, gr, 0.5) * (1.1 + 0.2 * uLight) + vec3(0.22, 0.25, 0.29), vec3(0.88, 0.91, 0.96)), min(a, 0.45));\n}';
+            ' gl_FragColor = vec4(min(mix(uCol, gr, 0.5) * (1.1 + 0.2 * uLight) + vec3(0.22, 0.25, 0.29), vec3(0.88, 0.91, 0.96)), ' + (SOFT ? 'min(a * 0.7, 0.3)' : 'min(a, 0.45)') + ');\n}';
           m.needsUpdate = true; U.fine.close = 1;
         }
         const fr = r8 && r8.meshes && r8.meshes.far;

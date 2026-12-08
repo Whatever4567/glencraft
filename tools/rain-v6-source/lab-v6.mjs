@@ -133,13 +133,14 @@ try {
     const snowLine = (window.__snowY || (SEA + 30));
     const maxY = snowLine - 0.2; // stand at Y < 71 when SEA+30 === 71
     const sp = (window.__v1308 && __v1308.spawn) || (typeof g9spawn !== 'undefined' && g9spawn) || [680, 71, 948];
-    const starts = [[sp[0], sp[2]]];
+    const starts = window.__labFar ? [] : [[sp[0], sp[2]]];
     try {
       const c = __c339, xz = (lat, lon) => [
         Math.round((W >> 1) + (lon - c.LON0) * c.K * Math.cos(lat * Math.PI / 180)),
         Math.round((D >> 1) + (c.LAT0 - lat) * c.K)
       ];
       starts.push(xz(56.35, -3.5), xz(57.15, -5.1), xz(56.8, -4.2));
+      if (window.__labFar) starts.push([sp[0], sp[2]]);
     } catch (_) {}
 
     let best = null;
@@ -158,8 +159,8 @@ try {
           }
           // GLX-RAIN1501d lab framing: also need open ground around (no houses / walls within ~14 blocks) so the storm reads from ground level
           let open = 0;
-          if (flat >= 18 && !window.__labNoOpen) { for (let k = 0; k < 24; k++) { const an = k * 0.2618 * 1.0, rr = k < 12 ? 8 : 16; const t = top((x + Math.cos(an * 2) * rr) | 0, (z + Math.sin(an * 2) * rr) | 0); if (t[0] <= y + 3) open++; } }
-          if (flat >= 18 && (window.__labNoOpen || open >= 24)) { best = [x, y + 1, z, b, flat, open]; break; }
+          if (flat >= 18 && !window.__labNoOpen) { for (let k = 0; k < (window.__labFar ? 48 : 24); k++) { const an = (k % 12) * 0.2618 * 1.0, rr = window.__labFar ? [6, 12, 20, 28][k / 12 | 0] : (k < 12 ? 8 : 16); const t = top((x + Math.cos(an * 2) * rr) | 0, (z + Math.sin(an * 2) * rr) | 0); if (t[0] <= y + 3) open++; } }
+          if (flat >= 18 && (window.__labNoOpen || open >= (window.__labFar ? 46 : 24))) { best = [x, y + 1, z, b, flat, open]; break; }
         }
         if (best) break;
       }
@@ -211,6 +212,16 @@ try {
     await page.evaluate(() => { P.yaw = 0.7; P.pitch = -0.1; });
     await page.waitForTimeout(32000);
     await shot('wide');
+    if (process.env.FRANKIE) {
+      // GLX-RAIN1501d: 3 outdoor shots for review: storm wide (open view), wet ground + puddle, distance mist. UI hidden.
+      const yaw = await page.evaluate(() => { let best = 0, bd = -1; for (let k = 0; k < 24; k++) { const a = k * 0.2618; let d = 0; for (let r = 2; r <= 70; r += 2) { const x = Math.floor(P.x + Math.sin(a) * -r), z = Math.floor(P.z + Math.cos(a) * -r); let t = 0; try { t = groundTop(x, z); } catch (_) {} if (t > P.y + 1.5 + r * 0.05) break; d = r; } if (d > bd) { bd = d; best = a; } } return [best, bd]; });
+      log('FRANKIE yaw', JSON.stringify(yaw));
+      await page.evaluate(() => { const cv = renderer.domElement; for (const e of Array.from(document.body.children)) { if (e === cv || e.contains(cv) || e.tagName === 'SCRIPT') continue; e.style.visibility = 'hidden'; } try { if (held) held.visible = false; } catch (_) {} });
+      for (const [nm, dy, pt] of [['storm-wide', 0, 0.06], ['wet-ground', 0.35, -0.42], ['distance-mist', -0.3, 0.0]]) {
+        await page.evaluate(([y, p]) => { P.yaw = y; P.pitch = p; }, [yaw[0] + dy, pt]);
+        await page.waitForTimeout(2200); await shot('F-' + nm);
+      }
+    }
     if (process.env.DRAWS) {
       // GLX-RAIN1501d diag: how often each rain mesh is actually drawn (onBeforeRender fires only for real draws) over 3 s
       const dc = await page.evaluate(async () => {
