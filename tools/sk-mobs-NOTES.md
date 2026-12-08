@@ -55,5 +55,7 @@ Branch `skulpter/v1.2.262-sk-mobs` = origin/main (1.2.261) + PR #239's GLX-SCULP
   haggis q34 phone "after" shot was a black frame -> verify now retakes; re-run queued job2.sh -> raw2/, verify2.log.
   PR #254 opened as DRAFT (do not merge). PR #239 in-game probe today (bounds-pr239.log) did NOT reproduce the blow-up (its builds ran
   at attach time); lab repro rc.html does.
+- 04:55 GMT b451a8f: pig + haggis shapes made stronger (owner feedback: too subtle at phone distance). Previous source kept at
+  /workspace/qa/skmobs/skmobs.pre-strong.js. Lab dmax pig 0.132, haggis 0.16 (= cap). job2 (raw2/, verify2.log) re-queued on this build.
   Then: side-by-side JPGs in /workspace/gc-skulpter-shots/mobs/after/, open PREVIEW PR (do not merge).
 - See the latest report in the PR description. Remaining ideas: haggis lock definition could be stronger; pig neck rolls tuning.
