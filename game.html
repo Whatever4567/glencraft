@@ -129550,7 +129550,7 @@ uniform float uMdlNAO, uMdlNCav;
    geometry object untouched. Same mesh, same material: zero extra draw calls.
    Off: window.__noSkMobs = 1, ?noSkMobs=1 (also the old window.__noSculptMobs1548 / ?nosculptmobs). */
 (function (WIN) {
-  const S = WIN.__skMobs = {ver: '1.2.262', err: null, built: {}, ms: {}, tris: {}, dmax: {}, live: new Set(), near: 0, swaps: 0, ticks: 0};
+  const S = WIN.__skMobs = {ver: '1.2.262', err: null, built: {}, ms: {}, cpu: {}, slices: {}, maxSlice: 0, maxChunk: 0, maxChunkAt: '', ph: 0, dl: Infinity, cpuAcc: 0, tris: {}, dmax: {}, live: new Set(), near: 0, swaps: 0, ticks: 0, building: 0};
   try { if (/[?&]noSkMobs(=1|=true)?(&|$)/i.test(location.search) || /[?&]nosculptmobs\b/i.test(location.search)) WIN.__noSkMobs = 1; } catch (_) {}
   const off = () => !!(WIN.__noSkMobs || WIN.__noSculptMobs1548);
   const KINDS = {sheep2: 'sheep', pig3: 'pig', haggis2: 'haggis'};
@@ -129632,12 +129632,16 @@ uniform float uMdlNAO, uMdlNCav;
           dx += r[0] * 0.5 * t; dy += r[1] * 0.25 * t; dz += r[2] * 0.45 * t - 0.03 * t * sstep(K.ear[1], K.ear[1] + 0.1, y); } }
       const ox = nx * h + dx, oz = nz * h + dz; out[0] = ox * K.rx - oz * K.fx; out[1] = ny * h + dy; out[2] = ox * K.rz - oz * K.fz; return Math.hypot(out[0], out[1], out[2]); } };
   // ---------- build: refine + displace, once per source geometry ----------
-  function build(f, mesh) {
+  // the build is a generator so it can run in small time slices (see buildSliced): it never stalls a frame on a slow phone
+  const YL = () => performance.now() > S.dl;
+  function* buildG(f, mesh) {
     const t0 = performance.now(), rec = R[f], G = mesh.geometry, A = G.attributes, N = A.position.count;
-    const B = mesh.bindMatrix, BI = mesh.bindMatrixInverse, NM = new THREE.Matrix3().getNormalMatrix(B), NMI = new THREE.Matrix3().getNormalMatrix(BI), V = new THREE.Vector3();
+    const B = mesh.bindMatrix.clone(), BI = B.clone().invert(), NM = new THREE.Matrix3().getNormalMatrix(B), NMI = new THREE.Matrix3().getNormalMatrix(BI), V = new THREE.Vector3();
+    // B / BI: bind space <-> mesh space. BI must be B's own inverse. mesh.bindMatrixInverse is NOT (bindMode 'attached' re-sets it to inverse(matrixWorld)
+    // every frame), and using it is what blew PR #239's vertices out to +-5e6 once a mob was standing out in the world.
     const rp = reader(A.position), rn = reader(A.normal), rsi = reader(A.skinIndex), rsw = reader(A.skinWeight);
     const P = new Float32Array(N * 3), NN = new Float32Array(N * 3);
-    for (let i = 0; i < N; i++) { V.set(rp(i, 0), rp(i, 1), rp(i, 2)).applyMatrix4(B); P[i * 3] = V.x; P[i * 3 + 1] = V.y; P[i * 3 + 2] = V.z;
+    for (let i = 0; i < N; i++) { if ((i & 511) === 0 && YL()) yield; V.set(rp(i, 0), rp(i, 1), rp(i, 2)).applyMatrix4(B); P[i * 3] = V.x; P[i * 3 + 1] = V.y; P[i * 3 + 2] = V.z;
       if (rn) V.set(rn(i, 0), rn(i, 1), rn(i, 2)).applyMatrix3(NM).normalize(); else V.set(0, 1, 0); NN[i * 3] = V.x; NN[i * 3 + 1] = V.y; NN[i * 3 + 2] = V.z; }
     const bones = mesh.skeleton.bones.map(b => b.name || '');
     const mat0 = [].concat(mesh.material)[0], rc = reader(A.color), map = mat0 && mat0.map, ruv = reader(A.uv);
@@ -129647,17 +129651,21 @@ uniform float uMdlNAO, uMdlNCav;
       col: i => samp ? samp(ruv(i, 0), ruv(i, 1)) : (rc ? [rc(i, 0), rc(i, 1), rc(i, 2)] : null),
       isHorn: c => c[0] - c[2] < 0.07 && (c[0] + c[1] + c[2]) / 3 < 0.5,   // grey-dark, not brown: the horns (the coat is warm brown)
       isFace: c => (c[0] + c[1] + c[2]) / 3 < 0.09 || (c[0] > 0.55 && c[1] < 0.45 && c[0] - c[2] > 0.2) };   // eyes (near black), nose/mouth (pink-red)
+    yield; S.ph = 1;
     // ---- weld by position (seams) ----
     let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (let i = 0; i < N; i++) for (let c = 0; c < 3; c++) { mn[c] = Math.min(mn[c], P[i * 3 + c]); mx[c] = Math.max(mx[c], P[i * 3 + c]); }
     const L = Math.max(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]), q = 1e-4 * L, wm = new Map(), W = new Int32Array(N); let nw = 0;
-    for (let i = 0; i < N; i++) { const k = Math.round(P[i * 3] / q) + ',' + Math.round(P[i * 3 + 1] / q) + ',' + Math.round(P[i * 3 + 2] / q); let w = wm.get(k); if (w === undefined) { w = nw++; wm.set(k, w); } W[i] = w; }
+    for (let i = 0; i < N; i++) { if ((i & 511) === 0 && YL()) yield; const k = Math.round(P[i * 3] / q) + ',' + Math.round(P[i * 3 + 1] / q) + ',' + Math.round(P[i * 3 + 2] / q); let w = wm.get(k); if (w === undefined) { w = nw++; wm.set(k, w); } W[i] = w; }
     const idx0 = G.index ? Array.from(G.index.array) : Array.from({length: N}, (_, i) => i), T0 = idx0.length / 3;
     // pig landmarks from the vertices (snout tip, head, neck, ear tips)
+    yield; S.ph = 2;
     if (f === 'pig3') { // this pig file is turned a little in its own space (about 14 degrees): find its long axis (PCA on the ground plane) and which end the ears are
       let cx = 0, cz = 0; for (let i = 0; i < N; i++) { cx += P[i * 3]; cz += P[i * 3 + 2]; } cx /= N; cz /= N; let sxx = 0, sxz = 0, szz = 0;
       for (let i = 0; i < N; i++) { const dx = P[i * 3] - cx, dz = P[i * 3 + 2] - cz; sxx += dx * dx; sxz += dx * dz; szz += dz * dz; }
       let th = 0.5 * Math.atan2(2 * sxz, szz - sxx); let fx = Math.sin(th), fz = Math.cos(th);   // unit long axis
+      yield;
       let ep = 0, en = 0; for (let i = 0; i < N; i++) if (P[i * 3 + 1] > 0.8) { ep += (P[i * 3] - cx) * fx + (P[i * 3 + 2] - cz) * fz; en++; } if (ep < 0) { fx = -fx; fz = -fz; }   // forward = towards the ears
+      yield;
       let rx = fz, rz = -fx;   // right
       { // refine with the two ears (they are mirror images): the line between them is the true left-right axis
         const E = [[0, 0, 0, 0], [0, 0, 0, 0]]; for (let i = 0; i < N; i++) { if (P[i * 3 + 1] < 0.78) continue; const dx = P[i * 3] - cx, dz = P[i * 3 + 2] - cz; if (dx * fx + dz * fz < 0.1) continue; const e = E[dx * rx + dz * rz < 0 ? 0 : 1]; e[0] += P[i * 3]; e[1] += P[i * 3 + 1]; e[2] += P[i * 3 + 2]; e[3]++; }
@@ -129665,32 +129673,41 @@ uniform float uMdlNAO, uMdlNCav;
           let nfx = -uz, nfz = ux; if (nfx * fx + nfz * fz < 0) { nfx = -nfx; nfz = -nfz; ux = -ux; uz = -uz; } fx = nfx; fz = nfz; rx = ux; rz = uz;
           const mx = (E[0][0] + E[1][0]) / 2, mz = (E[0][2] + E[1][2]) / 2, t = (cx - mx) * fx + (cz - mz) * fz; cx = mx + fx * t; cz = mz + fz * t; } }
       th = Math.atan2(fx, fz); const XF = i => (P[i * 3] - cx) * rx + (P[i * 3 + 2] - cz) * rz, ZF = i => -((P[i * 3] - cx) * fx + (P[i * 3 + 2] - cz) * fz);   // canonical: front is -z
+      yield;
       const SN = i => Math.abs(XF(i)) < 0.1 && P[i * 3 + 1] > 0.3 && P[i * 3 + 1] < 0.6;   // the snout, not the ear tips (they reach further forward)
       let sz = 1e9; for (let i = 0; i < N; i++) if (SN(i)) sz = Math.min(sz, ZF(i)); let sy = 0, sn = 0, sr = 0; for (let i = 0; i < N; i++) if (SN(i) && ZF(i) < sz + 0.02) { sy += P[i * 3 + 1]; sn++; } sy /= sn || 1;
+      yield;
       let sx = 0; for (let i = 0; i < N; i++) if (SN(i) && ZF(i) < sz + 0.02) sx += XF(i); sx /= sn || 1; const NZF = i => -(NN[i * 3] * fx + NN[i * 3 + 2] * fz); for (let i = 0; i < N; i++) if (Math.abs(XF(i) - sx) < 0.2 && ZF(i) < sz + 0.05 && NZF(i) < -0.6) sr = Math.max(sr, Math.hypot(XF(i) - sx, P[i * 3 + 1] - sy)); sr = Math.max(0.05, Math.min(0.13, sr));
+      yield;
       let ear = null, ey = -1; for (let i = 0; i < N; i++) { const x = Math.abs(XF(i)), y = P[i * 3 + 1], z = ZF(i); if (z < sz + 0.45 && x > 0.06 && y > ey) { ey = y; ear = [x, y, z]; } }
       M.pig = {cx, cz, fx, fz, rx, rz, th: +(th * 57.3).toFixed(1), sz, sy, sx, sr, hz: sz + 0.22, nz: sz + 0.42, ear: ear && [ear[0], ear[1] - 0.06, ear[2]]}; S.pig = M.pig; }
+    yield; S.ph = 3;
     // ---- region mask on welded vertices, softened so it fades to zero at its edge ----
-    let rw = new Float32Array(nw); for (let i = 0; i < N; i++) rw[W[i]] = Math.max(rw[W[i]], rec.region(M, i));
-    const nb = Array.from({length: nw}, () => []); { const seen = new Set(); for (let t = 0; t < T0; t++) for (let e = 0; e < 3; e++) { const a = W[idx0[t * 3 + e]], b = W[idx0[t * 3 + (e + 1) % 3]]; if (a === b) continue; const k = a < b ? a * nw + b : b * nw + a; if (seen.has(k)) continue; seen.add(k); nb[a].push(b); nb[b].push(a); } }
+    let rw = new Float32Array(nw); for (let i = 0; i < N; i++) { if ((i & 255) === 0 && YL()) yield; rw[W[i]] = Math.max(rw[W[i]], rec.region(M, i)); }
+    yield; S.ph = 4;
+    const nb = Array.from({length: nw}, () => []); if (rec.levels > 0) { const seen = new Set(); for (let t = 0; t < T0; t++) for (let e = 0; e < 3; e++) { const a = W[idx0[t * 3 + e]], b = W[idx0[t * 3 + (e + 1) % 3]]; if (a === b) continue; const k = a < b ? a * nw + b : b * nw + a; if (seen.has(k)) continue; seen.add(k); nb[a].push(b); nb[b].push(a); } }
     if (rec.levels > 0) { { const r0 = rw.slice(); for (let w = 0; w < nw; w++) if (r0[w] > 0 && nb[w].some(j => r0[j] === 0)) rw[w] = 0; }   // pull the edge in by one ring so the mask is exactly 0 where refinement stops
       for (let it = 0; it < 2; it++) { const r2 = new Float32Array(nw); for (let w = 0; w < nw; w++) { if (rw[w] === 0) continue; let s = rw[w] * 2, n = 2; for (const j of nb[w]) { s += rw[j]; n++; } r2[w] = s / n; } rw = r2; } }
+    yield; S.ph = 5;
     // ---- geometric vertices (welded) and attribute vertices (one per original vertex + new) ----
     const gP = Array.from(P.subarray(0, 0)); const gpos = [], gnor = [], gm = [];
-    { const acc = new Float32Array(nw * 3), seen = new Uint8Array(nw); for (let i = 0; i < N; i++) { const w = W[i]; if (!seen[w]) { seen[w] = 1; gpos[w * 3] = P[i * 3]; gpos[w * 3 + 1] = P[i * 3 + 1]; gpos[w * 3 + 2] = P[i * 3 + 2]; } acc[w * 3] += NN[i * 3]; acc[w * 3 + 1] += NN[i * 3 + 1]; acc[w * 3 + 2] += NN[i * 3 + 2]; }
+    { const acc = new Float32Array(nw * 3), seen = new Uint8Array(nw); for (let i = 0; i < N; i++) { if ((i & 1023) === 0 && YL()) yield; const w = W[i]; if (!seen[w]) { seen[w] = 1; gpos[w * 3] = P[i * 3]; gpos[w * 3 + 1] = P[i * 3 + 1]; gpos[w * 3 + 2] = P[i * 3 + 2]; } acc[w * 3] += NN[i * 3]; acc[w * 3 + 1] += NN[i * 3 + 1]; acc[w * 3 + 2] += NN[i * 3 + 2]; }
       for (let w = 0; w < nw; w++) { const l = Math.hypot(acc[w * 3], acc[w * 3 + 1], acc[w * 3 + 2]) || 1; gnor[w * 3] = acc[w * 3] / l; gnor[w * 3 + 1] = acc[w * 3 + 1] / l; gnor[w * 3 + 2] = acc[w * 3 + 2] / l; gm[w] = rw[w]; } }
     let NG = nw; const aG = Array.from(W), par = [], bw = [];   // per attribute vertex: welded vertex, up to 3 source vertices + weights
-    for (let i = 0; i < N; i++) { par.push(i, i, i); bw.push(1, 0, 0); }
+    for (let i = 0; i < N; i++) { if ((i & 2047) === 0 && YL()) yield; par.push(i, i, i); bw.push(1, 0, 0); }
+    yield; S.ph = 6;
     // triangles with their material group
     const grp = new Int16Array(T0); if (G.groups && G.groups.length) for (const g of G.groups) for (let t = g.start / 3; t < (g.start + g.count) / 3 && t < T0; t++) grp[t] = g.materialIndex || 0;
     let tris = []; for (let t = 0; t < T0; t++) tris.push(idx0[t * 3], idx0[t * 3 + 1], idx0[t * 3 + 2], grp[t]);
+    yield; S.ph = 7;
     const sel = t => gm[aG[tris[t * 4]]] > 0 || gm[aG[tris[t * 4 + 1]]] > 0 || gm[aG[tris[t * 4 + 2]]] > 0;
     let selF = []; for (let t = 0; t < T0; t++) selF.push(rec.levels > 0 && sel(t) ? 1 : 0);
     const hard = new Set(); const ek = (a, b) => a < b ? a + ':' + b : b + ':' + a;
-    { const used = new Map(); for (let t = 0; t < T0; t++) for (let e = 0; e < 3; e++) { const k = ek(aG[tris[t * 4 + e]], aG[tris[t * 4 + (e + 1) % 3]]); const u = used.get(k) || [0, 0]; u[selF[t]]++; used.set(k, u); }
+    if (rec.levels > 0) { const used = new Map(); for (let t = 0; t < T0; t++) { if ((t & 511) === 0 && YL()) yield; for (let e = 0; e < 3; e++) { const k = ek(aG[tris[t * 4 + e]], aG[tris[t * 4 + (e + 1) % 3]]); const u = used.get(k) || [0, 0]; u[selF[t]]++; used.set(k, u); } }
       for (const [k, u] of used) if (u[1] && (u[0] || u[1] === 1)) hard.add(k); }   // shared with an unrefined triangle, or a mesh border
     const addPar = (a, b) => { const m = new Map(); for (const v of [a, b]) for (let k = 0; k < 3; k++) { const w = bw[v * 3 + k] * 0.5; if (w) m.set(par[v * 3 + k], (m.get(par[v * 3 + k]) || 0) + w); }
       const e = [...m].sort((x, y) => y[1] - x[1]).slice(0, 3); let s = 0; for (const x of e) s += x[1]; while (e.length < 3) e.push([e[0][0], 0]); for (const x of e) { par.push(x[0]); bw.push(x[1] / s); } };
+    yield; S.ph = 8;
     for (let lv = 0; lv < rec.levels; lv++) {
       let cnt = 0; for (let t = 0; t < selF.length; t++) cnt += selF[t] ? 4 : 1; if (cnt > rec.maxTris) break;
       const gmid = new Map(), amid = new Map(), out = [], outS = [];
@@ -129702,57 +129719,68 @@ uniform float uMdlNAO, uMdlNCav;
         gpos.push(m[0], m[1], m[2]); const nn = [0, 1, 2].map(c => na[c] + nbv[c]), l = Math.hypot(...nn) || 1; gnor.push(nn[0] / l, nn[1] / l, nn[2] / l); gm.push(hd ? 0 : (gm[ga] + gm[gb]) / 2);
         if (hd) { hard.add(ek(ga, g)); hard.add(ek(g, gb)); } return g; };
       const aMid = (a, b) => { const k = a < b ? a * 1e7 + b : b * 1e7 + a; let v = amid.get(k); if (v !== undefined) return v; v = aG.length; amid.set(k, v); aG.push(gMid(aG[a], aG[b])); addPar(a, b); return v; };
-      for (let t = 0; t < selF.length; t++) { const a = tris[t * 4], b = tris[t * 4 + 1], c = tris[t * 4 + 2], g = tris[t * 4 + 3];
+      for (let t = 0; t < selF.length; t++) { if ((t & 63) === 0 && YL()) yield; const a = tris[t * 4], b = tris[t * 4 + 1], c = tris[t * 4 + 2], g = tris[t * 4 + 3];
         if (!selF[t]) { out.push(a, b, c, g); outS.push(0); continue; }
         const ab = aMid(a, b), bc = aMid(b, c), ca = aMid(c, a); out.push(a, ab, ca, g, ab, b, bc, g, ca, bc, c, g, ab, bc, ca, g); outS.push(1, 1, 1, 1); }
       tris = out; selF = outS; }
     const NA = aG.length, T = tris.length / 4;
     // ---- displacement per welded vertex ----
     const dp = new Float32Array(NG * 3), o3 = [0, 0, 0]; let dmax = 0;
-    for (let g = 0; g < NG; g++) { const x = gpos[g * 3], y = gpos[g * 3 + 1], z = gpos[g * 3 + 2]; let h = 0;
+    yield; S.ph = 9;
+    for (let g = 0; g < NG; g++) { if ((g & 127) === 0 && YL()) yield; const x = gpos[g * 3], y = gpos[g * 3 + 1], z = gpos[g * 3 + 2]; let h = 0;
       if (gm[g] > 0) { h = rec.disp(M, x, y, z, gnor[g * 3], gnor[g * 3 + 1], gnor[g * 3 + 2], gm[g], o3); if (!(isFinite(o3[0]) && isFinite(o3[1]) && isFinite(o3[2]))) o3[0] = o3[1] = o3[2] = 0; } else o3[0] = o3[1] = o3[2] = 0;
       const lim = 0.08 * L, l = Math.hypot(o3[0], o3[1], o3[2]); if (l > lim) for (let c = 0; c < 3; c++) o3[c] *= lim / l;   // hard safety cap: no vertex can ever leave the animal
       dmax = Math.max(dmax, Math.min(l, lim)); dp[g * 3] = x + o3[0]; dp[g * 3 + 1] = y + o3[1]; dp[g * 3 + 2] = z + o3[2]; }
     // ---- normals: original normal + the change in surface normal the sculpt made (keeps the model's own hard edges and shading style) ----
     const fn0 = new Float32Array(NG * 3), fn1 = new Float32Array(NG * 3), base = new Float32Array(NG * 3); for (let g = 0; g < NG; g++) for (let c = 0; c < 3; c++) base[g * 3 + c] = gpos[g * 3 + c];
-    const accN = (Pp, F) => { for (let t = 0; t < T; t++) { const a = aG[tris[t * 4]], b = aG[tris[t * 4 + 1]], c = aG[tris[t * 4 + 2]]; if (a === b || b === c || a === c) continue;
+    const accN = function* (Pp, F) { for (let t = 0; t < T; t++) { if ((t & 511) === 0 && YL()) yield; const a = aG[tris[t * 4]], b = aG[tris[t * 4 + 1]], c = aG[tris[t * 4 + 2]]; if (a === b || b === c || a === c) continue;
       const e1x = Pp[b * 3] - Pp[a * 3], e1y = Pp[b * 3 + 1] - Pp[a * 3 + 1], e1z = Pp[b * 3 + 2] - Pp[a * 3 + 2], e2x = Pp[c * 3] - Pp[a * 3], e2y = Pp[c * 3 + 1] - Pp[a * 3 + 1], e2z = Pp[c * 3 + 2] - Pp[a * 3 + 2];
       const cx = e1y * e2z - e1z * e2y, cy = e1z * e2x - e1x * e2z, cz = e1x * e2y - e1y * e2x; for (const g of [a, b, c]) { F[g * 3] += cx; F[g * 3 + 1] += cy; F[g * 3 + 2] += cz; } }
       for (let g = 0; g < NG; g++) { const l = Math.hypot(F[g * 3], F[g * 3 + 1], F[g * 3 + 2]) || 1; F[g * 3] /= l; F[g * 3 + 1] /= l; F[g * 3 + 2] /= l; } };
-    accN(base, fn0); accN(dp, fn1);
+    yield; S.ph = 10; yield* accN(base, fn0); yield; yield* accN(dp, fn1); yield;
     // ---- assemble (base vertices keep their index order) ----
     const pos = new Float32Array(NA * 3), nor = new Float32Array(NA * 3);
-    for (let v = 0; v < NA; v++) { const g = aG[v]; V.set(dp[g * 3], dp[g * 3 + 1], dp[g * 3 + 2]).applyMatrix4(BI); pos[v * 3] = V.x; pos[v * 3 + 1] = V.y; pos[v * 3 + 2] = V.z;
+    for (let v = 0; v < NA; v++) { if ((v & 255) === 0 && YL()) yield; const g = aG[v]; V.set(dp[g * 3], dp[g * 3 + 1], dp[g * 3 + 2]).applyMatrix4(BI); pos[v * 3] = V.x; pos[v * 3 + 1] = V.y; pos[v * 3 + 2] = V.z;
       let nx = 0, ny = 0, nz = 0; for (let k = 0; k < 3; k++) { const s = par[v * 3 + k], w = bw[v * 3 + k]; nx += NN[s * 3] * w; ny += NN[s * 3 + 1] * w; nz += NN[s * 3 + 2] * w; }
       const l0 = Math.hypot(nx, ny, nz) || 1; nx = nx / l0 + fn1[g * 3] - fn0[g * 3]; ny = ny / l0 + fn1[g * 3 + 1] - fn0[g * 3 + 1]; nz = nz / l0 + fn1[g * 3 + 2] - fn0[g * 3 + 2];
       V.set(nx, ny, nz).applyMatrix3(NMI).normalize(); nor[v * 3] = V.x; nor[v * 3 + 1] = V.y; nor[v * 3 + 2] = V.z; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    const lerpAttr = a => { const r = reader(a), it = a.itemSize, o = new Float32Array(NA * it); for (let v = 0; v < NA; v++) for (let c = 0; c < it; c++) { let s = 0; for (let k = 0; k < 3; k++) { const w = bw[v * 3 + k]; if (w) s += r(par[v * 3 + k], c) * w; } o[v * it + c] = s; } return new THREE.BufferAttribute(o, it); };
-    for (const nm in A) if (!/^(position|normal|skinIndex|skinWeight)$/.test(nm)) g.setAttribute(nm, lerpAttr(A[nm]));
+    const lerpAttr = function* (a) { const r = reader(a), it = a.itemSize, o = new Float32Array(NA * it); for (let v = 0; v < NA; v++) { if ((v & 511) === 0 && YL()) yield; for (let c = 0; c < it; c++) { if (bw[v * 3] === 1) { o[v * it + c] = r(par[v * 3], c); continue; } let s = 0; for (let k = 0; k < 3; k++) { const w = bw[v * 3 + k]; if (w) s += r(par[v * 3 + k], c) * w; } o[v * it + c] = s; } } return new THREE.BufferAttribute(o, it); };
+    for (const nm in A) if (!/^(position|normal|skinIndex|skinWeight)$/.test(nm)) { yield; S.ph = 'attr ' + nm; g.setAttribute(nm, yield* lerpAttr(A[nm])); }
     { const si = new Uint16Array(NA * 4), sw = new Float32Array(NA * 4), m = new Map();
-      for (let v = 0; v < NA; v++) { m.clear(); for (let k = 0; k < 3; k++) { const s = par[v * 3 + k], w = bw[v * 3 + k]; if (!w) continue; for (let j = 0; j < 4; j++) { const ww = rsw(s, j) * w; if (ww > 0) { const bi = rsi(s, j); m.set(bi, (m.get(bi) || 0) + ww); } } }
+      for (let v = 0; v < NA; v++) { if ((v & 63) === 0 && YL()) yield;
+        if (bw[v * 3] === 1) { for (let j = 0; j < 4; j++) { si[v * 4 + j] = rsi(par[v * 3], j); sw[v * 4 + j] = rsw(par[v * 3], j); } continue; }   // an original vertex: copy
+        m.clear(); for (let k = 0; k < 3; k++) { const s = par[v * 3 + k], w = bw[v * 3 + k]; if (!w) continue; for (let j = 0; j < 4; j++) { const ww = rsw(s, j) * w; if (ww > 0) { const bi = rsi(s, j); m.set(bi, (m.get(bi) || 0) + ww); } } }
         const e = [...m].sort((x, y) => y[1] - x[1]).slice(0, 4); let tot = 0; for (const x of e) tot += x[1]; for (let j = 0; j < 4; j++) { si[v * 4 + j] = e[j] ? e[j][0] : 0; sw[v * 4 + j] = e[j] ? e[j][1] / (tot || 1) : 0; } }
       g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); }
-    for (const nm in G.morphAttributes) g.morphAttributes[nm] = G.morphAttributes[nm].map(lerpAttr);   // morph targets carried over (sheep breath, blink, ears, mouth)
+    for (const nm in G.morphAttributes) { const L2 = []; for (const ma of G.morphAttributes[nm]) { yield; L2.push(yield* lerpAttr(ma)); } g.morphAttributes[nm] = L2; }   // morph targets carried over (sheep breath, blink, ears, mouth)
     g.morphTargetsRelative = G.morphTargetsRelative;
+    yield; S.ph = 11;
     // index + groups (sorted by material)
-    const order = []; for (let t = 0; t < T; t++) order.push(t); order.sort((a, b) => tris[a * 4 + 3] - tris[b * 4 + 3]);
+    const order = new Int32Array(T); { const gs = [...new Set(Array.from({length: T}, (_, t) => tris[t * 4 + 3]))].sort((a, b) => a - b); let j = 0; for (const gg of gs) { for (let t = 0; t < T; t++) if (tris[t * 4 + 3] === gg) order[j++] = t; yield; } }   // stable bucket order by material
     const ia = NA > 65535 ? new Uint32Array(T * 3) : new Uint16Array(T * 3); let cur = -1, st = 0;
-    for (let j = 0; j < T; j++) { const t = order[j]; ia[j * 3] = tris[t * 4]; ia[j * 3 + 1] = tris[t * 4 + 1]; ia[j * 3 + 2] = tris[t * 4 + 2]; const gr = tris[t * 4 + 3]; if (gr !== cur) { if (cur >= 0) g.addGroup(st * 3, (j - st) * 3, cur); cur = gr; st = j; } }
+    for (let j = 0; j < T; j++) { if ((j & 1023) === 0 && YL()) yield; const t = order[j]; ia[j * 3] = tris[t * 4]; ia[j * 3 + 1] = tris[t * 4 + 1]; ia[j * 3 + 2] = tris[t * 4 + 2]; const gr = tris[t * 4 + 3]; if (gr !== cur) { if (cur >= 0) g.addGroup(st * 3, (j - st) * 3, cur); cur = gr; st = j; } }
     if (G.groups && G.groups.length) g.addGroup(st * 3, (T - st) * 3, cur); g.setIndex(new THREE.BufferAttribute(ia, 1));
     // bounds: the source's own, grown by the largest displacement (culling stays as safe as before)
     if (!G.boundingSphere) G.computeBoundingSphere(); g.boundingSphere = G.boundingSphere.clone(); g.boundingSphere.radius += dmax * 1.5;
     if (!G.boundingBox) G.computeBoundingBox(); g.boundingBox = G.boundingBox.clone().expandByScalar(dmax * 1.5);
     if (WIN.__skmDbg) { const hd = new Float32Array(NA); for (let v = 0; v < NA; v++) { const q2 = aG[v]; hd[v] = Math.hypot(dp[q2 * 3] - gpos[q2 * 3], dp[q2 * 3 + 1] - gpos[q2 * 3 + 1], dp[q2 * 3 + 2] - gpos[q2 * 3 + 2]); } g.userData.skmDisp = hd; }
     g.userData.skm = f; g.userData.skmPar = {par: Int32Array.from(par), bw: Float32Array.from(bw)}; g.userData.skmSrc = G;
-    S.ms[f] = +(performance.now() - t0).toFixed(1); S.tris[f] = {before: T0, after: T, verts: [N, NA]}; S.dmax[f] = +dmax.toFixed(4);
+    S.ms[f] = +(performance.now() - t0).toFixed(1); S.cpu[f] = +S.cpuAcc.toFixed(1); S.tris[f] = {before: T0, after: T, verts: [N, NA]}; S.dmax[f] = +dmax.toFixed(4);
     return g; }
+  function build(f, mesh) { const keep = S.dl; S.dl = Infinity; S.cpuAcc = 0; const t = performance.now(); try { const it = buildG(f, mesh); let r; while (!(r = it.next()).done); S.cpuAcc = performance.now() - t; S.cpu[f] = +S.cpuAcc.toFixed(1); return r.value; } finally { S.dl = keep; } }
+  // time-sliced build: at most SLICE ms of work per frame until it is done (phone 3 ms, desktop 6 ms)
+  const SLICE = PHONE ? 3 : 6;
+  function buildSliced(f, mesh, done) { const it = buildG(f, mesh); S.cpuAcc = 0; S.slices[f] = 0;
+    const step = () => { const t = performance.now(); S.dl = t + SLICE; let r; try { const nx = () => { const a = performance.now(); const q = it.next(); const d = performance.now() - a; if (d > S.maxChunk) { S.maxChunk = d; S.maxChunkAt = f + ':' + S.ph; } return q; }; r = nx(); while (!r.done && performance.now() < S.dl) r = nx(); } catch (e) { S.dl = Infinity; done(null, e); return; }
+      S.cpuAcc += performance.now() - t; S.slices[f]++; S.maxSlice = Math.max(S.maxSlice, performance.now() - t); S.dl = Infinity; if (r.done) done(r.value); else (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : setTimeout)(step); };
+    step(); }
   // keep vertex colours in step if the game rewrites the source colours later (same source vertices + weights)
   function syncColor(g) { const G = g.userData.skmSrc, c = G && G.attributes.color; if (!c) return; const ver = c.version + ':' + (c.data ? c.data.version : 0) + ':' + c.array.length; if (g.userData.cver === ver) return;
     const first = g.userData.cver === undefined; g.userData.cver = ver; if (first) return; const r = reader(c), it = c.itemSize, {par, bw} = g.userData.skmPar, n = g.attributes.position.count, o = new Float32Array(n * it);
     for (let v = 0; v < n; v++) for (let k = 0; k < it; k++) { let s = 0; for (let j = 0; j < 3; j++) if (bw[v * 3 + j]) s += r(par[v * 3 + j], k) * bw[v * 3 + j]; o[v * it + k] = s; }
     g.setAttribute('color', new THREE.BufferAttribute(o, it)); }
-  S.build = build; S.R = R; S.reader = reader;
+  S.build = build; S.buildSliced = buildSliced; S.R = R; S.reader = reader;
   // ---------- hook every HD sheep / pig / haggis as it gets its model ----------
   function apply(a, c, m) { const f = c && c.f; if (!KINDS[f]) return;
     m.traverse(o => { if (!o.isSkinnedMesh || !o.geometry || o.userData.skm0) return; o.userData.skm0 = o.geometry; o.userData.skmF = f; S.live.add({a, o}); }); }
@@ -129768,11 +129796,13 @@ uniform float uMdlNAO, uMdlNCav;
     list.sort((x, y) => x[0] - y[0]); let n = 0, built = false;
     for (const [d, e] of list) { const {a, o} = e, src = o.userData.skm0, f = o.userData.skmF, isOn = o.geometry !== src;
       let want = !off() && !(a.kind === 'sheep' && a.sheared) && n < MAXN && d < (isOn ? NEAR + 2 : NEAR) && !a.dead;
-      let g = S.built[src.uuid]; if (want && g === undefined) { if (built) want = false; else { built = true; try { g = S.built[src.uuid] = build(f, o); } catch (er) { S.err = f + ': ' + String(er && er.stack || er).slice(0, 300); g = S.built[src.uuid] = null; } } }
+      let g = S.built[src.uuid]; if (want && g === undefined) { want = false; if (!built && !S.building) { built = true; S.building = 1; S.built[src.uuid] = 0;   // 0 = being built
+          const key = src.uuid; buildSliced(f, o, (res, er) => { S.building = 0; if (er) S.err = f + ': ' + String(er && er.stack || er).slice(0, 300); S.built[key] = res || null; }); } }
+      if (g === 0) want = false;
       if (want && g) { try { syncColor(g); } catch (_) {} if (o.geometry !== g) { o.geometry = g; S.swaps++; } n++; } else if (o.geometry !== src) { o.geometry = src; S.swaps++; } }
     S.near = n; }
   S.tick = tick; S.iv = setInterval(() => { try { tick(); } catch (e) { S.err = 'tick ' + String(e && e.message || e); } }, 400);
-  S.stat = () => ({ver: S.ver, off: off(), err: S.err, ms: S.ms, tris: S.tris, dmax: S.dmax, live: S.live.size, near: S.near, swaps: S.swaps, pig: S.pig});
+  S.stat = () => ({ver: S.ver, off: off(), err: S.err, ms: S.ms, cpu: S.cpu, slices: S.slices, maxSlice: +S.maxSlice.toFixed(1), tris: S.tris, dmax: S.dmax, live: S.live.size, near: S.near, swaps: S.swaps, pig: S.pig});
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </html>

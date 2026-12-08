@@ -15,6 +15,10 @@ try {
   R.stage = await stage(page, ['sheep', 'pig', 'haggis']); log('stage', JSON.stringify(R.stage));
   await page.evaluate(() => { for (const a of window.__stage) a.__skKeep = 1; if (window.__stage[0]) { window.__stage[0].sheared = false; window.__stage[0].__wool = 'f2efe6'; } });
   await hud(page);
+  // warm-up: the sculpt builds in small slices the first time each kind is near; wait until all three are on
+  R.warm = await page.evaluate(async () => { window.__noSkMobs = 0; const t0 = performance.now(); const on = () => window.__stage.every(a => { let s = false; a.__hd && a.__hd.m.traverse(o => { if (o.isSkinnedMesh && o.geometry.userData.skm) s = true; }); return s; });
+    while (performance.now() - t0 < 40000 && !on()) { window.__skMobs.tick(); await new Promise(r => setTimeout(r, 300)); } return {ms: Math.round(performance.now() - t0), allOn: on(), stat: window.__skMobs.stat()}; });
+  log('warm', JSON.stringify(R.warm));
   const flag = (v) => page.evaluate(async v => { window.__noSkMobs = v; window.__skMobs.tick(); await new Promise(r => setTimeout(r, 120)); window.__skMobs.tick(); return window.__skMobs.stat(); }, v);
   const bounds = () => page.evaluate(() => { const out = [];
     for (const a of window.__stage) { const H = a.__hd; if (!H) continue; H.hd.updateMatrixWorld(true);
