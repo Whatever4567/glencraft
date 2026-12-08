@@ -266,7 +266,7 @@
       let d = 1e9; if (cam) { o.getWorldPosition(MP); d = MP.distanceTo(CP); } list.push([d, e]); }
     list.sort((x, y) => x[0] - y[0]); let n = 0, built = false;
     for (const [d, e] of list) { const {a, o} = e, src = o.userData.skm0, f = o.userData.skmF, isOn = o.geometry !== src;
-      let want = !off() && !(a.kind === 'sheep' && a.sheared) && n < MAXN && d < (isOn ? NEAR + 2 : NEAR) && !a.dead;
+      let want = !off() && !(a.kind === 'sheep' && a.sheared) && n < MAXN && d < (isOn ? NEAR + 2 : NEAR) && !a.dead; if (WIN.__skMobsOnly && f !== WIN.__skMobsOnly) want = false;   // test-only: sculpt one kind
       let g = S.built[src.uuid]; if (want && g === undefined) { want = false; if (!built && !S.building) { built = true; S.building = 1; S.built[src.uuid] = 0;   // 0 = being built
           const key = src.uuid; buildSliced(f, o, (res, er) => { S.building = 0; if (er) S.err = f + ': ' + String(er && er.stack || er).slice(0, 300); S.built[key] = res || null; }); } }
       if (g === 0) want = false;
