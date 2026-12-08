@@ -1,4 +1,4 @@
-// GLX-BLOCKFX (v1.2.261) headless browser checks + the review sheet.
+// GLX-BLOCKFX (v1.2.262) headless browser checks + the review sheet.
 // Run (box): flock /workspace/qa/headless.lock node tests/vblockfx-browser.mjs   env: PORT, PW, SHEET (png path), OUT (dir for json/shots)
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import {fileURLToPath} from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -75,7 +75,7 @@ try {
   const cdp = await ctx.newCDPSession(page);
   const api = await page.evaluate(() => { const f = __glxBlockFX; return {on: f.on, err: f.err, low: f.low, size: f.crackSize, ver: GAME_VERSION, hooked: f.hooked, aniHooks: typeof window.__glxAniHooks, fn: ['tint', 'dustFor', 'crackTex', 'crackActive', 'tintActive', 'family', 'warm'].every(k => typeof f[k] === 'function'), cnt: f.crackCount(), samples: f.samples}; });
   console.log('api', JSON.stringify(api));
-  ok(api.ver === '1.2.261', 'phone: version 1.2.261 (' + api.ver + ')');
+  ok(api.ver === '1.2.262', 'phone: version 1.2.262 (' + api.ver + ')');
   ok(api.on === 1 && !api.err && api.low === 1 && api.size === 128 && api.fn, 'phone: __glxBlockFX on, 128 px, all functions present, err=' + api.err);
   ok(api.aniHooks === 'object' && api.hooked === 1, 'phone: the real __glxAniHooks (v1.2.242) is found and subscribed (hooked ' + api.hooked + ')');
   ok(api.cnt === 10, 'phone: all 10 crack stages generated in the background (' + api.cnt + ')');
@@ -210,7 +210,7 @@ try {
     const W = 1380, TS = 104, GAP = 6, X0 = 150;
     const rowsN = Math.ceil(D.rows.length / 2), H = 100 + 4 * (TS + 26) + 150 + 36 + 28 + rowsN * 66 + 30 + 330;
     const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-    g.fillStyle = '#101216'; g.fillRect(0, 0, W, H); g.fillStyle = '#f3ead0'; g.font = 'bold 20px system-ui,sans-serif'; g.fillText('GLX-BLOCKFX v1.2.261  -  crack overlay (old vs new) and per-block tint + debris descriptors', 16, 28);
+    g.fillStyle = '#101216'; g.fillRect(0, 0, W, H); g.fillStyle = '#f3ead0'; g.font = 'bold 20px system-ui,sans-serif'; g.fillText('GLX-BLOCKFX v1.2.262  -  crack overlay (old vs new) and per-block tint + debris descriptors', 16, 28);
     let y = 44; const lab = (t, yy) => { g.fillStyle = '#e9b649'; g.font = 'bold 13px system-ui,sans-serif'; g.fillText(t, 10, yy); };
     const tiles = {}; for (const k in D.tiles) tiles[k] = await load(D.tiles[k]);
     const olds = []; for (const s of D.oldPng) olds.push(await load(s)); const news = []; for (const s of D.newPng) news.push(await load(s)); const desk = []; for (const s of D.deskPng) desk.push(await load(s));
