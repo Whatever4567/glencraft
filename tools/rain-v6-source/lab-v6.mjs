@@ -158,8 +158,8 @@ try {
           }
           // GLX-RAIN1501d lab framing: also need open ground around (no houses / walls within ~14 blocks) so the storm reads from ground level
           let open = 0;
-          if (flat >= 18 && !window.__labNoOpen) { for (let k = 0; k < 24; k++) { const an = k * 0.2618 * 1.0, rr = k < 12 ? 7 : 14; const t = top((x + Math.cos(an * 2) * rr) | 0, (z + Math.sin(an * 2) * rr) | 0); if (t[0] <= y + 3) open++; } }
-          if (flat >= 18 && (window.__labNoOpen || open >= 21)) { best = [x, y + 1, z, b, flat, open]; break; }
+          if (flat >= 18 && !window.__labNoOpen) { for (let k = 0; k < 24; k++) { const an = k * 0.2618 * 1.0, rr = k < 12 ? 8 : 16; const t = top((x + Math.cos(an * 2) * rr) | 0, (z + Math.sin(an * 2) * rr) | 0); if (t[0] <= y + 3) open++; } }
+          if (flat >= 18 && (window.__labNoOpen || open >= 24)) { best = [x, y + 1, z, b, flat, open]; break; }
         }
         if (best) break;
       }

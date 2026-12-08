@@ -599,7 +599,9 @@
     // ---------- 3b. reflective pools (v6b fix): a sky-mirror decal on each near puddle, readable from a distance ----------
     let poolMesh = null, plA = null, plB = null, poolT = 0, poolList = [];
     const N_POOL = TIER === 'low' ? 3 : TIER === 'mid' ? 5 : 8;
-    const poolOn = () => FIX && !WIN.__noRainPool1501;
+    const poolOn_OLD = () => FIX && !WIN.__noRainPool1501;
+    // GLX-RAIN1501d: once the overlay really draws the instanced pools they read as bright white blobs; poolb (3c) replaces them. Off: window.__noRainPoolSwap1501
+    const poolOn = () => poolOn_OLD() && (WIN.__noRainPoolSwap1501 || !(FIX && !WIN.__noRainPoolB1501));
     function buildPools() {
       if (poolMesh || !poolOn()) return;
       const base = new THREE.PlaneGeometry(1, 1, 1, 1);
@@ -758,7 +760,7 @@
           'void main(){ float n = texture2D(uTex, vec2(vUv.x * 0.6 + vPh + uTime * 0.006, vUv.y * 0.32 + vPh * 0.7)).r;\n' +
           ' float n2 = texture2D(uTex, vec2(vUv.x * 1.7 - uTime * 0.01, vUv.y * 0.9 + vPh)).g;\n' +
           ' float shape = pow(sin(vUv.x * 3.14159), 1.4) * smoothstep(0.0, 0.4, vUv.y) * smoothstep(1.0, 0.45, vUv.y);\n' +
-          ' float a = smoothstep(0.32, 0.85, n * 0.75 + n2 * 0.35) * shape * vA * uMK * smoothstep(4.0, 16.0, vD);\n' +
+          ' float a = smoothstep(0.32, 0.85, n * 0.75 + n2 * 0.35) * shape * vA * uMK * ' + (FIX && !WIN.__noRainMistFar1501 ? 'smoothstep(16.0, 34.0, vD) * 0.75;\n' : 'smoothstep(4.0, 16.0, vD);\n') +   // GLX-RAIN1501d: mist banks only read in the distance (off: __noRainMistFar1501)
           ' if (a < 0.008) discard; gl_FragColor = vec4(uFogCol * 1.07 + vec3(0.02), min(a, 0.55)); }'
       });
       mistMesh = new THREE.Mesh(geo, mat);
