@@ -104,3 +104,11 @@ verify6 (11d8c7d): perf off 6.21 / js95 31.3 vs on 6.02 / 32.1; pairs -0.11, -0.
 sheepdark3: off 60.0 / on 64.8 (side), 52.0 / 75.9 (3/4); live 1.2.268 measured 10.3 (much darker; live changed since 1.2.266 = 41.3).
 Sheets rebuilt from raw6 + sheepdark3. PR #254 body updated (still a DRAFT). Open: the haggis phone path still shows a few sharp tips on the lower fringe
 (original fur cards); the sheep phone level 1 clumps are coarser; renumber/rebase vs live 1.2.268 before any merge.
+
+## Round 3 (07:30 GMT)
+8219ca3: haggis fur-card tips (Body bone coat incl. lower fringe): spiky vertices (|centroid-p|/mean edge > 0.22) pulled toward their neighbours
+(2 rounds, k 0.5) + soft normals, phone and desktop. Sheep phone: clumps 0.085 (was 0.125), even height, loft 0.012 (same 3,676 tris).
+c2d5fa8: merged origin/main (1.2.269) into the branch (no force-push; the repo merges main into feature branches); renumbered to v1.2.271
+(1.2.270 claimed by #256 and #260). Live version.json = 1.2.268. No Visualz sheep colour fix on main yet.
+/workspace disk was full (0 B); I deleted only my own lab outputs; lab output now goes to /tmp/skmlab.
+job8 queued: verify -> after/raw7 (verify7.log), sheepdark -> after/sheepdark4 (live brightness check).
