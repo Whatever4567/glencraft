@@ -68498,9 +68498,9 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
 <script id="glx-mdlphonenear">
 /* GLX-MDLPHONENEAR (v1.2.275, Modelz + Skulpter): phone-budget near mesh for the player.
    On Phone quality the player's near model loads scottish-base-near-jetpack.glb instead of
-   scottish-base-with-jetpack.glb: Skulpter's player-sculpt2-near.glb (61,103 tris instead of 113,815; same 40 bones, bind matrices, rest pose, node names,
-   material slots and morph targets; jetpack, gloves, sleeves, legs, shirt and sash keep their exact vertex count and order;
-   only head skin, hair, eyes, kilt tartan and sporran are reduced; tools/near-source/rig-diff-sculpt2.txt).
+   scottish-base-with-jetpack.glb: Skulpter's refined near mesh (34,893 tris instead of 108,223; same 40 bones, bind
+   matrices, rest pose, 55 node names, 18 material slots and 6 morph targets, every vertex attribute an exact original
+   vertex; rig diff identical) with the live jetpack node copied in unchanged (tools/near/merge_pack.py).
    Only the URL of that one file is swapped, through THREE.GLTFLoader before the player loads (so this block sits just
    before the pilot runtime block, the one place it can run in time); the far model, the
    crystal armour file and TV/desktop are untouched. Off (before load): window.__noMdlPhoneNear = true or ?nophonenear. */
@@ -68511,6 +68511,15 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
     const T = W.THREE; if (!T) { U.err = 'no THREE'; return; }
     const SRC = 'scottish-base-v2/scottish-base-with-jetpack.glb', DST = 'assets/models/scottish-base-v2/scottish-base-near-jetpack.glb?v=1.2.275';
     const isPhone = () => { try { return typeof QUALITY !== 'undefined' && QUALITY === 'phone'; } catch (_) { return false; } };
+    // Skulpter's file stores each primitive's attributes interleaved (one buffer, stride 52/68). Older game code reads and
+    // writes geometry attributes through .array as if they were flat (e.g. the torso widening), which tears an interleaved
+    // buffer apart (positions overwrite the joint indices: spikes). So de-interleave everything once, right after load.
+    const flatAttr = A => { if (!A || !A.isInterleavedBufferAttribute) return A; const n = A.count, k = A.itemSize, C = A.data.array.constructor, out = new C(n * k), G = ['getX', 'getY', 'getZ', 'getW'];
+      for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) out[i * k + j] = A[G[j]](i);
+      const B = new T.BufferAttribute(out, k, A.normalized); B.name = A.name; return B; };
+    const flatten = gltf => { U.flat = 0; gltf.scene.traverse(o => { const g = o.geometry; if (!g || !g.attributes) return;
+      for (const nm in g.attributes) { const A = g.attributes[nm]; if (A && A.isInterleavedBufferAttribute) { g.setAttribute(nm, flatAttr(A)); U.flat++; } }
+      if (g.morphAttributes) for (const nm in g.morphAttributes) { const arr = g.morphAttributes[nm]; for (let i = 0; i < arr.length; i++) if (arr[i] && arr[i].isInterleavedBufferAttribute) { arr[i] = flatAttr(arr[i]); U.flat++; } } }); };
     const patch = L => {
       if (!L || !L.prototype || L.prototype.load.mdlPhoneNear) return;
       const prior = L.prototype.load;
@@ -68520,7 +68529,7 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
             U.hits++; U.on = 1; U.phone = 1; U.url = DST;
             const self = this, fail = onError;
             // if the phone file cannot be loaded, fall back to the original file
-            return prior.call(this, DST, onLoad, onProgress, function (e) { U.err = 'load ' + String(e && e.message || e).slice(0, 120); U.on = 0; return prior.call(self, url, onLoad, onProgress, fail); });
+            return prior.call(this, DST, function (gltf) { try { flatten(gltf); } catch (e) { U.err = 'flatten ' + String(e).slice(0, 160); } return onLoad && onLoad(gltf); }, onProgress, function (e) { U.err = 'load ' + String(e && e.message || e).slice(0, 120); U.on = 0; return prior.call(self, url, onLoad, onProgress, fail); });
           }
         } catch (e) { U.err = String(e).slice(0, 200); }
         return prior.apply(this, arguments);
