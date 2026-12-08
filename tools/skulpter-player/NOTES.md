@@ -70,3 +70,9 @@ Shots: /workspace/gc-skulpter-shots/player/
   - The new hair reads messier and less defined than the live sculpted clumps.
   - In a pure side view the stomach is partly hidden by the arm.
   - Renders ran unlocked at nice 19.
+
+## Sculpt5 (2026-12-08): belly/chest push, body only
+- deliver/player-sculpt5-near.glb has 61,103 tris with the live hair, in the sculpt2 decimated form of 3,283 tris. deliver/player-sculpt5-tv.glb has 144,185 tris with the sculpt4 TV hair, 59,993 tris, and the full head.
+- Torso: tools/sculpt5.mjs with TORSO=2.6, lower-front-weighted belly (peak y 1.10 plus a waistband term at y 1.035) and a fuller chest. Front depth vs live: chest (y 1.35) +4.2 cm, upper belly (y 1.25) +5.2 cm, navel/belt (y 1.10) +10.4 cm, waistband (y 1.05) +9.7 cm. Protected meshes exact; kilt waistband follows the belly.
+- Rebuild: TORSO=2.6 node tools/sculpt5.mjs out/player-sculpt2-near.glb out/player-sculpt5-near.glb; TORSO=2.6 node tools/sculpt5.mjs out/stageTV2.glb out/stageTV5.glb; node tools/hairput.mjs out/stageTV5.glb /tmp/h4t.npz.d out/player-sculpt5-tv.glb (/tmp/h4t.npz.d comes from hairgen4.py tv /tmp/h4t.npz out/stageTV4.glb)
+- Known: the belt buckle is slightly overlapped by the shirt belly in a 3/4 view. The shirt is a single-sided shell, so in a pure side view it reads as a thin sheet (also in live).
