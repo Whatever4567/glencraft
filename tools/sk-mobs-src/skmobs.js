@@ -33,7 +33,8 @@
   const WO = [0, 0, 0], WO2 = [0, 0, 0];
   // ---------- per-model recipes: region (0..1 per base vertex), subdivision levels, displacement (bind space) ----------
   const R = {};
-  R.sheep2 = {levels: 2, maxTris: 12000,
+  R.sheep2 = {levels: PHONE ? 1 : 2, maxTris: 12000,   // phone 1 level (3.7k tris), desktop 2 (9.2k): fps parity
+   
     region: (M, i) => { const b = M.bone(i); if (!/^(Torso\d?|Back|Neck1|Neck2|Tail\d|Back(Shoulder|Leg)[LR]|Front(Shoulder)[LR]|FrontUpperLeg[LR]|BackUpperLeg[LR])$/.test(b)) return 0;
       const y = M.P[i * 3 + 1]; if (/UpperLeg/.test(b)) return y > -0.2 ? 1 : 0; return 1; },
     disp: (M, x, y, z, nx, ny, nz, m, out) => { // soft fleece: fuller body + rounded clumps + small curls on top of the clumps
@@ -42,7 +43,8 @@
       const top = 0.4 + 0.6 * sstep(-0.85, 0.2, ny);   // full loft on the back and sides, less under the belly
       const h = m * top * (0.024 + 0.05 * dome1 * (0.7 + 0.6 * WO[2]) + 0.012 * dome2);
       out[0] = nx * h; out[1] = ny * h; out[2] = nz * h; return h; } };
-  R.haggis2 = {levels: 1, maxTris: 30000, smoothBase: 2, smoothDisp: 1, softNormals: 0.35,
+  R.haggis2 = {levels: PHONE ? 0 : 1, maxTris: 30000,   // phone: no new vertices, the soft locks are displacement + smoothing only
+    smoothBase: 2, smoothDisp: 1, softNormals: 0.35,
     region: (M, i) => { const b = M.bone(i), y = M.P[i * 3 + 1], c = M.col(i);
       if (c && M.isHorn(c)) return 0;
       if (b === 'Body') return y > -0.5 ? 1 : 0;
@@ -146,8 +148,8 @@
     // ---- region mask on welded vertices, softened so it fades to zero at its edge ----
     let rw = new Float32Array(nw); for (let i = 0; i < N; i++) { if ((i & 255) === 0 && YL()) yield; rw[W[i]] = Math.max(rw[W[i]], rec.region(M, i)); }
     yield; S.ph = 4;
-    const nb = Array.from({length: nw}, () => []); if (rec.levels > 0) { const seen = new Set(); for (let t = 0; t < T0; t++) for (let e = 0; e < 3; e++) { const a = W[idx0[t * 3 + e]], b = W[idx0[t * 3 + (e + 1) % 3]]; if (a === b) continue; const k = a < b ? a * nw + b : b * nw + a; if (seen.has(k)) continue; seen.add(k); nb[a].push(b); nb[b].push(a); } }
-    if (rec.levels > 0) { { const r0 = rw.slice(); for (let w = 0; w < nw; w++) if (r0[w] > 0 && nb[w].some(j => r0[j] === 0)) rw[w] = 0; }   // pull the edge in by one ring so the mask is exactly 0 where refinement stops
+    const nb = Array.from({length: nw}, () => []); if (rec.levels > 0 || rec.smoothBase) { const seen = new Set(); for (let t = 0; t < T0; t++) for (let e = 0; e < 3; e++) { const a = W[idx0[t * 3 + e]], b = W[idx0[t * 3 + (e + 1) % 3]]; if (a === b) continue; const k = a < b ? a * nw + b : b * nw + a; if (seen.has(k)) continue; seen.add(k); nb[a].push(b); nb[b].push(a); } }
+    if (rec.levels > 0 || rec.smoothBase) { { const r0 = rw.slice(); for (let w = 0; w < nw; w++) if (r0[w] > 0 && nb[w].some(j => r0[j] === 0)) rw[w] = 0; }   // pull the edge in by one ring so the mask is exactly 0 where refinement stops
       for (let it = 0; it < 2; it++) { const r2 = new Float32Array(nw); for (let w = 0; w < nw; w++) { if (rw[w] === 0) continue; let s = rw[w] * 2, n = 2; for (const j of nb[w]) { s += rw[j]; n++; } r2[w] = s / n; } rw = r2; } }
     yield; S.ph = 5;
     // ---- geometric vertices (welded) and attribute vertices (one per original vertex + new) ----
