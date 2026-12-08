@@ -61,5 +61,13 @@ Branch `skulpter/v1.2.262-sk-mobs` = origin/main (1.2.261) + PR #239's GLX-SCULP
   Perf off 6.33 fps / js95 41.3 vs on 5.80 / 42.7. Side-by-sides rebuilt from raw2 (no black frames; the pig q34 close-up
   'after' render has a viewport-offset glitch, labelled; lab comparisons lab-*.jpg added). PR #254 body updated. Still a DRAFT, not merged.
   Possible next: re-shoot pig q34 close; pig snout looks a bit long/pointy from the front quarter; beastie locks look jagged up close.
-  Done: side-by-side JPGs in /workspace/gc-skulpter-shots/mobs/after/, open PREVIEW PR (do not merge).
+  Done: side-by-side JPGs
+- 05:55 GMT review round (PR #254 comments), commit 759c9e2:
+  pig snout pull 0.07 -> 0.012 (about the original length); the hump behind the ear was the neck-top rolls (now 0.004) plus the far ear's growth (smaller).
+  haggis: lock height is 0 at Worley cell borders (f2-f1), so there are no steps between cells (the per-cell random height made the 'shards');
+  Taubin-smoothed coat base (2 rounds), smoothed offsets (1), normals 60% from the sculpted surface. Debug off switch for the soft path: window.__noSkSoft=1.
+  Phone LOD 8 blocks / 3 mobs; sheep levels 2 (9220 tris instead of 31396).
+  Lab (model's own texture): the sheep is WHITE, so the near-black in game comes from the game's restyle, not the shape -> tests/sk-mobs-sheepdark.mjs measures it
+  (flag off/on vs live, fleece band brightness, test-only factor isolation: no vertex colours / no map / white material colour).
+  job3.sh queued: sheepdark (-> after/sheepdark/, sheepdark.log) then verify (-> after/raw3/, verify3.log). in /workspace/gc-skulpter-shots/mobs/after/, open PREVIEW PR (do not merge).
 - See the latest report in the PR description. Remaining ideas: haggis lock definition could be stronger; pig neck rolls tuning.
