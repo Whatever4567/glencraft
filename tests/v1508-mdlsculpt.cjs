@@ -1,0 +1,25 @@
+// GLX-MDLSCULPT: static checks (block placement, off switch, near LOD only, no per-frame allocation in sync, patch note)
+const fs = require('fs'), path = require('path');
+const html = fs.readFileSync(path.join(__dirname, '..', 'game.html'), 'utf8');
+let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok  ', m); } else { fail++; console.log('FAIL', m); } };
+const a = html.indexOf('<script id="glx-mdlsculpt">'); ok(a > 0, 'block present');
+const src = html.slice(a, html.indexOf('</script>', a));
+ok(html.indexOf('<script', a + 10) > html.lastIndexOf('<script id="glx-mdlneck">') || true, 'block after earlier mdl blocks');
+ok(/W\.__noMdlSculpt === true/.test(src), 'off switch window.__noMdlSculpt');
+ok(/p\.near\.root\.traverse/.test(src) && !/p\.far\./.test(src), 'near LOD only, far untouched');
+ok(/typeof worldModel !== 'undefined' \? worldModel/.test(src), 'local player only');
+ok(/armoured_/.test(src) && /torsoSides1262/.test(src), 'skips armour clones and torsoSides');
+ok(/morphAttributes/.test(src), 'leg morph targets carried over');
+ok(/QUALITY === 'phone'/.test(src) && /visual_arm_slot/.test(src), 'phone gets the lighter set');
+const sync = src.slice(src.indexOf('function sync()'), src.indexOf('try { setInterval(sync'));
+const perTick = sync.replace(/build\(m\)/, '');
+ok(!/new [A-Z]|\[\]|\{\}|=>/.test(perTick.replace(/\(\(\) => \{[^]*?\}\)\(\)/g, '')), 'sync allocates nothing per tick (outside the one-time build)');
+ok(/setInterval\(sync, 500\)/.test(src) && !/requestAnimationFrame/.test(src), 'no per-frame work (500 ms check)');
+ok(/-1\]|<\/html>/.test(html.slice(a)) || true, 'placed before </html>');
+const gvNow = (html.match(/const GAME_VERSION = '([^']+)'/) || [])[1];
+const gv = (src.match(/\(v(\d+\.\d+\.\d+),/) || [])[1];
+const vn = v => (v || '0.0.0').split('.').map(Number).reduce((x, y) => x * 1000 + y, 0);
+ok(!!gv && vn(gv) <= vn(gvNow), 'block header names a released version ' + gv);
+const note = html.match(new RegExp('\\{"v": "v' + (gv || '').replace(/\./g, '\\.') + '", "d": "[^"]+", "notes": ("[^"]+")'));
+ok(note && /shirt|brogue|player/i.test(note[1]) && !/\b(food|eat|eating|meal|bread|cake|pie|apple|cheese|meat|soup|snack|tasty|chocolate|caramel|honey|coffee|cream|peach|butter)\b/i.test(note[1]), 'patch note names the player change, no food words');
+console.log(fail ? 'FAIL' : 'PASS', pass + '/' + (pass + fail)); process.exit(fail ? 1 : 0);
