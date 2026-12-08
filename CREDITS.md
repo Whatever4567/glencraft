@@ -769,3 +769,7 @@ Built by `tools/audio-source/main-remix/` with open-source tools: **librosa** (I
 ## v1.2.248 weather realism v6 (GLX-RAIN1500)
 
 All textures (cloud noise, rain streaks) and shapes are generated in code; no third-party files. Technique references (ideas only, no code or assets copied) are listed in tools/rain-v6-source/SOURCES.md.
+
+## v1.2.262 storm arch fix (GLX-RAIN1501 dome)
+
+Storm sky arch fix is code only; no third-party files.
