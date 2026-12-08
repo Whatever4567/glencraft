@@ -137,6 +137,10 @@
     const N_SHEET_OLD = TIER === 'low' ? 3 : TIER === 'mid' ? 5 : 7, N_RING_OLD = TIER === 'low' ? 24 : TIER === 'mid' ? 40 : 72;
     const N_MIST_OLD = TIER === 'low' ? 4 : TIER === 'mid' ? 7 : 10, N_DRIP_OLD = TIER === 'low' ? 12 : TIER === 'mid' ? 24 : 40;
     const TRIM = !WIN.__noRainTrim1500;
+    // GLX-RAIN1501 arch fix (v1.2.262): off with window.__noRainFix1501 or localStorage glen_rainfix1501 = off
+    let FIX = !WIN.__noRainFix1501;
+    try { if (typeof localStorage !== 'undefined' && localStorage.getItem('glen_rainfix1501') === 'off') FIX = false; } catch (_) {}
+    U.fix = FIX ? 1 : 0;
     const N_SHEET = TRIM ? (TIER === 'low' ? 2 : TIER === 'mid' ? 3 : 7) : N_SHEET_OLD;
     const N_RING = TRIM ? (TIER === 'low' ? 14 : TIER === 'mid' ? 24 : 72) : N_RING_OLD;
     const N_MIST = TRIM ? (TIER === 'low' ? 3 : TIER === 'mid' ? 4 : 10) : N_MIST_OLD;
@@ -216,6 +220,22 @@
     }
     const FOG_GLSL = 'uniform vec3 uFogCol; uniform float uFogNear, uFogFar;\n';
     const FAR_VS = ' gl_Position.z = gl_Position.w * 0.99995;\n';
+
+    // ---------- 0. storm dome fix (GLX-RAIN1501): the v5 storm dome (rain1490-storm-dome, radius 128) was drawn with depthTest off after the
+    // opaque pass, so it painted a dark see-through arch over every hill, tree and tower above the horizon. Put it on the far plane with depth test on. ----------
+    let domeDone = false, domeT = 0;
+    function fixDome(dt) {
+      if (!FIX || domeDone) return;
+      if ((domeT -= dt) > 0) return;
+      domeT = 1;
+      const d = scene.getObjectByName('rain1490-storm-dome');
+      if (!d || !d.material || !d.material.vertexShader) return;
+      const m = d.material;
+      U.domeOld = {depthTest: m.depthTest, ro: d.renderOrder};
+      m.vertexShader = 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + position, 1.0); gl_Position.z = gl_Position.w * 0.99995; }';
+      m.depthTest = true; m.depthFunc = THREE.LessEqualDepth; m.needsUpdate = true;
+      domeDone = true; U.dome = 1;
+    }
 
     // ---------- 1. cloud deck: two flat cloud layers projected onto the far plane ----------
     let cloudMesh = null;
@@ -797,6 +817,7 @@
           }
           try { rUni.uSky.value.copy(uni.uFogCol.value).multiplyScalar(1.7).addScalar(0.1); } catch (_) {}
         }
+        fixDome(fdt);
         stepBolt(fdt, tNow, precipK);
         stepDry(fdt, raining);
         stepBow(fdt, raining, rainK);
@@ -810,7 +831,7 @@
       on: U.on, k: U.k, tier: U.tier, cloud: U.cloud, sheets: U.sheets, rings: U.rings, mist: U.mist, drips: U.drips,
       bolts: U.bolts, sheet: U.sheet, rainbow: U.rainbow, dry: U.dry, vis: U.vis, hooks: U.hooks, err: U.err, off: U.off || 0,
       wind: [Math.round(windV.x * 10) / 10, Math.round(windV.z * 10) / 10], squall: Math.round(squall * 100) / 100,
-      state: WS
+      fix: U.fix, dome: U.dome || 0, state: WS
     });
   } catch (e) { ERR(e); }
 })(window);
