@@ -126699,7 +126699,7 @@ diffuseColor.rgb *= tx;`);
             ' float a = vA * pow(ex, vT) * ey; if (a < 0.006) discard;\n' +
             ' vec3 gr = vec3(dot(uCol, vec3(0.333))) * vec3(0.84, 0.92, 1.06);\n' +
             ' vec3 c = mix(uCol, gr, 0.5) * (1.25 + 0.15 * uLight) + vec3(0.36, 0.39, 0.43);   // GLX-RAIN1501c: light grey-white hairlines, clearly visible\n' +
-            (SOFT ? ' gl_FragColor = vec4(min(c * 0.86, vec3(0.80, 0.83, 0.87)), min(a * 0.8, 0.5));\n}' :   // GLX-RAIN1501d: softer grey hairlines, no white dashes (off: __noRainSoft1501)
+            (SOFT ? ' gl_FragColor = vec4(min(c * 0.92, vec3(0.84, 0.87, 0.91)), min(a, 0.62));\n}' :   // GLX-RAIN1501d: softer grey hairlines, no white dashes (off: __noRainSoft1501)
             ' gl_FragColor = vec4(min(c, vec3(0.92, 0.94, 0.98)), min(a, 0.72));\n}');
           m.needsUpdate = true; U.fine.drops = 1;
         }
@@ -126786,7 +126786,7 @@ diffuseColor.rgb *= tx;`);
     U.drops1501 = DROPS ? 1 : 0;
     let ovT = 0;
     function fixDrops(dt) {
-      if (DROPS) { WIN.__rain1440Fixed = true; if (!WIN.__rainNearCap1471) WIN.__rainNearCap1471 = TIER === 'full' ? 180 : TIER === 'mid' ? 80 : 50; }
+      if (DROPS) { WIN.__rain1440Fixed = true; const cap = TIER === 'full' ? 180 : TIER === 'mid' ? 120 : 64; if (!WIN.__rainNearCap1471 || WIN.__rainNearCap1471 < cap) WIN.__rainNearCap1471 = cap; }   // perf headroom: +10.6 ms at 80 drops
       if (!OVL || (ovT -= dt) > 0) return;
       ovT = 1;
       try { const r0 = R0(); if (r0 && r0.meshes) { ovTrack(r0.meshes.drops, '1440.drops'); } } catch (_) {}
