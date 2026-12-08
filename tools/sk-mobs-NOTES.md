@@ -17,7 +17,11 @@ Branch `skulpter/v1.2.262-sk-mobs` = origin/main (1.2.261) + PR #239's GLX-SCULP
 `window.__noSkMobs = 1`, `?noSkMobs=1`; the old `window.__noSculptMobs1548` / `?nosculptmobs` also turn it off.
 
 ## What PR #239 got wrong (findings)
-1. +-5e6 "after" bounds (game6.log): see the root-cause section in the PR text / report (bounds probe log /workspace/qa/skmobs/bounds-pr239.log).
+1. ROOT CAUSE of the +-5e6 bounds (game6.log): PR #239 took sculpted vertices back into bind space with `mesh.bindMatrixInverse`.
+   three.js r128 skinned meshes in bindMode 'attached' reset bindMatrixInverse to inverse(matrixWorld) EVERY frame, so it is not
+   inverse(bindMatrix). A geometry built while the mob stood at the origin came out fine; one built lazily after the mob was placed in
+   the world was shifted by the inverse world matrix (lab repro /workspace/qa/skmobs/lab/rc.html: sheep bounds ~(-690,-133,-672) vs ~230
+   for the original), and the skinning then multiplied that error out to +-5e6. Fix: `BI = bindMatrix.clone().invert()` (GLX-SKMOBS).
 2. Its new geometry dropped the sheep's 5 morph targets (breath, blink, ears, mouth) while the material keeps morphTargets on,
    and had morphTargetsRelative=false, so base influence became (1 - sum) -> the mesh would shrink when a morph plays.
 3. Dark scaly sheep plates: icosahedron "clumps" with flat facets + a baked darkening multiplier (AO 0.72-0.84) in a patched shader.
@@ -42,4 +46,8 @@ Branch `skulpter/v1.2.262-sk-mobs` = origin/main (1.2.261) + PR #239's GLX-SCULP
 - Safety: each vertex offset capped at 8% of model size; non-finite offsets -> 0.
 
 ## Status / next
+- 2026-12-08 04:00 GMT: commit 44473f9 pushed (BI fix + time-sliced build: phone 3 ms/frame slices, worst chunk ~6 ms, sliced == sync).
+  In-game verify queued: /workspace/qa/skmobs/job1.sh under flock (PR probe -> bounds-pr239.log, then verify -> verify1.log).
+  Servers: :15621 (this worktree, /tmp/skm-http.pid), :15623 (PR #239 checkout, /tmp/skm-http-pr.pid). Kill by PID when done.
+  Then: side-by-side JPGs in /workspace/gc-skulpter-shots/mobs/after/, open PREVIEW PR (do not merge).
 - See the latest report in the PR description. Remaining ideas: haggis lock definition could be stronger; pig neck rolls tuning.
