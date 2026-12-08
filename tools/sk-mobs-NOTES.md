@@ -1,0 +1,45 @@
+# GLX-SKMOBS (Skulpter mob sculpt) - working notes (resume from here)
+
+Branch `skulpter/v1.2.262-sk-mobs` = origin/main (1.2.261) + PR #239's GLX-SCULPTMOBS1548 block (ported unchanged, then parked)
++ new GLX-SKMOBS block. Version claimed: 1.2.262 (1.2.263 is claimed by PR #230). NOT merged, NOT released.
+
+## Files
+- `tools/sk-mobs-src/skmobs.js`  - the source of the `<script id="glx-skMobs">` block (edit here, then `python3 tools/sk-mobs-src/inject.py`).
+- `tools/sk-mobs-src/inject.py`  - idempotent: (re)injects the block before `</html>` and parks the PR #239 apply() (opt-in `window.__sc1548v1 = 1`).
+- `tests/sk-mobs-lib.mjs`        - phone-lab helpers (boot / stage / pin / close-up render).
+- `tests/sk-mobs-verify.mjs`     - before/after shots (flag off/on, same angles), bounds, LOD/sheared check, fps/js95 ABAB. Run under the lock:
+  `cd <repo> && python3 -m http.server 15621 --bind 127.0.0.1 &` then `flock /workspace/qa/headless.lock node tests/sk-mobs-verify.mjs`
+  (OUT=/workspace/gc-skulpter-shots/mobs/after/raw by default).
+- `tests/sk-mobs-bounds.mjs`     - bounds probe used on the PR #239 build.
+- Lab (fast, no game boot): /workspace/qa/skmobs/lab (`node run.mjs`, `?f=pig3&dbg=1` = displacement heat map), `grid.py out side,q34,front`.
+
+## Off switches
+`window.__noSkMobs = 1`, `?noSkMobs=1`; the old `window.__noSculptMobs1548` / `?nosculptmobs` also turn it off.
+
+## What PR #239 got wrong (findings)
+1. +-5e6 "after" bounds (game6.log): see the root-cause section in the PR text / report (bounds probe log /workspace/qa/skmobs/bounds-pr239.log).
+2. Its new geometry dropped the sheep's 5 morph targets (breath, blink, ears, mouth) while the material keeps morphTargets on,
+   and had morphTargetsRelative=false, so base influence became (1 - sum) -> the mesh would shrink when a morph plays.
+3. Dark scaly sheep plates: icosahedron "clumps" with flat facets + a baked darkening multiplier (AO 0.72-0.84) in a patched shader.
+   That multiplier is shading (Visualz territory) - removed in GLX-SKMOBS (no shader/material changes at all).
+4. Pig barely changed: it assumed the pig faces -z. pig3 faces about +z and is turned ~9 degrees in its own space; bone names lie.
+   GLX-SKMOBS finds the long axis (PCA) and the true left-right axis from the two ear tips, the snout from the front-most centre.
+5. Haggis identical: its fur detection read the texture under the game's restyle; GLX-SKMOBS uses bones + the model's own texture
+   only to keep horns (grey) and the face/nose (geometry box) out of the coat.
+
+## Method (GLX-SKMOBS)
+- Per source geometry (shared by every mob of that kind), built lazily the first time one comes near (one build per 400 ms tick max).
+- Weld seams, region mask per model (smoothed, exactly 0 where refinement stops), midpoint subdivision of region triangles only
+  (Phong-tessellation midpoints inside, straight midpoints on "hard" edges next to unrefined triangles -> no cracks),
+  displacement in bind space, normals = original normal + (sculpted face normal - unsculpted face normal).
+- Every new vertex = barycentric mix of <=3 original vertices: colour, UVs, all extra attributes, top-4 skin weights, morph deltas.
+  Base vertices keep their index order. Colours re-synced if the game rewrites the source colour attribute.
+- sheep2: 3 levels on the fleece (2290 -> ~31k tris), Worley "dome" clumps (0.125) + curls (0.055) + 0.024 loft, less under belly.
+- haggis2: 1 level (6418 -> ~16.6k tris), locks = Worley cells stretched 3x downwards, lower coat longer + hangs, brow fringe.
+- pig3: no refinement (37k tris already); snout drawn forward + rim + nostrils, ears bigger, jowls, 3 throat rolls, 2 neck-top rolls,
+  elbow fold, belly hangs, shoulders/hams, leg creases.
+- LOD: phone 12 blocks / max 4 mobs, desktop 16 / 8; hysteresis +2. Sheared sheep -> game geometry. Removed mobs -> game geometry.
+- Safety: each vertex offset capped at 8% of model size; non-finite offsets -> 0.
+
+## Status / next
+- See the latest report in the PR description. Remaining ideas: haggis lock definition could be stronger; pig neck rolls tuning.
