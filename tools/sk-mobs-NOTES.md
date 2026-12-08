@@ -86,3 +86,9 @@ In verify3 the sheep wandered past 8 blocks during warm-up, so its shots were th
 Haggis level 0 tried in the lab (out11): the shards come back, so it stays at 1 level. Colour re-sync now writes in place (4b13143).
 Close-up 'sky band' frames: the capture rendered at 640x480 while a game render path assumes canvas size -> now captures at drawing-buffer size (b9f7208).
 job4.sh queued: verify -> raw4/ (verify4.log), sheepdark -> sheepdark2/ (sheepdark2.log).
+
+## 06:20 GMT
+verify4 (4b13143): bounds sane; perf off 6.84 / js95 24.8 vs on 6.40 / 25.8; pairs -0.17, -1.40, -0.51, +0.30 -> still a consistent fps loss.
+The raw4 shots are unusable: the test's close-up called renderer.setViewport() with drawing-buffer pixels, which left the game view shrunk (sky band).
+Fixed in 70e7a11. In game the haggis coat looked like lumpy dough (too much relief + smoothed normals), so it is softened (lock 0.06, normals 35%, cells 0.1 x 0.42).
+Queued: job5 perfsplit (which animal costs fps -> perfsplit.log/json), job6 verify -> raw5/ + sheepdark -> sheepdark3/.
