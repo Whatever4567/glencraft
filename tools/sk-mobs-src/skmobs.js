@@ -38,13 +38,16 @@
     region: (M, i) => { const b = M.bone(i); if (!/^(Torso\d?|Back|Neck1|Neck2|Tail\d|Back(Shoulder|Leg)[LR]|Front(Shoulder)[LR]|FrontUpperLeg[LR]|BackUpperLeg[LR])$/.test(b)) return 0;
       const y = M.P[i * 3 + 1]; if (/UpperLeg/.test(b)) return y > -0.2 ? 1 : 0; return 1; },
     disp: (M, x, y, z, nx, ny, nz, m, out) => { // soft fleece: fuller body + rounded clumps + small curls on top of the clumps
-      const c1 = 0.125, c2 = 0.055; worley(x / c1, y / c1, z / c1, 11, WO); worley(x / c2 + 7.1, y / c2, z / c2, 23, WO2);
+      // phone (1 level): smaller, even clumps and a thinner loft, so it never reads as one big hump (round 3); desktop keeps the bigger clumps
+      const c1 = PHONE ? 0.085 : 0.125, c2 = 0.055; worley(x / c1, y / c1, z / c1, 11, WO); worley(x / c2 + 7.1, y / c2, z / c2, 23, WO2);
       const dome1 = Math.sqrt(Math.max(0, 1 - Math.min(1, WO[0] / 0.78) ** 2)), dome2 = Math.sqrt(Math.max(0, 1 - Math.min(1, WO2[0] / 0.8) ** 2));
       const top = 0.4 + 0.6 * sstep(-0.85, 0.2, ny);   // full loft on the back and sides, less under the belly
-      const h = m * top * (0.024 + 0.05 * dome1 * (0.7 + 0.6 * WO[2]) + 0.012 * dome2);
+      const h = PHONE ? m * top * (0.012 + 0.024 * dome1 * (0.9 + 0.2 * WO[2]) + 0.006 * dome2) : m * top * (0.024 + 0.05 * dome1 * (0.7 + 0.6 * WO[2]) + 0.012 * dome2);
       out[0] = nx * h; out[1] = ny * h; out[2] = nz * h; return h; } };
   R.haggis2 = {levels: PHONE ? 0 : 1, maxTris: 30000,   // phone: no new vertices, the soft locks are displacement + smoothing only
-    smoothBase: 2, smoothDisp: 1, softNormals: 0.35,
+    smoothBase: 2, smoothDisp: 1, softNormals: 0.35, tips: {iters: 2, t0: 0.22, t1: 0.6, k: 0.5},
+    tipRegion: (M, i) => { const b = M.bone(i), c = M.col(i); if (c && (M.isHorn(c) || M.isFace(c))) return 0; return b === 'Body' ? 1 : 0; },   // body coat incl. the hanging lower fringe (the brow fringe over the eyes stays)
+   
     region: (M, i) => { const b = M.bone(i), y = M.P[i * 3 + 1], c = M.col(i);
       if (c && M.isHorn(c)) return 0;
       if (b === 'Body') return y > -0.5 ? 1 : 0;
@@ -148,7 +151,7 @@
     // ---- region mask on welded vertices, softened so it fades to zero at its edge ----
     let rw = new Float32Array(nw); for (let i = 0; i < N; i++) { if ((i & 255) === 0 && YL()) yield; rw[W[i]] = Math.max(rw[W[i]], rec.region(M, i)); }
     yield; S.ph = 4;
-    const nb = Array.from({length: nw}, () => []); if (rec.levels > 0 || rec.smoothBase) { const seen = new Set(); for (let t = 0; t < T0; t++) for (let e = 0; e < 3; e++) { const a = W[idx0[t * 3 + e]], b = W[idx0[t * 3 + (e + 1) % 3]]; if (a === b) continue; const k = a < b ? a * nw + b : b * nw + a; if (seen.has(k)) continue; seen.add(k); nb[a].push(b); nb[b].push(a); } }
+    const nb = Array.from({length: nw}, () => []); if (rec.levels > 0 || rec.smoothBase || rec.tips) { const seen = new Set(); for (let t = 0; t < T0; t++) for (let e = 0; e < 3; e++) { const a = W[idx0[t * 3 + e]], b = W[idx0[t * 3 + (e + 1) % 3]]; if (a === b) continue; const k = a < b ? a * nw + b : b * nw + a; if (seen.has(k)) continue; seen.add(k); nb[a].push(b); nb[b].push(a); } }
     if (rec.levels > 0 || rec.smoothBase) { { const r0 = rw.slice(); for (let w = 0; w < nw; w++) if (r0[w] > 0 && nb[w].some(j => r0[j] === 0)) rw[w] = 0; }   // pull the edge in by one ring so the mask is exactly 0 where refinement stops
       for (let it = 0; it < 2; it++) { const r2 = new Float32Array(nw); for (let w = 0; w < nw; w++) { if (rw[w] === 0) continue; let s = rw[w] * 2, n = 2; for (const j of nb[w]) { s += rw[j]; n++; } r2[w] = s / n; } rw = r2; } }
     yield; S.ph = 5;
@@ -160,6 +163,20 @@
         for (let w = 0; w < nw; w++) { if (!(gm[w] > 0) || !nb[w].length) continue; let sx = 0, sy = 0, sz = 0; for (const j of nb[w]) { sx += gpos[j * 3]; sy += gpos[j * 3 + 1]; sz += gpos[j * 3 + 2]; } const k = nb[w].length, a = f * gm[w];
           np[w * 3] += a * (sx / k - gpos[w * 3]); np[w * 3 + 1] += a * (sy / k - gpos[w * 3 + 1]); np[w * 3 + 2] += a * (sz / k - gpos[w * 3 + 2]); }
         for (let q = 0; q < nw * 3; q++) gpos[q] = np[q]; } }
+    // fur-card tips (round 3): a card tip sits far from the middle of its few neighbours (spiky = |centroid - p| / mean edge).
+    // pull spiky vertices towards their neighbours (shorter, rounder tips) and remember how much, to soften their normals later.
+    const TW = new Float32Array(nw), TN = new Float32Array(nw * 3);
+    if (rec.tips && !WIN.__noSkSoft) { const tm = new Uint8Array(nw), dn = new Uint8Array(nw); for (let i = 0; i < N; i++) { const w = W[i]; if (!dn[w]) { dn[w] = 1; tm[w] = rec.tipRegion(M, i) ? 1 : 0; } }
+      const T2 = rec.tips; let nt = 0;
+      for (let it = 0; it < T2.iters; it++) { yield; const np = gpos.slice();
+        for (let w = 0; w < nw; w++) { if (!tm[w] || nb[w].length < 1) continue; let sx = 0, sy = 0, sz = 0, e = 0; const px = gpos[w * 3], py = gpos[w * 3 + 1], pz = gpos[w * 3 + 2];
+          for (const j of nb[w]) { sx += gpos[j * 3]; sy += gpos[j * 3 + 1]; sz += gpos[j * 3 + 2]; e += Math.hypot(gpos[j * 3] - px, gpos[j * 3 + 1] - py, gpos[j * 3 + 2] - pz); }
+          const k = nb[w].length, lx = sx / k - px, ly = sy / k - py, lz = sz / k - pz, sp = Math.hypot(lx, ly, lz) / (e / k || 1);
+          if (sp <= T2.t0) continue; const a = Math.min(1, (sp - T2.t0) / (T2.t1 - T2.t0)) * T2.k; if (it === 0) nt++;
+          np[w * 3] = px + a * lx; np[w * 3 + 1] = py + a * ly; np[w * 3 + 2] = pz + a * lz; TW[w] = Math.max(TW[w], a / T2.k); }
+        for (let q = 0; q < nw * 3; q++) gpos[q] = np[q]; }
+      for (let w = 0; w < nw; w++) { if (!TW[w]) continue; let x = gnor[w * 3] * 2, y = gnor[w * 3 + 1] * 2, z = gnor[w * 3 + 2] * 2; for (const j of nb[w]) { x += gnor[j * 3]; y += gnor[j * 3 + 1]; z += gnor[j * 3 + 2]; } const l = Math.hypot(x, y, z) || 1; TN[w * 3] = x / l; TN[w * 3 + 1] = y / l; TN[w * 3 + 2] = z / l; }
+      S.tips = S.tips || {}; S.tips[f] = nt; }
     let NG = nw; const aG = Array.from(W), par = [], bw = [];   // per attribute vertex: welded vertex, up to 3 source vertices + weights
     for (let i = 0; i < N; i++) { if ((i & 2047) === 0 && YL()) yield; par.push(i, i, i); bw.push(1, 0, 0); }
     yield; S.ph = 6;
@@ -215,6 +232,7 @@
     for (let v = 0; v < NA; v++) { if ((v & 255) === 0 && YL()) yield; const g = aG[v]; V.set(dp[g * 3], dp[g * 3 + 1], dp[g * 3 + 2]).applyMatrix4(BI); pos[v * 3] = V.x; pos[v * 3 + 1] = V.y; pos[v * 3 + 2] = V.z;
       let nx = 0, ny = 0, nz = 0; for (let k = 0; k < 3; k++) { const s = par[v * 3 + k], w = bw[v * 3 + k]; nx += NN[s * 3] * w; ny += NN[s * 3 + 1] * w; nz += NN[s * 3 + 2] * w; }
       const l0 = Math.hypot(nx, ny, nz) || 1; nx = nx / l0 + fn1[g * 3] - fn0[g * 3]; ny = ny / l0 + fn1[g * 3 + 1] - fn0[g * 3 + 1]; nz = nz / l0 + fn1[g * 3 + 2] - fn0[g * 3 + 2];
+      if (g < nw && TW[g] > 0) { const l1 = Math.hypot(nx, ny, nz) || 1, t = Math.min(1, TW[g]); nx = nx / l1 * (1 - t) + TN[g * 3] * t; ny = ny / l1 * (1 - t) + TN[g * 3 + 1] * t; nz = nz / l1 * (1 - t) + TN[g * 3 + 2] * t; }   // card tips: soft normals
       if (rec.softNormals && gm[g] > 0 && !WIN.__noSkSoft) { const l1 = Math.hypot(nx, ny, nz) || 1, t = gm[g] * rec.softNormals; nx = nx / l1 * (1 - t) + fn1[g * 3] * t; ny = ny / l1 * (1 - t) + fn1[g * 3 + 1] * t; nz = nz / l1 * (1 - t) + fn1[g * 3 + 2] * t; }   // coat: smooth normals of the sculpted surface
       V.set(nx, ny, nz).applyMatrix3(NMI).normalize(); nor[v * 3] = V.x; nor[v * 3 + 1] = V.y; nor[v * 3 + 2] = V.z; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
