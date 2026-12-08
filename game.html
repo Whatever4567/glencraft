@@ -13671,6 +13671,66 @@ html.noGtaLogoSplit #glenGtaLogo{display:none!important}
 </style>
 </head>
 <body class="inmenu">
+<script id="glx-pnfix">
+/* GLX-PNFIX (v1.2.279): the Patch notes button always opens the CURRENT notes, while the game is still loading and from the loaded main menu (tap or controller).
+   Cause: the current notes panel (GLX-C114, #pnUI) expects every notes entry to be a list, but the newest entries in window.PATCH_NOTES are plain text,
+   so opening it crashed (n.map is not a function) and nothing showed. While the big page was still loading, before the current notes list further down the
+   page had been read, the same panel opened with only its old built-in list (newest v1.2.0), which looked outdated.
+   Fix: turn plain-text notes into a one-item list before the panel opens, and while the current notes list has not loaded yet, hold the press and open the
+   current notes as soon as it has. The old GLX-C86 panel (#notesUI) stays hidden. Old code is not deleted.
+   Off: ?noPnFix=1 or window.__noPnFix = 1. */
+(function pnFix(W) {
+  var off = false;
+  try { off = !!W.__noPnFix || /[?&]noPnFix=1\b/.test(location.search); } catch (_) {}
+  var U = W.__pnFix = {on: !off, fixed: 0, held: 0, opened: 0, wrapped: 0, err: null};
+  if (off) return;
+  var SEL = '#pnMenuBtn,#pnTitleBtn,#pnPauseBtn,#notesBtn,[data-testid="pause-icon-patch-notes"]';
+  function notesArr(n) { return Array.isArray(n) ? n : (typeof n === 'string' && n.trim() ? [n] : (n == null ? [] : [String(n)])); }
+  function normalize() {
+    try {
+      var A = W.PATCH_NOTES; if (Array.isArray(A)) for (var i = 0; i < A.length; i++) { var e = A[i]; if (e && typeof e === 'object' && !Array.isArray(e.notes)) { e.notes = notesArr(e.notes); U.fixed++; } }
+      var N = W.NEW_NOTES; if (Array.isArray(N)) for (var j = 0; j < N.length; j++) { var f = N[j]; if (Array.isArray(f) && !Array.isArray(f[1])) f[1] = notesArr(f[1]); }
+    } catch (e) { U.err = 'norm ' + e; }
+  }
+  function ready() { return Array.isArray(W.PATCH_NOTES) && W.PATCH_NOTES.length > 0; }
+  function wrap() {
+    try {
+      var C = W.__c114; if (!C || typeof C.open !== 'function' || C.open.__pnFix) return;
+      var o = C.open; var w = function () { normalize(); return o.apply(this, arguments); }; w.__pnFix = 1; w.__orig = o; C.open = w; U.wrapped++;
+    } catch (e) { U.err = 'wrap ' + e; }
+  }
+  var pending = 0;
+  function openNow() {
+    wrap(); normalize();
+    try { if (W.__c114 && typeof W.__c114.open === 'function') { W.__c114.open(); U.opened++; } } catch (e) { U.err = 'open ' + e; }
+  }
+  function request() {
+    if (ready()) { openNow(); return; }
+    U.held++;
+    if (pending) return;
+    var t0 = Date.now();
+    pending = setInterval(function () {
+      if (ready()) { clearInterval(pending); pending = 0; openNow(); }
+      else if (document.readyState === 'complete' || Date.now() - t0 > 60000) { clearInterval(pending); pending = 0; if (ready()) openNow(); }
+    }, 100);
+  }
+  // presses on any patch notes button: we open the current panel ourselves (old handlers are not run, old code stays)
+  function onPress(e) {
+    try {
+      var t = e.target; if (!t || !t.closest) return;
+      var b = t.closest(SEL); if (!b) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      request();
+    } catch (err) { U.err = 'press ' + err; }
+  }
+  document.addEventListener('click', onPress, true);
+  // keep the old GLX-C86 panel from ever showing
+  try { var st = document.createElement('style'); st.id = 'glx-pnfix-css'; st.textContent = '#notesUI{display:none!important}#pnUI{z-index:2147482000!important}'; (document.head || document.documentElement).appendChild(st); } catch (_) {}
+  var iv = setInterval(wrap, 250); wrap();
+  document.addEventListener('DOMContentLoaded', function () { wrap(); normalize(); });
+  W.addEventListener('load', function () { wrap(); normalize(); setTimeout(function () { clearInterval(iv); }, 5000); });
+})(window);
+</script>
 <div id="menu" data-testid="main-menu">
   <div id="glenBg" aria-hidden="true"><div class="sky"></div><svg class="h1" viewBox="0 0 1000 200" preserveAspectRatio="none"><path fill="rgba(70,95,110,.75)" d="M0 200 L0 90 Q80 20 170 70 T340 50 Q420 0 520 60 T720 40 Q820 10 900 70 T1000 60 L1000 200Z"/></svg><div class="mist m2"></div><svg class="h2" viewBox="0 0 1000 200" preserveAspectRatio="none"><path fill="rgba(46,78,44,.85)" d="M0 200 L0 120 Q120 60 240 110 T480 100 Q600 50 720 105 T1000 95 L1000 200Z"/></svg><div class="mist"></div><svg class="h3" viewBox="0 0 1000 200" preserveAspectRatio="none"><path fill="rgba(24,44,22,.95)" d="M0 200 L0 150 Q150 110 300 150 T600 140 Q760 110 880 150 T1000 140 L1000 200Z"/></svg></div>
   <div class="scr on" id="scr-pick" data-testid="game-select-screen">
@@ -13976,7 +14036,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.278';
+const GAME_VERSION = '1.2.279';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65642,6 +65702,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.279", "d": "2026-12-08", "notes": "Fix: the Patch notes button always opens the current notes, both while the game is still loading and from the loaded main menu, by tap or controller. Before, pressing it while loading showed outdated notes, and after the menu loaded it did nothing. Off: window.__noPnFix or ?noPnFix=1 (GLX-PNFIX)."},
 {"v": "v1.2.278", "d": "2026-12-08", "notes": "Third person: the musket is held ready across your chest. Your right hand is on the stock by your hip, your left hand is under the barrel, the barrel points up and across your body, and the gun stays in your hands as you move. First person: the pistol arm comes up from the lower right of the screen. Aiming still brings the sights to the centre. Off: window.__noAniGunPose2."},
 {"v": "v1.2.276", "d": "2026-12-08", "notes": "Phone: the player has a fuller, sculpted body with real chest and belly depth, a cleaner face and hair, and smoother hands. Phone only, for 2 GB phones. Off: window.__noMdlPhoneNear (GLX-MDLPHONENEAR)."},
 {"v": "v1.2.275", "d": "2026-12-08", "notes": "Guns are held properly. First person: the musket stock runs into your right shoulder off the bottom-right of the screen, the barrel points toward the crosshair, your right hand is on the stock by the trigger and your left hand is under the barrel, with both forearms coming up from below. The pistol is held out low right with your hand round the grip. Third person: the musket is held ready across the chest with the stock at the shoulder. Aiming still brings the sights to the centre. Off: window.__noAniGunPose."},
