@@ -97,7 +97,8 @@ export const close = (page, idx, yawDeg, dist, lift, w, h) => page.evaluate(([id
   cam.layers.mask = camera.layers.mask;
   const cv = renderer.domElement, ow = cv.width, oh = cv.height, sv = renderer.getSize(new THREE.Vector2());
   const rt = new THREE.WebGLRenderTarget(w, h, {depthBuffer: true}); rt.texture.encoding = renderer.outputEncoding;
-  const read = () => { renderer.setRenderTarget(rt); renderer.setClearColor(0x9ec8ef, 1); renderer.clear(true, true, true); renderer.render(scene, cam); const px = new Uint8Array(w * h * 4); renderer.readRenderTargetPixels(rt, 0, 0, w, h, px); renderer.setRenderTarget(null); return px; };
+  rt.viewport.set(0, 0, w, h); rt.scissor.set(0, 0, w, h); rt.scissorTest = false;
+  const read = () => { renderer.setRenderTarget(rt); renderer.setViewport(0, 0, w, h); renderer.setScissorTest(false); renderer.setClearColor(0x9ec8ef, 1); renderer.clear(true, true, true); renderer.render(scene, cam); const px = new Uint8Array(w * h * 4); renderer.readRenderTargetPixels(rt, 0, 0, w, h, px); renderer.setRenderTarget(null); return px; };
   const p1 = read(); const vis = a.__hd.hd.visible; a.__hd.hd.visible = false; const p0 = read(); a.__hd.hd.visible = vis; rt.dispose();
   let n = 0, r = 0, g = 0, bl = 0, dark = 0;
   for (let i = 0; i < w * h; i++) { const j = i * 4; if (Math.abs(p1[j] - p0[j]) + Math.abs(p1[j + 1] - p0[j + 1]) + Math.abs(p1[j + 2] - p0[j + 2]) > 24) { n++; r += p1[j]; g += p1[j + 1]; bl += p1[j + 2]; if (p1[j] + p1[j + 1] + p1[j + 2] < 60) dark++; } }

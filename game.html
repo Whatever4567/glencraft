@@ -129555,7 +129555,7 @@ uniform float uMdlNAO, uMdlNCav;
   const off = () => !!(WIN.__noSkMobs || WIN.__noSculptMobs1548);
   const KINDS = {sheep2: 'sheep', pig3: 'pig', haggis2: 'haggis'};
   let PHONE = false; try { PHONE = (typeof PH !== 'undefined' && !!PH) || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || matchMedia('(pointer: coarse)').matches; } catch (_) {}
-  const NEAR = PHONE ? 12 : 16, MAXN = PHONE ? 4 : 8;
+  const NEAR = PHONE ? 8 : 16, MAXN = PHONE ? 3 : 8;   // phone: 8 blocks, 3 mobs (fps parity, PR #254 review)
   // ---------- attribute reading (denormalises quantised glTF data: r128 getX() does not) ----------
   const DEN = A => A instanceof Int8Array ? 127 : A instanceof Uint8Array ? 255 : A instanceof Int16Array ? 32767 : A instanceof Uint16Array ? 65535 : 1;
   function reader(a) { if (!a) return null; const il = !!a.isInterleavedBufferAttribute, A = il ? a.data.array : a.array, st = il ? a.data.stride : a.itemSize, of = il ? a.offset : 0, nz = a.normalized ? DEN(A) : 1;
@@ -129573,7 +129573,7 @@ uniform float uMdlNAO, uMdlNCav;
   const WO = [0, 0, 0], WO2 = [0, 0, 0];
   // ---------- per-model recipes: region (0..1 per base vertex), subdivision levels, displacement (bind space) ----------
   const R = {};
-  R.sheep2 = {levels: 3, maxTris: 34000,
+  R.sheep2 = {levels: 2, maxTris: 12000,
     region: (M, i) => { const b = M.bone(i); if (!/^(Torso\d?|Back|Neck1|Neck2|Tail\d|Back(Shoulder|Leg)[LR]|Front(Shoulder)[LR]|FrontUpperLeg[LR]|BackUpperLeg[LR])$/.test(b)) return 0;
       const y = M.P[i * 3 + 1]; if (/UpperLeg/.test(b)) return y > -0.2 ? 1 : 0; return 1; },
     disp: (M, x, y, z, nx, ny, nz, m, out) => { // soft fleece: fuller body + rounded clumps + small curls on top of the clumps
@@ -129582,17 +129582,18 @@ uniform float uMdlNAO, uMdlNCav;
       const top = 0.4 + 0.6 * sstep(-0.85, 0.2, ny);   // full loft on the back and sides, less under the belly
       const h = m * top * (0.024 + 0.05 * dome1 * (0.7 + 0.6 * WO[2]) + 0.012 * dome2);
       out[0] = nx * h; out[1] = ny * h; out[2] = nz * h; return h; } };
-  R.haggis2 = {levels: 1, maxTris: 30000,
+  R.haggis2 = {levels: 1, maxTris: 30000, smoothBase: 2, smoothDisp: 1, softNormals: 0.6,
     region: (M, i) => { const b = M.bone(i), y = M.P[i * 3 + 1], c = M.col(i);
       if (c && M.isHorn(c)) return 0;
       if (b === 'Body') return y > -0.5 ? 1 : 0;
       if (b === 'Head') { const z = M.P[i * 3 + 2], ax = Math.abs(M.P[i * 3]); if (c && M.isFace(c)) return 0; if (z > 0.72 && y < 0.42 && ax < 0.34) return 0; return (M.N[i * 3 + 1] > -0.3 && y > 0.05) ? 1 : 0; }
       return 0; },
     disp: (M, x, y, z, nx, ny, nz, m, out) => { // shaggy highland coat: long locks (cells stretched downwards), longer and droopier low down
-      const cw = 0.085, ch = 0.26; worley(x / cw, y / ch, z / cw, 31, WO); worley(x / 0.045 + 3.3, y / 0.11, z / 0.045, 41, WO2);
-      const lock = (1 - Math.min(1, WO[0] / 0.85) ** 2) ** 1.5 * (0.6 + 0.6 * WO[2]), fine = (1 - Math.min(1, WO2[0] / 0.9) ** 2) ** 1.5;
+      // soft clumped locks: the height goes to 0 at every cell border (f2 - f1 -> 0), so neighbouring locks never meet in a sharp step
+      const cw = 0.11, ch = 0.3; worley(x / cw, y / ch, z / cw, 31, WO); worley(x / 0.06 + 3.3, y / 0.14, z / 0.06, 41, WO2);
+      const lock = sstep(0, 0.45, WO[1] - WO[0]) * (0.75 + 0.5 * WO[2]), fine = sstep(0, 0.5, WO2[1] - WO2[0]);
       const low = sstep(0.35, -0.35, y);   // lower body: longer hanging coat
-      const h = m * (0.026 + 0.08 * lock + 0.014 * fine) * (1 + 0.7 * low), drop = m * low * (0.04 + 0.08 * lock) * (1 - Math.max(0, ny));
+      const h = m * (0.026 + 0.1 * lock + 0.02 * fine) * (1 + 0.7 * low), drop = m * low * (0.04 + 0.08 * lock) * (1 - Math.max(0, ny));
       const fr = m * sstep(0.4, 0.62, z) * sstep(0.3, 0.45, y) * Math.max(0, ny + 0.3) * (0.5 + lock);   // highland fringe: the fur on the brow falls forward and down
       out[0] = nx * h; out[1] = ny * h - drop - 0.045 * fr; out[2] = nz * h + 0.05 * fr; return h + drop + 0.05 * fr; } };
   R.pig3 = {levels: 0, maxTris: 40000,
@@ -129603,7 +129604,7 @@ uniform float uMdlNAO, uMdlNCav;
       // snout: a longer snout ending in a proud flat disc with a rolled rim and two deep nostrils
       const sd = Math.hypot(xs / K.sr, (y - K.sy) / K.sr);   // radial distance from the snout axis (1 = rim)
       const snout = sstep(K.sz + 0.2, K.sz + 0.05, z) * sstep(1.6, 0.9, sd);   // the whole snout tube is drawn forward
-      dz -= 0.07 * snout;
+      dz -= 0.012 * snout;   // length back to about the original (review: 0.07 read like an anteater)
       const disc = sstep(K.sz + 0.05, K.sz + 0.01, z) * Math.max(0, -nz);
       if (disc > 0) { h += 0.045 * disc * gauss(sd, 0.95, 0.16);   // rim
         const nd = Math.min(Math.hypot((ax - K.sr * 0.38) / (K.sr * 0.17), (y - K.sy + K.sr * 0.04) / (K.sr * 0.26)), 3); dz += 0.05 * disc * Math.exp(-nd * nd); }   // nostrils pushed in
@@ -129616,7 +129617,7 @@ uniform float uMdlNAO, uMdlNCav;
       const sideLow = sstep(0.62, 0.45, y) * sstep(0.2, 0.32, y);
       for (let k = 0; k < 3; k++) { const zc = K.nz - 0.04 + k * 0.08; h += 0.045 * gauss(z, zc, 0.034) * sideLow * (1 - 0.2 * k) - 0.024 * gauss(z, zc + 0.037, 0.012) * sideLow; }
       // fat rolls over the top of the neck behind the ears
-      const topN = sstep(0.6, 0.75, y) * Math.max(0, ny) * gauss(xs, 0, 0.2); for (let k = 0; k < 2; k++) { const zc = K.nz + 0.02 + k * 0.07; h += 0.03 * gauss(z, zc, 0.028) * topN - 0.015 * gauss(z, zc + 0.035, 0.011) * topN; }
+      const topN = sstep(0.6, 0.75, y) * Math.max(0, ny) * gauss(xs, 0, 0.2); for (let k = 0; k < 2; k++) { const zc = K.nz + 0.02 + k * 0.07; h += 0.004 * gauss(z, zc, 0.04) * topN - 0.002 * gauss(z, zc + 0.035, 0.011) * topN; }
       // elbow folds behind the front legs
       h += 0.014 * gauss(z, -0.1, 0.03) * gauss(y, 0.36, 0.07) * sstep(0.2, 0.35, ax) - 0.008 * gauss(z, -0.06, 0.012) * gauss(y, 0.36, 0.07) * sstep(0.2, 0.35, ax);
       // round belly hanging low between the legs
@@ -129628,8 +129629,8 @@ uniform float uMdlNAO, uMdlNCav;
       if (y < 0.36) h -= 0.008 * gauss(y, 0.085, 0.016) + 0.006 * gauss(y, 0.25, 0.018);
       // ears: bigger, longer flaps that tip forward a little
       if (K.ear) { const ex = Math.sign(x || 1) * K.ear[0], ed = Math.hypot(x - ex, (y - K.ear[1]) * 0.8, z - K.ear[2]);
-        if (ed < 0.2 && y > K.ear[1] - 0.05 && ax > 0.1) { const t = sstep(0.2, 0.06, ed) * sstep(K.ear[1] - 0.05, K.ear[1] + 0.02, y), r = [x - ex * 0.55, y - K.ear[1] + 0.07, z - K.ear[2] + 0.02];
-          dx += r[0] * 0.7 * t; dy += r[1] * 0.35 * t; dz += r[2] * 0.6 * t - 0.05 * t * sstep(K.ear[1], K.ear[1] + 0.1, y); } }
+        if (ed < 0.2 && y > K.ear[1] - 0.02 && ax > 0.1) { const t = sstep(0.2, 0.06, ed) * sstep(K.ear[1] - 0.02, K.ear[1] + 0.06, y), r = [x - ex * 0.55, y - K.ear[1] + 0.07, z - K.ear[2] + 0.02];
+          dx += r[0] * 0.45 * t; dy += r[1] * 0.25 * t; dz += r[2] * 0.5 * t - 0.03 * t * sstep(K.ear[1], K.ear[1] + 0.1, y); } }
       const ox = nx * h + dx, oz = nz * h + dz; out[0] = ox * K.rx - oz * K.fx; out[1] = ny * h + dy; out[2] = ox * K.rz - oz * K.fz; return Math.hypot(out[0], out[1], out[2]); } };
   // ---------- build: refine + displace, once per source geometry ----------
   // the build is a generator so it can run in small time slices (see buildSliced): it never stalls a frame on a slow phone
@@ -129693,6 +129694,10 @@ uniform float uMdlNAO, uMdlNCav;
     const gP = Array.from(P.subarray(0, 0)); const gpos = [], gnor = [], gm = [];
     { const acc = new Float32Array(nw * 3), seen = new Uint8Array(nw); for (let i = 0; i < N; i++) { if ((i & 1023) === 0 && YL()) yield; const w = W[i]; if (!seen[w]) { seen[w] = 1; gpos[w * 3] = P[i * 3]; gpos[w * 3 + 1] = P[i * 3 + 1]; gpos[w * 3 + 2] = P[i * 3 + 2]; } acc[w * 3] += NN[i * 3]; acc[w * 3 + 1] += NN[i * 3 + 1]; acc[w * 3 + 2] += NN[i * 3 + 2]; }
       for (let w = 0; w < nw; w++) { const l = Math.hypot(acc[w * 3], acc[w * 3 + 1], acc[w * 3 + 2]) || 1; gnor[w * 3] = acc[w * 3] / l; gnor[w * 3 + 1] = acc[w * 3 + 1] / l; gnor[w * 3 + 2] = acc[w * 3 + 2] / l; gm[w] = rw[w]; } }
+    if (rec.smoothBase && !WIN.__noSkSoft) { const lam = 0.5, mu = -0.53; for (let it = 0; it < rec.smoothBase * 2; it++) { yield; const f = it & 1 ? mu : lam, np = gpos.slice();   // Taubin smoothing (no shrink) of the coat only: rounds off the model's flat fur cards
+        for (let w = 0; w < nw; w++) { if (!(gm[w] > 0) || !nb[w].length) continue; let sx = 0, sy = 0, sz = 0; for (const j of nb[w]) { sx += gpos[j * 3]; sy += gpos[j * 3 + 1]; sz += gpos[j * 3 + 2]; } const k = nb[w].length, a = f * gm[w];
+          np[w * 3] += a * (sx / k - gpos[w * 3]); np[w * 3 + 1] += a * (sy / k - gpos[w * 3 + 1]); np[w * 3 + 2] += a * (sz / k - gpos[w * 3 + 2]); }
+        for (let q = 0; q < nw * 3; q++) gpos[q] = np[q]; } }
     let NG = nw; const aG = Array.from(W), par = [], bw = [];   // per attribute vertex: welded vertex, up to 3 source vertices + weights
     for (let i = 0; i < N; i++) { if ((i & 2047) === 0 && YL()) yield; par.push(i, i, i); bw.push(1, 0, 0); }
     yield; S.ph = 6;
@@ -129731,6 +129736,11 @@ uniform float uMdlNAO, uMdlNCav;
       if (gm[g] > 0) { h = rec.disp(M, x, y, z, gnor[g * 3], gnor[g * 3 + 1], gnor[g * 3 + 2], gm[g], o3); if (!(isFinite(o3[0]) && isFinite(o3[1]) && isFinite(o3[2]))) o3[0] = o3[1] = o3[2] = 0; } else o3[0] = o3[1] = o3[2] = 0;
       const lim = 0.08 * L, l = Math.hypot(o3[0], o3[1], o3[2]); if (l > lim) for (let c = 0; c < 3; c++) o3[c] *= lim / l;   // hard safety cap: no vertex can ever leave the animal
       dmax = Math.max(dmax, Math.min(l, lim)); dp[g * 3] = x + o3[0]; dp[g * 3 + 1] = y + o3[1]; dp[g * 3 + 2] = z + o3[2]; }
+    if (rec.smoothDisp && !WIN.__noSkSoft) { const adj = Array.from({length: NG}, () => new Set()); for (let t = 0; t < T; t++) { const a = aG[tris[t * 4]], b = aG[tris[t * 4 + 1]], c = aG[tris[t * 4 + 2]]; adj[a].add(b).add(c); adj[b].add(a).add(c); adj[c].add(a).add(b); }
+      yield; const off = new Float32Array(NG * 3); for (let g = 0; g < NG; g++) for (let c = 0; c < 3; c++) off[g * 3 + c] = dp[g * 3 + c] - gpos[g * 3 + c];
+      for (let it = 0; it < rec.smoothDisp; it++) { yield; const o2 = off.slice(); for (let g = 0; g < NG; g++) { if (!(gm[g] > 0)) continue; let sx = 0, sy = 0, sz = 0, k = 0; for (const j of adj[g]) { sx += off[j * 3]; sy += off[j * 3 + 1]; sz += off[j * 3 + 2]; k++; } if (!k) continue;
+        o2[g * 3] = 0.5 * off[g * 3] + 0.5 * sx / k; o2[g * 3 + 1] = 0.5 * off[g * 3 + 1] + 0.5 * sy / k; o2[g * 3 + 2] = 0.5 * off[g * 3 + 2] + 0.5 * sz / k; } off.set(o2); }   // soft falloff between locks
+      for (let g = 0; g < NG; g++) for (let c = 0; c < 3; c++) dp[g * 3 + c] = gpos[g * 3 + c] + off[g * 3 + c]; }
     // ---- normals: original normal + the change in surface normal the sculpt made (keeps the model's own hard edges and shading style) ----
     const fn0 = new Float32Array(NG * 3), fn1 = new Float32Array(NG * 3), base = new Float32Array(NG * 3); for (let g = 0; g < NG; g++) for (let c = 0; c < 3; c++) base[g * 3 + c] = gpos[g * 3 + c];
     const accN = function* (Pp, F) { for (let t = 0; t < T; t++) { if ((t & 511) === 0 && YL()) yield; const a = aG[tris[t * 4]], b = aG[tris[t * 4 + 1]], c = aG[tris[t * 4 + 2]]; if (a === b || b === c || a === c) continue;
@@ -129743,6 +129753,7 @@ uniform float uMdlNAO, uMdlNCav;
     for (let v = 0; v < NA; v++) { if ((v & 255) === 0 && YL()) yield; const g = aG[v]; V.set(dp[g * 3], dp[g * 3 + 1], dp[g * 3 + 2]).applyMatrix4(BI); pos[v * 3] = V.x; pos[v * 3 + 1] = V.y; pos[v * 3 + 2] = V.z;
       let nx = 0, ny = 0, nz = 0; for (let k = 0; k < 3; k++) { const s = par[v * 3 + k], w = bw[v * 3 + k]; nx += NN[s * 3] * w; ny += NN[s * 3 + 1] * w; nz += NN[s * 3 + 2] * w; }
       const l0 = Math.hypot(nx, ny, nz) || 1; nx = nx / l0 + fn1[g * 3] - fn0[g * 3]; ny = ny / l0 + fn1[g * 3 + 1] - fn0[g * 3 + 1]; nz = nz / l0 + fn1[g * 3 + 2] - fn0[g * 3 + 2];
+      if (rec.softNormals && gm[g] > 0 && !WIN.__noSkSoft) { const l1 = Math.hypot(nx, ny, nz) || 1, t = gm[g] * rec.softNormals; nx = nx / l1 * (1 - t) + fn1[g * 3] * t; ny = ny / l1 * (1 - t) + fn1[g * 3 + 1] * t; nz = nz / l1 * (1 - t) + fn1[g * 3 + 2] * t; }   // coat: smooth normals of the sculpted surface
       V.set(nx, ny, nz).applyMatrix3(NMI).normalize(); nor[v * 3] = V.x; nor[v * 3 + 1] = V.y; nor[v * 3 + 2] = V.z; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     const lerpAttr = function* (a) { const r = reader(a), it = a.itemSize, o = new Float32Array(NA * it); for (let v = 0; v < NA; v++) { if ((v & 511) === 0 && YL()) yield; for (let c = 0; c < it; c++) { if (bw[v * 3] === 1) { o[v * it + c] = r(par[v * 3], c); continue; } let s = 0; for (let k = 0; k < 3; k++) { const w = bw[v * 3 + k]; if (w) s += r(par[v * 3 + k], c) * w; } o[v * it + c] = s; } } return new THREE.BufferAttribute(o, it); };
