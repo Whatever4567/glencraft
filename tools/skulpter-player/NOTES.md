@@ -30,3 +30,12 @@ Shots: /workspace/gc-skulpter-shots/player/
   Fixes during pass: normal-direction displacement tore double-layer sleeve cuffs -> radial directions; shirt tail gap opened -> border mask.
   Verdict: cloth changes visible (kilt hem pleats, back-waist creases, sleeve hem folds); face/hands/boots changes are NOT visibly different at 1-2 m. Small dark notch at shirt back tail near belt remains. Kilt pin shaft thinner.
   Next: stronger face/hands work needs more density there (subdiv nose/ears/knuckles) -> needs budget from hair/legs; consider normal-map bake for fine detail instead.
+- 08:05 SCULPT2 started: budget hair/hose/legskin -> face+hands subdiv; fix shirt notch (border distance falloff); kilt pin restore.
+- 08:11 STEER: Modelz in-game test of sculpt v1 = stretched tris (old patches need ORIGINAL vertex count/order for gloves, torso, legs). sculpt2 now: base = scottish-base-with-jetpack.glb; protected meshes (GLOVE L/R, BODY L/R, visual_torso_outfit) exact count+order, displacement only; reduce only head skin/hair/eyes, kilt, sporran. Budget ~50-60k OK.
+- 08:3x SCULPT2 DELIVERED -> deliver/player-sculpt2-near.glb (61,103 tris incl. jetpack; live jetpack file 113,815). Rebuild:
+    cd tools && HARD=0.33 node decimate4.mjs ../repo/assets/models/scottish-base-v2/scottish-base-with-jetpack.glb ../out/stage3.glb 1 && node sculpt3.mjs ../out/stage3.glb ../out/player-sculpt2-near.glb
+    verify: ORIG=<jetpack glb> python3 verify.py <glb> <txt>; node protected.mjs <jetpack glb> <glb>
+  PROTECTED (exact original vertex count/order/indices/UV/joints/weights/morphs; positions moved only): GLOVE L/R, BODY L/R, visual_torso_outfit, gear_white_pack. -> fixes Modelz's stretched-triangle bug from v1 (old patches index these).
+  Reduced: head skin 33188->6600 (+2268 subdiv nose/ears/lips), hair 24405->3300, eyes 2752->700, kilt tartan 4386->1800 (+814 subdiv), kilt leather 1728->700, kilt silver 1896 kept (pin restored), sporran fur/leather 720->380 each, sporran silver 1948->642, tassels 642->210.
+  Fixes: shirt-tail notch (belt poked through inward creases) -> outward-only blousing; sleeve cuff skin speck -> outward-only + 3.5 cm border fade.
+  sculpt v1 (player-sculpt-near.glb) and base-near are WITHDRAWN for in-game use (break old vertex-index patches); kept for reference only.
