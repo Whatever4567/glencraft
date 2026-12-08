@@ -123,3 +123,9 @@ so the brightness between runs (and between off/on in one run) moves with the da
 verify8 (dc212a4, v1.2.274): perf off 5.01 / js95 66.5 vs on 4.94 / 50.9; pairs -0.61, +0.37, -0.16, +0.12. Bounds 432.8/431.8/430.0. LOD OK, no errors.
 Sheets rebuilt from raw8. PR #254 title/body updated (draft, on hold for Visualz). Haggis now reads smooth/rounded rather than shaggy; a few thin wisps remain.
 Open idea: if more shag is wanted, add soft hanging locks to the lower body instead of pulling tips in further.
+
+## 08:34 GMT round 4 in progress
+- e111b1f: haggis hanging locks (vertical Worley strands, x/z 0.09 by y 0.9, outward 0.085*strand*hang, drop 0.16 on sides, smoothDisp 0, softNormals 0.2), haggis now 1 level on phone too (16.6k tris). Partial refine (refineMaxY) left a seam line, kept code but unused.
+- sheep phone loft: 0.05 + 0.026*dome1 on phone, c1 0.085 (same 3676 tris).
+- b3662ed: merged origin/main, renumbered to v1.2.275 (live + main were 1.2.274; open PRs max 1.2.274 = ours). PR title updated.
+- next: verify9 under lock (queued behind other bots), sheets from raw9.
