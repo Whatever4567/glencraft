@@ -68648,7 +68648,7 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-buffplayer">
-/* GLX-BUFFPLAYER (v1.2.286, Modelz + Grook): the buff kilted Highlander player (assets/models/scottish-buff-v1, v3).
+/* GLX-BUFFPLAYER (v1.2.286, Modelz + Grook): the buff kilted Highlander player (assets/models/scottish-buff-v1, v3.1).
    Swaps only the near player file, through THREE.GLTFLoader before the player loads (so this block sits just before the
    pilot runtime block, like GLX-MDLPHONENEAR):
    - TV/desktop: scottish-base-with-jetpack.glb -> scottish-buff-with-jetpack.glb (110,867 tris, was 113,815);
@@ -68663,6 +68663,7 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
    - torsoSides1262's added side panels are skipped on the linen shirt (the model has its own side panels); first-person
      hide of the torso, sash-back hide (aBack1284) and the glove patches (1282/1285) still run (topology was appended).
    Interleaved attributes (the phone file) are flattened once after load (old code writes through .array).
+   Textures (v3.1): colour maps LinearEncoding (?buffSrgb=1 keeps sRGB), occlusion on uv2 (TEXCOORD_1).
    If a buff file fails to load, the original file loads instead (and on phone GLX-MDLPHONENEAR's sculpt3 mesh).
    Off (before load): ?noBuffPlayer=1 or window.__noBuffPlayer = true restores the current model. No per-frame work. */
 (function buffPlayer(W) {
@@ -68679,6 +68680,16 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
     const flatten = gltf => { gltf.scene.traverse(o => { const g = o.geometry; if (!g || !g.attributes) return;
       for (const nm in g.attributes) { const A = g.attributes[nm]; if (A && A.isInterleavedBufferAttribute) { g.setAttribute(nm, flatAttr(A)); U.flat++; } }
       if (g.morphAttributes) for (const nm in g.morphAttributes) { const arr = g.morphAttributes[nm]; for (let i = 0; i < arr.length; i++) if (arr[i] && arr[i].isInterleavedBufferAttribute) { arr[i] = flatAttr(arr[i]); U.flat++; } } }); };
+    // v3.1 textures (Grook): colour maps are authored for LinearEncoding here (the pilot's display transfer does the output
+    // curve), ?buffSrgb=1 / window.__buffSrgb = true keeps GLTFLoader's sRGBEncoding for comparison. Occlusion (ORM R) uses
+    // TEXCOORD_1 = uv2 in r128; if a primitive has an aoMap but no uv2, uv2 shares uv (TEXCOORD_1 = TEXCOORD_0 in the file).
+    const texPrep = gltf => { const enc = (W.__buffSrgb === true || /[?&]buffSrgb=1/i.test(location.search)) ? T.sRGBEncoding : T.LinearEncoding, seen = new Set();
+      U.enc = enc === T.LinearEncoding ? 'linear' : 'srgb'; U.maps = 0; U.uv2 = 0; U.aoMaps = 0;
+      gltf.scene.traverse(o => { if (!o.isMesh) return; const ms = Array.isArray(o.material) ? o.material : [o.material], g = o.geometry;
+        for (const m of ms) { if (!m) continue;
+          for (const k of ['map', 'emissiveMap']) { const t = m[k]; if (t && !seen.has(t)) { seen.add(t); if (t.encoding !== enc) { t.encoding = enc; t.needsUpdate = true; } U.maps++; } }
+          if (m.aoMap) { U.aoMaps++; if (g && !g.attributes.uv2 && g.attributes.uv) { g.setAttribute('uv2', g.attributes.uv); U.uv2++; } }
+          m.needsUpdate = true; } }); };
     const find = (r, n) => r.getObjectByName(n) || r.getObjectByName(T.PropertyBinding.sanitizeNodeName(n));
     // __mergeScottish1236 (pilot block) rewrites the kilt's skin weights onto pelvis + thighs at load. The buff file has
     // authored kilt-bone weights, so keep them: save before, put back after. Only for the buff scene.
@@ -68709,7 +68720,7 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
             const ph = isPhone() && W.__noMdlPhoneNear !== true, dst = ph ? PH : TV, self = this;
             U.hits++; U.url = dst; U.phone = ph ? 1 : 0;
             return prior.call(this, dst, function (gltf) {
-              try { flatten(gltf); gltf.scene.userData.buffPlayer1286 = 1; wrapMerge(); U.on = 1; } catch (e) { U.err = 'prep ' + String(e).slice(0, 160); }
+              try { flatten(gltf); texPrep(gltf); gltf.scene.userData.buffPlayer1286 = 1; wrapMerge(); U.on = 1; } catch (e) { U.err = 'prep ' + String(e).slice(0, 160); }
               return onLoad && onLoad(gltf);
             }, onProgress, function (e) { U.err = 'load ' + String(e && e.message || e).slice(0, 120); U.on = 0; return prior.call(self, url, onLoad, onProgress, onError); });
           }
