@@ -33,19 +33,44 @@ def top4(Wd):
 def vnormals(P,I):
     N=np.zeros_like(P); T=I.reshape(-1,3); fn=np.cross(P[T[:,1]]-P[T[:,0]],P[T[:,2]]-P[T[:,0]])
     for k in range(3): np.add.at(N,T[:,k],fn)
-    return (N/np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-9)).astype(np.float32)
+    l=np.linalg.norm(N,axis=1); N[l<1e-12]=[0,1,0]; l[l<1e-12]=1
+    return (N/l[:,None]).astype(np.float32)
 # ---------------- new bones ----------------
 newb=[]  # (name,parentName,worldMatrix)
 def child_world(pname,loc_t):
     M=BW[bi[pname]].copy() if pname in bi else None
     T=np.eye(4); T[:3,3]=loc_t; return M@T
 W=dict(zip(names,BW))
-for S in 'LR':
-    for f in range(4):
-        n2='finger.%s.%d.02'%(S,f); t2=np.array(g.nodes[node[n2]].translation); L=0.62*np.linalg.norm(t2)
-        T=np.eye(4); T[1,3]=L; newb.append(('finger.%s.%d.03'%(S,f),n2,W[n2]@T))
-    n2='thumb.%s.02'%S; L=0.9*np.linalg.norm(g.nodes[node[n2]].translation)
-    T=np.eye(4); T[1,3]=L; newb.append(('thumb.%s.03'%S,n2,W[n2]@T))
+# ---- finger fix: shift finger geometry onto the locked .01/.02 pivots (z only), put .03 on the mesh centreline at the DIP crease
+from scipy.spatial import cKDTree
+FINGER_REPORT=[]
+for nm,S in (('visual_arm_slot1_hand','L'),('visual_arm_slot0_hand','R')):
+    pr=[q for q in g.meshes[g.nodes[node[nm]].mesh].primitives if q.material==7][0]
+    P,_,_=acc(g,blob,pr.attributes.POSITION); J,_,_=acc(g,blob,pr.attributes.JOINTS_0); Wt,_,_=acc(g,blob,pr.attributes.WEIGHTS_0); Wd=dense(J,Wt,NB0)
+    chains=[['finger.%s.%d.0%d'%(S,f,k) for k in (1,2)] for f in range(4)]+[['thumb.%s.0%d'%(S,k) for k in (1,2)]]
+    dsum=np.stack([sum(Wd[:,bi[c]] for c in ch) for ch in chains],1); fw=dsum.sum(1)
+    lab=np.where(fw>0.3)[0]; labd=np.argmax(dsum[lab],1)
+    handish=np.where(Wd[:,bi['hand.'+S]]+fw>0.5)[0]; dist,nn=cKDTree(P[lab]).query(P[handish])
+    dig=np.full(len(P),-1); dig[handish]=np.where(dist<0.012,labd[nn],-1); dig[lab]=labd
+    P2=P.copy()
+    for ci,ch in enumerate(chains):
+        v=np.where(dig==ci)[0]; M1=W[ch[0]]; M2=W[ch[1]]; y2=M2[:3,1]
+        Q=P[v]; s=(Q-M2[:3,3])@y2; s1=(M1[:3,3]-M2[:3,3])@y2
+        def cen_at(Qs,ss,at):
+            k=np.abs(ss-at)<0.003
+            if k.sum()<3: k=np.argsort(np.abs(ss-at))[:6]
+            return Qs[k].mean(0)
+        o1=cen_at(Q,s,s1)-M1[:3,3]; o2=cen_at(Q,s,0)-M2[:3,3]
+        sh=np.interp(s,[s1-0.018,s1,0.0],[0.0,-o1[2],-o2[2]])
+        if ci<4: P2[v,2]+=sh
+        Qn=P2[v]; tipp=s.max(); sd=0.58*tipp
+        c3=cen_at(Qn,s,sd)
+        name3=ch[1][:-1]+'3'; T=np.linalg.inv(M2)@np.append(c3,1)
+        Tm=np.eye(4); Tm[:3,3]=T[:3]; newb.append((name3,ch[1],M2@Tm))
+        FINGER_REPORT.append((name3,np.round(o2,4).tolist(),round(float(sd),4)))
+    overwrite(pr.attributes.POSITION,P2)
+    a=g.accessors[pr.attributes.POSITION]; a.min=P2.min(0).tolist(); a.max=P2.max(0).tolist()
+print('finger fix',FINGER_REPORT[:3])
 KB={'kilt_FL':(0.09,0.10,40),'kilt_FR':(-0.09,0.10,-40),'kilt_BL':(0.09,-0.10,140),'kilt_BR':(-0.09,-0.10,-140),'kilt_L':(0.15,-0.01,95),'kilt_R':(-0.15,-0.01,-95)}
 for k,(x,z,_) in KB.items():
     M=np.eye(4); M[:3,3]=[x,1.0,z]; newb.append((k,'pelvis',M))
@@ -143,6 +168,41 @@ for nm,S in (('visual_arm_slot0_hand','R'),('visual_arm_slot1_hand','L')):
             new[:,bi['hand.'+S]]=w_hand; new[:,bi[ch[0]]]=w1; new[:,bi[ch[1]]]=w2; new[:,bi[ch[2]]]=w3
             Wd[v]=new*keep[:,None]+np.where(np.arange(NB)[None,:]==bi['forearm.'+S],Wd[v],0)*(1-keep[:,None])
         Jn,Wn=top4(Wd); overwrite(p.attributes.JOINTS_0,Jn); overwrite(p.attributes.WEIGHTS_0,Wn)
+# ---------------- sock laces: replace the spiky strands with clean criss-cross ties on the hose
+from scipy.spatial import cKDTree
+for nm,S in (('visual_leg_slot0','R'),('visual_leg_slot1','L')):
+    lm=g.meshes[g.nodes[node[nm]].mesh]
+    hose=[q for q in lm.primitives if q.material==15][0]; laces=[q for q in lm.primitives if q.material==13]
+    H,_,_=acc(g,blob,hose.attributes.POSITION); HJ,_,_=acc(g,blob,hose.attributes.JOINTS_0); HW,_,_=acc(g,blob,hose.attributes.WEIGHTS_0); kd=cKDTree(H)
+    for q in laces:  # hide the old strands (indices -> one degenerate triangle); vertices kept so indices stay stable
+        Z=np.zeros(3,np.uint16); q.indices=add_acc(Z,target=34963)
+    A=W['shin.'+S][:3,3]; Bf=W['foot.'+S][:3,3]; ax=Bf-A; Lx=np.linalg.norm(ax); ax/=Lx
+    e1=np.cross(ax,[0,0,1.]); e1/=np.linalg.norm(e1); e2=np.cross(ax,e1)
+    d=H-A; th=(d@ax)/Lx; r=d-np.outer(d@ax,ax); ph=np.arctan2(r@e2,r@e1); rad=np.linalg.norm(r,axis=1)
+    def hose_r(tt,pp):
+        k=(np.abs(th-tt)<0.03)&(np.abs(np.angle(np.exp(1j*(ph-pp))))<0.35)
+        return rad[k].max() if k.any() else rad[np.abs(th-tt)<0.03].mean()
+    t0,t1=0.66,0.95; N=90; Wd_=0.0035; verts=[];uvs=[];idx=[];src=[]
+    front=math.atan2(np.array([0,0,1.])@e2,np.array([0,0,1.])@e1)
+    for hsign in (1,-1):
+        base=len(verts)
+        for i in range(N+1):
+            s=i/N; tt=t0+(t1-t0)*s; pp=front+hsign*(s*2.0*2*math.pi)
+            rr=hose_r(tt,pp)+0.0022; c=A+ax*tt*Lx; dv=e1*math.cos(pp)+e2*math.sin(pp)
+            for w in (-1,1):
+                verts.append(c+dv*rr+ax*w*Wd_); uvs.append([s*8,(w+1)/2])
+        for i in range(N):
+            a_=base+2*i; idx+=[a_,a_+2,a_+1,a_+1,a_+2,a_+3]
+    V=np.array(verts,np.float32); Iv=np.array(idx,np.uint32)
+    Nn=vnormals(V,Iv); cen=A+np.outer(((V-A)@ax),ax)
+    if np.mean(np.sum((V-cen)*Nn,1))<0: Iv=Iv.reshape(-1,3)[:,[0,2,1]].ravel(); Nn=-Nn
+    _,nn=kd.query(V); Jn=HJ[nn].astype(np.uint8); Wn=HW[nn].astype(np.float32)
+    mat=laces[0].material
+    lm.primitives.append(pygltflib.Primitive(attributes=pygltflib.Attributes(POSITION=add_acc(V,minmax=True),NORMAL=add_acc(Nn),TEXCOORD_0=add_acc(np.array(uvs,np.float32)),JOINTS_0=add_acc(Jn),WEIGHTS_0=add_acc(Wn)),indices=add_acc(Iv.astype(np.uint16),target=34963),material=mat))
+    # morph targets: this mesh has 'under_kilt' -> every primitive needs the same target count
+    nt=len(lm.primitives[0].targets or [])
+    if nt: lm.primitives[-1].targets=[{'POSITION':add_acc(np.zeros_like(V),minmax=True),'NORMAL':add_acc(np.zeros_like(V))} for _ in range(nt)]
+    print('laces',nm,len(Iv)//3,'tris')
 # ---------------- shirt side panels (appended primitive) ----------------
 tm=[mm for mm in g.meshes if mm.name.startswith('visual_torso')][0]; pr=tm.primitives[0]
 P,_,_=acc(g,blob,pr.attributes.POSITION); I,_,_=acc(g,blob,pr.indices); I=I.ravel()
@@ -162,10 +222,10 @@ for sg in (1,-1):
         if len(cf): fi=cf[np.argmax(sg*P[cf,0])]
         if len(cb): bi_=cb[np.argmax(sg*P[cb,0])]
         pf=P[fi].copy(); pb=P[bi_].copy(); pf[1]=pb[1]=y
-        depth=abs(pf[2]-pb[2]); bulge=min(0.28*depth,0.035)
+        depth=abs(pf[2]-pb[2]); bulge=min(0.30*depth,0.045)
         for k in range(SEG+1):
             s=k/SEG; q=pf*(1-s)+pb*s; q[0]+=sg*bulge*math.sin(math.pi*s)
-            xmax=max(0.142 if y>1.22 else 0.165, sg*pf[0], sg*pb[0])
+            xmax=max(0.170 if y>1.22 else 0.175, sg*pf[0], sg*pb[0])
             if sg*q[0]>xmax: q[0]=sg*xmax
             verts.append(q); uvs.append(UV[fi]*(1-s)+UV[bi_]*s); wds.append(Wd[fi]*(1-s)+Wd[bi_]*s)
     for r in range(len(ys)-1):
@@ -207,9 +267,9 @@ for slot,S in (('slot0','R'),('slot1','L')):
     A=W['forearm.'+S][:3,3]; Bh=W['hand.'+S][:3,3]; ax=Bh-A; Lx=np.linalg.norm(ax); ax/=Lx
     ref=np.array([0,0,1.]); e1=np.cross(ax,ref); e1/=np.linalg.norm(e1); e2=np.cross(ax,e1)
     d=P-A; t=(d@ax)/Lx; r=d-np.outer(d@ax,ax); ph=np.arctan2(r@e2,r@e1); rad=np.linalg.norm(r,axis=1)
-    RING,SEGB=(int(x) for x in (sys.argv[4] if len(sys.argv)>4 else '16,32').split(',')); t0,t1=0.44,0.93; ts=np.linspace(t0,t1,RING); phs=np.linspace(-math.pi,math.pi,SEGB,endpoint=False)
+    RING,SEGB=(int(x) for x in (sys.argv[4] if len(sys.argv)>4 else '16,32').split(',')); t0,t1=0.40,0.86; ts=np.linspace(t0,t1,RING); phs=np.linspace(-math.pi,math.pi,SEGB,endpoint=False)
     Rm=np.zeros((RING,SEGB)); NW=np.zeros((RING,SEGB),int)
-    sel=(t>t0-0.08)&(t<t1+0.08)&(Wd[:,bi['forearm.'+S]]+Wd[:,bi['hand.'+S]]>0.5)
+    sel=(t>t0-0.08)&(t<t1+0.08)&(Wd[:,bi['forearm.'+S]]>0.5)
     for i,tt in enumerate(ts):
         mk=np.where(sel&(np.abs(t-tt)<0.045))[0]
         nbk=24; bk=((ph[mk]+math.pi)/(2*math.pi)*nbk).astype(int)%nbk
@@ -222,6 +282,7 @@ for slot,S in (('slot0','R'),('slot1','L')):
             dph=np.abs(np.angle(np.exp(1j*(ph[mk]-pp)))); NW[i,j]=mk[np.argmin(dph+np.abs(t[mk]-tt)*2)]
     from scipy.ndimage import uniform_filter
     Rm=np.maximum(Rm,uniform_filter(np.pad(Rm,((2,2),(0,0)),mode='edge'),size=(5,3),mode='wrap')[2:-2])
+    for i in range(1,RING): Rm[i]=np.minimum(Rm[i],Rm[i-1]*1.06+0.0005)  # no flaring hoop at the wrist end (thumb-base bulge)
     band=np.zeros(RING)
     for c in (0.18,0.5,0.82): band+=0.0022*np.exp(-((np.linspace(0,1,RING)-c)/0.05)**2)
     flare=0.003*np.exp(-((np.linspace(0,1,RING)-1)/0.12)**2)+0.002*np.exp(-((np.linspace(0,1,RING))/0.12)**2)
@@ -246,7 +307,10 @@ for slot,S in (('slot0','R'),('slot1','L')):
     Iv=np.array(idx,np.uint32)
     Nn=vnormals(V,Iv); cen=A+ax*(np.clip(((V-A)@ax)/Lx,0,1)*Lx)[:,None]
     if np.mean(np.sum((V[:nv]-cen[:nv])*Nn[:nv],1))<0: Iv=Iv.reshape(-1,3)[:,[0,2,1]].ravel(); Nn=-Nn
-    wsrc=np.array([Wd[NW[i,j%SEGB]] for i in range(RING) for j in range(SEGB+1)]); Jn,Wn=top4(np.concatenate([wsrc,wsrc]))
+    wsrc=np.array([Wd[NW[i,j%SEGB]] for i in range(RING) for j in range(SEGB+1)])
+    # rigid leather cuff: ride the forearm only, so the wrist-end lip never peels off when the hand bends
+    wsrc[:]=0; wsrc[:,bi['forearm.'+S]]=1.0
+    Jn,Wn=top4(np.concatenate([wsrc,wsrc]))
     prim=pygltflib.Primitive(attributes=pygltflib.Attributes(POSITION=add_acc(V,minmax=True),NORMAL=add_acc(Nn),TEXCOORD_0=add_acc(UVb),JOINTS_0=add_acc(Jn),WEIGHTS_0=add_acc(Wn)),indices=add_acc(Iv.astype(np.uint16),target=34963),material=MAT_BR)
     am.primitives.append(prim)
     print('bracer',slot,len(V),'v',len(Iv)//3,'t')

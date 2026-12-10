@@ -13,53 +13,59 @@ ZC=-0.025
 def seg_frame(p,A,B):
     d=B-A; L=np.linalg.norm(d); u=d/L; t=((p-A)@u)/L; foot=A+np.outer(t*L,u); r=p-foot; return t,r,u
 def field(p,Wd,mode=None):
-    x,y,z=p[:,0],p[:,1],p[:,2]; D=np.zeros_like(p)
-    wT=grp(Wd,['pelvis','spine.001','spine.002'])+0.7*grp(Wd,['clavicle.L','clavicle.R'])
-    # torso width: V-taper (waist kept, lats/chest broad)
-    s=1+0.03*sm(0.98,1.10,y)+0.29*sm(1.12,1.32,y)
-    s=1+(s-1)*(1-sm(1.40,1.465,y))
-    dx=np.sign(x)*np.minimum(np.abs(x)*(s-1),0.05)*(1-sm(0.13,0.19,np.abs(x)))
+    x,y,z=p[:,0],p[:,1],p[:,2]; D=np.zeros_like(p); ax_=np.abs(x)
+    if mode=='head':
+        # neck only: radial thickening below the jaw, zero above y 1.555 (face untouched)
+        f=(1-sm(1.49,1.555,y))*sm(1.40,1.44,y)
+        r=np.stack([x,np.zeros_like(y),z+0.015],1)
+        return r*(0.22*f)[:,None]
+    wT=grp(Wd,['pelvis','spine.001','spine.002'])+0.85*grp(Wd,['clavicle.L','clavicle.R'])
+    # ---- torso: big chest/lats, narrow waist (V-taper)
+    s=1-0.04*bell(y,1.08,0.05)+0.46*sm(1.12,1.32,y)
+    s=1+(s-1)*(1-sm(1.42,1.475,y))
+    dx=np.sign(x)*np.minimum(ax_*(s-1),0.062)*(1-sm(0.15,0.21,ax_))
     front=z>ZC
-    sf=1+0.24*sm(1.18,1.33,y)*(1-sm(1.43,1.49,y)) - 0.05*bell(y,1.10,0.05)
-    sb=1+0.13*sm(1.15,1.30,y)*(1-sm(1.44,1.50,y))
-    sz=np.where(front,sf,sb)
-    dz=(z-ZC)*(sz-1)
-    pec=bell(np.abs(x),0.07,0.06)*bell(y,1.36,0.05)*front
-    dz+=0.008*pec; dx+=np.sign(x)*0.006*pec
-    trap=bell(np.abs(x),0.105,0.045)*bell(y,1.47,0.03)*sm(0.05,0.08,np.abs(x))
-    dy=0.010*trap
+    sf=1+0.14*sm(1.14,1.26,y)+0.26*sm(1.26,1.36,y)*(1-sm(1.475,1.53,y)) - 0.14*sm(1.475,1.53,y)*0 - 0.06*bell(y,1.09,0.05)
+    sb=1+0.24*sm(1.14,1.30,y)*(1-sm(1.45,1.51,y))
+    sz=np.where(front,sf,sb); dz=(z-ZC)*(sz-1)
+    # pecs: wide slabs, high and toward the shoulder, with a lower shelf
+    pec=bell(ax_,0.075,0.07)*bell(y,1.395,0.05)*front
+    shelf=bell(ax_,0.07,0.06)*bell(y,1.315,0.02)*front
+    dz+=0.024*pec-0.006*shelf; dx+=np.sign(x)*0.010*pec
+    # lats flare at the back
+    lat=bell(ax_,0.10,0.05)*bell(y,1.28,0.08)*(z<ZC+0.03)
+    dx+=np.sign(x)*0.018*lat
+    # traps: slope from neck to shoulder
+    trap=bell(ax_,0.10,0.05)*bell(y,1.475,0.035)*sm(0.045,0.075,ax_)
+    dy=0.024*trap; dz+=-0.006*trap*(z<0.02)
     D+=wT[:,None]*np.stack([dx,dy,dz],1)
-    wS=grp(Wd,['pelvis','spine.001','spine.002','clavicle.L','clavicle.R'])
-    D[:,0]+=wS*np.sign(x)*SH*sm(0.05,0.16,np.abs(x))*bell(y,1.45,0.075)
-    D[:,1]+=wS*0.004*sm(0.05,0.16,np.abs(x))*bell(y,1.45,0.075)
+    # collar follows the thicker neck
+    nf=(1-sm(1.49,1.555,y))*sm(1.40,1.44,y)*(1-sm(0.07,0.11,ax_))
+    D+=np.stack([x,np.zeros_like(y),z+0.015],1)*(0.22*nf)[:,None]*wT[:,None]
     for S in 'LR':
         sg=1 if S=='L' else -1
         out=np.array([sg,0,0.])
-        # upper arm
-        w=Wd[:,bi['upper_arm.'+S]]+0.35*Wd[:,bi['clavicle.'+S]]*sm(0.12,0.18,np.abs(x))
+        w=Wd[:,bi['upper_arm.'+S]]+0.45*Wd[:,bi['clavicle.'+S]]*sm(0.12,0.18,ax_)
         t,r,u=seg_frame(p,BP[bi['upper_arm.'+S]],BP[bi['forearm.'+S]])
         rn=r/np.maximum(np.linalg.norm(r,axis=1,keepdims=True),1e-6)
         o=rn@out; fz=rn[:,2]
-        g1=0.30*bell(t,0.50,0.32)+0.46*bell(t,0.12,0.17)*np.clip(o+0.4,0,1.3)+0.12*bell(t,0.55,0.25)*np.clip(fz,0,1)
-        g1*=np.where(o<-0.3,0.45,1.0)   # less growth toward the ribs
-        g1*=sm(-0.15,0.05,t)*(1-sm(0.95,1.08,t))+0.0
-        D+=(w*1)[:,None]*r*g1[:,None]
-        # forearm
+        g1=0.48*bell(t,0.50,0.34)+0.80*bell(t,0.10,0.17)*np.clip(o+0.45,0,1.4)+0.22*bell(t,0.55,0.25)*np.clip(fz,0,1)+0.12*bell(t,0.5,0.3)*np.clip(-fz,0,1)
+        g1*=np.where(o<-0.35,0.42,1.0)
+        g1*=sm(-0.2,0.05,t)*(1-sm(0.95,1.1,t))
+        D+=w[:,None]*r*g1[:,None]
         w=Wd[:,bi['forearm.'+S]]
         t,r,u=seg_frame(p,BP[bi['forearm.'+S]],BP[bi['hand.'+S]])
         rn=r/np.maximum(np.linalg.norm(r,axis=1,keepdims=True),1e-6)
-        g2=(0.27*bell(t,0.25,0.38)+0.08*np.clip(rn@out,0,1)*bell(t,0.25,0.25))*(1-0.85*sm(0.75,1.0,t))
+        g2=(0.36*bell(t,0.24,0.40)+0.10*np.clip(rn@out,0,1)*bell(t,0.25,0.25))*(1-0.80*sm(0.75,1.0,t))
         D+=w[:,None]*r*g2[:,None]
-        # thigh (under kilt)
         w=Wd[:,bi['thigh.'+S]]
         t,r,u=seg_frame(p,BP[bi['thigh.'+S]],BP[bi['shin.'+S]])
-        D+=w[:,None]*r*(0.10*bell(t,0.45,0.35))[:,None]
-        # calf
+        D+=w[:,None]*r*(0.15*bell(t,0.45,0.35))[:,None]
         w=Wd[:,bi['shin.'+S]]
         t,r,u=seg_frame(p,BP[bi['shin.'+S]],BP[bi['foot.'+S]])
         rn=r/np.maximum(np.linalg.norm(r,axis=1,keepdims=True),1e-6)
         back=np.clip(-rn[:,2],0,1); side=np.abs(rn[:,0])
-        g3=(0.10+0.34*back+0.08*side)*bell(t,0.30,0.20)
+        g3=(0.14+0.48*back+0.12*side)*bell(t,0.30,0.21)
         D+=w[:,None]*r*g3[:,None]
     return D
 def dense(J,Wt):
@@ -99,6 +105,13 @@ for mi,m in enumerate(g.meshes):
         Wd=dense(J,Wt)
         N=acc(g,blob,p.attributes.NORMAL)[0] if p.attributes.NORMAL is not None else None
         Tg=acc(g,blob,p.attributes.TANGENT)[0] if p.attributes.TANGENT is not None else None
+        if m.name in SKIP and p.material==7:
+            Dp=field(P,Wd,'head'); e=1e-4; Jm=np.zeros((len(P),3,3))
+            for k in range(3):
+                dp=np.zeros(3); dp[k]=e; Jm[:,:,k]=(field(P+dp,Wd,'head')-field(P-dp,Wd,'head'))/(2*e)
+            Jm+=np.eye(3); Ji=np.linalg.inv(Jm).transpose(0,2,1)
+            if N is not None: N2=np.einsum('nij,nj->ni',Ji,N); N=N2/np.linalg.norm(N2,axis=1,keepdims=True)
+            P=P+Dp
         if m.name not in SKIP:
             if m.name=='gear_white_pack' and p.material!=3:
                 q=P.copy(); q[:,2]=np.maximum(q[:,2],-0.125); Dp=field(q,Wd); P2=P+Dp; Jm=None

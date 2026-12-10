@@ -10,7 +10,7 @@ for m in g.meshes:
     for p in m.primitives:
         I,_,_=acc(g,blob,p.indices); P,_,_=acc(g,blob,p.attributes.POSITION); n=len(I)//3
         face=m.name.startswith('visual_head') and p.material==7
-        tg=max(4,int(n*(R0*1.6 if face else R0)))
+        tg=min(n,max(4,int(n*(R0*1.6 if face else R0))))
         I.astype(np.uint32).tofile('/tmp/si.bin'); P.astype(np.float32).tofile('/tmp/sp.bin')
         r=subprocess.run(['node','simp.mjs','/tmp/si.bin','/tmp/sp.bin',str(tg),'0.3','a','/tmp/so.bin'],capture_output=True,text=True); assert r.returncode==0,r.stderr[-300:]
         Rr=np.fromfile('/tmp/so.bin',np.uint32); Rr=Rr.astype(np.uint16) if len(P)<65535 else Rr

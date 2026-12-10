@@ -1,3 +1,41 @@
+# Scottish buff highlander — v2 (preview only, NOT live)
+
+v2 replaces the v1 files at the same paths (v1 is still in branch history at commit 4cd9347).
+Nothing is merged or wired into game.html.
+
+## What changed vs v1
+- Much stronger build: chest width 0.194 -> ~0.30 m, chest front pushed forward ~6 cm (pecs fill the shirt),
+  rounded delts + traps, lats for a V-taper, upper arm girth ~1.6x, forearm ~1.3x, thicker neck and calves.
+  Face, hair and eyes untouched (neck-only change below y 1.555).
+- Fingers: .01/.02 joints untouched; finger meshes moved onto those locked pivots (they sat 1.5-2.6 cm off the
+  finger centreline). New .03 joints placed on the finger centreline at the last knuckle. Weights blended across knuckles.
+- Sock laces: the spiky strands are hidden (vertices kept, so indices are stable) and replaced by clean
+  criss-cross ties on the hose.
+- Bracers: rigid (forearm-only weights), shortened so they stop before the wrist.
+
+## Files and budgets
+| file | tris | budget | size |
+|---|---|---|---|
+| scottish-buff-with-jetpack.glb (TV) | 110,867 | <=113,815 | 18.3 MB |
+| scottish-buff-near-jetpack.glb (phone) | 67,382 | <=70,501 | 16.7 MB |
+| scottish-buff-far.glb (far) | 7,442 | ~8k | 1.3 MB |
+
+## Rig (unchanged contract)
+- 58 joints: 0-39 identical to the live model (names, order, parents, rest TRS; inverse binds within 1.2e-7).
+- 40-49 finger/thumb .03 (L first, then R), 50-55 kilt_FL/FR/BL/BR/L/R, 56-57 sporran_01/02.
+- Sockets (not joints, no weights): hand_R_grip, hand_L_grip, camera_eye (under head).
+- Max 4 weights per vertex, non-interleaved, 2K textures in the TV/phone files (4K sources kept off-repo).
+- Kilt bones present -> GLX-MDLCLOTH (__noMdlCloth) must be OFF for this model.
+- glTF-Validator: 0 errors on all three files.
+
+## Still rough
+- Full fist (~3.7 rad curl) reads as a claw with small slivers on the knuckle row; ~1.5 rad curl is clean.
+- Kilt opens at the front in walk/run/squat (inner thigh visible) — needs Animations-side kilt drive or a mdlcloth replacement.
+- Shirt shoulder corners flap a little at elbow 120 and squat.
+- Cuff mouth can read as a hoop from a high angle when the wrist flexes.
+
+---
+
 # scottish-buff-v1: the buff kilted Highlander (PREVIEW, not wired into the game)
 
 This is an incremental upgrade of `scottish-base-v2` (TV `scottish-base-with-jetpack.glb`, phone `scottish-base-near-jetpack.glb`), not a rebuild.
