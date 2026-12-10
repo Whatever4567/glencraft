@@ -14036,7 +14036,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.280';
+const GAME_VERSION = '1.2.281';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65702,6 +65702,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.281", "d": "2026-12-10", "notes": "The pop star you place now really grows: she starts at about 2 blocks tall and steadily grows into a giant, about 12 blocks tall, over about 36 seconds while you can see her. The full screen button is now a flip button: tap it to switch between upright and sideways, and tap again to switch back."},
 {"v": "v1.2.280", "d": "2026-12-08", "notes": "The pop star now starts at normal size when she appears and slowly grows into a giant over about 45 seconds, stopping at about 12 blocks tall."},
 {"v": "v1.2.279", "d": "2026-12-08", "notes": "Fix: the Patch notes button always opens the current notes, both while the game is still loading and from the loaded main menu, by tap or controller. Before, pressing it while loading showed outdated notes, and after the menu loaded it did nothing. Off: window.__noPnFix or ?noPnFix=1 (GLX-PNFIX)."},
 {"v": "v1.2.278", "d": "2026-12-08", "notes": "Third person: the musket is held ready across your chest. Your right hand is on the stock by your hip, your left hand is under the barrel, the barrel points up and across your body, and the gun stays in your hands as you move. First person: the pistol arm comes up from the lower right of the screen. Aiming still brings the sights to the centre. Off: window.__noAniGunPose2."},
@@ -131148,6 +131149,164 @@ uniform float uMdlNAO, uMdlNCav;
   }
   var iv = setInterval(function () { hook(); if (G.hooked) clearInterval(iv); }, 500); hook();
   setTimeout(function () { clearInterval(iv); }, 120000);
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-popgiant2">
+/* GLX-POPGIANT v2 (v1.2.281): fixes "pop star doesn't grow". Two causes in v1.2.280:
+   1) GLX-POPGIANT hooked window.__v1251.tick, but the game never calls that; her per-frame update is a local
+      tickPopstar() called from the updateMobs wrapper. So the growth never ran.
+   2) GLX-SING1316 holds the giant off, so the pop star you actually see is the placed Singer. The Singer was never touched.
+   v2 runs from its own frame loop (no hook needed) and grows every placed Singer, plus the giant if she is ever allowed back.
+   Each one starts at about 2 blocks tall and grows steadily (straight line, easy to see) to about 12 blocks over 36 s.
+   The clock only runs while she is on screen and near you (within 48 blocks), so you never miss the start.
+   Grows from her feet (group origin sits on the block top / ground). Giant hit box (hitR, hitY, tall) grows with her.
+   The Singer in your hand is not touched. Old code is not deleted. Castles untouched.
+   Off: ?noPopGiant=1 or window.__noPopGiant = 1. */
+(function popGiant2(W) {
+  var off = false;
+  try { off = !!W.__noPopGiant || /[?&]noPopGiant=1\b/.test(location.search); } catch (_) {}
+  var MODEL_H = 32, START_H = 2, END_H = 12, DUR = 36, NEAR = 48;
+  var G = W.__popGiant2 = {on: !off, startH: START_H, endH: END_H, dur: DUR, singers: 0, giant: 0, frames: 0, list: []};
+  if (off) return;
+  try { var C = W.__popstarCore; if (C && C.HEIGHT) MODEL_H = C.HEIGHT; } catch (_) {}
+  var last = 0;
+  function camPos() { try { if (typeof camera !== 'undefined' && camera) return camera.position; } catch (_) {} try { return (typeof P !== 'undefined') ? P : null; } catch (_) { return null; } }
+  function grow(g, st, dt, key) {
+    if (!g || !g.scale) return null;
+    var cp = camPos(), near = true;
+    if (cp) { var dx = g.position.x - cp.x, dy = g.position.y - cp.y, dz = g.position.z - cp.z; near = Math.hypot(dx, dy, dz) < NEAR; }
+    var vis = g.visible !== false && !!g.parent;
+    if (vis && near) st.t = (st.t || 0) + dt;
+    var u = Math.max(0, Math.min(1, (st.t || 0) / DUR));
+    var h = START_H + (END_H - START_H) * u;
+    var s = h / MODEL_H;
+    if (Math.abs(g.scale.x - s) > 1e-6) g.scale.setScalar(s);
+    st.h = h; st.s = s; st.key = key;
+    return st;
+  }
+  function frame(now) {
+    try {
+      if (!off) {
+        var dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
+        var startedOk = true; try { startedOk = (typeof started === 'undefined') || !!started; } catch (_) {}
+        var pausedOk = true; try { pausedOk = (typeof paused === 'undefined') || !paused; } catch (_) {}
+        if (startedOk && pausedOk) {
+          G.frames++;
+          // placed Singers
+          var S = W.__sing1316, n = 0;
+          if (S && Array.isArray(S.list)) for (var i = 0; i < S.list.length; i++) {
+            var s = S.list[i]; if (!s || !s.g) continue;
+            var st = s.__pg2 || (s.__pg2 = {t: 0});
+            grow(s.g, st, dt, 'singer'); n++;
+          }
+          G.singers = n;
+          // the giant, if she is ever allowed back
+          var V = W.__v1251, a = null;
+          try { a = V && typeof V.alive === 'function' ? V.alive() : null; } catch (_) {}
+          if (a && a.g && a.g.parent) {
+            var gs = a.__pg2 || (a.__pg2 = {t: 0, b: {hitR: a.hitR, hitY: a.hitY, tall: a.tall}});
+            grow(a.g, gs, dt, 'giant');
+            var k = gs.s; // fraction of the 32-block model
+            if (typeof gs.b.hitR === 'number') a.hitR = gs.b.hitR * k;
+            if (typeof gs.b.hitY === 'number') a.hitY = gs.b.hitY * k;
+            if (typeof gs.b.tall === 'number') a.tall = gs.b.tall * k;
+            a.giantScale = k; G.giant = gs.h;
+          } else G.giant = 0;
+        }
+      }
+    } catch (e) { G.err = String(e); }
+    try { W.requestAnimationFrame(frame); } catch (_) {}
+  }
+  try { W.requestAnimationFrame(frame); } catch (_) {}
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-flipbtn">
+/* GLX-FLIPBTN (v1.2.281): the on-screen Full screen button becomes a rotate/flip button.
+   Each tap switches between upright (portrait) and sideways (landscape): it goes full screen first if needed
+   (Android only allows screen.orientation.lock in full screen), then locks the other orientation.
+   While you choose upright, the old "Rotate your phone" landscape-only cover (GLX-LAND1293) is held off so you can play upright.
+   If locking is not supported or refused, nothing breaks: the button just does nothing harmful.
+   Old full screen code is not deleted. Off: ?noFlipBtn=1 or window.__noFlipBtn = 1 (old Full screen button). */
+(function flipBtn(W) {
+  var off = false;
+  try { off = !!W.__noFlipBtn || /[?&]noFlipBtn=1\b/.test(location.search); } catch (_) {}
+  var F = W.__flipBtn = {on: !off, want: null, taps: 0, locked: 0, refused: 0};
+  if (off) return;
+  var ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3.5 9.5A9 9 0 0 1 6 5.2"/><path d="M3.2 6.2l.3 3.4 3.3-.6"/><path d="M20.5 14.5A9 9 0 0 1 18 18.8"/><path d="M20.8 17.8l-.3-3.4-3.3.6"/></svg>';
+  function isPortrait() { return (W.innerWidth || 0) < (W.innerHeight || 0); }
+  function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement; }
+  function ensureFs(cb) {
+    try {
+      if (fsEl()) { cb(); return; }
+      var el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (!req) { cb(); return; }
+      var p = req.call(el);
+      if (p && p.then) p.then(cb, cb); else cb();
+    } catch (_) { cb(); }
+  }
+  function lock(mode) {
+    try {
+      var o = (W.screen && (W.screen.orientation || W.screen.mozOrientation)) || null;
+      if (o && typeof o.lock === 'function') {
+        var p = o.lock(mode);
+        if (p && p.then) p.then(function () { F.locked++; }, function () { F.refused++; });
+      } else F.refused++;
+    } catch (_) { F.refused++; }
+  }
+  function setPortraitAllowed(on) {
+    try {
+      var L = W.__glenLandscape; if (!L) return;
+      if (!L.__flipWrap && typeof L.sync === 'function') {
+        var os = L.sync;
+        var ws = function () { var r = os.apply(this, arguments); try { release(); } catch (_) {} return r; };
+        L.__flipWrap = 1; L.__flipOrigSync = os; L.sync = ws;
+      }
+      F.allowPortrait = !!on;
+      release();
+    } catch (e) { F.err = String(e); }
+  }
+  function release() {
+    if (!F.allowPortrait) return;
+    var L = W.__glenLandscape;
+    var wasBlocked = !!(L && L.blocked);
+    if (L) L.blocked = false;
+    hideCover();
+    if (wasBlocked) { try { if (typeof resize === 'function') resize(); } catch (_) {} }
+  }
+  function hideCover() {
+    if (!F.allowPortrait) return;
+    try { var el = document.getElementById('glenRotate'); if (el && el.classList.contains('on')) { el.classList.remove('on'); el.setAttribute('aria-hidden', 'true'); } } catch (_) {}
+    try { document.documentElement.classList.remove('glen-portrait-lock'); } catch (_) {}
+  }
+  // The early landscape script listens with its own local sync, so keep clearing its cover while upright is chosen.
+  (function keep() { try { if (F.allowPortrait) release(); } catch (_) {} try { W.requestAnimationFrame(keep); } catch (_) {} })();
+  function tap(e) {
+    try { if (e) { e.stopPropagation(); e.preventDefault(); } } catch (_) {}
+    F.taps++;
+    var cur = F.want || (isPortrait() ? 'portrait' : 'landscape');
+    var want = cur === 'portrait' ? 'landscape' : 'portrait';
+    F.want = want;
+    setPortraitAllowed(want === 'portrait');
+    ensureFs(function () { lock(want); });
+  }
+  function setup() {
+    var b = document.getElementById('fsBtn');
+    if (!b || b.__flip) return !!b;
+    var nb = b.cloneNode(false);            // fresh button, same id/classes: drops the old full screen click
+    nb.__flip = 1; nb.innerHTML = ICON; nb.title = 'Flip: upright or sideways'; nb.setAttribute('aria-label', 'Flip between upright and sideways');
+    nb.dataset.testid = 'flip-orientation-button';
+    b.parentNode.replaceChild(nb, b);
+    nb.addEventListener('click', tap);
+    try {
+      var st = document.createElement('style');
+      st.textContent = 'body.fs #fsBtn{display:block!important}#fsBtn svg{display:block;margin:auto;pointer-events:none}';
+      document.head.appendChild(st);
+    } catch (_) {}
+    F.ready = 1;
+    return true;
+  }
+  if (!setup()) { var iv = setInterval(function () { if (setup()) clearInterval(iv); }, 500); setTimeout(function () { clearInterval(iv); }, 60000); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </html>
