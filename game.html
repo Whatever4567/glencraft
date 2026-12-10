@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.282';
+const GAME_VERSION = '1.2.286';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65735,6 +65735,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.286", "d": "2026-12-10", "notes": "PREVIEW: new buff kilted Highlander player body, broad shoulders, real arms, kilt on its own bones (GLX-BUFFPLAYER, off: ?noBuffPlayer=1)."},
 {"v": "v1.2.284", "d": "2026-12-10", "notes": "Loading a world: the loading screen now keeps the world building behind it and, when it lifts, the land around you is already there and drawn, instead of appearing in front of you afterwards. Works for new and loaded worlds. Off: ?noLoadHold2=1 (GLX-LOADHOLD2)."},
 {"v": "v1.2.282", "d": "2026-12-10", "notes": "Loading screen now waits until the world around you is fully built. The Full screen button is back, with the flip (rotate) button beside it, and the 'Rotate your phone' screen now has a Play anyway button so you can play upright. This site is Glencraft only: the old GlenTheftAuto code and data were removed, and the GlenTheftAuto card opens https://whatever4567.github.io/GlenTheftAuto/."},
 {"v": "v1.2.281", "d": "2026-12-10", "notes": "The pop star you place now really grows: she starts at about 2 blocks tall and steadily grows into a giant, about 12 blocks tall, over about 36 seconds while you can see her. The full screen button is now a flip button: tap it to switch between upright and sideways, and tap again to switch back."},
@@ -68646,6 +68647,90 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
   } catch (e) { U.err = String(e && e.stack || e).slice(0, 240); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
+<script id="glx-buffplayer">
+/* GLX-BUFFPLAYER (v1.2.286, Modelz + Grook): the buff kilted Highlander player (assets/models/scottish-buff-v1, v3).
+   Swaps only the near player file, through THREE.GLTFLoader before the player loads (so this block sits just before the
+   pilot runtime block, like GLX-MDLPHONENEAR):
+   - TV/desktop: scottish-base-with-jetpack.glb -> scottish-buff-with-jetpack.glb (110,867 tris, was 113,815);
+   - Phone (GLX-MDLPHONENEAR path, same phone test and __noMdlPhoneNear switch): -> scottish-buff-near-jetpack.glb
+     (67,382 tris, was 70,501). The far LOD (16 m+) and the crystal armour file stay as they are.
+   Rig: 58 joints, 0-39 identical to the live rig, 40-57 = finger .03, kilt_FL/FR/BL/BR/L/R, sporran_01/02 (+ sockets
+   hand_R_grip, hand_L_grip, camera_eye). Kilt/sporran bones are driven by Animations (not here); at rest they hold the pose.
+   For this model only:
+   - the pilot's 40-joint "Pilot skeleton mismatch" check accepts 58 joints (scene.userData.buffPlayer1286);
+   - the load-time kilt reweight in __mergeScottish1236 is undone (the GLB's authored kilt weights are put back);
+   - GLX-MDLCLOTH's shader sway is switched off (window.__noMdlCloth), or the kilt would swing twice;
+   - torsoSides1262's added side panels are skipped on the linen shirt (the model has its own side panels); first-person
+     hide of the torso, sash-back hide (aBack1284) and the glove patches (1282/1285) still run (topology was appended).
+   Interleaved attributes (the phone file) are flattened once after load (old code writes through .array).
+   If a buff file fails to load, the original file loads instead (and on phone GLX-MDLPHONENEAR's sculpt3 mesh).
+   Off (before load): ?noBuffPlayer=1 or window.__noBuffPlayer = true restores the current model. No per-frame work. */
+(function buffPlayer(W) {
+  const U = W.__buffPlayer = {err: null, on: 0, hits: 0, phone: 0, url: null, flat: 0, kiltRestored: 0, noSides: 0, cloth: null, skipped: 0};
+  try {
+    if (W.__noBuffPlayer === true || /[?&]noBuffPlayer=1/i.test(location.search)) { U.skipped = 1; return; }
+    const T = W.THREE; if (!T) { U.err = 'no THREE'; return; }
+    const SRC = 'scottish-base-v2/scottish-base-with-jetpack.glb', V = '?v=1.2.286',
+      TV = 'assets/models/scottish-buff-v1/scottish-buff-with-jetpack.glb' + V, PH = 'assets/models/scottish-buff-v1/scottish-buff-near-jetpack.glb' + V;
+    const isPhone = () => { try { return typeof QUALITY !== 'undefined' && QUALITY === 'phone'; } catch (_) { return false; } };
+    const flatAttr = A => { if (!A || !A.isInterleavedBufferAttribute) return A; const n = A.count, k = A.itemSize, C = A.data.array.constructor, out = new C(n * k), G = ['getX', 'getY', 'getZ', 'getW'];
+      for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) out[i * k + j] = A[G[j]](i);
+      const B = new T.BufferAttribute(out, k, A.normalized); B.name = A.name; return B; };
+    const flatten = gltf => { gltf.scene.traverse(o => { const g = o.geometry; if (!g || !g.attributes) return;
+      for (const nm in g.attributes) { const A = g.attributes[nm]; if (A && A.isInterleavedBufferAttribute) { g.setAttribute(nm, flatAttr(A)); U.flat++; } }
+      if (g.morphAttributes) for (const nm in g.morphAttributes) { const arr = g.morphAttributes[nm]; for (let i = 0; i < arr.length; i++) if (arr[i] && arr[i].isInterleavedBufferAttribute) { arr[i] = flatAttr(arr[i]); U.flat++; } } }); };
+    const find = (r, n) => r.getObjectByName(n) || r.getObjectByName(T.PropertyBinding.sanitizeNodeName(n));
+    // __mergeScottish1236 (pilot block) rewrites the kilt's skin weights onto pelvis + thighs at load. The buff file has
+    // authored kilt-bone weights, so keep them: save before, put back after. Only for the buff scene.
+    const wrapMerge = () => {
+      const prior = W.__mergeScottish1236; if (typeof prior !== 'function' || prior.buff1286) return;
+      const wrapped = function (T2, base, old, far) {
+        const sc = base && base.scene, mine = !!(sc && sc.userData.buffPlayer1286), saved = [];
+        if (mine) { const k = find(sc, 'visual_kilt_clothing'); if (k) k.traverse(o => { if (o.isSkinnedMesh) saved.push([o, o.geometry.attributes.skinIndex, o.geometry.attributes.skinWeight]); }); }
+        const r = prior.apply(this, arguments);
+        if (mine) {
+          for (const [o, si, sw] of saved) { o.geometry.setAttribute('skinIndex', si); o.geometry.setAttribute('skinWeight', sw); U.kiltRestored++; }
+          // torsoSides1262 skips meshes already flagged (it still adds them to the first-person hide): flag the linen shirt only
+          const t = find(sc, 'visual_torso_outfit'); if (t) t.traverse(o => { if (!o.isMesh) return; const m = Array.isArray(o.material) ? o.material[0] : o.material;
+            if (m && /Linen|eee6d6/i.test(m.name || '')) { o.userData.torsoSides1262 = 1; o.userData.buffNoSides1286 = 1; U.noSides++; } });
+          if (U.cloth === null) { U.cloth = W.__noMdlCloth === true ? 1 : 0; W.__noMdlCloth = true; }
+          sc.userData.scottish1236.buff1286 = 1;
+        }
+        return r;
+      };
+      wrapped.buff1286 = 1; W.__mergeScottish1236 = wrapped;
+    };
+    const patch = L => {
+      if (!L || !L.prototype || L.prototype.load.buff1286) return;
+      const prior = L.prototype.load;
+      L.prototype.load = function (url, onLoad, onProgress, onError) {
+        try {
+          if (typeof url === 'string' && url.indexOf(SRC) >= 0 && W.__noBuffPlayer !== true) {
+            const ph = isPhone() && W.__noMdlPhoneNear !== true, dst = ph ? PH : TV, self = this;
+            U.hits++; U.url = dst; U.phone = ph ? 1 : 0;
+            return prior.call(this, dst, function (gltf) {
+              try { flatten(gltf); gltf.scene.userData.buffPlayer1286 = 1; wrapMerge(); U.on = 1; } catch (e) { U.err = 'prep ' + String(e).slice(0, 160); }
+              return onLoad && onLoad(gltf);
+            }, onProgress, function (e) { U.err = 'load ' + String(e && e.message || e).slice(0, 120); U.on = 0; return prior.call(self, url, onLoad, onProgress, onError); });
+          }
+        } catch (e) { U.err = String(e).slice(0, 200); }
+        return prior.apply(this, arguments);
+      };
+      L.prototype.load.buff1286 = 1; U.patched = 1;
+    };
+    // GLX-MDLPHONENEAR (just above) has already patched GLTFLoader or put a one-shot setter on THREE.GLTFLoader for lib.js.
+    // Wrap on top of either: this wrapper runs first, so on a buff load failure the original call still goes through it.
+    if (T.GLTFLoader) patch(T.GLTFLoader);
+    else { const d = Object.getOwnPropertyDescriptor(T, 'GLTFLoader'), prevSet = d && d.set;
+      Object.defineProperty(T, 'GLTFLoader', {configurable: true, enumerable: true, get: function () { return undefined; },
+        set: function (v) { if (prevSet) { try { prevSet.call(T, v); } catch (e) { U.err = String(e).slice(0, 200); } }
+          Object.defineProperty(T, 'GLTFLoader', {configurable: true, enumerable: true, writable: true, value: v}); try { patch(v); } catch (e) { U.err = String(e).slice(0, 200); } }}); }
+    // if the player still failed (pilot error), give the cloth sway back to the old avatar
+    U.check = () => { try { const P = W.__pilot1235; if (P && P.error && U.cloth !== null) { W.__noMdlCloth = U.cloth === 1; U.on = 0; U.err = U.err || ('pilot ' + P.error); } } catch (_) {} };
+    setTimeout(U.check, 30000);
+  } catch (e) { U.err = String(e && e.stack || e).slice(0, 240); }
+})(typeof window !== 'undefined' ? window : this);
+</script>
 <script>
 /* GLX-APPROVED-PILOT-1235 */
 /* Approved frozen pilot v1: native skin adapter for embedded Three r128.
@@ -68664,7 +68749,7 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
       const r = g.scene || g; r.updateMatrixWorld(true);
       for (const n of names) if (!find(r,n)) throw Error('Pilot region missing: '+n);
       for (const n of ['upper_arm.L','forearm.L','hand.L','hand.R','head','thigh.L','shin.R','weapon_grip_slot1','nozzle_mouth_slot0']) if (!find(r,n)) throw Error('Pilot rig missing: '+n);
-      let skins=0; r.traverse(o=>{if(o.isSkinnedMesh){skins++; if(o.skeleton.bones.length!==40) throw Error('Pilot skeleton mismatch'); if(!o.material.skinning) throw Error('Skin shader disabled');}});
+      let skins=0; r.traverse(o=>{if(o.isSkinnedMesh){skins++; if(o.skeleton.bones.length!==40&&!(o.skeleton.bones.length===58&&r.userData&&r.userData.buffPlayer1286&&W.__noBuffPlayer!==true)/* GLX-BUFFPLAYER 1.2.286: 58-joint buff player only */) throw Error('Pilot skeleton mismatch'); if(!o.material.skinning) throw Error('Skin shader disabled');}});
       if(!skins) throw Error('Pilot is not skinned'); return r;
     }
     state.ready = function () {
