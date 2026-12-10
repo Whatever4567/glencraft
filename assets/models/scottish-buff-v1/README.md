@@ -191,3 +191,36 @@ This is an incremental upgrade of `scottish-base-v2` (TV `scottish-base-with-jet
   - sword, satchel and strap
   - a Mixamo clip test, because Mixamo needs an Adobe login; hand-keyed poses were used instead
 - **Not visible in raw previews:** the sock laces show spiky strands, which is pre-existing in the source mesh. The runtime finish patches (neck v1.2.259, smoothing v1.2.273/274) don't run in the preview viewer.
+
+## v3.2 (preview only, not live): Highlander target pass (reference-target.jpg)
+Changes on TV + phone:
+- New: clean leather crossbody strap (right shoulder -> left hip) with 2 pewter buckles; bracers 1.42x longer, flared, 21 silver studs each; sporran chain (links on TV, tube on phone); frayed kilt hem (TV only); sleeves fitted to the arm with rolled cuffs; collar lapel flaps flattened into an open V.
+- Props as separate non-skinned meshes the game can hide: `prop_claymore` under `back_weapon_socket` (child of spine.002), `prop_satchel` under `hip_satchel_socket` (child of pelvis, RIGHT hip as in the reference). Hide with `obj.getObjectByName('prop_claymore').visible=false`.
+- Face: squarer jaw, fuller chin, stronger brow (all head prims moved by the same field, so the blink/look morph targets still work); stubble and eye-socket shading painted into the existing head colour map; irises recoloured hazel; darker brows; messier hair (TV hair thinned 21.2k -> 13.1k tris).
+- Skin warmer/tanned; forearm veins in the existing FP_ArmSkin colour and normal maps (no new maps). Tartan darker green/navy (kilt + sash).
+- Baked per-vertex AO in COLOR_0 (unsigned byte, normalized; rest pose, 32 rays). GLTFLoader turns on vertexColors automatically.
+- Perf: 1-triangle sock-lace prims removed. Yoke/shoulder skin weights smoothed (Modelz's stretched yoke triangle: forward-arm test went from 1.8 cm -> 15.2 cm to a worst case of 1.4 -> 4.9 cm at the armpit with arms overhead).
+- Colour stays LinearEncoding in game (matches previews).
+- `realism-r128.js`: optional phone-safe shader patch (skin wrap-light SSS, cloth sheen rim). Call `GlencraftRealism.apply(root)` after load.
+
+Files (fallbacks are the plain names):
+| file | what |
+|---|---|
+| scottish-buff-with-jetpack.glb / .meshopt.glb | TV |
+| scottish-buff-near-jetpack.glb / .meshopt.glb / .ktx2.meshopt.glb | phone (plain = non-meshopt fallback) |
+| scottish-buff-far.glb / .meshopt.glb / .ktx2.meshopt.glb | far: 1 material, 1 x 256 atlas, 2 draws (body + jetpack), 8.5k tris, no props |
+| scottish-buff-fp-arms.glb / .meshopt.glb / .ktx2.meshopt.glb | first-person arms copy, same 58-joint skeleton (the arms are still in the near file too) |
+Meshopt uses `--quantization-volume scene` (1 skin, 58 joints kept). KTX2 = ETC1S colour/ORM + UASTC normals; needs KTX2Loader + Basis transcoder.
+
+GPU memory estimate (textures w*h*4*4/3 decoded, KTX2 1 B/px *4/3; geometry = accessor bytes):
+| variant | file MB | textures | tex GPU MiB | geo GPU MiB | total GPU MiB | draws | materials | tris |
+|---|---|---|---|---|---|---|---|---|
+| phone near (fallback) | 14.93 | 35 | 153.8 | 7.2 | 160.9 | 52 | 26 | 70,252 |
+| phone near meshopt | 8.35 | 35 | 153.8 | 3.1 | 156.8 | 52 | 26 | 70,252 |
+| phone near KTX2+meshopt | 12.49 | 35 | 38.5 | 3.1 | 41.6 | 52 | 26 | 70,252 |
+| far | 0.76 | 1 | 0.3 | 0.7 | 1.0 | 2 | 1 | 8,456 |
+| far meshopt / KTX2+meshopt | 0.15 / 0.15 | 1 | 0.3 / 0.1 | 0.3 | 0.7 / 0.4 | 2 | 1 | 8,456 |
+| fp arms / meshopt / KTX2+meshopt | 3.89 / 3.43 / 5.54 | 12 | 64 / 64 / 16 | 0.6 / 0.3 / 0.3 | 64.6 / 64.3 / 16.3 | 10 | 4 | 15,192 |
+| TV / meshopt | 23.77 / 18.38 | 35 | 345.7 | 9.8 / 4.0 | 355.6 / 349.7 | 53 | 26 | 108,665 |
+
+Rough spots: shirt torso still boxy at the yoke; a few small collar fragments; draw calls went up (+9 on phone, from the new strap/studs/chain/cuffs/props prims); the sash is still a flat ribbon; the claymore guard reads as a large hoop from some angles.
