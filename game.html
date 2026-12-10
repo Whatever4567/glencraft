@@ -68657,6 +68657,9 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
     const names = O.scottish ? ['visual_head_hair_eyes','visual_arm_slot0_hand','visual_arm_slot1_hand','visual_torso_outfit','visual_leg_slot0','visual_leg_slot1','visual_kilt_clothing','visual_sporran_clothing','armoured_leg_slot0','armoured_leg_slot1','gear_helmet','gear_chest_harness','gear_chest_slot0','gear_chest_slot1','gear_legs_slot0','gear_legs_slot1','gear_boots_slot0','gear_boots_slot1','gear_white_pack'] : ['visual_head_hair_eyes','visual_arm_slot0_hand','visual_arm_slot1_hand','visual_torso_outfit','visual_leg_slot0','visual_leg_slot1','gear_helmet','gear_chest_harness','gear_chest_slot0','gear_chest_slot1','gear_legs_slot0','gear_legs_slot1','gear_boots_slot0','gear_boots_slot1','gear_white_pack'];
     const gearSlots = {gear_helmet:0,gear_chest_harness:1,gear_chest_slot0:1,gear_chest_slot1:1,gear_legs_slot0:2,gear_legs_slot1:2,gear_boots_slot0:3,gear_boots_slot1:3,gear_white_pack:4};
     const find = (r,n) => r.getObjectByName(n) || r.getObjectByName(T.PropertyBinding.sanitizeNodeName(n)) || r.getObjectByName(n+'_LOD1');
+    /* GLX-ANIBUFFRIG: grip socket i (0 = right hand, 1 = left): hand_R_grip / hand_L_grip on the buff rig, else weapon_grip_slot<i>. Cached per root (no per-frame name search). Off: window.__noBuffRig. */
+    const gripCache = new WeakMap();
+    const gripSock = (r,i) => { if (W.__noBuffRig) return find(r,'weapon_grip_slot'+i); let c = gripCache.get(r); if (!c) { c = [null,null]; gripCache.set(r,c); } if (!c[i] || c[i].parent === null) c[i] = find(r, i ? 'hand_L_grip' : 'hand_R_grip') || find(r,'weapon_grip_slot'+i); return c[i]; };
     const state = {error:null,loaded:false,instances,asset:'pilot-v1',revision:T.REVISION};
     let promise;
     function validate(g) {
@@ -68824,7 +68827,7 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
       state.sync(model);
     };
     function ik(model,r,slot,target,rootQ){
-      const side=slot?'R':'L'/* GLX-TPR1279 */,upper=r.bone('upper_arm.'+side),fore=r.bone('forearm.'+side),hand=r.bone('hand.'+side),socket=find(r.root,'weapon_grip_slot'+(1-slot));
+      const side=slot?'R':'L'/* GLX-TPR1279 */,upper=r.bone('upper_arm.'+side),fore=r.bone('forearm.'+side),hand=r.bone('hand.'+side),socket=gripSock(r.root,1-slot);
       const a=model.userData.arms[slot],l1=a.userData.pilot.length1,l2=a.userData.pilot.length2;
       const start=upper.getWorldPosition(V()),wrist=target.position.clone(),pole=target.side.clone().multiplyScalar(.8).add(new T.Vector3(0,-1,0)).addScaledVector(target.forward,-.3);
       let clamped=false;
@@ -68950,7 +68953,7 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
       const far=O.distance?O.distance(model)>16:false;p.farActive=far;p.near.root.visible=!far;p.far.root.visible=far;
       visibility(model,p.near);visibility(model,p.far);model.updateMatrixWorld(true);
       for(let slot=0;slot<2;slot++){
-        const grip=u.arms[slot].userData.grip,socket=find(p.near.root,'weapon_grip_slot'+(1-slot));
+        const grip=u.arms[slot].userData.grip,socket=gripSock(p.near.root,1-slot);
         if(grip&&grip.parent){grip.parent.updateWorldMatrix(true,false);grip.position.copy(grip.parent.worldToLocal(socket.getWorldPosition(V())));}
       }
       for(let i=0;i<p.flames.length;i++){
@@ -123717,11 +123720,16 @@ uniform float uMdlNAO, uMdlNCav;
   function bones(p) {
     let c = cacheB.get(p); if (c) return c;
     c = {th: [], sh: [], ua: [], fth: [], fsh: [], fua: [], sock: []};
-    const nb = p.near && p.near.bones, fb = p.far && p.far.bones;
+    const nb0 = p.near && p.near.bones, fb0 = p.far && p.far.bones;
+    /* GLX-ANIJBFIX (Animations): look bones up by the dotted name, then by three's sanitized name (thigh.R -> thighR). Off: window.__noAniJbFix = 1 */
+    const jbFix = !W.__noAniJbFix, look = (d, n) => d ? (d[n] || (jbFix ? d[n.replace(/[.\[\]:\/]/g, '')] : undefined)) : undefined;
+    const nb = nb0 && {}, fb = fb0 && {};
+    for (const k of ['th', 'sh', 'ua']) for (const n of BN[k]) { if (nb) nb[n] = look(nb0, n); if (fb) fb[n] = look(fb0, n); }
+    c.fix = jbFix ? 1 : 0;
     for (let i = 0; i < 2; i++) {
       c.th[i] = nb && nb[BN.th[i]]; c.sh[i] = nb && nb[BN.sh[i]]; c.ua[i] = nb && nb[BN.ua[i]];
       c.fth[i] = fb && fb[BN.th[i]]; c.fsh[i] = fb && fb[BN.sh[i]]; c.fua[i] = fb && fb[BN.ua[i]];
-      try { c.sock[i] = p.near.root.getObjectByName('weapon_grip_slot' + i) || null; } catch (_) { c.sock[i] = null; }
+      try { c.sock[i] = (!W.__noBuffRig && p.near.root.getObjectByName(i ? 'hand_L_grip' : 'hand_R_grip')) || p.near.root.getObjectByName('weapon_grip_slot' + i) || null; } catch (_) { c.sock[i] = null; }
     }
     cacheB.set(p, c); return c;
   }
@@ -124426,6 +124434,191 @@ uniform float uMdlNAO, uMdlNCav;
   const iv = setInterval(tick, 250); tick();
   U.tick = tick; U.kill = function () { clearInterval(iv); off0 = 1; try { unapply(); } catch (_) {} try { if (sent && sent.parent) sent.parent.remove(sent); } catch (_) {} try { const P1 = W.__pilot1235; if (P1 && P1.sync && P1.sync.__agp2 && P1.sync.__orig) P1.sync = P1.sync.__orig; } catch (_) {} };
 })(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-ani-buffrig">
+/* GLX-ANIBUFFRIG (preview v1, Animations): motion for the new joints of the scottish-buff-v1 player rig. Does nothing on the 40-bone rig.
+   Third person, added after every __pilot1235 sync (sync restores the bones to rest first, so nothing stacks):
+   - fingertips: each finger.X.d.03 / thumb.X.03 curls as a fraction (cfg.F3) of its .02 joint, and only until the finger's total curl
+     (.01 + .02 + .03) reaches cfg.TOTAL (0.7 rad), because the .03 pivots sit 1-2 cm off the finger mesh and a full fist opens seams.
+     Off: window.__noBuffFinger3 = 1.
+   - kilt and sporran: the scottish-buff-v1 v3 README drive, from the thigh swing th (radians, + = knee forward, measured in pelvis space
+     from the posed thigh): apron kilt_FL + kilt_FR together = min(0.95*max(thL,thR,0), 1.3); back kilt_BL/BR = max(0.9*min(thL,thR,0), -0.6);
+     sides kilt_L/R = own thigh * 0.5, clamped +-0.5; sporran_02 = 0.5*max(thL,thR,0). Each bone turns by -swing about model X (forward hem).
+     A damped spring per bone adds the flow (plus a small trail when running), and the README limits are applied after the spring.
+     Skipped beyond 16 m (far LOD) and when the body is off screen. Model loading, the 58-joint check and GLX-MDLCLOTH off for this model
+     are Modelz's GLX-BUFFPLAYER (v1.2.286); this block only drives the bones. Off: window.__noBuffKilt = 1.
+   First person: the glove's .03 joints follow their .02 joints the same way, after the hand magnet clamps them (sentinel just after its one).
+   Bone refs are cached once per rig; no traverse and no allocation per frame. Master off: window.__noBuffRig = 1. Stats: window.__aniBuffRig. */
+(function aniBuffRig(W) {
+  'use strict';
+  const T = W.THREE; if (!T) return;
+  const U = W.__aniBuffRig = {ver: 'anibuffrig-2', err: null, rigs: 0, syncs: 0, kilt: 0, kiltSkipFar: 0, kiltSkipOff: 0, fing: 0, fp: 0, fpRigs: 0,
+    th: [0, 0], sw: null, c3: [0, 0, 0, 0, 0],
+    cfg: {F3: 0.8, FT3: 0.6, TOTAL: 0.7, K: 90, ZETA: 0.38, DRAG: 0.035, DRAGMAX: 0.2, MAX: 0.9, FAR: 16, RAD: 1.1}};
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String((e && e.stack) || e).slice(0, 240); };
+  const off = () => !!W.__noBuffRig;
+  const X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0);
+  const qA = new T.Quaternion(), qB = new T.Quaternion(), vA = new T.Vector3(), vB = new T.Vector3(), vC = new T.Vector3();
+  const frus = new T.Frustum(), mPS = new T.Matrix4(), sph = new T.Sphere(new T.Vector3(), 1);
+  U.sw = new Float32Array(7);
+  // signed angle of q relative to rest about the local X axis (the game's finger flex axis)
+  function angX(rest, q) { qA.copy(rest).invert().multiply(q); if (qA.w < 0) { qA.x = -qA.x; qA.w = -qA.w; } return 2 * Math.atan2(qA.x, qA.w); }
+  function c3(c01, c02, f) { const want = f * Math.max(0, c02), room = U.cfg.TOTAL - Math.max(0, c01) - Math.max(0, c02); return Math.max(0, Math.min(want, room)); }
+  // ---------- third person cache, once per pilot rig ----------
+  const KN = ['kilt_FL', 'kilt_FR', 'kilt_BL', 'kilt_BR', 'kilt_L', 'kilt_R', 'sporran_02'];
+  // README v3 limits per bone (swing, + = hem forward): apron, back, sides, sporran
+  const KLO = [-0.2, -0.2, -0.6, -0.6, -0.5, -0.5, 0], KHI = [1.3, 1.3, 0.2, 0.2, 0.5, 0.5, 0.9];
+  const cache = new WeakMap();
+  function rigOf(p) {
+    let c = cache.get(p); if (c) return c;
+    const nb = p.near && p.near.bones, rest = p.near && p.near.rest;
+    c = {ok: 0};
+    if (nb && rest && nb.kilt_FL) {
+      c.ok = 1; c.fin = [];
+      for (const S of ['L', 'R']) {
+        for (let d = 0; d < 4; d++) { const a = nb['finger' + S + d + '01'], b = nb['finger' + S + d + '02'], e = nb['finger' + S + d + '03']; if (a && b && e) c.fin.push({a, b, e, ra: rest[a.name].q, rb: rest[b.name].q, re: rest[e.name].q, f: 0}); }
+        const a = nb['thumb' + S + '01'], b = nb['thumb' + S + '02'], e = nb['thumb' + S + '03']; if (a && b && e) c.fin.push({a, b, e, ra: rest[a.name].q, rb: rest[b.name].q, re: rest[e.name].q, f: 1});
+      }
+      c.th = [nb.thighR, nb.thighL]; c.th0 = [0, 0];
+      for (let i = 0; i < 2; i++) { if (!c.th[i]) { c.ok = 0; break; } vA.copy(Y).applyQuaternion(rest[c.th[i].name].q); const s = vA.y > 0 ? -1 : 1; c.th0[i] = Math.atan2(s * vA.z, -s * vA.y); c['s' + i] = s; }
+      c.k = KN.map(n => nb[n] || null); c.kr = c.k.map(b => b ? rest[b.name].q : null);
+      c.x = new Float32Array(7); c.v = new Float32Array(7); c.t = 0; c.px = 0; c.pz = 0; c.pv = 0;
+      U.rigs++;
+    }
+    cache.set(p, c); return c;
+  }
+  let frusFrame = -1;
+  function onScreen(model) {
+    try {
+      const cam = typeof camera !== 'undefined' ? camera : null; if (!cam) return true;
+      let f = -1; try { f = renderer.info.render.frame; } catch (_) {}
+      if (f !== frusFrame || f < 0) { frusFrame = f; mPS.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); frus.setFromProjectionMatrix(mPS); }
+      const e = model.matrixWorld.elements; sph.center.set(e[12], e[13] + 0.9, e[14]); sph.radius = U.cfg.RAD;
+      return frus.intersectsSphere(sph);
+    } catch (_) { return true; }
+  }
+  function thighSwing(c, i) { vA.copy(Y).applyQuaternion(c.th[i].quaternion); const s = c['s' + i]; return Math.atan2(s * vA.z, -s * vA.y) - c.th0[i]; }
+  function fingers3(c) {
+    const F = c.fin; let n = 0;
+    for (let i = 0; i < F.length; i++) {
+      const r = F[i]; const v = c3(angX(r.ra, r.a.quaternion), angX(r.rb, r.b.quaternion), r.f ? U.cfg.FT3 : U.cfg.F3);
+      r.e.quaternion.copy(r.re); if (v > 1e-4) { qB.setFromAxisAngle(X, v); r.e.quaternion.multiply(qB); n++; }
+      if (i < 5) U.c3[i] = v;
+    }
+    return n;
+  }
+  function kilt(model, c) {
+    const now = performance.now() / 1000; let dt = c.t ? now - c.t : 0; c.t = now; dt = dt > 0 ? Math.min(0.1, dt) : 0;
+    const thR = thighSwing(c, 0), thL = thighSwing(c, 1); U.th[0] = thR; U.th[1] = thL;
+    // forward speed of the body (model +Z is its front)
+    const e = model.matrixWorld.elements; let vf = 0;
+    if (dt > 0 && c.pv) { const dx = e[12] - c.px, dz = e[14] - c.pz; vB.set(e[8], 0, e[10]).normalize(); vf = (dx * vB.x + dz * vB.z) / dt; if (!isFinite(vf) || Math.abs(vf) > 15) vf = 0; }
+    c.px = e[12]; c.pz = e[14]; c.pv = 1;
+    const cf = U.cfg, drag = Math.max(-cf.DRAGMAX, Math.min(cf.DRAGMAX, cf.DRAG * vf));
+    const K = cf.K, C = 2 * cf.ZETA * Math.sqrt(K);
+    const steps = dt > 0 ? Math.min(4, Math.ceil(dt / 0.017)) : 0, h = steps ? dt / steps : 0;
+    for (let i = 0; i < 7; i++) {
+      const b = c.k[i]; if (!b) continue;
+      let sw;
+      if (i === 6) sw = 0.5 * Math.max(thL, thR, 0);
+      else if (i < 2) sw = Math.min(0.95 * Math.max(thL, thR, 0), 1.3) - drag;
+      else if (i < 4) sw = Math.max(0.9 * Math.min(thL, thR, 0), -0.6) - drag;
+      else sw = Math.max(-0.5, Math.min(0.5, 0.5 * (i === 4 ? thL : thR))) - 0.5 * drag;
+      let x = c.x[i], v = c.v[i];
+      if (!steps) { x = sw; v = 0; }
+      for (let s = 0; s < steps; s++) { v += (K * (sw - x) - C * v) * h; x += v * h; }
+      if (x > KHI[i]) { x = KHI[i]; if (v > 0) v = 0; } else if (x < KLO[i]) { x = KLO[i]; if (v < 0) v = 0; }   // sporran never swings into the apron (lo 0)
+      c.x[i] = x; c.v[i] = v; U.sw[i] = x;
+      b.quaternion.copy(c.kr[i]); qB.setFromAxisAngle(X, -x); b.quaternion.multiply(qB);
+    }
+  }
+  function after(m) {
+    if (off()) return;
+    const u = m && m.userData, p = u && u.pilot; if (!p || !p.near) return;
+    const c = rigOf(p); if (!c.ok) return;
+    U.syncs++;
+    if (p.farActive) { U.kiltSkipFar++; return; }
+    if (!onScreen(m)) { U.kiltSkipOff++; c.t = 0; c.pv = 0; return; }
+    let any = 0;
+    if (!W.__noBuffFinger3) { if (fingers3(c)) U.fing++; any = 1; }
+    if (!W.__noBuffKilt) { kilt(m, c); U.kilt++; any = 1; }
+    // refresh only the bones written here (leaf joints; their parents were refreshed by sync)
+    if (any) { for (let i = 0; i < 7; i++) if (c.k[i]) c.k[i].updateMatrixWorld(true); for (let i = 0; i < c.fin.length; i++) c.fin[i].e.updateMatrixWorld(true); }
+  }
+  // ---------- install as the outermost sync wrapper; if another layer wraps later, re-wrap and turn the old one into a pass-through ----------
+  let mine = null;
+  function wrapSync(prior) {
+    const w = function (m) {
+      const r = prior.apply(this, arguments);
+      if (w.live) { try { after(m); } catch (e) { ERR('sync', e); } }
+      return r;
+    };
+    for (const k in prior) if (!(k in w)) try { w[k] = prior[k]; } catch (_) {}
+    w.live = 1; w.__aniBuffRigW = 1;
+    return w;
+  }
+  function install() {
+    const P1 = W.__pilot1235; if (!P1 || typeof P1.sync !== 'function') return false;
+    if (P1.sync !== mine) { if (mine) mine.live = 0; mine = P1.sync = wrapSync(P1.sync); U.wraps = (U.wraps || 0) + 1; }
+    return true;
+  }
+  // ---------- first person glove .03 joints ----------
+  const fpCache = new WeakMap();
+  function fpRig(st) {
+    let c = fpCache.get(st); if (c) return c;
+    c = {list: []};
+    const bones = (st.skeleton && st.skeleton.bones) || [], S = st.side;
+    const byName = {}; for (let i = 0; i < bones.length; i++) byName[bones[i].name] = bones[i];
+    const add = (a, b, e, f) => {
+      if (!a || !b || !e || !b.userData.bindQ || !e.userData.bindQ || !a.userData.bindQ) return;
+      const fl = b.userData.flex ? b.userData.flex.clone().normalize() : X.clone();
+      const ax = fl.clone().applyQuaternion(e.userData.bindQ.clone().invert()).normalize();
+      const fa = a.userData.flex ? a.userData.flex.clone().normalize() : X.clone();
+      c.list.push({a, b, e, fa, fb: fl, ax, f, last: -1});
+    };
+    for (let d = 0; d < 4; d++) add(st.prox[d], st.dist[d], byName['finger' + S + d + '03'], 0);
+    add(st.thumb[0], st.thumb[1], byName['thumb' + S + '03'], 1);
+    if (c.list.length) U.fpRigs++;
+    fpCache.set(st, c); return c;
+  }
+  function flexAng(b, axis) { qA.copy(b.userData.bindQ).invert().multiply(b.quaternion); if (qA.w < 0) { qA.x = -qA.x; qA.y = -qA.y; qA.z = -qA.z; qA.w = -qA.w; } return 2 * Math.atan2(qA.x * axis.x + qA.y * axis.y + qA.z * axis.z, qA.w); }
+  function onDrawFp() {
+    if (off() || W.__noBuffFinger3) return;
+    try {
+      const H = W.__handsFp1285; if (!H || !H.sides) return;
+      for (let s = 0; s < 2; s++) {
+        const st = H.sides[s ? 'L' : 'R']; if (!st) continue;
+        const c = fpRig(st); if (!c.list.length) continue;
+        let dirty = 0;
+        for (let i = 0; i < c.list.length; i++) {
+          const r = c.list[i];
+          const v = c3(flexAng(r.a, r.fa), flexAng(r.b, r.fb), r.f ? U.cfg.FT3 : U.cfg.F3);
+          if (Math.abs(v - r.last) < 1e-3) continue;
+          r.last = v; r.e.quaternion.copy(r.e.userData.bindQ); if (v > 1e-4) { qB.setFromAxisAngle(r.ax, v); r.e.quaternion.multiply(qB); }
+          r.e.updateMatrixWorld(true); dirty = 1;
+        }
+        if (dirty && st.skeleton) { try { st.skeleton.update(); } catch (_) {} U.fp++; }
+      }
+    } catch (e) { ERR('fp', e); }
+  }
+  let sent = null;
+  function attachFp() {
+    try {
+      const rig = W.__fpa && W.__fpa.rig && W.__fpa.rig(); if (!rig) return;
+      if (!sent) {
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(9), 3)); g.setDrawRange(0, 0);
+        g.boundingSphere = new T.Sphere(new T.Vector3(), 1e-4);
+        sent = new T.Mesh(g, new T.MeshBasicMaterial({colorWrite: false, depthWrite: false, depthTest: false}));
+        sent.name = 'aniBuffRigSentinel'; sent.renderOrder = -1e9 + 1; sent.frustumCulled = false; sent.castShadow = false; sent.receiveShadow = false;
+        sent.userData.armSwitchKeep = 1; sent.userData.noCull = 1; sent.onBeforeRender = onDrawFp;
+      }
+      if (sent.parent !== rig) rig.add(sent);
+      sent.visible = true;
+    } catch (e) { ERR('attach', e); }
+  }
+  let n = 0;
+  const iv = setInterval(() => { n++; try { install(); attachFp(); } catch (e) { ERR('install', e); } if (n > 600) { clearInterval(iv); setInterval(() => { try { install(); attachFp(); } catch (_) {} }, 3000); } }, 500);
+})(window);
 </script>
 <script id="glx-popgiant">
 /* GLX-POPGIANT (v1.2.280): the pop star starts at normal size (about 2 blocks tall) when she appears and slowly grows
