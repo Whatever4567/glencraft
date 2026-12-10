@@ -65735,6 +65735,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.284", "d": "2026-12-10", "notes": "Loading a world: the loading screen now keeps the world building behind it and, when it lifts, the land around you is already there and drawn, instead of appearing in front of you afterwards. Works for new and loaded worlds. Off: ?noLoadHold2=1 (GLX-LOADHOLD2)."},
 {"v": "v1.2.282", "d": "2026-12-10", "notes": "Loading screen now waits until the world around you is fully built. The Full screen button is back, with the flip (rotate) button beside it, and the 'Rotate your phone' screen now has a Play anyway button so you can play upright. This site is Glencraft only: the old GlenTheftAuto code and data were removed, and the GlenTheftAuto card opens https://whatever4567.github.io/GlenTheftAuto/."},
 {"v": "v1.2.281", "d": "2026-12-10", "notes": "The pop star you place now really grows: she starts at about 2 blocks tall and steadily grows into a giant, about 12 blocks tall, over about 36 seconds while you can see her. The full screen button is now a flip button: tap it to switch between upright and sideways, and tap again to switch back."},
 {"v": "v1.2.280", "d": "2026-12-08", "notes": "The pop star now starts at normal size when she appears and slowly grows into a giant over about 45 seconds, stopping at about 12 blocks tall."},
@@ -124836,6 +124837,98 @@ uniform float uMdlNAO, uMdlNCav;
   }
   setInterval(tick, 50);
   try { new MutationObserver(tick).observe(document.documentElement, {attributes: true, subtree: true, attributeFilter: ['class'] }); } catch (_) {}
+})(window);
+</script>
+<script id="glx-loadhold2">
+/* v1.2.284 GLX-LOADHOLD2: after the world-loading screen lifts, the 3D view really shows the world around you.
+   Cause found: GLX-LOADFULL (v1.2.282) puts the loading cover back by adding "on" to #scr-loading, and when it
+   finally lifts the cover it only hides #menu, leaving #scr-loading "on". The older loading-meter patch
+   (GLX-LOAD1285) skips the game's render() and step() while #scr-loading has "on" (or its own uiScreen is
+   'loading'). So after the cover was gone the camera stayed on the menu orbit camera (far from the spawn),
+   the chunks around you were frustum-culled (invisible) and nothing was drawn until something else reset it:
+   the world in front of you then "loaded in" in front of you.
+   Fix: once a world load has started, if the menu is hidden (cover gone) and the player is in (started),
+   clear the stale "loading" marks (#scr-loading "on", GLX-LOAD1285 uiScreen) so render/step run again.
+   While the cover is up, and just
+   before the cover lifts the player camera is placed and 2 frames are drawn behind it, so the first frame
+   you see is already the finished view. Works for new and loaded worlds.
+   Old code is unchanged; this only runs after it. Off: ?noLoadHold2=1 or window.__noLoadHold2 = 1. */
+(function loadHold2(WIN) {
+  var off = false;
+  try { off = !!WIN.__noLoadHold2 || /[?&]noLoadHold2=1\b/.test(String(location.search)); } catch (_) {}
+  var U = WIN.__loadHold2 = {on: !off, cleared: 0, warm: 0, built: 0, err: null, sawCover: 0};
+  if (off) return;
+  function $(id) { return document.getElementById(id); }
+  function coverUp() {
+    var l = $('scr-loading'), m = $('menu');
+    return !!(l && l.classList.contains('on') && m && !m.classList.contains('hidden'));
+  }
+  function menuHidden() { var m = $('menu'); return !!(m && m.classList.contains('hidden')); }
+  function isStarted() { try { return typeof started !== 'undefined' && !!started; } catch (_) { return false; } }
+  function inWorldLoad() {
+    try { if (typeof current !== 'undefined' && current) return true; } catch (_) {}
+    return false;
+  }
+  function placePlayerCam() {
+    try {
+      if (typeof placeCamera !== 'function' || typeof P === 'undefined' || !P) return;
+      var rx = Math.cos(P.yaw || 0), rz = -Math.sin(P.yaw || 0);
+      camera.rotation.set(P.pitch || 0, P.yaw || 0, 0);
+      placeCamera(0, 0, rx, rz);
+    } catch (e) { U.err = 'cam ' + e; }
+  }
+  var warmKey = '';
+  function drawBehind() {
+    // keep the player view drawn behind the cover; redraw if the player moved (spawn jumps 9,9 -> ~437) or chunks changed
+    var key = '';
+    try { key = Math.round(P.x) + ',' + Math.round(P.z) + ',' + chunkObjs.size + ',' + dirtyCh.size; } catch (_) {}
+    if (U.warm >= 2 && key === warmKey) return;
+    if (key !== warmKey) U.warm = 0;
+    warmKey = key;
+    placePlayerCam();
+    try { if (renderer && renderer.compile && U.warm === 0) renderer.compile(scene, camera); } catch (_) {}
+    try { renderer.render(scene, camera); U.warm++; } catch (e) { U.err = 'draw ' + e; U.warm = 2; }
+  }
+  function clearStale() {
+    var did = 0;
+    try { var l = $('scr-loading'); if (l && l.classList.contains('on')) { l.classList.remove('on'); did = 1; } } catch (_) {}
+    try { var GL = WIN.__glenLoad; if (GL && GL.uiScreen === 'loading') { GL.uiScreen = 'none'; did = 1; } } catch (_) {}
+    if (did) { U.cleared++; U.clearedAt = Math.round(performance.now()); }
+    return did;
+  }
+  var wasCover = 0;
+  function tick() {
+    try {
+      if (WIN.__lobbyGta) return;
+      if (!inWorldLoad()) return;
+      var cover = coverUp();
+      if (cover) {
+        U.sawCover = 1; wasCover = 1;
+        // behind the cover: once the ring around you is meshed, draw the player view so buffers/shaders are ready
+        try {
+          var LF = WIN.__loadFull;
+          if (LF && LF.need && LF.got >= LF.need) drawBehind();
+        } catch (_) {}
+        return;
+      }
+      var lfDone = true;
+      try { if (WIN.__loadFull && !WIN.__loadFull.done) lfDone = false; } catch (_) {}
+      if (menuHidden() && isStarted() && lfDone && (U.sawCover || wasCover)) {
+        var stale = false;
+        try { var l = $('scr-loading'); stale = !!(l && l.classList.contains('on')); } catch (_) {}
+        try { var GL2 = WIN.__glenLoad; if (GL2 && GL2.uiScreen === 'loading') stale = true; } catch (_) {}
+        if (stale) {
+          placePlayerCam();
+          clearStale();
+          try { renderer.render(scene, camera); } catch (_) {}
+          U.released = 1;
+        }
+        wasCover = 0;
+      }
+    } catch (e) { U.err = String(e && e.message || e); }
+  }
+  setInterval(tick, 60);
+  try { new MutationObserver(tick).observe(document.documentElement, {attributes: true, subtree: true, attributeFilter: ['class']}); } catch (_) {}
 })(window);
 </script>
 </html>
