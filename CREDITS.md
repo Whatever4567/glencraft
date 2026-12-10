@@ -781,3 +781,7 @@ Fine streaks, dark puddles, overlay pass and distance mist are all generated in 
 ## v1.2.271 rain look pass (GLX-RAIN1501d)
 
 Fine streaks, dark puddles, overlay pass and distance mist are all generated in code; no third-party files.
+
+## v1.2.283 Glencraft Theme master upgrade (GLX-THEMEUP, `music/main-warm/01_glencraft_theme_up.ogg`)
+
+Made only from Frankie Maxwell's own `music/main-warm/01_glencraft_theme.ogg`: the original mix, plus its own bass, drum and music parts split out with Demucs (MIT) and blended back in. Reverb, EQ, compression and limiting are done in code (Spotify Pedalboard, GPL-3.0, used as a tool; not shipped). No third-party audio.
