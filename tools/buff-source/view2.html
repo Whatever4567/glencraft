@@ -22,7 +22,7 @@ window.resetPose=()=>{for(const n in rest)B[n].quaternion.copy(rest[n]);root.pos
 window.fist=(S,k,thumb)=>{for(let f=0;f<4;f++){rotL(`finger.${S}.${f}.01`,[1,0,0],1.15*k);rotL(`finger.${S}.${f}.02`,[1,0,0],1.3*k);rotL(`finger.${S}.${f}.03`,[1,0,0],(window.K3===undefined?0.95:window.K3)*k);}
  const t=thumb===undefined?k:thumb;rotL(`thumb.${S}.01`,[1,0,0],0.35*t);rotL(`thumb.${S}.02`,[1,0,0],0.7*t);rotL(`thumb.${S}.03`,[1,0,0],0.7*t);};
 // kilt + sporran driver (reference for Animations): swing>0 = thigh forward
-window.kiltDrive=(thL,thR)=>{const K={kilt_FL:[40,thL],kilt_FR:[-40,thR],kilt_BL:[140,thL],kilt_BR:[-140,thR],kilt_L:[95,thL],kilt_R:[-95,thR]};
+window.kiltDrive=(thL,thR)=>{const fw=Math.min(Math.max(thL,thR,0)*0.95,1.3);const bk=Math.max(Math.min(thL,thR,0)*0.9,-0.6);rotW('kilt_FL',[1,0,0],-fw);rotW('kilt_FR',[1,0,0],-fw);rotW('kilt_BL',[1,0,0],-bk);rotW('kilt_BR',[1,0,0],-bk);rotW('kilt_L',[1,0,0],-Math.max(-0.5,Math.min(0.5,thL*0.5)));rotW('kilt_R',[1,0,0],-Math.max(-0.5,Math.min(0.5,thR*0.5)));rotW('sporran_02',[1,0,0],-0.5*Math.max(thL,thR,0));return;const K={kilt_FL:[40,thL],kilt_FR:[-40,thR],kilt_BL:[140,thL],kilt_BR:[-140,thR],kilt_L:[95,thL],kilt_R:[-95,thR]};
  for(const k in K){const [a,th]=K[k];const f=Math.cos(a*Math.PI/180);let sw;
   if(f>0.2) sw=Math.max(th,0)*0.95+Math.min(th,0)*0.25; else if(f<-0.2) sw=Math.min(th,0)*0.95+Math.max(th,0)*0.25; else sw=th*0.55;
   rotW(k,[1,0,0],-sw);}

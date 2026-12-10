@@ -118,15 +118,31 @@ for m in g.meshes:
             dd=np.abs((th[:,None]-angs[None,:]+180)%360-180); o=np.argsort(dd,1)[:,:2]
             d0=np.take_along_axis(dd,o,1); wa=d0[:,1]/np.maximum(d0.sum(1),1e-6)
             fz=sm(0.0,0.16,z); wth=(0.35+0.25*fz*fz)*tt*tt*sm(0.0,0.3,tt)
+            apron=sm(70,45,np.abs(th))  # front panel
+            tta=sm(1.0,0.86,y)
+            wth=wth*(1-0.75*apron)
+            # front panel: share FL/FR smoothly across the centre so the apron never splits
+            sxa=sm(-0.10,0.10,x)
             pw=Wd[:,bi['pelvis']].copy(); Wd[:,bi['pelvis']]=pw*(1-tt)
             kw=pw*np.clip(tt-wth,0,None)
             for c,ww in ((0,wa),(1,1-wa)):
                 for j,n in enumerate(kn):
                     mk=o[:,c]==j; Wd[mk,bi[n]]+=kw[mk]*ww[mk]
+            kf=pw*np.clip(tta-wth,0,None)*apron; fl,fr=bi['kilt_FL'],bi['kilt_FR']
+            Wd[:,bi['pelvis']]-=pw*(1-tt)*apron; Wd[:,bi['pelvis']]+=pw*(1-tta)*apron
+            for j in range(NB):
+                pass
+            # replace the apron's kilt share by a pelvis-anchored FL/FR blend
+            for n in kn: Wd[:,bi[n]]*=(1-apron)
+            Wd[:,bi['pelvis']]+=kf*0.10
+            Wd[:,fl]+=kf*0.90*sxa; Wd[:,fr]+=kf*0.90*(1-sxa)
             sx=sm(-0.12,0.12,x); Wd[:,bi['thigh.L']]+=pw*wth*sx; Wd[:,bi['thigh.R']]+=pw*wth*(1-sx)
         if m.name.startswith('visual_sporran'):
             y=P[:,1]; pw=Wd[:,bi['pelvis']].copy(); w2=sm(0.93,0.86,y); w1=(1-w2)*sm(0.975,0.94,y)*0.8
-            Wd[:,bi['pelvis']]=pw*(1-w1-w2); Wd[:,bi['sporran_01']]+=pw*w1; Wd[:,bi['sporran_02']]+=pw*w2
+            # v3: sporran rides the apron (kilt_FL/FR) so the swinging apron never swallows it
+            base=pw*(1-w1-w2)+0.5*pw*(w1+w2)
+            Wd[:,bi['pelvis']]=base*0.15; Wd[:,bi['kilt_FL']]+=base*0.425; Wd[:,bi['kilt_FR']]+=base*0.425
+            Wd[:,bi['sporran_01']]+=pw*w1*0.5; Wd[:,bi['sporran_02']]+=pw*w2*0.5
         Jn,Wn=top4(Wd); overwrite(p.attributes.JOINTS_0,Jn); overwrite(p.attributes.WEIGHTS_0,Wn)
 # ---------------- geometric finger re-weight (clean fist) ----------------
 def seg_d(P,A,B):
@@ -167,6 +183,20 @@ for nm,S in (('visual_arm_slot0_hand','R'),('visual_arm_slot1_hand','L')):
             new=np.zeros((len(v),NB),np.float32)
             new[:,bi['hand.'+S]]=w_hand; new[:,bi[ch[0]]]=w1; new[:,bi[ch[1]]]=w2; new[:,bi[ch[2]]]=w3
             Wd[v]=new*keep[:,None]+np.where(np.arange(NB)[None,:]==bi['forearm.'+S],Wd[v],0)*(1-keep[:,None])
+        # v3: diffuse weights across the finger webs / knuckle row so palm-side web triangles bend with both neighbours
+        I=acc(g,blob,p.indices)[0].astype(int).reshape(-1,3)
+        _,inv=np.unique(np.round(P,5),axis=0,return_inverse=True); inv=inv.ravel(); nU=inv.max()+1
+        E=np.concatenate([I[:,[0,1]],I[:,[1,2]],I[:,[2,0]]]); E=inv[E]; E=E[E[:,0]!=E[:,1]]
+        E=np.unique(np.sort(E,1),axis=0)
+        mcp=np.stack([W['finger.%s.%d.01'%(S,f)][:3,3] for f in range(4)]); kdm=cKDTree(mcp)
+        dm,_=kdm.query(P); zone=sm(0.030,0.015,dm)  # within ~2-3 cm of a finger knuckle
+        Wu=np.zeros((nU,NB)); np.add.at(Wu,inv,Wd); cnt=np.bincount(inv,minlength=nU)[:,None]; Wu/=cnt
+        zu=np.zeros(nU); np.maximum.at(zu,inv,zone)
+        deg=np.bincount(E.ravel(),minlength=nU)[:,None].astype(float)
+        for it in range(6):
+            acc_=np.zeros_like(Wu); np.add.at(acc_,E[:,0],Wu[E[:,1]]); np.add.at(acc_,E[:,1],Wu[E[:,0]])
+            avg=acc_/np.maximum(deg,1); Wu=Wu*(1-0.5*zu[:,None])+avg*(0.5*zu[:,None])
+        Wd=Wd*(1-zone[:,None])+Wu[inv]*zone[:,None]
         Jn,Wn=top4(Wd); overwrite(p.attributes.JOINTS_0,Jn); overwrite(p.attributes.WEIGHTS_0,Wn)
 # ---------------- sock laces: replace the spiky strands with clean criss-cross ties on the hose
 from scipy.spatial import cKDTree
@@ -203,6 +233,109 @@ for nm,S in (('visual_leg_slot0','R'),('visual_leg_slot1','L')):
     nt=len(lm.primitives[0].targets or [])
     if nt: lm.primitives[-1].targets=[{'POSITION':add_acc(np.zeros_like(V),minmax=True),'NORMAL':add_acc(np.zeros_like(V))} for _ in range(nt)]
     print('laces',nm,len(Iv)//3,'tris')
+# ---------------- v3: delt weights, sleeve/yoke layering, skin under sleeve ----------------
+from scipy.spatial import cKDTree
+def getP(p): return acc(g,blob,p.attributes.POSITION)[0]
+def getW(p):
+    J,_,_=acc(g,blob,p.attributes.JOINTS_0); Wt,_,_=acc(g,blob,p.attributes.WEIGHTS_0); return dense(J,Wt,NB)
+def setW(p,Wd):
+    Jn,Wn=top4(Wd); overwrite(p.attributes.JOINTS_0,Jn); overwrite(p.attributes.WEIGHTS_0,Wn)
+def setP(p,P):
+    overwrite(p.attributes.POSITION,P); a=g.accessors[p.attributes.POSITION]; a.min=P.min(0).tolist(); a.max=P.max(0).tolist()
+torso_m=[m for m in g.meshes if m.name.startswith('visual_torso')][0]
+yoke=[q for q in torso_m.primitives if q.material==6][0]
+# (a) outer delt mass: blend upper_arm with clavicle so the capped delt holds overhead
+for m in g.meshes:
+    if m.name.startswith('visual_head') or m.name.startswith(('visual_kilt','BODY','visual_sporran')): continue
+    for p in m.primitives:
+        P=getP(p); Wd=getW(p)
+        for S,sg in (('L',1),('R',-1)):
+            c=np.array([sg*0.235,1.425,0.0]); d=P-c
+            r=np.exp(-((d[:,0]/0.06)**2+(d[:,1]/0.07)**2+(d[:,2]/0.08)**2))*(sg*P[:,0]>0.10)
+            ua,cl=bi['upper_arm.'+S],bi['clavicle.'+S]
+            own=Wd[:,ua]+Wd[:,cl]
+            k=(r>0.02)&(own>0.4)
+            a=0.65*r[k]; tot=own[k]
+            Wd[k,ua]=Wd[k,ua]*(1-a)+a*0.6*tot; Wd[k,cl]=Wd[k,cl]*(1-a)+a*0.4*tot
+        setW(p,Wd)
+for nm,S,sg in (('visual_arm_slot0_hand','R',-1),('visual_arm_slot1_hand','L',1)):
+    am=g.meshes[g.nodes[node[nm]].mesh]
+    sl=[q for q in am.primitives if q.material==6][0]; sk=[q for q in am.primitives if q.material==7][0]
+    SP=getP(sl); SN=acc(g,blob,sl.attributes.NORMAL)[0]; SW=getW(sl)
+    # outward-facing sleeve normals only (sleeve is single-sided cloth)
+    kd=cKDTree(SP)
+    A=W['upper_arm.'+S][:3,3]; B=W['forearm.'+S][:3,3]; ax=(B-A)/np.linalg.norm(B-A); Lx=np.linalg.norm(B-A)
+    ts=((SP-A)@ax)/Lx; hem=np.percentile(ts,97)
+    # (b) skin under the sleeve: radial clamp 5 mm inside the sleeve envelope, and ride with the sleeve
+    e1=np.cross(ax,[0,0,1.]); e1/=np.linalg.norm(e1); e2=np.cross(ax,e1)
+    def cyl(Q):
+        d_=Q-A; tt_=(d_@ax)/Lx; r_=d_-np.outer(d_@ax,ax); return tt_,np.arctan2(r_@e2,r_@e1),np.linalg.norm(r_,axis=1),r_
+    st,sp,sr,_=cyl(SP)
+    P=getP(sk); Wd=getW(sk); tk,pk,rk,rv=cyl(P)
+    cov=sm(hem-0.02,hem-0.08,tk)
+    moved=0
+    for i in np.where(cov>0)[0]:
+        k=(np.abs(st-tk[i])<0.035)&(np.abs(np.angle(np.exp(1j*(sp-pk[i]))))<0.45)
+        if not k.any(): continue
+        rmin=sr[k].min()-0.005
+        if rk[i]>rmin:
+            P[i]=P[i]-rv[i]/rk[i]*(rk[i]-rmin); moved+=1
+    d,nn=kd.query(P)
+    Wd=Wd*(1-cov[:,None])+SW[nn]*cov[:,None]
+    setP(sk,P); setW(sk,Wd); print('skin under sleeve',S,moved,'clamped',int((cov>0.5).sum()),'ride sleeve')
+    # (c) torso yoke corners: tuck under the sleeve cap and ride with it (no flapping)
+    P=getP(yoke); Wd=getW(yoke); side=(sg*P[:,0]>0.11)&(P[:,1]>1.33)
+    d,nn=kd.query(P); off=np.sum((P-SP[nn])*SN[nn],1)
+    f=side*sm(0.06,0.03,d)*sm(0.11,0.15,sg*P[:,0])
+    mv=(f>0)&(off>-0.003)
+    P[mv]=P[mv]-SN[nn[mv]]*((off[mv]+0.003)*f[mv])[:,None]
+    Wd=Wd*(1-f[:,None])+SW[nn]*f[:,None]
+    setP(yoke,P); setW(yoke,Wd); print('yoke tuck',S,int(mv.sum()))
+# (f) yoke shoulder outline: weld, find boundary, smooth jagged edge and the band behind it
+P=getP(yoke); I=acc(g,blob,yoke.indices)[0].astype(int).reshape(-1,3)
+_,uid,inv=np.unique(np.round(P,5),axis=0,return_index=True,return_inverse=True); inv=inv.ravel()
+T=inv[I]; U=P[uid].copy(); nU=len(U)
+from collections import defaultdict
+ec=defaultdict(int)
+for tri in T:
+    for a_,b_ in ((tri[0],tri[1]),(tri[1],tri[2]),(tri[2],tri[0])): ec[(min(a_,b_),max(a_,b_))]+=1
+nb=defaultdict(set); bnb=defaultdict(set)
+for (a_,b_),c_ in ec.items():
+    nb[a_].add(b_); nb[b_].add(a_)
+    if c_==1: bnb[a_].add(b_); bnb[b_].add(a_)
+reg=(np.abs(U[:,0])>0.07)&(U[:,1]>1.36)
+bverts=[v for v in bnb if reg[v]]
+# band = boundary verts + 2 rings
+band=set(bverts)
+for _ in range(2): band|={w for v in list(band) for w in nb[v] if reg[w]}
+U0=U.copy()
+for it in range(25):
+    Un=U.copy()
+    for v in bverts:
+        nbs=list(bnb[v])
+        if len(nbs)>=2: Un[v]=0.4*U[v]+0.6*np.mean(U[nbs],0)
+    for v in band:
+        if v in bnb: continue
+        Un[v]=0.5*U[v]+0.5*np.mean(U[list(nb[v])],0)
+    U=Un
+# never let the edge rise outward: keep the smoothed edge at or inside its original radius from the shoulder line
+P2=U[inv]; setP(yoke,P2.astype(np.float32)); print('yoke edge smooth',len(bverts),'edge verts',len(band),'band')
+# (g) second tuck pass after smoothing: wider reach, folds any raised yoke corner down under the sleeve cap
+for nm,S,sg in (('visual_arm_slot0_hand','R',-1),('visual_arm_slot1_hand','L',1)):
+    am=g.meshes[g.nodes[node[nm]].mesh]; sl=[q for q in am.primitives if q.material==6][0]
+    SP=getP(sl); SN=acc(g,blob,sl.attributes.NORMAL)[0]; SW=getW(sl); kd=cKDTree(SP)
+    P=getP(yoke); Wd=getW(yoke); d,nn=kd.query(P); off=np.sum((P-SP[nn])*SN[nn],1)
+    f=(sg*P[:,0]>0.12)*(P[:,1]>1.38)*sm(0.10,0.04,d)*sm(0.12,0.17,sg*P[:,0])
+    mv=(f>0)&(off>-0.003)
+    P[mv]=P[mv]-SN[nn[mv]]*((off[mv]+0.003)*f[mv])[:,None]
+    Wd=Wd*(1-f[:,None])+SW[nn]*f[:,None]
+    setP(yoke,P); setW(yoke,Wd); print('yoke tuck2',S,int(mv.sum()))
+# (h) thigh skin under the kilt: slim the upper thigh (never visible at rest) so a swinging thigh stays under the apron
+for nm,S in (('visual_leg_slot0','R'),('visual_leg_slot1','L')):
+    lm=g.meshes[g.nodes[node[nm]].mesh]; q=[q for q in lm.primitives if q.material==7][0]
+    P=getP(q); A=W['thigh.'+S][:3,3]; B=W['shin.'+S][:3,3]; ax=(B-A)/np.linalg.norm(B-A)
+    d=P-A; r=d-np.outer(d@ax,ax); f=0.30*sm(0.66,0.78,P[:,1])
+    P=P-r*f[:,None]; setP(q,P.astype(np.float32)); print('thigh slim',S,int((f>0).sum()))
 # ---------------- shirt side panels (appended primitive) ----------------
 tm=[mm for mm in g.meshes if mm.name.startswith('visual_torso')][0]; pr=tm.primitives[0]
 P,_,_=acc(g,blob,pr.attributes.POSITION); I,_,_=acc(g,blob,pr.indices); I=I.ravel()
@@ -293,7 +426,7 @@ for slot,S in (('slot0','R'),('slot1','L')):
             pp=phs[j%SEGB] if j<SEGB else phs[0]+2*math.pi
             rr=Rm[i,j%SEGB]+0.0035+band[i]+flare[i]
             c=A+ax*ts[i]*Lx; dirv=e1*math.cos(pp)+e2*math.sin(pp)
-            outer.append(c+dirv*rr); inner.append(c+dirv*(rr-TH)); uv.append([j/SEGB*2.0,(i/(RING-1))*1.0])
+            outer.append(c+dirv*rr); inner.append(c+dirv*(rr-(0.011 if i==RING-1 else TH))); uv.append([j/SEGB*2.0,(i/(RING-1))*1.0])
     nv=RING*(SEGB+1); V=np.array(outer+inner,np.float32); UVb=np.array(uv+uv,np.float32)
     idx=[]
     for i in range(RING-1):

@@ -1,3 +1,41 @@
+# Scottish buff highlander — v3 (preview only, NOT live)
+
+v3 replaces v2 at the same paths (v1 = 4cd9347, v2 = dfa993f stay in branch history). Nothing merged, game.html untouched.
+
+## What changed vs v2
+- Shoulders: front-on shoulder width ~1.25-1.3x v2 (half-width at y1.40: 0.239 -> 0.298 m). Big capped delts pushed out/up
+  past the locked shoulder joints, higher trap slope into the neck. Outer delt mass skinned as an upper_arm/clavicle blend (60/40).
+- Shirt: ragged yoke shoulder outline smoothed; yoke corners tucked under the sleeve cap and given sleeve weights (no flapping).
+  Arm skin under the sleeve clamped 5 mm inside the sleeve and rides the sleeve weights (no skin through the sleeve cap).
+- Bracer: wrist end closed with a wide inner lip; rigid forearm weights (no loose ring).
+- Kilt: front apron = pelvis + kilt_FL/FR blend (smooth across the centre), thigh share cut by 75%, faster ramp onto the kilt bones.
+  Upper thigh skin slimmed under the kilt (hidden at rest). Sporran rides kilt_FL/FR.
+- Fist: weights diffused across the finger webs / knuckle row.
+- Textures (Visualz): FP_ArmSkin 2048 bake (phone 1024), FP_BracerLeather 1024 bake (phone 512), leather_dark -> brown leather,
+  boot -> brogues, buckle -> silver (metalness 0.7). ORM packed R=AO G=rough B=metal; occlusion uses TEXCOORD_1 (shares the
+  TEXCOORD_0 accessor). Kilt tartan and hose sets were tried and NOT used (tartan changed the look/sash match; hose read khaki at distance).
+- UVs: arm and bracer UVs unchanged from v1/v2 (no re-bake needed).
+
+## Files and budgets
+| file | tris | budget | size |
+|---|---|---|---|
+| scottish-buff-with-jetpack.glb (TV) | 110,867 | <=113,815 | 25.7 MB |
+| scottish-buff-near-jetpack.glb (phone) | 67,382 | <=70,501 | 18.1 MB |
+| scottish-buff-far.glb (far) | 7,432 | ~8k | 1.4 MB |
+Max texture 2048 (TV), phone tileables 512. glTF-Validator 0 errors on all three.
+
+## Kilt drive for the Animations bot (what the previews use)
+- kilt_FL and kilt_FR together (apron moves as one): swing forward = min(max(thighL, thighR, 0) * 0.95, 1.3 rad).
+- kilt_BL/BR: back swing = max(min(thighL, thighR, 0) * 0.9, -0.6 rad). kilt_L/R: own thigh * 0.5, clamped +-0.5 rad.
+- sporran_02: 0.5 * max(thighL, thighR, 0).
+
+## Still rough (v3)
+- Fist: small palm-side slivers between fingers at ~1.5 rad and full curl (palm skin folds through the curled proximal
+  phalanges; weights can't remove it — needs extra edge loops on the palm web or a corrective fist blend shape).
+- Squat: knees come out past the apron hem (thigh longer than the apron); the ring flare is gone.
+
+---
+
 # Scottish buff highlander — v2 (preview only, NOT live)
 
 v2 replaces the v1 files at the same paths (v1 is still in branch history at commit 4cd9347).

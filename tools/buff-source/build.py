@@ -10,6 +10,8 @@ def sm(a,b,x):
 def bell(x,c,s): return np.exp(-((x-c)/s)**2)
 def grp(Wd,keys): return sum(Wd[:,bi[k]] for k in keys if k in bi)
 ZC=-0.025
+import os
+DX0=float(os.environ.get('DX0','0.075')); DAMP=float(os.environ.get('DAMP','0.078'))
 def seg_frame(p,A,B):
     d=B-A; L=np.linalg.norm(d); u=d/L; t=((p-A)@u)/L; foot=A+np.outer(t*L,u); r=p-foot; return t,r,u
 def field(p,Wd,mode=None):
@@ -38,10 +40,19 @@ def field(p,Wd,mode=None):
     # traps: slope from neck to shoulder
     trap=bell(ax_,0.10,0.05)*bell(y,1.475,0.035)*sm(0.045,0.075,ax_)
     dy=0.024*trap; dz+=-0.006*trap*(z<0.02)
+    # v3: high trap slope into the neck
+    trap3=sm(0.05,0.08,ax_)*(1-sm(0.15,0.20,ax_))*bell(y,1.47,0.045)
+    dy=dy+0.022*trap3
     D+=wT[:,None]*np.stack([dx,dy,dz],1)
     # collar follows the thicker neck
     nf=(1-sm(1.49,1.555,y))*sm(1.40,1.44,y)*(1-sm(0.07,0.11,ax_))
     D+=np.stack([x,np.zeros_like(y),z+0.015],1)*(0.22*nf)[:,None]*wT[:,None]
+    # v3: big capped delts, pushed out and up past the (locked) shoulder joints
+    for S,sg in (('L',1),('R',-1)):
+        c=BP[bi['upper_arm.'+S]]+np.array([sg*DX0,-0.02,0.0]); d=p-c
+        ry=np.where(d[:,1]<0,0.075,0.10)
+        wDl=np.exp(-((d[:,0]/0.085)**2+(d[:,1]/ry)**2+(d[:,2]/0.095)**2))*sm(0.07,0.13,sg*x)
+        D[:,0]+=sg*DAMP*wDl; D[:,1]+=0.020*wDl*sm(-0.05,0.03,d[:,1]); D[:,2]+=0.008*wDl*np.tanh(d[:,2]/0.03)
     for S in 'LR':
         sg=1 if S=='L' else -1
         out=np.array([sg,0,0.])
