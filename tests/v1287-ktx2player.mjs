@@ -1,4 +1,4 @@
-// v1.2.286 GLX-KTX2PLAYER: loader support for a KTX2 + meshopt player GLB. Node simulation of the block (no browser needed):
+// v1.2.287 GLX-KTX2PLAYER: loader support for a KTX2 + meshopt player GLB. Node simulation of the block (no browser needed):
 //   static checks, off switches, pass-through for unmapped loads, mapped load + flatten, fallbacks (404, parse error, flatten error, stall), hub + docs + versions.
 // Usage: node tests/v1286-ktx2player.mjs
 import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import {fileURLToPath} from 'node:url';
@@ -99,4 +99,38 @@ await fb('meshopt decoder cannot load', (u, o) => o(good), {MeshoptDecoder: unde
 { const {W, T} = mkWin('', {MeshoptDecoder: MD}); let theirs = 0; Object.defineProperty(T, 'GLTFLoader', {configurable: true, enumerable: true, get() {}, set(v) { theirs++; Object.defineProperty(T, 'GLTFLoader', {configurable: true, enumerable: true, writable: true, value: v}); }});
   run(W); const b = {calls: [], fn: (u, o) => o(good)}; const L = mkLoader(T, b); T.GLTFLoader = L;
   ok(theirs === 1 && W.__ktx2Player.patched === 1 && T.GLTFLoader === L, 'works behind the MDLPHONENEAR setter (it still runs, loader still patched)'); }
+
+/* ---------- GLX-KTX2PLAYER-FREE: mip data released after the first upload ---------- */
+function mkTex(bytesPer, levels = 3) { const mips = []; let w = 8; for (let i = 0; i < levels; i++) { mips.push({data: new Uint8Array(bytesPer), width: w, height: w}); w = Math.max(1, w >> 1); }
+  return {isTexture: true, isCompressedTexture: true, mipmaps: mips, image: {width: 8, height: 8}, needsUpdate: true, onUpdate: null, version: 0}; }
+async function freeCase(label, search, pre, expectFree) {
+  const {W, T} = mkWin(search, {MeshoptDecoder: MD, ...pre}); W.__ktx2PlayerMap = {'scottish-base-v2/scottish-base-with-jetpack.glb': 'assets/models/ktx2/x.glb'};
+  const lost = []; const listeners = []; W.addEventListener = (n, f) => listeners.push([n, f]);
+  run(W);
+  const tex = mkTex(1000), png = {isTexture: true, mipmaps: [], image: {width: 4, height: 4}};
+  const G = {scene: {traverse(f) { f({material: {map: tex}}); f({material: [{map: tex}, {normalMap: png}]}); }}};
+  const b = {calls: [], fn: (u, o) => o(G)}; const L = mkLoader(T, b); T.GLTFLoader = L;
+  new L().load('assets/models/scottish-base-v2/scottish-base-with-jetpack.glb', () => {}); await tick(20);
+  const armed = typeof tex.onUpdate === 'function';
+  if (armed) tex.onUpdate(tex);                                  // = three's "upload done" callback
+  const kept = tex.mipmaps.every(m => m.data && m.data.byteLength === 1000);
+  const gone = tex.mipmaps.every(m => m.data === null);
+  const X = W.__ktx2Player;
+  if (expectFree) ok(armed && gone && tex.needsUpdate === false && X.freed === 1 && X.freedBytes === 3000 && png.mipmaps.length === 0, label + ': compressed mip data released after the upload callback, needsUpdate false, PNG texture untouched (' + X.freedBytes + ' bytes)');
+  else ok(!armed && kept && X.freed === 0 && X.free === 0, label + ': mip data kept (' + search + ')');
+  return {W, X, listeners};
+}
+await freeCase('free on', '', {}, true);
+await freeCase('sub-switch', '?noKtx2Free=1', {}, false);
+await freeCase('sub-switch flag', '', {__noKtx2Free: true}, false);
+{ const r = await freeCase('context loss', '', {}, true);
+  const lostFn = r.listeners.filter(l => l[0] === 'webglcontextlost').map(l => l[1]);
+  let reloads = 0; r.W.location.reload = () => reloads++;
+  lostFn.forEach(f => f());
+  ok(lostFn.length === 1 && reloads === 1 && r.X.ctxReload === 1, 'context lost after freeing: page reload requested once (fallback)'); }
+{ const r = await freeCase('context loss, free off', '?noKtx2Free=1', {}, false);
+  let reloads = 0; r.W.location.reload = () => reloads++;
+  r.listeners.filter(l => l[0] === 'webglcontextlost').forEach(l => l[1]());
+  ok(reloads === 0, 'context lost with ?noKtx2Free=1: no reload'); }
+
 console.log(n - fail + '/' + n + ' passed'); process.exit(fail ? 1 : 0);

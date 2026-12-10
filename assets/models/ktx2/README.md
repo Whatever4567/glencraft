@@ -1,4 +1,4 @@
-# assets/models/ktx2: vendored decoders for GLX-KTX2PLAYER (v1.2.286)
+# assets/models/ktx2: vendored decoders for GLX-KTX2PLAYER (v1.2.287)
 
 Everything here is served from the game itself (no CDN). Used only when a KTX2 + meshopt player GLB is loaded (see game.html, `<script id="glx-ktx2player">`).
 
