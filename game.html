@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.286';
+const GAME_VERSION = '1.2.287';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65736,6 +65736,7 @@ try {
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
 {"v": "v1.2.286", "d": "2026-12-10", "notes": "PREVIEW: new buff kilted Highlander player body, broad shoulders, real arms, kilt on its own bones (GLX-BUFFPLAYER, off: ?noBuffPlayer=1)."},
+{"v": "v1.2.286", "d": "2026-12-10", "notes": "Behind the scenes, no change to how the game looks or plays yet: the player model loader can now read compressed models (smaller download, about a quarter of the phone graphics memory for textures), with the decoder files kept inside the game. It stays off until a compressed model is added, and if anything goes wrong it loads the normal player file exactly as before. Off: ?noKtx2Player=1 (GLX-KTX2PLAYER)."},
 {"v": "v1.2.284", "d": "2026-12-10", "notes": "Loading a world: the loading screen now keeps the world building behind it and, when it lifts, the land around you is already there and drawn, instead of appearing in front of you afterwards. Works for new and loaded worlds. Off: ?noLoadHold2=1 (GLX-LOADHOLD2)."},
 {"v": "v1.2.282", "d": "2026-12-10", "notes": "Loading screen now waits until the world around you is fully built. The Full screen button is back, with the flip (rotate) button beside it, and the 'Rotate your phone' screen now has a Play anyway button so you can play upright. This site is Glencraft only: the old GlenTheftAuto code and data were removed, and the GlenTheftAuto card opens https://whatever4567.github.io/GlenTheftAuto/."},
 {"v": "v1.2.281", "d": "2026-12-10", "notes": "The pop star you place now really grows: she starts at about 2 blocks tall and steadily grows into a giant, about 12 blocks tall, over about 36 seconds while you can see her. The full screen button is now a flip button: tap it to switch between upright and sideways, and tap again to switch back."},
@@ -68644,6 +68645,120 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
     if (T.GLTFLoader) patch(T.GLTFLoader);
     else Object.defineProperty(T, 'GLTFLoader', {configurable: true, enumerable: true, get: function () { return undefined; },
       set: function (v) { Object.defineProperty(T, 'GLTFLoader', {configurable: true, enumerable: true, writable: true, value: v}); try { patch(v); } catch (e) { U.err = String(e).slice(0, 200); } }});
+  } catch (e) { U.err = String(e && e.stack || e).slice(0, 240); }
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-ktx2player">
+/* GLX-KTX2PLAYER (v1.2.286, Bugz): loader support for a KTX2 + meshopt player model. Loader side only: no model is switched on by default.
+   Why: the player GLB ships PNG/JPG textures, which sit in GPU memory fully decoded (4 bytes a pixel, about 150 MB for the v3.1 buff
+   model); KTX2 (Basis ETC1S/UASTC) stays compressed on the GPU (1 byte a pixel, about 4x less) and meshopt shrinks the geometry download.
+   What it adds, all lazy and only for player GLB files (scottish-base / scottish-buff / scottish-far / crystal-armour):
+     - a map from an original player file to a compressed sibling: window.__ktx2PlayerMap = {'<part of the original url>': '<compressed glb url>'}
+       (empty on purpose until the rebuilt model exists), or for testing ?ktx2test=<compressed glb url> which stands in for
+       scottish-base-v2/scottish-base-with-jetpack.glb. With no entry a player load is passed through completely untouched.
+     - for a mapped load only: the vendored MeshoptDecoder (the one in lib.js, else assets/models/ktx2/meshopt_decoder.js) and a lazy,
+       shared THREE.KTX2Loader (assets/models/ktx2/, Basis transcoder vendored, no CDN): detectSupport(renderer), 1 worker on phones/TVs
+       (2 on desktop), created on the first KTX2 texture and disposed 3 s after the last one.
+     - after load, quantized / interleaved attributes are copied to flat Float32 (the game's old player patches read geometry .array as
+       flat floats, same reason as GLX-MDLPHONENEAR's flatten); textures and everything else untouched.
+   Fallback: if the compressed file fails to load, parse, transcode or flatten (or nothing happens for 30 s), the original PNG/JPG file is
+   loaded exactly as before and the compressed path stays off for the rest of the session (__ktx2Player.broken = 1, .err says why).
+   Off (before load): window.__noKtx2Player = true or ?noKtx2Player=1 (a pure pass-through, nothing is loaded or patched). */
+(function ktx2Player(W) {
+  const U = W.__ktx2Player = {err: null, on: 0, hits: 0, mapped: 0, fallback: 0, ktx2: 0, flat: 0, broken: 0, patched: 0, url: null, disposed: 0};
+  try {
+    const QS = String((W.location && W.location.search) || '');
+    if (W.__noKtx2Player === true || /[?&]noKtx2Player(?:=(?!0(?:&|$)|false)|&|$)/i.test(QS)) { U.skipped = 1; U.off = 1; return; }
+    const T = W.THREE; if (!T) { U.err = 'no THREE'; return; }
+    const P = 'assets/models/ktx2/', VQ = '?v=1.2.286';
+    const ua = String((W.navigator && W.navigator.userAgent) || '');
+    const lowDev = /Android|iPhone|iPad|Mobile|SMART-TV|SmartTV|TV Safari|CrKey|AFT|BRAVIA|WebOS|webOS|Tizen|AppleTV|Cutt|Roku|HbbTV|PlayStation|Xbox/i.test(ua);
+    const testM = QS.match(/[?&]ktx2test=([^&]+)/i), TEST = testM ? decodeURIComponent(testM[1]) : null;
+    const isPlayer = u => /scottish-(?:base|buff|far)|crystal-armour/.test(u);
+    const mapFor = u => {
+      const m = W.__ktx2PlayerMap;
+      if (m && typeof m === 'object') for (const k in m) if (m[k] && u.indexOf(k) >= 0) return m[k];
+      if (TEST && u.indexOf('scottish-base-v2/scottish-base-with-jetpack.glb') >= 0) return TEST;
+      return null;
+    };
+    const scripts = {};
+    const loadScript = src => scripts[src] || (scripts[src] = new Promise((res, rej) => {
+      const s = document.createElement('script'); s.src = src; s.async = true;
+      s.onload = () => res(); s.onerror = () => { delete scripts[src]; rej(new Error('cannot load ' + src)); };
+      document.head.appendChild(s); }));
+    // detectSupport needs the renderer's extension list: use the game's own renderer, else a throwaway context.
+    const rdr = () => {
+      try { if (typeof renderer !== 'undefined' && renderer && renderer.extensions) return renderer; } catch (_) {}
+      try { if (W.renderer && W.renderer.extensions) return W.renderer; } catch (_) {}
+      const c = document.createElement('canvas'), gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+      const r = {extensions: {has: n => !!(gl && gl.getExtension(n))}};
+      r.done = () => { try { const x = gl && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (_) {} };
+      return r;
+    };
+    // ---- lazy, shared KTX2Loader (one instance, 1-2 workers), disposed after the last texture ----
+    let real = null, realP = null, pend = 0, idleT = 0, stall = null;
+    const getReal = () => realP || (realP = loadScript(P + 'ktx2loader-r128.js' + VQ).then(() => {
+      if (!T.KTX2Loader || !T.BasisTextureLoader) throw new Error('KTX2Loader missing');
+      const L = new T.KTX2Loader(); L.setTranscoderPath(P); L.setWorkerLimit(lowDev ? 1 : 2);
+      const r = rdr(); L.detectSupport(r); if (r.done) r.done();
+      U.support = L.basisLoader && L.basisLoader.workerConfig; U.ktx2 = 1; real = L; return L; }));
+    const settle = () => { if (--pend > 0) return; clearTimeout(idleT);
+      idleT = setTimeout(() => { if (pend > 0 || !real) return; try { real.dispose(); } catch (_) {} real = null; realP = null; U.disposed++; }, 3000); };
+    const proxy = {
+      isKtx2Proxy: true,
+      load(url, onLoad, onProgress, onError) {
+        pend++; clearTimeout(idleT); if (stall) stall();
+        getReal().then(L => L.load(url, t => { settle(); onLoad && onLoad(t); }, onProgress, e => { settle(); onError && onError(e); }))
+          .catch(e => { settle(); U.err = 'ktx2 ' + String(e && e.message || e).slice(0, 140); onError && onError(e); });
+      }
+    };
+    const needMeshopt = () => (W.MeshoptDecoder && W.MeshoptDecoder.supported !== false) ? Promise.resolve(W.MeshoptDecoder)
+      : loadScript(P + 'meshopt_decoder.js' + VQ).then(() => { if (!W.MeshoptDecoder) throw new Error('MeshoptDecoder missing'); return W.MeshoptDecoder; });
+    // ---- flat Float32 copies of quantized / interleaved attributes (joint indices stay integers) ----
+    const G = ['getX', 'getY', 'getZ', 'getW'];
+    const flatAttr = (A, keepInt) => {
+      if (!A) return A;
+      const inter = !!A.isInterleavedBufferAttribute, arr = inter ? A.data.array : A.array;
+      if (!inter && (arr instanceof Float32Array || (keepInt && !A.normalized))) return A;
+      const asF = !keepInt || !!A.normalized, n = A.count, k = A.itemSize, C = asF ? Float32Array : arr.constructor, out = new C(n * k);
+      for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) out[i * k + j] = A[G[j]](i);
+      const B = new T.BufferAttribute(out, k, asF ? false : A.normalized); B.name = A.name; U.flat++; return B;
+    };
+    const flatten = gltf => { gltf.scene.traverse(o => { const g = o.geometry; if (!g || !g.attributes) return;
+      for (const nm in g.attributes) { const a = g.attributes[nm], b = flatAttr(a, /^JOINTS_/.test(nm)); if (b !== a) g.setAttribute(nm, b); }
+      if (g.morphAttributes) for (const nm in g.morphAttributes) { const arr = g.morphAttributes[nm]; for (let i = 0; i < arr.length; i++) arr[i] = flatAttr(arr[i], false); } }); };
+    const patch = L => {
+      if (!L || !L.prototype || typeof L.prototype.load !== 'function' || L.prototype.load.ktx2Player) return;
+      const prior = L.prototype.load;
+      L.prototype.load = function (url, onLoad, onProgress, onError) {
+        let to = null;
+        try { if (typeof url === 'string' && !U.broken && W.__noKtx2Player !== true && isPlayer(url)) to = mapFor(url); } catch (e) { U.err = 'map ' + String(e).slice(0, 120); }
+        if (!to) return prior.apply(this, arguments);                 // not mapped: exactly the old path
+        U.hits++; U.mapped++; U.on = 1; U.url = to;
+        const self = this; let settled = false, timer = 0;
+        const arm = () => { clearTimeout(timer); timer = setTimeout(() => back('stalled 30 s'), 30000); };
+        stall = arm;
+        const back = why => { if (settled) return; settled = true; clearTimeout(timer); stall = null; U.fallback++; U.broken = 1; U.on = 0;
+          U.err = String(why && why.message || why).slice(0, 160);
+          try { console.warn('GLX-KTX2PLAYER: using the PNG/JPG player file (' + U.err + ')'); } catch (_) {}
+          return prior.call(self, url, onLoad, onProgress, onError); };
+        needMeshopt().then(md => {
+          self.setMeshoptDecoder(md); self.setKTX2Loader(proxy); arm();
+          prior.call(self, to, g => { if (settled) return;
+              try { flatten(g); } catch (e) { return back('flatten ' + e); }
+              settled = true; clearTimeout(timer); stall = null; if (onLoad) return onLoad(g); },
+            e => { if (e && e.lengthComputable !== undefined) { arm(); } if (onProgress) onProgress(e); },
+            e => back(e || 'load failed'));
+        }).catch(back);
+      };
+      L.prototype.load.ktx2Player = 1; U.patched = 1;
+    };
+    // GLTFLoader appears later (assets/models/lib.js). Chain behind the GLX-MDLPHONENEAR setter if it installed one.
+    const d = Object.getOwnPropertyDescriptor(T, 'GLTFLoader'), prevSet = d && d.set; let cur = d && ('value' in d) ? d.value : undefined;
+    const install = () => Object.defineProperty(T, 'GLTFLoader', {configurable: true, enumerable: true, get: () => cur,
+      set: v => { cur = v; if (prevSet) { try { prevSet.call(T, v); } catch (_) {} } try { patch(v); } catch (e) { U.err = String(e).slice(0, 200); } install(); }});
+    if (cur) patch(cur);
+    install();
   } catch (e) { U.err = String(e && e.stack || e).slice(0, 240); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
@@ -116069,7 +116184,8 @@ try {
     ['CHUNKSLICE1470', 'view', ['__noChunkSlice1470', '__noGenSlice1470', '__noFastConv1470', '__noGenThrottle1470'], '__chunkSlice1470', 'DEFAULT OFF (opt-in ?chunkslice): New land never freezes: one shared chunk-meshing budget per frame (far chunks queued nearest/in-view first), short background-generation slices while playing, only after frames with headroom (or every 3rd frame on phones), native ore-conversion scan', 'nochunkslice'],
     ['POSTSLICE1470', 'view', '__noPostSlice1470', '__postSlice1470', 'DEFAULT OFF (opt-in ?chunkslice): New worlds: cave/tunnel/ravine carving (C131) pauses between frames instead of one multi-second freeze; identical result', 'nopostslice'],
     ['POSTSCAN1470', 'view', '__noPostScan1470', '__postScan1470', 'DEFAULT OFF (opt-in ?chunkslice): New worlds: C131 column scan reads the world in memory order with a lookup table (same result, much faster)', 'nopostscan'],
-    ['LITEDISP1469', 'display', '__noLiteDisp1469', '', 'Lite display: pixel ratio capped at 1.25 for phones/TVs with no preset (no textures touched)', 'nolitedisp']
+    ['LITEDISP1469', 'display', '__noLiteDisp1469', '', 'Lite display: pixel ratio capped at 1.25 for phones/TVs with no preset (no textures touched)', 'nolitedisp'],
+    ['KTX2PLAYER', 'load', '__noKtx2Player', '__ktx2Player', 'Player model loader support for KTX2 (compressed GPU textures, about 4x less GPU memory) and meshopt (smaller download): lazy, vendored, falls back to the PNG/JPG file; nothing is switched on until a compressed model is mapped', 'noKtx2Player']
   ];
   const ONK = {PERF1286: 1, TERR1441: 1};
   function stateOf(r) {
