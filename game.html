@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.282';
+const GAME_VERSION = '1.2.289';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65735,6 +65735,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.289", "d": "2026-12-10", "notes": "Fixed: after you loaded into a world and started playing, the loading screen could come back and the game got stuck. The loading screen now shows only once per world load and never returns while you play (GLX-LOADONCE)."},
 {"v": "v1.2.284", "d": "2026-12-10", "notes": "Loading a world: the loading screen now keeps the world building behind it and, when it lifts, the land around you is already there and drawn, instead of appearing in front of you afterwards. Works for new and loaded worlds. Off: ?noLoadHold2=1 (GLX-LOADHOLD2)."},
 {"v": "v1.2.282", "d": "2026-12-10", "notes": "Loading screen now waits until the world around you is fully built. The Full screen button is back, with the flip (rotate) button beside it, and the 'Rotate your phone' screen now has a Play anyway button so you can play upright. This site is Glencraft only: the old GlenTheftAuto code and data were removed, and the GlenTheftAuto card opens https://whatever4567.github.io/GlenTheftAuto/."},
 {"v": "v1.2.281", "d": "2026-12-10", "notes": "The pop star you place now really grows: she starts at about 2 blocks tall and steadily grows into a giant, about 12 blocks tall, over about 36 seconds while you can see her. The full screen button is now a flip button: tap it to switch between upright and sideways, and tap again to switch back."},
@@ -124743,6 +124744,7 @@ uniform float uMdlNAO, uMdlNCav;
     return warmGpu();
   }
   function showLoading() {
+    if (U.locked) { U.blocked = (U.blocked || 0) + 1; return; }
     try {
       var m = $('menu'); if (m) m.classList.remove('hidden');
       document.querySelectorAll('#menu .scr').forEach(function (s) { s.classList.toggle('on', s.id === 'scr-loading'); });
@@ -124786,20 +124788,16 @@ uniform float uMdlNAO, uMdlNCav;
       var m = $('menu'); if (m) m.classList.add('hidden');
       document.body.classList.remove('inmenu');
       try { started = true; } catch (_) {}
+      U.locked = 1;
+      try { var l0 = $('scr-loading'); if (l0 && l0.classList.contains('on')) l0.classList.remove('on'); } catch (_) {}
     } catch (_) {}
   }
   var holding = 0;
   function tick() {
     try {
       if (gtaMode()) return;
-      if (U.done) {
-        if (!U.doneT || performance.now() - U.doneT > 10000) return;
-        if (!loadingShown()) {
-          var st2 = stats();
-          if (st2.need && st2.got < st2.need) { U.done = 0; U.reholds = (U.reholds || 0) + 1; warm = 0; }
-        }
-        if (U.done) return;
-      }
+      // v1.2.287 GLX-LOADONCE: once the cover has lifted for this world load it never comes back.
+      if (U.done || U.locked) return;
       if (!U.clickT) { try { if (typeof current !== 'undefined' && current) U.clickT = performance.now(); } catch (_) {} }
       var shown = loadingShown();
       if (shown && !U.sawLoading) {
@@ -124823,7 +124821,7 @@ uniform float uMdlNAO, uMdlNCav;
         }
       } else {
         // cover was lifted
-        if (!ready()) {
+        if (!ready() && !U.holds) {
           U.holds++;
           holding = 1;
           showLoading();
@@ -124833,8 +124831,23 @@ uniform float uMdlNAO, uMdlNCav;
           U.done = 1; U.doneT = performance.now(); U.released++; U.doneAt = performance.now() - U.t0;
         }
       }
-    } catch (e) { U.err = String(e && e.message || e); }
+    } catch (e) {
+      U.err = String(e && e.message || e); U.errs = (U.errs || 0) + 1;
+      // v1.2.287: an error while the gate runs never leaves the cover stuck: lift it.
+      try { if (U.active && !U.locked && U.errs >= 3) { hideLoading(); U.done = 1; U.doneT = performance.now(); U.why = 'error'; } } catch (_) {}
+    }
   }
+  try {
+    var ew0 = typeof enterWorld === 'function' ? enterWorld : null;
+    if (ew0 && !ew0.__loadOnce) {
+      var ewN = function () {
+        try { U.locked = 0; U.done = 0; U.active = 0; U.sawLoading = 0; U.errs = 0; U.clickT = 0; U.holds = 0; holding = 0; warm = 0; } catch (_) {}
+        return ew0.apply(this, arguments);
+      };
+      ewN.__loadOnce = 1;
+      enterWorld = ewN; try { WIN.enterWorld = ewN; } catch (_) {}
+    }
+  } catch (_) {}
   setInterval(tick, 50);
   try { new MutationObserver(tick).observe(document.documentElement, {attributes: true, subtree: true, attributeFilter: ['class'] }); } catch (_) {}
 })(window);
