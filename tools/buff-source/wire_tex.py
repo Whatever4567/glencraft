@@ -23,13 +23,35 @@ SETS={  # key: (material names, file stem, size, metal factor)
  'buckle':(['Scottish_Silver_d9dde0'],'png/buckle_2048',2048,0.7),
  'arm':(['FP_ArmSkin'],'fp-arms/FP_ArmSkin_2048',AS,1.0),
  'bracer':(['FP_BracerLeather'],'fp-arms/FP_BracerLeather_1024',1024,1.0),
+ 'linen':(['Scottish_Linen_eee6d6'],'linen-fur/linen_2048',2048,1.0),
+ 'fur':(['Scottish_SporranFur_d9cfbd'],'linen-fur/fur_2048',2048,1.0),
 }
+import os
+SCALE={k:float(v) for k,v in (x.split(':') for x in os.environ.get('UVSCALE','').split(',') if x)}
+def scale_uv(names,s,rot=False):
+    mi=[i for i,m in enumerate(g.materials) if m.name in names]
+    done=set()
+    for m in g.meshes:
+        for p in m.primitives:
+            if p.material in mi and p.attributes.TEXCOORD_0 is not None and p.attributes.TEXCOORD_0 not in done:
+                done.add(p.attributes.TEXCOORD_0)
+                uv=acc(g,blob,p.attributes.TEXCOORD_0)[0].astype(np.float32)
+                if rot: uv=np.stack([uv[:,1],-uv[:,0]],1)
+                uv=uv*s
+                overwrite_uv(p.attributes.TEXCOORD_0,uv)
+def overwrite_uv(i,uv):
+    a=g.accessors[i]; bv=g.bufferViews[a.bufferView]; off=bv.byteOffset+(a.byteOffset or 0)
+    stride=bv.byteStride or 8; uv=np.ascontiguousarray(uv.astype(np.float32))
+    if stride==8: blob[off:off+uv.nbytes]=uv.tobytes()
+    else:
+        for k in range(len(uv)): blob[off+k*stride:off+k*stride+8]=uv[k].tobytes()
 used=set()
 for k in want:
     names,stem,size,mf=SETS[k]
     if k not in ('arm',): size=min(size,TC)
-    ext=lambda kind: (V+stem+'_'+kind+('.jpg' if kind=='color' and k in('arm','bracer') else '.png'))
+    ext=lambda kind: (V+stem+'_'+kind+('.jpg' if kind=='color' and k in('arm','bracer','linen','fur') else '.png'))
     tc=add_img(ext('color'),size,'color'); tn=add_img(ext('normal'),size,'n'); to=add_img(ext('orm'),size,'o')
+    if k in SCALE: scale_uv(names,SCALE[k],rot=os.environ.get('FURROT','0')=='1' and k=='fur')
     for mi,m in enumerate(g.materials):
         if m.name not in names: continue
         pb=m.pbrMetallicRoughness

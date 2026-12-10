@@ -1,3 +1,31 @@
+# Scottish buff highlander — v3.1 texture pass (preview only, NOT live)
+
+New commit on top of v3 (7c3a3ec), which stays in history. Nothing merged, game.html untouched.
+
+## Changes
+- Linen (Visualz linen-fur/linen) on the shirt/sleeves (Scottish_Linen_eee6d6). Shirt UVs scaled x0.5 so the weave
+  reads as cloth, not a fine grid. Sleeve weave slightly coarser than v3.
+- Fur (Visualz linen-fur/fur) on the sporran (Scottish_SporranFur_d9cfbd). The sporran's v already runs vertically
+  (down the sporran), so no UV rotation was needed; the rotated test looked like horizontal streaks.
+- Sizes: linen/fur 2048 on TV, 1024 on phone (phone tileables otherwise 512 as in v3). ORM packed R=AO G=rough B=metal,
+  occlusion uses TEXCOORD_1 (= TEXCOORD_0). Colour maps: set LinearEncoding in the game (renderer outputs linear).
+- Texture swap in place (old linen/fur images pruned). Non-alpha PNG textures re-encoded as JPEG (colour q85, normal/ORM q88);
+  alpha masks (lashes, brows, eyes) kept PNG. Face/brows/eyes checked unchanged.
+- Puffy shirt over the delts calmed: the sculpt displacement of the shirt yoke on the shoulders is diffused over the
+  original mesh (removes the crumpled flaps), and the sleeve cap top is pulled 39% back toward the original cap profile.
+  Front-on shoulder width unchanged (half-width 0.298 m at y1.40, 0.307 m at y1.44).
+
+## Files
+| file | tris | size |
+|---|---|---|
+| scottish-buff-with-jetpack.glb (TV) | 110,867 | 23.18 MB (v3 25.67) |
+| scottish-buff-near-jetpack.glb (phone) | 67,382 | 14.96 MB (v3 18.05) |
+| scottish-buff-far.glb (far) | 7,432 | 1.36 MB |
+
+Rig: 58 joints, 0-39 identical (IBM 1.2e-7). glTF-Validator 0 errors.
+
+---
+
 # Scottish buff highlander — v3 (preview only, NOT live)
 
 v3 replaces v2 at the same paths (v1 = 4cd9347, v2 = dfa993f stay in branch history). Nothing merged, game.html untouched.

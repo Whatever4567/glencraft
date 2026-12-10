@@ -336,6 +336,51 @@ for nm,S in (('visual_leg_slot0','R'),('visual_leg_slot1','L')):
     P=getP(q); A=W['thigh.'+S][:3,3]; B=W['shin.'+S][:3,3]; ax=(B-A)/np.linalg.norm(B-A)
     d=P-A; r=d-np.outer(d@ax,ax); f=0.30*sm(0.66,0.78,P[:,1])
     P=P-r*f[:,None]; setP(q,P.astype(np.float32)); print('thigh slim',S,int((f>0).sum()))
+# (i) v3.1: calm the puffy sleeve cap: blend the cap top toward the original cap profile (smooth slope), keep outer x
+import copy
+_src=pygltflib.GLTF2().load(__import__('os').environ.get('ORIG_SRC','src-tv.glb')); _sb=_src.binary_blob()
+def _orig_sleeve(nm):
+    for nd in _src.nodes:
+        if nd.mesh is not None and nd.name==nm:
+            p=[q for q in _src.meshes[nd.mesh].primitives if q.material==6][0]
+            aa=_src.accessors[p.attributes.POSITION]; bv=_src.bufferViews[aa.bufferView]
+            return np.array(np.ndarray((aa.count,3),np.float32,buffer=_sb,offset=bv.byteOffset+(aa.byteOffset or 0),strides=(bv.byteStride or 12,4)))
+for nm,S in (('visual_arm_slot0_hand','R'),('visual_arm_slot1_hand','L')):
+    am=g.meshes[g.nodes[node[nm]].mesh]; sl=[q for q in am.primitives if q.material==6][0]
+    P=getP(sl); O=_orig_sleeve(nm)
+    if len(O)!=len(P): print('sleeve cap: vertex mismatch, skip'); continue
+    X=np.abs(P[:,0]); zc=0.0
+    A=W['upper_arm.'+S][:3,3]
+    # cap = upper part of sleeve above the shoulder joint height, from the inner seam outward
+    topw=sm(A[1]-0.005,A[1]+0.03,P[:,1])*sm(0.06,0.10,X)
+    tgt=P.copy(); tgt[:,1]=O[:,1]+0.35*(P[:,1]-O[:,1])   # keep 35% of the v3 lift so the cap stays full
+    k=0.6*topw
+    P2=P.copy(); P2[:,1]=P[:,1]*(1-k)+tgt[:,1]*k
+    setP(sl,P2.astype(np.float32)); print('sleeve cap',S,int((k>0.05).sum()),'verts, max drop',round(float((P[:,1]-P2[:,1]).max()),4))
+# (j) v3.1: yoke shoulder: diffuse the sculpt displacement over the original mesh so the crumpled flaps relax,
+# while keeping the low-frequency outward delt push
+def _orig_prim(meshname,mat):
+    for m_ in _src.meshes:
+        if m_.name==meshname:
+            p=[q for q in m_.primitives if q.material==mat][0]; aa=_src.accessors[p.attributes.POSITION]; bv=_src.bufferViews[aa.bufferView]
+            ii=_src.accessors[p.indices]; ib=_src.bufferViews[ii.bufferView]; dt=np.uint16 if ii.componentType==5123 else np.uint32
+            return (np.array(np.ndarray((aa.count,3),np.float32,buffer=_sb,offset=bv.byteOffset+(aa.byteOffset or 0),strides=(bv.byteStride or 12,4))),
+                    np.array(np.ndarray((ii.count,),dt,buffer=_sb,offset=ib.byteOffset+(ii.byteOffset or 0))).reshape(-1,3).astype(int))
+O,OI=_orig_prim('visual_torso_outfit.001',6)
+P=getP(yoke)
+if len(O)==len(P):
+    _,inv=np.unique(np.round(O,5),axis=0,return_inverse=True); inv=inv.ravel(); nU=inv.max()+1
+    T=inv[OI]; E=np.unique(np.sort(np.concatenate([T[:,[0,1]],T[:,[1,2]],T[:,[2,0]]]),1),axis=0); E=E[E[:,0]!=E[:,1]]
+    Ou=np.zeros((nU,3)); np.add.at(Ou,inv,O); Ou/=np.bincount(inv,minlength=nU)[:,None]
+    Du=np.zeros((nU,3)); np.add.at(Du,inv,P-O); Du/=np.bincount(inv,minlength=nU)[:,None]
+    deg=np.bincount(E.ravel(),minlength=nU).astype(float)[:,None]
+    X=np.abs(Ou[:,0]); reg=sm(0.04,0.08,X)*sm(1.36,1.40,Ou[:,1])
+    D0=Du.copy()
+    for it in range(int(__import__('os').environ.get('RELAX','120'))):
+        acc_=np.zeros_like(Du); np.add.at(acc_,E[:,0],Du[E[:,1]]); np.add.at(acc_,E[:,1],Du[E[:,0]])
+        avg=acc_/np.maximum(deg,1); Du=Du*(1-0.5*reg[:,None])+avg*(0.5*reg[:,None])
+    P2=P+ (Du-D0)[inv]
+    setP(yoke,P2.astype(np.float32)); print('yoke relax',int((reg>0.5).sum()),'verts, max move',round(float(np.linalg.norm(P2-P,axis=1).max()),4))
 # ---------------- shirt side panels (appended primitive) ----------------
 tm=[mm for mm in g.meshes if mm.name.startswith('visual_torso')][0]; pr=tm.primitives[0]
 P,_,_=acc(g,blob,pr.attributes.POSITION); I,_,_=acc(g,blob,pr.indices); I=I.ravel()
