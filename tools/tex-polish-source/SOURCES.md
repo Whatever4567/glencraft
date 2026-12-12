@@ -104,3 +104,27 @@ Grading: CIE Lab mean/contrast transfer onto each block's current in-game colour
 within set limits), wrap-around unsharp mask so the grain survives down the mip chain, 1024 px WebP (q84). Phones and
 TVs load them at 512 px. Wet mud (wetmud / wetmud_side) is deferred again: its sunken surface uses separate CanvasTextures
 plus an additive sheen layer.
+
+# GLX-TEXSWEEP3 sources, every-block sweep batch 3 (all CC0)
+
+Built by `make_texsweep3.py SRC REF OUT` (SRC = the Poly Haven 2k diffuse JPEGs below, REF = the current
+in-game maps dumped as PNG for colour statistics and layout). Scans are not committed; download the 2k
+JPG diffuse maps from the links.
+
+| Block key(s) | Output | Source | Author(s) | Licence |
+|---|---|---|---|---|
+| mossy_bricks | mossy_bricks-sw3.webp | Layout and moss patches from the current map. Fill: [Poly Haven castle_brick_01](https://polyhaven.com/a/castle_brick_01) and [castle_brick_07](https://polyhaven.com/a/castle_brick_07) | Poly Haven | CC0 |
+| deepslate_bricks | deepslate_bricks-sw3.webp | Current running-bond layout (luminance) on [Poly Haven dark_rock_02](https://polyhaven.com/a/dark_rock_02) | Poly Haven | CC0 |
+| deepslate_tiles | deepslate_tiles-sw3.webp | Current tile layout, cells filled with [Poly Haven dark_rock_02](https://polyhaven.com/a/dark_rock_02) | Poly Haven | CC0 |
+| peatbrick | peatbrick-sw3.webp | Current brick bond (luminance) on [Poly Haven brown_mud_dry](https://polyhaven.com/a/brown_mud_dry) and [brown_mud_03](https://polyhaven.com/a/brown_mud_03) | Poly Haven | CC0 |
+| hellbrick | hellbrick-sw3.webp | Current brick layout, cells filled with [Poly Haven castle_brick_02_red](https://polyhaven.com/a/castle_brick_02_red) and [burned_ground_01](https://polyhaven.com/a/burned_ground_01) | Poly Haven | CC0 |
+| mars_bricks | mars_bricks-sw3.webp | Current running-bond layout, cells filled with [Poly Haven castle_brick_02_red](https://polyhaven.com/a/castle_brick_02_red) and [large_red_bricks](https://polyhaven.com/a/large_red_bricks) | Poly Haven | CC0 |
+| moon_bricks | moon_bricks-sw3.webp | Current running-bond layout, cells filled with [Poly Haven castle_brick_01](https://polyhaven.com/a/castle_brick_01) and [ground_grey](https://polyhaven.com/a/ground_grey) | Poly Haven | CC0 |
+| road_white | road_white-sw3.webp | [Poly Haven white_stucco_02](https://polyhaven.com/a/white_stucco_02) and [concrete_floor_02](https://polyhaven.com/a/concrete_floor_02), graded to the current cream marking | Poly Haven | CC0 |
+| basaltblk | basaltblk-sw3.webp | Current stacked joints (luminance) on [Poly Haven dark_rock_02](https://polyhaven.com/a/dark_rock_02) | Poly Haven | CC0 |
+| columnar_basalt | columnar_basalt-sw3.webp | Current hexagonal columns, cells filled with [Poly Haven dark_rock_02](https://polyhaven.com/a/dark_rock_02) | Poly Haven | CC0 |
+| mars_stone | mars_stone-sw3.webp | Horizontal beds from the current map on [Poly Haven red_laterite_soil_stones](https://polyhaven.com/a/red_laterite_soil_stones) and [cracked_red_ground](https://polyhaven.com/a/cracked_red_ground) | Poly Haven | CC0 |
+| moon_basalt | moon_basalt-sw3.webp | [Poly Haven dark_rock_02](https://polyhaven.com/a/dark_rock_02) and [rock_08](https://polyhaven.com/a/rock_08) | Poly Haven | CC0 |
+
+Grading: CIE Lab mean/contrast transfer onto each block's current in-game colours, wrap-around unsharp
+mask, 1024 px WebP (q84). Phones and TVs load them at 512 px. Wet mud (wetmud / wetmud_side) stays deferred.
