@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.289';
+const GAME_VERSION = '1.2.290';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65735,6 +65735,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.290", "d": "2026-12-10", "notes": ["The Glencraft Theme (the song on the title screen) has a new master of the same recording. Nothing in the music changes: same parts, same melody, same tempo, same length. The low end is fuller (his own bass line, reinforced only where it already plays), the muddy low mids are cleared a little, the tune has a touch more presence and air, the pads are a bit wider and sit in a little more space, and the few drum hits land with more punch. Loudness is matched to the other songs.", "Off: window.__noThemeUp = 1, ?nothemeup, or localStorage glen_nothemeup = 1 plays the previous master."]},
 {"v": "v1.2.289", "d": "2026-12-10", "notes": "Fixed: after you loaded into a world and started playing, the loading screen could come back and the game got stuck. The loading screen now shows only once per world load and never returns while you play (GLX-LOADONCE)."},
 {"v": "v1.2.284", "d": "2026-12-10", "notes": "Loading a world: the loading screen now keeps the world building behind it and, when it lifts, the land around you is already there and drawn, instead of appearing in front of you afterwards. Works for new and loaded worlds. Off: ?noLoadHold2=1 (GLX-LOADHOLD2)."},
 {"v": "v1.2.282", "d": "2026-12-10", "notes": "Loading screen now waits until the world around you is fully built. The Full screen button is back, with the flip (rotate) button beside it, and the 'Rotate your phone' screen now has a Play anyway button so you can play upright. This site is Glencraft only: the old GlenTheftAuto code and data were removed, and the GlenTheftAuto card opens https://whatever4567.github.io/GlenTheftAuto/."},
@@ -105337,6 +105338,13 @@ try {
   // Clean Edition: music/main/ removed. ?nomainostwarm / __noMainOstWarm also use music/main-warm/.
   const WARM = true;
   const BASE = 'music/main-warm/';
+  /* GLX-THEMEUP (v1.2.283): song 1 (Glencraft Theme) plays from a mix-upgraded master of the same recording:
+     same audio, arrangement, tempo, melody and length, with a fuller low end from its own bass, clearer low mids,
+     a little more presence, air, width and depth, mastered to about -14 LUFS. The original file stays in place.
+     Off: window.__noThemeUp = 1, ?nothemeup, or localStorage glen_nothemeup = '1' (plays 01_glencraft_theme.ogg again). */
+  const TU_FILE = '01_glencraft_theme_up.ogg';
+  const TU = !(WIN.__noThemeUp || (typeof location !== 'undefined' && /[?&]nothemeup\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nothemeup') === '1'; } catch (_) { return false; } })());
+  U.themeUp = TU ? 1 : 0;
   const MAIN = /*MAIN_LIST*/[{"id":"glencraft_theme","file":"01_glencraft_theme.ogg","title":"Glencraft Theme","dur":776},{"id":"highland_mist","file":"02_highland_mist.ogg","title":"Highland Mist","dur":752},{"id":"glen_dawn","file":"03_glen_dawn.ogg","title":"Glen Dawn","dur":729},{"id":"loch_night","file":"04_loch_night.ogg","title":"Loch Night","dur":752},{"id":"heather_air","file":"05_heather_air.ogg","title":"Heather Air","dur":706},{"id":"under_the_glen","file":"06_under_the_glen.ogg","title":"Under the Glen","dur":729},{"id":"old_pine","file":"07_old_pine.ogg","title":"Old Pine","dur":706},{"id":"skye_embers","file":"08_skye_embers.ogg","title":"Skye Embers","dur":729},{"id":"stone_and_peat","file":"09_stone_and_peat.ogg","title":"Stone and Peat","dur":711},{"id":"cairn","file":"10_cairn.ogg","title":"Cairn","dur":729},{"id":"ember_sea","file":"11_ember_sea.ogg","title":"Ember Sea","dur":755}]/*END*/;
   const CAVES = /*CAVE_LIST*/{"cave1": "cave_deep.ogg", "blue": "cave_blue.ogg", "purple": "cave_purple.ogg", "agartha": "cave_agartha.ogg", "hell": "cave_hell.ogg"}/*END*/;
   const GAP_MIN = 180, GAP_MAX = 240;          // silence between songs, seconds
@@ -105363,7 +105371,8 @@ try {
         P.a = a;
       }
       P.item = item;
-      P.a.src = BASE + item.file;
+      /* old: P.a.src = BASE + item.file; */
+      P.a.src = BASE + ((TU && item.file === '01_glencraft_theme.ogg') ? TU_FILE : item.file);   /* GLX-THEMEUP */
       try { P.a.load(); } catch (_) {}
     };
     P.release = () => {
