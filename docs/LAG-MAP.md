@@ -6,7 +6,7 @@ Nothing here was moved: each fix still lives where it was added. The hub only li
 
 At runtime: `__lagHub.table()` in the console, or open the overlay with `?lagdebug` (or 5 taps on the version label on the title screen).
 
-Total: **55** entries.
+Total: **56** entries.
 
 ## Frame loop and frame rate
 
@@ -83,6 +83,7 @@ Total: **55** entries.
 | PY1415 | 50987 | `window.__noPY1415` | Cave carve sliced across frames in play; a fresh world skips an extra full save | [#153](https://github.com/Whatever4567/glencraft/pull/153) (v1.2.149) |
 | CAVE1427 | 109360 | `window.__noCave1427` | Spawn-ring caves carved on the loading screen, the rest after the land is done | [#156](https://github.com/Whatever4567/glencraft/pull/156) (v1.2.152) |
 | ASSETFIX1468 | 13787 | `window.__noAssetFix1468` / `?noassetfix1468` | Model loader file (lib.js) loaded once; 3 missing title pictures no longer requested | [#177](https://github.com/Whatever4567/glencraft/pull/177) (v1.2.176) |
+| KTX2PLAYER | 68651 | `window.__noKtx2Player` / `?noKtx2Player=1` | Player model loader can read KTX2 (compressed GPU textures, about 4x less GPU memory than PNG/JPG) and meshopt (smaller download): lazy shared Basis transcoder (1-2 workers, disposed after use), vendored in `assets/models/ktx2/`, falls back to the PNG/JPG player file on any failure. After the first GPU upload the JS copy of the compressed mip data is released (sub-switch `?noKtx2Free=1` / `window.__noKtx2Free`); if the graphics context is lost afterwards the page reloads. Loader side only: nothing is switched on until a compressed model is mapped (`window.__ktx2PlayerMap`, or `?ktx2test=<glb>` to try one) | this PR (v1.2.287) |
 
 ## Effects and particles
 
