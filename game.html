@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.290';
+const GAME_VERSION = '1.2.291';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65735,6 +65735,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.291", "d": "2026-12-08", "notes": ["A new main menu theme: the same Glencraft menu melody, chords and shape, re-played by real recorded instruments instead of the old synth sound. Grand piano carries the tune at the start, a string section comes in underneath with long held chords, cellos take the tune in a darker middle part, then everything swells into a big return with violin and viola on the melody, soft French horn, harp and a little glockenspiel, all in a concert-hall reverb, before it fades back to the opening. No drums. It loops with no gap while you stay on the menu and carries on into the world as before.", "Off: window.__noMenuTheme8 = 1, ?nomenutheme8, or localStorage glen_nomenutheme8 = 1 plays the previous launch song."]},
 {"v": "v1.2.290", "d": "2026-12-10", "notes": ["The Glencraft Theme (the song on the title screen) has a new master of the same recording. Nothing in the music changes: same parts, same melody, same tempo, same length. The low end is fuller (his own bass line, reinforced only where it already plays), the muddy low mids are cleared a little, the tune has a touch more presence and air, the pads are a bit wider and sit in a little more space, and the few drum hits land with more punch. Loudness is matched to the other songs.", "Off: window.__noThemeUp = 1, ?nothemeup, or localStorage glen_nothemeup = 1 plays the previous master."]},
 {"v": "v1.2.289", "d": "2026-12-10", "notes": "Fixed: after you loaded into a world and started playing, the loading screen could come back and the game got stuck. The loading screen now shows only once per world load and never returns while you play (GLX-LOADONCE)."},
 {"v": "v1.2.284", "d": "2026-12-10", "notes": "Loading a world: the loading screen now keeps the world building behind it and, when it lifts, the land around you is already there and drawn, instead of appearing in front of you afterwards. Works for new and loaded worlds. Off: ?noLoadHold2=1 (GLX-LOADHOLD2)."},
@@ -105338,6 +105339,13 @@ try {
   // Clean Edition: music/main/ removed. ?nomainostwarm / __noMainOstWarm also use music/main-warm/.
   const WARM = true;
   const BASE = 'music/main-warm/';
+  /* GLX-MENUTHEME8: the title-screen (launch) song is the menu theme re-orchestrated (same melody and chords as menu_theme) with sampled piano, strings, horn, harp and glockenspiel.
+     It loops seamlessly while you stay on the menu and carries on into the world like song 1 did. The shuffle, the
+     other songs and GLX-MENU1377 are unchanged. Off: window.__noMenuTheme8 = 1, ?nomenutheme8, or
+     localStorage glen_nomenutheme8 = '1' (song 1 from music/main-warm/ plays at launch again). */
+  const M8_SRC = 'music/menu_theme8c.ogg';
+  const M8 = !(WIN.__noMenuTheme8 || (typeof location !== 'undefined' && /[?&]nomenutheme8\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nomenutheme8') === '1'; } catch (_) { return false; } })());
+  U.menu8 = M8 ? 1 : 0;
   /* GLX-THEMEUP (v1.2.283): song 1 (Glencraft Theme) plays from a mix-upgraded master of the same recording:
      same audio, arrangement, tempo, melody and length, with a fuller low end from its own bass, clearer low mids,
      a little more presence, air, width and depth, mastered to about -14 LUFS. The original file stays in place.
@@ -105371,8 +105379,7 @@ try {
         P.a = a;
       }
       P.item = item;
-      /* old: P.a.src = BASE + item.file; */
-      P.a.src = BASE + ((TU && item.file === '01_glencraft_theme.ogg') ? TU_FILE : item.file);   /* GLX-THEMEUP */
+      P.a.src = item.src || (BASE + ((TU && item.file === '01_glencraft_theme.ogg') ? TU_FILE : item.file));   /* GLX-MENUTHEME8 launch item may carry its own src; GLX-THEMEUP */
       try { P.a.load(); } catch (_) {}
     };
     P.release = () => {
@@ -105401,7 +105408,8 @@ try {
       if (!U.hist.length && launchFirst) { id = launchFirst; U.launch = 1; U.bag = MAIN.map(s => s.id).filter(i => i !== launchFirst); for (let i = U.bag.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = U.bag[i]; U.bag[i] = U.bag[j]; U.bag[j] = t; } }
       else id = pickNext();
     } else { const k = U.bag.indexOf(id); if (k >= 0) U.bag.splice(k, 1); }
-    const item = MAIN.find(s => s.id === id) || MAIN[0];
+    let item = MAIN.find(s => s.id === id) || MAIN[0];
+    if (M8 && U.launch === 1 && U.plays === 0 && item.id === launchFirst) item = Object.assign({}, item, {src: M8_SRC, m8: 1});   /* GLX-MENUTHEME8 */
     U.hist.push(item.id); if (U.hist.length > 40) U.hist.shift();
     U.song = item.id; U.plays++;
     M.attach(item); M.vol = 1; M.tgt = 1; M.playing = 1; M.seek = 0; M.wantPlay = 1; M.gapAt = 0;
@@ -105495,6 +105503,7 @@ try {
         if (t - zoneSince >= settle) { zoneCur = raw; if (raw === 'cave' || raw === 'nether') caveEnterAt = t; }
       }
       U.zone = zoneCur; U.mood = moodNow;
+      try { if (M.a && M.item && M.item.m8) { const lp = zoneCur === 'menu'; if (M.a.loop !== lp) M.a.loop = lp; } } catch (_) {}   /* GLX-MENUTHEME8: seamless loop on the title screen only */
       const off = duckNow() || hiddenTab() || userVol() < 0.01;
       const inMain = (zoneCur === 'menu' || zoneCur === 'world');
       const inCave = (zoneCur === 'cave' || zoneCur === 'nether');
