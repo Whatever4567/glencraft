@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.302';
+const GAME_VERSION = '1.2.303';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -21710,12 +21710,18 @@ rebuild = function (budget) {
   { const lx = -Math.sin(P.yaw || 0), lz = -Math.cos(P.yaw || 0), sc = new Map();
     for (const id of ids) { const mx = Math.floor(id / 64) - pcx, mz = id % 64 - pcz, h = Math.hypot(mx, mz) || 1; sc.set(id, dist(id) - (h > 1 ? 0.7 * Math.max(0, (mx * lx + mz * lz) / h) : 0)); }
     ids.sort((a, b) => sc.get(a) - sc.get(b)); }
-  if (started && budget && budget < 14 && ids.length && dist(ids[0]) <= 2.3) budget = 14;
+  /* v1.2.303 GLX-PHONECAP: on phones the 14 ms hole floor (1.2.290) and the missing 4 ms cap (1.2.301) chained several 30-80 ms
+     buildChunk calls into one frame (freezes when you walk to unloaded land). Phone, in the world, cover down: budget <= 4 ms and at most
+     ONE chunk per call (rebuild runs every frame from the render hook). While the loading cover is up the loader's own big budget stays.
+     The 14 ms floor is desktop only. Edits (no budget) still build everything. Off: window.__noPhoneCap = 1. */
+  let phoneOne = false;
+  { let ph = false, cov = false; try { ph = typeof touchMode !== 'undefined' && touchMode && !(typeof HIGH !== 'undefined' && HIGH) && !window.__noPhoneCap; const l = document.getElementById('scr-loading'); cov = !!(l && l.classList.contains('on')); } catch (_) {}
+    if (started && budget && !cov) { if (ph) { if (budget > 4) budget = 4; phoneOne = true; } else if (budget < 14 && ids.length && dist(ids[0]) <= 2.3) budget = 14; } }
   const tB = performance.now();
   const loading = !started;
   for (const id of ids) { try { buildChunk(Math.floor(id / 64), id % 64); } catch (e) { if (!window.__chErr) { window.__chErr = String(e && e.stack || e); try { loadErr("chunk " + id, e); } catch (_) {} } } dirtyCh.delete(id);
     if (loading) { try { if (typeof chunksReady === 'function' && chunksReady()) { if (window.__glenLoad && __glenLoad.finish && !__glenLoad.finishing && !__glenLoad.done) __glenLoad.finish(); break; } } catch (_) {} }
-    if (budget && performance.now() - tB > budget) break; }
+    if (phoneOne || (budget && performance.now() - tB > budget)) break; }
   if (loading) return;
   { const left = ids.some(id => dirtyCh.has(id)), nw = performance.now(); if (left && nw - (rebuild._es || 0) < 300) { rebuild._skipSync = (rebuild._skipSync || 0) + 1; return; } rebuild._es = nw; rebuild._syncs = (rebuild._syncs || 0) + 1; }
   const all = {};
@@ -65739,6 +65745,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.303", "d": "2026-12-12", "notes": "Phones: walking no longer freezes or spikes when you reach new land (at most one chunk is built per frame again, 4 ms cap; the loading cover keeps its fast build). Create New World no longer sits at 99%: the loading cover lifts at the latest 25 s after the land around you is built. Map teleport is phone-safe too. Off: window.__noPhoneCap = 1 (GLX-PHONECAP)."},
 {"v": "v1.2.301", "d": "2026-12-12", "notes": "Loading a world: the world now really builds and draws behind the loading screen (it used to be paused there), with the game sound muted until it lifts, so you drop into a finished world with no freeze. Flying or running across the map keeps the land in your view distance built ahead of you (GLX-LOADLIVE, GLX-ROAMSTREAM)."},
 {"v":"v1.2.267","d":"2026-12-08","notes":["Sharper, more natural surfaces for mossy stone bricks, deep slate bricks and tiles, peat bricks, hell brick, mars and moon bricks, road markings, basalt, columnar basalt, mars stone and moon basalt: seamless 1024 px maps (phones and TVs load at 512), matched to each block's colours so every block still looks like itself. Brick bonds, grout, moss patches and hexagonal columns are kept. Originals are kept. Off: window.__noTexSweep3 = 1, or a per-block flag."]},
 {"v": "v1.2.299", "d": "2026-12-10", "notes": "Third person: the arm holding a tool, block or item no longer freezes. It swings and bobs with your steps (more when running), the elbow bends, the fingers close round what you hold, a pick or sword winds up and strikes when you use it, a block is held out in front and small items are carried low. Picking up, switching and putting away items blends smoothly instead of snapping, and the item stays in the hand. The musket keeps its chest hold with a small bob. Off: window.__noHoldAnim3p or ?noHoldAnim3p=1."},
@@ -122465,7 +122472,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   function rebuildAround(x, z) {
     try { const cx = Math.floor(x / CH), cz = Math.floor(z / CH), R = (typeof streamRadius === 'function' ? streamRadius() : 5) + 1;
       for (let i = cx - R; i <= cx + R; i++) for (let j = cz - R; j <= cz + R; j++) if (i >= 0 && j >= 0 && i * CH < W && j * CH < D) dirtyCh.add(i * 64 + j);
-      if (typeof rebuild === 'function') rebuild(40); } catch (e) { ERR('rebuild', e); }
+      if (typeof rebuild === 'function') rebuild(40); /* phone: capped to 1 chunk by GLX-PHONECAP, the rest streams in per frame */ } catch (e) { ERR('rebuild', e); }
   }
 
   function teleport() {
@@ -126047,6 +126054,7 @@ uniform float uMdlNAO, uMdlNCav;
     if (U.got !== U.lastGot || U.need !== U.lastNeed) { U.lastGot = U.got; U.lastNeed = U.need; U.lastProg = now; }
     if (!U.lastProg) U.lastProg = now;
     if (now - U.lastProg > MAX_MS) { U.why = 'timeout'; return true; }
+
     var t0h = U.heldEnd || U.clickT;
     if (t0h && now - t0h > 3 * MAX_MS) { U.why = 'timeout-hard'; return true; }
     return false;
@@ -126082,7 +126090,12 @@ uniform float uMdlNAO, uMdlNCav;
   }
   function ready() {
     var st = stats(); U.need = st.need; U.got = st.got;
-    try { if ((U.prevGot || 0) - st.got >= 8 || (typeof dirtyAll !== 'undefined' && dirtyAll)) U.lastWipe = performance.now(); } catch (_) {}
+    try { if (((U.prevGot || 0) - st.got >= 8 || (typeof dirtyAll !== 'undefined' && dirtyAll)) && (U.wipes = (U.wipes || 0) + 1) <= 2) U.lastWipe = performance.now(); } catch (_) {}   /* v1.2.303: only the first 2 wipes count */
+    /* v1.2.303: hard ceiling. A ready count that bounces (25 -> 18 -> 25) kept resetting lastProg and the 9 s quiet wait, so the cover sat at 99%
+       for ever on slow phones. The clock starts when the land ring is first complete AFTER terrain generation (not while it is held); 25 s later it
+       lifts if at least 70% of the ring is built (the quiet/warm waits are skipped, never the ring itself). */
+    try { var GLr = WIN.__glenLoad; if (st.need && st.got >= st.need && !U.ringT && GLr && !GLr.held && !GLr._g9 && (GLr.genDone || (U.clickT && performance.now() - U.clickT > 20000))) U.ringT = performance.now(); } catch (_) {}
+    if (U.ringT && st.need && st.got >= 0.7 * st.need && performance.now() - U.ringT > 25000) { U.why = 'ring-ceiling'; return true; }
     U.prevGot = st.got;
     if (timedOut()) { U.why = 'timeout'; return true; }
     if (!st.need || st.got < st.need) { warmBase = -1; U.stableSince = 0; return false; }
@@ -126216,7 +126229,7 @@ uniform float uMdlNAO, uMdlNCav;
     var ew0 = typeof enterWorld === 'function' ? enterWorld : null;
     if (ew0 && !ew0.__loadOnce) {
       var ewN = function () {
-        try { U.locked = 0; U.done = 0; U.active = 0; U.sawLoading = 0; U.errs = 0; U.clickT = 0; U.holds = 0; holding = 0; U.entering = 0; warmBase = -1; U.frames = 0; U.readyT = 0; } catch (_) {}
+        try { U.locked = 0; U.done = 0; U.active = 0; U.sawLoading = 0; U.errs = 0; U.clickT = 0; U.holds = 0; holding = 0; U.entering = 0; U.ringT = 0; U.wipes = 0; U.lastWipe = 0; warmBase = -1; U.frames = 0; U.readyT = 0; } catch (_) {}
         return ew0.apply(this, arguments);
       };
       ewN.__loadOnce = 1;
