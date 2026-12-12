@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.303';
+const GAME_VERSION = '1.2.304';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65745,6 +65745,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.304", "d": "2026-12-12", "notes": "New kilted Highlander player: rugged face (heavier brow, cheekbones, square jaw, stubble, scar), fitted linen sleeves with real folds, bigger chest, lats and forearms, deeper kilt pleats with a frayed hem, studded bracers, leather cross strap, claymore on the back and a leather satchel. Phones get a compressed version that uses about a quarter of the graphics memory (GLX-BUFFPLAYER2, off: ?noBuffPlayer=1, compressed files off: ?noKtx2Player=1)."},
 {"v": "v1.2.303", "d": "2026-12-12", "notes": "Phones: walking no longer freezes or spikes when you reach new land (at most one chunk is built per frame again, 4 ms cap; the loading cover keeps its fast build). Create New World no longer sits at 99%: the loading cover lifts at the latest 25 s after the land around you is built. Map teleport is phone-safe too. Off: window.__noPhoneCap = 1 (GLX-PHONECAP)."},
 {"v": "v1.2.301", "d": "2026-12-12", "notes": "Loading a world: the world now really builds and draws behind the loading screen (it used to be paused there), with the game sound muted until it lifts, so you drop into a finished world with no freeze. Flying or running across the map keeps the land in your view distance built ahead of you (GLX-LOADLIVE, GLX-ROAMSTREAM)."},
 {"v":"v1.2.267","d":"2026-12-08","notes":["Sharper, more natural surfaces for mossy stone bricks, deep slate bricks and tiles, peat bricks, hell brick, mars and moon bricks, road markings, basalt, columnar basalt, mars stone and moon basalt: seamless 1024 px maps (phones and TVs load at 512), matched to each block's colours so every block still looks like itself. Brick bonds, grout, moss patches and hexagonal columns are kept. Originals are kept. Off: window.__noTexSweep3 = 1, or a per-block flag."]},
@@ -68693,9 +68694,24 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
   try {
     if (W.__noBuffPlayer === true || /[?&]noBuffPlayer=1/i.test(location.search)) { U.skipped = 1; return; }
     const T = W.THREE; if (!T) { U.err = 'no THREE'; return; }
-    const SRC = 'scottish-base-v2/scottish-base-with-jetpack.glb', V = '?v=1.2.286',
+    const SRC = 'scottish-base-v2/scottish-base-with-jetpack.glb', V = '?v=1.2.304' /* GLX-BUFFPLAYER2 1.2.304: v3.2 files under the same names, cache key bumped (was ?v=1.2.286) */,
       TV = 'assets/models/scottish-buff-v1/scottish-buff-with-jetpack.glb' + V, PH = 'assets/models/scottish-buff-v1/scottish-buff-near-jetpack.glb' + V;
     const isPhone = () => { try { return typeof QUALITY !== 'undefined' && QUALITY === 'phone'; } catch (_) { return false; } };
+    /* GLX-BUFFPLAYER2 (v1.2.304, Grook): v3.2 kilted Highlander + compressed siblings. The KTX2 player loader (GLX-KTX2PLAYER,
+       outer wrapper) maps the base player url to the buff .ktx2.glb (ETC1S colour/ORM + UASTC normals + meshopt, about 4x less GPU
+       texture memory); this wrapper then sees that url and runs the same buff prep on it. If the compressed file fails, the KTX2
+       loader falls back to the base url, which this wrapper swaps to the PNG/JPG buff file exactly as before.
+       Off: ?noKtx2Player=1 (PNG/JPG buff files only), ?noBuffPlayer=1 (old player). */
+    const KSUB = 'scottish-buff-v1/scottish-buff-', KTV = 'assets/models/scottish-buff-v1/scottish-buff-with-jetpack.ktx2.glb?v=1.2.304',
+      KPH = 'assets/models/scottish-buff-v1/scottish-buff-near-jetpack.ktx2.glb?v=1.2.304';
+    try {
+      if (!(W.__noKtx2Player === true || /[?&]noKtx2Player(?:=(?!0(?:&|$)|false)|&|$)/i.test(location.search))) {
+        const M = W.__ktx2PlayerMap = (W.__ktx2PlayerMap && typeof W.__ktx2PlayerMap === 'object') ? W.__ktx2PlayerMap : {};
+        if (!Object.getOwnPropertyDescriptor(M, SRC)) Object.defineProperty(M, SRC, {enumerable: true, configurable: true,
+          get: () => (W.__noBuffPlayer === true || !U.patched) ? null : ((isPhone() && W.__noMdlPhoneNear !== true) ? KPH : KTV)});
+        U.ktx2Map = 1;
+      }
+    } catch (e) { U.err = 'ktx2map ' + String(e).slice(0, 120); }
     const flatAttr = A => { if (!A || !A.isInterleavedBufferAttribute) return A; const n = A.count, k = A.itemSize, C = A.data.array.constructor, out = new C(n * k), G = ['getX', 'getY', 'getZ', 'getW'];
       for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) out[i * k + j] = A[G[j]](i);
       const B = new T.BufferAttribute(out, k, A.normalized); B.name = A.name; return B; };
@@ -68738,6 +68754,14 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
       const prior = L.prototype.load;
       L.prototype.load = function (url, onLoad, onProgress, onError) {
         try {
+          if (typeof url === 'string' && url.indexOf(KSUB) >= 0 && url.indexOf('.ktx2.glb') >= 0 && W.__noBuffPlayer !== true) {
+            // GLX-BUFFPLAYER2: compressed buff file handed in by GLX-KTX2PLAYER: same prep, no swap; errors go back to its fallback
+            U.hits++; U.url = url; U.ktx2 = 1; U.phone = url.indexOf('near-jetpack') >= 0 ? 1 : 0;
+            return prior.call(this, url, function (gltf) {
+              try { flatten(gltf); texPrep(gltf); gltf.scene.userData.buffPlayer1286 = 1; wrapMerge(); U.on = 1; } catch (e) { U.err = 'prep ' + String(e).slice(0, 160); }
+              return onLoad && onLoad(gltf);
+            }, onProgress, function (e) { U.ktx2 = 0; U.err = 'ktx2 ' + String(e && e.message || e).slice(0, 120); return onError && onError(e); });
+          }
           if (typeof url === 'string' && url.indexOf(SRC) >= 0 && W.__noBuffPlayer !== true) {
             const ph = isPhone() && W.__noMdlPhoneNear !== true, dst = ph ? PH : TV, self = this;
             U.hits++; U.url = dst; U.phone = ph ? 1 : 0;
@@ -68862,7 +68886,10 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
       const inter = !!A.isInterleavedBufferAttribute, arr = inter ? A.data.array : A.array;
       if (!inter && (arr instanceof Float32Array || (keepInt && !A.normalized))) return A;
       const asF = !keepInt || !!A.normalized, n = A.count, k = A.itemSize, C = asF ? Float32Array : arr.constructor, out = new C(n * k);
-      for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) out[i * k + j] = A[G[j]](i);
+      // GLX-BUFFPLAYER2 1.2.304 fix: r128's getX() returns the raw integer of a normalized (KHR_mesh_quantization) attribute,
+      // so scale it back to -1..1 / 0..1 here (positions, normals, uvs, skin weights); before this the quantized body came out ~30000x too big.
+      const den = (asF && A.normalized) ? (arr instanceof Int8Array ? 127 : arr instanceof Uint8Array ? 255 : arr instanceof Int16Array ? 32767 : arr instanceof Uint16Array ? 65535 : 1) : 1;
+      for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) { const v = A[G[j]](i); out[i * k + j] = den === 1 ? v : Math.max(v / den, -1); }
       const B = new T.BufferAttribute(out, k, asF ? false : A.normalized); B.name = A.name; U.flat++; return B;
     };
     const flatten = gltf => { gltf.scene.traverse(o => { const g = o.geometry; if (!g || !g.attributes) return;

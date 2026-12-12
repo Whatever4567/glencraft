@@ -191,3 +191,19 @@ This is an incremental upgrade of `scottish-base-v2` (TV `scottish-base-with-jet
   - sword, satchel and strap
   - a Mixamo clip test, because Mixamo needs an Adobe login; hand-keyed poses were used instead
 - **Not visible in raw previews:** the sock laces show spiky strands, which is pre-existing in the source mesh. The runtime finish patches (neck v1.2.259, smoothing v1.2.273/274) don't run in the preview viewer.
+
+## v3.2 final (v1.2.304, Grook)
+- Look: rugged face (heavier brow, deeper-set eyes, cheekbones, square jaw, stubble, scar, grime), fitted linen sleeves with tension folds and clean rolled cuffs,
+  bigger chest/lats/forearms, deeper knife pleats + frayed hem on the kilt, leather cross strap with pewter buckles, longer studded bracers, sporran chain,
+  baked crease AO in COLOR_0 (no extra maps), armhole slivers removed from the shirt shell.
+- Props (separate non-skinned meshes, hide by name): `prop_claymore` on `back_weapon_socket` (child of spine.002), `prop_satchel` on `hip_satchel_socket` (child of pelvis).
+- Rig: 58 joints, 0-39 identical to live (names, order, rest TRS, inverse binds), <=4 weights, non-interleaved (gltf-transform --vertex-layout separate).
+- Files:
+  | file | use | MB | texture GPU MiB (est) | draws | tris |
+  |---|---|---|---|---|---|
+  | scottish-buff-with-jetpack.glb | TV/desktop fallback (PNG/JPG) | 25.7 | 345.7 | 51 | 135,081 |
+  | scottish-buff-with-jetpack.ktx2.glb | TV/desktop via GLX-KTX2PLAYER (ETC1S + UASTC normals + meshopt) | 29.2 | 86.4 | 51 | 135,081 |
+  | scottish-buff-near-jetpack.glb | phone fallback (PNG/JPG) | 15.4 | 153.8 | 50 | 68,931 |
+  | scottish-buff-near-jetpack.ktx2.glb | phone via GLX-KTX2PLAYER | 12.8 | 38.4 | 50 | 68,931 |
+  | scottish-buff-far.glb | far LOD: 1 material, 256 px atlas, 58 joints (not wired yet: the game still uses the old far file) | 0.7 | 0.3 | 2 | 7,857 |
+- Sock-lace placeholder primitives (1 triangle each) are gone.
