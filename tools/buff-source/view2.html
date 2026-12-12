@@ -1,0 +1,49 @@
+<!doctype html><html><body style="margin:0">
+<script src="lib/three.min.js"></script><script src="lib/GLTFLoader.js"></script>
+<script>
+const WW=600,HH=800;const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(WW,HH);R.outputEncoding=THREE.sRGBEncoding;document.body.appendChild(R.domElement);
+const S=new THREE.Scene();S.background=new THREE.Color(0x9aa3ad);
+S.add(new THREE.HemisphereLight(0xffffff,0x555555,0.9));const d=new THREE.DirectionalLight(0xffffff,1.1);d.position.set(1.5,3,2.5);S.add(d);const d2=new THREE.DirectionalLight(0xffffff,0.4);d2.position.set(-2,1,-1);S.add(d2);
+const C=new THREE.PerspectiveCamera(28,WW/HH,0.01,50);let root=null,B={},rest={},restW={};
+window.loadM=(url)=>new Promise((res,rej)=>new THREE.GLTFLoader().load(url,g=>{root=g.scene;S.add(root);
+ root.traverse(o=>{if(o.isMesh){o.frustumCulled=false;} if(/pack/i.test(o.name)) o.visible=false; if(o.isBone||o.type==='Object3D'){B[o.name]=o;rest[o.name]=o.quaternion.clone();}});
+ root.updateMatrixWorld(true);for(const n in B)restW[n]=wq(B[n]);let nb=0;root.traverse(o=>{if(o.isSkinnedMesh)nb=o.skeleton.bones.length;});res({bones:nb});},null,e=>rej(String(e))));
+const san=n=>n.replace(/[.:\/\[\]]/g,'');
+function wq(o){const q=new THREE.Quaternion();o.getWorldQuaternion(q);return q;}
+// model-space delta on a bone, relative to its REST world orientation (like the game's rotate())
+function rotW(name,ax,ang){const b=B[san(name)];if(!b)return;root.updateMatrixWorld(true);
+ const pq=wq(b.parent);const dq=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...ax).normalize(),ang);
+ b.quaternion.copy(pq.clone().invert().multiply(dq.multiply(restW[b.name].clone())));b.updateMatrixWorld(true);}
+function rotC(name,list){const b=B[san(name)];if(!b)return;root.updateMatrixWorld(true);const pq=wq(b.parent);const dq=new THREE.Quaternion();
+ for(const [ax,ang] of list) dq.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...ax).normalize(),ang));
+ b.quaternion.copy(pq.clone().invert().multiply(dq.multiply(restW[b.name].clone())));b.updateMatrixWorld(true);}
+function rotL(name,ax,ang){const b=B[san(name)];if(!b)return;b.quaternion.copy(rest[b.name]).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...ax),ang));}
+window.resetPose=()=>{for(const n in rest)B[n].quaternion.copy(rest[n]);root.position.set(0,0,0);};
+window.fist=(S,k,thumb)=>{for(let f=0;f<4;f++){rotL(`finger.${S}.${f}.01`,[1,0,0],1.15*k);rotL(`finger.${S}.${f}.02`,[1,0,0],1.3*k);rotL(`finger.${S}.${f}.03`,[1,0,0],(window.K3===undefined?0.95:window.K3)*k);}
+ const t=thumb===undefined?k:thumb;rotL(`thumb.${S}.01`,[1,0,0],0.35*t);rotL(`thumb.${S}.02`,[1,0,0],0.7*t);rotL(`thumb.${S}.03`,[1,0,0],0.7*t);};
+// kilt + sporran driver (reference for Animations): swing>0 = thigh forward
+window.kiltDrive=(thL,thR)=>{const fw=Math.min(Math.max(thL,thR,0)*0.95,1.3);const bk=Math.max(Math.min(thL,thR,0)*0.9,-0.6);rotW('kilt_FL',[1,0,0],-fw);rotW('kilt_FR',[1,0,0],-fw);rotW('kilt_BL',[1,0,0],-bk);rotW('kilt_BR',[1,0,0],-bk);rotW('kilt_L',[1,0,0],-Math.max(-0.5,Math.min(0.5,thL*0.5)));rotW('kilt_R',[1,0,0],-Math.max(-0.5,Math.min(0.5,thR*0.5)));rotW('sporran_02',[1,0,0],-0.5*Math.max(thL,thR,0));return;const K={kilt_FL:[40,thL],kilt_FR:[-40,thR],kilt_BL:[140,thL],kilt_BR:[-140,thR],kilt_L:[95,thL],kilt_R:[-95,thR]};
+ for(const k in K){const [a,th]=K[k];const f=Math.cos(a*Math.PI/180);let sw;
+  if(f>0.2) sw=Math.max(th,0)*0.95+Math.min(th,0)*0.25; else if(f<-0.2) sw=Math.min(th,0)*0.95+Math.max(th,0)*0.25; else sw=th*0.55;
+  rotW(k,[1,0,0],-sw);}
+ rotW('sporran_02',[1,0,0],-0.5*Math.max(thL,thR,0));};
+window.pose=(name)=>{resetPose();root.updateMatrixWorld(true);
+ const legs=(tl,kl,tr,kr)=>{rotW('thigh.L',[1,0,0],-tl);rotW('shin.L',[1,0,0],-tl+kl);rotW('foot.L',[1,0,0],-tl+kl);rotW('thigh.R',[1,0,0],-tr);rotW('shin.R',[1,0,0],-tr+kr);rotW('foot.R',[1,0,0],-tr+kr);kiltDrive(tl,tr);};
+ const arms=(al,el,ar,er)=>{rotW('upper_arm.L',[1,0,0],-al);rotW('forearm.L',[1,0,0],-al-el);rotW('hand.L',[1,0,0],-al-el);rotW('upper_arm.R',[1,0,0],-ar);rotW('forearm.R',[1,0,0],-ar-er);rotW('hand.R',[1,0,0],-ar-er);};
+ if(name==='squat'){rotW('spine.001',[1,0,0],0.35);legs(1.45,2.3,1.45,2.3);arms(0.9,0.3,0.9,0.3);root.position.y=-0.32;}
+ if(name==='overhead'){rotW('upper_arm.L',[0,0,1],2.55);rotW('forearm.L',[0,0,1],2.75);rotW('hand.L',[0,0,1],2.75);rotW('upper_arm.R',[0,0,1],-2.55);rotW('forearm.R',[0,0,1],-2.75);rotW('hand.R',[0,0,1],-2.75);}
+ if(name==='elbow120'){arms(0.35,2.09,0.35,2.09);fist('L',1);fist('R',1);}
+ if(name==='walk'){legs(0.45,0.15,-0.35,0.55);arms(-0.35,0.25,0.4,0.35);}
+ if(name==='run'){rotW('spine.001',[1,0,0],0.18);legs(0.52,0.9,-0.5,1.5);arms(-0.7,1.4,0.8,1.5);fist('L',0.7);fist('R',0.7);}
+ if(name==='fist'){arms(0.5,1.2,0.5,1.2);fist('L',1);fist('R',1);}
+ root.updateMatrixWorld(true);};
+window.onlyArms=(on)=>{root.traverse(o=>{if(o.isMesh){const arm=/GLOVE/.test(o.parent&&o.parent.name||'')||/visual_arm_slot/.test(o.name)||/visual_arm_slot/.test(o.parent&&o.parent.name||'');o.visible=on?arm:!/pack/i.test(o.name);}});};
+window.fpPose=()=>{resetPose();
+ for(const [S,sg] of [['R',-1],['L',1]]){const U=[[[1,0,0],-0.55],[[0,1,0],-sg*0.30]];const F=[[[1,0,0],-1.45],[[0,1,0],-sg*0.55]];
+  rotC('upper_arm.'+S,U);rotC('forearm.'+S,F);rotC('hand.'+S,F.concat([[[0,0,1],sg*0.0]]));}
+ fist('R',1);fist('L',0.55,0.6);root.updateMatrixWorld(true);};
+window.shot=(az,ty,dist,fov,el)=>{C.fov=fov||28;C.updateProjectionMatrix();const a=az*Math.PI/180;C.position.set(Math.sin(a)*dist,ty+(el||0),Math.cos(a)*dist);C.lookAt(0,ty,0);R.render(S,C);return R.domElement.toDataURL('image/png');};
+window.shotFrom=(p,t,fov)=>{C.fov=fov;C.updateProjectionMatrix();C.position.set(...p);C.lookAt(...t);R.render(S,C);return R.domElement.toDataURL('image/png');};
+window.handsMid=()=>{const a=new THREE.Vector3(),b=new THREE.Vector3();B.handR.getWorldPosition(a);B.handL.getWorldPosition(b);return a.add(b).multiplyScalar(0.5).toArray();};
+window.eye=()=>{const v=new THREE.Vector3();B.camera_eye.getWorldPosition(v);return v.toArray();};
+</script></body></html>
