@@ -896,6 +896,7 @@
       rebuild = function (budget) {
         if (U.held) return;
         if (U.live && budget == null) budget = 150;
+        if (budget != null && budget < 24 && started && coverUp()) budget = 24;   /* GLX-LOADLIVE: mesh faster while the cover hides it */
         const r = rb.apply(this, arguments);
         try {
           if (U.live && !U.finishing && !U.done && typeof chunksReady === 'function') {
@@ -915,28 +916,38 @@
     }
   } catch (e) { ERR('rb', e); }
 
-  /* Mute render/step for the whole loading screen, not just generate.
-     Do not read the identifier `screen` — this runtime lives in a later
-     script tag than the game's `let screen`, so that name is window.screen
-     here and `screen === 'loading'` never matches. That leaked the first
-     render/compile after generate and blocked the Ready→start glide
-     (~87s at 6x). rebuild() still meshes as usual. */
-  function quiet3d() {
-    if (U.held) return true;
-    if (U.uiScreen === 'loading') return true;
+  /* v1.2.290 GLX-LOADLIVE: the world renders, meshes and streams for real behind the loading cover.
+     (Deleted: quiet3d(), which skipped render() and step() whenever #scr-loading was "on", so the chunk build and the
+     draw were starved behind the cover and only started after it lifted.) Only terrain generation itself (U.held)
+     still pauses them. While the cover is up over a started world the player is anchored: step() runs with paused = true,
+     so no physics, damage, pickups or controls, but the sky, chunk streaming and meshing keep going. */
+  function coverUp() {
     try {
-      const el = document.getElementById('scr-loading');
-      if (el && el.classList.contains('on')) return true;
-    } catch (_) {}
-    return false;
+      const l = document.getElementById('scr-loading'), m = document.getElementById('menu');
+      return !!(l && l.classList.contains('on') && m && !m.classList.contains('hidden'));
+    } catch (_) { return false; }
   }
-  U.quiet3d = quiet3d;
+  U.coverUp = coverUp;
+  U.liveFrames = 0;
   try {
     if (typeof render === 'function' && !render.__load1285) {
       const rd = render;
       render = function () {
-        if (quiet3d()) return;
-        return rd.apply(this, arguments);
+        if (U.held) return;
+        let cu = false;
+        try {
+          cu = started && coverUp();
+          /* while the land around you is still building behind the cover, draw at about 10 fps so the CPU goes to the
+             build (a draw still runs every 100 ms, and every frame once the ring is built so the 2 warm frames count) */
+          if (cu) {
+            const LF = WIN.__loadFull, now = performance.now();
+            if (!(LF && LF.need && LF.got >= LF.need) && now - (U._cvT || 0) < 100) return;
+            U._cvT = now;
+          }
+        } catch (_) {}
+        const r = rd.apply(this, arguments);
+        if (cu) U.liveFrames++;
+        return r;
       };
       render.__load1285 = 1;
     }
@@ -945,7 +956,11 @@
     if (typeof step === 'function' && !step.__load1285) {
       const st = step;
       step = function () {
-        if (quiet3d()) return 0;
+        if (U.held) return 0;
+        if (started && coverUp()) {
+          const pp = paused; paused = true;
+          try { return st.apply(this, arguments); } finally { paused = pp; }
+        }
         return st.apply(this, arguments);
       };
       step.__load1285 = 1;

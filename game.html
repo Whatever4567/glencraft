@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.289';
+const GAME_VERSION = '1.2.290';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -21705,7 +21705,12 @@ rebuild = function (budget) {
   if (!ids.length && !rebuild._unloaded) { rebuild._sg = sg18; return; }
   rebuild._sg = null;
   rebuild._unloaded = false;
-  ids.sort((a, b) => dist(a) - dist(b));
+  /* v1.2.290 GLX-ROAMSTREAM: chunks you are facing are meshed first, and when a hole is inside the fog range (about 2.3
+     chunks) the budget is raised so flying or sprinting never shows empty ground (was a flat 6 ms, 4 ms on phones). */
+  { const lx = -Math.sin(P.yaw || 0), lz = -Math.cos(P.yaw || 0), sc = new Map();
+    for (const id of ids) { const mx = Math.floor(id / 64) - pcx, mz = id % 64 - pcz, h = Math.hypot(mx, mz) || 1; sc.set(id, dist(id) - (h > 1 ? 0.7 * Math.max(0, (mx * lx + mz * lz) / h) : 0)); }
+    ids.sort((a, b) => sc.get(a) - sc.get(b)); }
+  if (started && budget && budget < 14 && ids.length && dist(ids[0]) <= 2.3) budget = 14;
   const tB = performance.now();
   const loading = !started;
   for (const id of ids) { try { buildChunk(Math.floor(id / 64), id % 64); } catch (e) { if (!window.__chErr) { window.__chErr = String(e && e.stack || e); try { loadErr("chunk " + id, e); } catch (_) {} } } dirtyCh.delete(id);
@@ -29370,7 +29375,6 @@ void main() {
     window.__dcN = hid.length;
     try { return rr(sc, cam); } finally { for (const o of hid) o.visible = true; hid.length = 0; }
   };
-  if (PHONE) { const rb = rebuild; rebuild = function (b) { return rb.call(this, b && b > 4 ? 4 : b); }; }
 })();
 /* ===================== GLX-C80 (v0.9.65, v0.9.68 GLX-C84): Scottish native trees, each with its own bark, wood and leaves; trees planted after the caves (never floating),
    spaced out. v0.9.68: one species per biome (large Voronoi regions, oak round spawn, alder round the Blackstone castle), each biome with its own ground,
@@ -65735,6 +65739,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.290", "d": "2026-12-12", "notes": "Loading a world: the world now really builds and draws behind the loading screen (it used to be paused there), with the game sound muted until it lifts, so you drop into a finished world with no freeze. Flying or running across the map keeps the land in your view distance built ahead of you (GLX-LOADLIVE, GLX-ROAMSTREAM)."},
 {"v": "v1.2.289", "d": "2026-12-10", "notes": "Fixed: after you loaded into a world and started playing, the loading screen could come back and the game got stuck. The loading screen now shows only once per world load and never returns while you play (GLX-LOADONCE)."},
 {"v": "v1.2.284", "d": "2026-12-10", "notes": "Loading a world: the loading screen now keeps the world building behind it and, when it lifts, the land around you is already there and drawn, instead of appearing in front of you afterwards. Works for new and loaded worlds. Off: ?noLoadHold2=1 (GLX-LOADHOLD2)."},
 {"v": "v1.2.282", "d": "2026-12-10", "notes": "Loading screen now waits until the world around you is fully built. The Full screen button is back, with the flip (rotate) button beside it, and the 'Rotate your phone' screen now has a Play anyway button so you can play upright. This site is Glencraft only: the old GlenTheftAuto code and data were removed, and the GlenTheftAuto card opens https://whatever4567.github.io/GlenTheftAuto/."},
@@ -95832,6 +95837,7 @@ try {
       rebuild = function (budget) {
         if (U.held) return;
         if (U.live && budget == null) budget = 150;
+        if (budget != null && budget < 24 && started && coverUp()) budget = 24;   /* GLX-LOADLIVE: mesh faster while the cover hides it */
         const r = rb.apply(this, arguments);
         try {
           if (U.live && !U.finishing && !U.done && typeof chunksReady === 'function') {
@@ -95851,28 +95857,38 @@ try {
     }
   } catch (e) { ERR('rb', e); }
 
-  /* Mute render/step for the whole loading screen, not just generate.
-     Do not read the identifier `screen` — this runtime lives in a later
-     script tag than the game's `let screen`, so that name is window.screen
-     here and `screen === 'loading'` never matches. That leaked the first
-     render/compile after generate and blocked the Ready→start glide
-     (~87s at 6x). rebuild() still meshes as usual. */
-  function quiet3d() {
-    if (U.held) return true;
-    if (U.uiScreen === 'loading') return true;
+  /* v1.2.290 GLX-LOADLIVE: the world renders, meshes and streams for real behind the loading cover.
+     (Deleted: quiet3d(), which skipped render() and step() whenever #scr-loading was "on", so the chunk build and the
+     draw were starved behind the cover and only started after it lifted.) Only terrain generation itself (U.held)
+     still pauses them. While the cover is up over a started world the player is anchored: step() runs with paused = true,
+     so no physics, damage, pickups or controls, but the sky, chunk streaming and meshing keep going. */
+  function coverUp() {
     try {
-      const el = document.getElementById('scr-loading');
-      if (el && el.classList.contains('on')) return true;
-    } catch (_) {}
-    return false;
+      const l = document.getElementById('scr-loading'), m = document.getElementById('menu');
+      return !!(l && l.classList.contains('on') && m && !m.classList.contains('hidden'));
+    } catch (_) { return false; }
   }
-  U.quiet3d = quiet3d;
+  U.coverUp = coverUp;
+  U.liveFrames = 0;
   try {
     if (typeof render === 'function' && !render.__load1285) {
       const rd = render;
       render = function () {
-        if (quiet3d()) return;
-        return rd.apply(this, arguments);
+        if (U.held) return;
+        let cu = false;
+        try {
+          cu = started && coverUp();
+          /* while the land around you is still building behind the cover, draw at about 10 fps so the CPU goes to the
+             build (a draw still runs every 100 ms, and every frame once the ring is built so the 2 warm frames count) */
+          if (cu) {
+            const LF = WIN.__loadFull, now = performance.now();
+            if (!(LF && LF.need && LF.got >= LF.need) && now - (U._cvT || 0) < 100) return;
+            U._cvT = now;
+          }
+        } catch (_) {}
+        const r = rd.apply(this, arguments);
+        if (cu) U.liveFrames++;
+        return r;
       };
       render.__load1285 = 1;
     }
@@ -95881,7 +95897,11 @@ try {
     if (typeof step === 'function' && !step.__load1285) {
       const st = step;
       step = function () {
-        if (quiet3d()) return 0;
+        if (U.held) return 0;
+        if (started && coverUp()) {
+          const pp = paused; paused = true;
+          try { return st.apply(this, arguments); } finally { paused = pp; }
+        }
         return st.apply(this, arguments);
       };
       step.__load1285 = 1;
@@ -124656,7 +124676,7 @@ uniform float uMdlNAO, uMdlNCav;
    Safety timeout: 60 s without progress. Progress = chunks ready / chunks needed. Glencraft only. */
 (function loadFull282(WIN) {
   var U = WIN.__loadFull = {holds: 0, released: 0, why: '', need: 0, got: 0, compiled: 0, t0: 0, active: 0, shown: 0};
-  var MAX_MS = 60000, warm = 0, compiling = 0;
+  var MAX_MS = 60000, warmBase = -1, compiling = 0;
   function $(id) { return document.getElementById(id); }
   function gtaMode() { try { return !!WIN.__lobbyGta; } catch (_) { return false; } }
   function loadingShown() {
@@ -124696,21 +124716,28 @@ uniform float uMdlNAO, uMdlNCav;
   }
   // Safety: give up when 60 s pass with no progress (chunks getting built), or 180 s after the world load began.
   function timedOut() {
-    var now = performance.now();
+    var now = performance.now(), GLt = WIN.__glenLoad;
+    // v1.2.290: terrain generation (held) is itself progress and must not eat the 60 s safety timer (on a slow phone it
+    // alone took longer than that, so the cover lifted before the land was built and you froze while it built in front of you)
+    if (GLt && GLt.held) { U.lastProg = now; U.heldEnd = now; }
     if (U.got !== U.lastGot || U.need !== U.lastNeed) { U.lastGot = U.got; U.lastNeed = U.need; U.lastProg = now; }
     if (!U.lastProg) U.lastProg = now;
     if (now - U.lastProg > MAX_MS) { U.why = 'timeout'; return true; }
-    if (U.clickT && now - U.clickT > 3 * MAX_MS) { U.why = 'timeout-hard'; return true; }
+    var t0h = U.heldEnd || U.clickT;
+    if (t0h && now - t0h > 3 * MAX_MS) { U.why = 'timeout-hard'; return true; }
     return false;
   }
+  /* v1.2.290: the cover only lifts after 2 real game frames were drawn behind it (counted by the render wrapper in
+     GLX-LOAD1285 while the cover is up over the started world), so shaders and buffers are warm. */
   function warmGpu() {
-    if (warm >= 2) return true;
     if (!compiling) {
       compiling = 1;
       try { if (typeof renderer !== 'undefined' && renderer && renderer.compile) renderer.compile(scene, camera); U.compiled = 1; } catch (_) {}
     }
-    try { if (typeof renderer !== 'undefined' && renderer) { renderer.render(scene, camera); warm++; } } catch (_) { warm = 2; }
-    return warm >= 2;
+    var GLw = WIN.__glenLoad, n = GLw ? (GLw.liveFrames || 0) : 0;
+    if (warmBase < 0) warmBase = n;
+    U.frames = n - warmBase;
+    return U.frames >= 2;
   }
   // Background post-generation (Scotland surface pass, spawn retarget) re-dirties every chunk after the
   // player is in. Wait for it: generation done, post chain finished, and the surface pass applied.
@@ -124719,10 +124746,10 @@ uniform float uMdlNAO, uMdlNCav;
   function settled() {
     try {
       var GL = WIN.__glenLoad;
-      if (GL && (!GL.genDone || GL.held || GL._softHold || GL._inPosts1415 || GL._deferPosts)) { U.sw = 'gl'; return false; }
+      if (GL && ((GL._g9 && !GL.genDone) || GL.held || GL._softHold || GL._inPosts1415 || GL._deferPosts)) { U.sw = 'gl'; return false; }   /* v1.2.290: a saved world never runs the generator, so genDone alone must not block (it held every saved-world load until the 60 s timeout) */
       var A = WIN.__c341, big = false;
       try { big = W >= 600; } catch (_) {}
-      if (big && A && !A.done) { U.sawPass = 1; U.sw = 'c341'; return false; }
+      if (big && A && !A.done && GL && GL.genDone) { U.sawPass = 1; U.sw = 'c341'; return false; }   /* v1.2.290: only when this load really generated (a saved world never runs that pass) */
       var quiet = U.sawPass ? 9000 : 0;
       if (performance.now() - (U.lastWipe || 0) < quiet) { U.sw = 'quiet'; return false; }
     } catch (_) {}
@@ -124734,13 +124761,20 @@ uniform float uMdlNAO, uMdlNCav;
     try { if ((U.prevGot || 0) - st.got >= 8 || (typeof dirtyAll !== 'undefined' && dirtyAll)) U.lastWipe = performance.now(); } catch (_) {}
     U.prevGot = st.got;
     if (timedOut()) { U.why = 'timeout'; return true; }
-    if (!st.need || st.got < st.need) { warm = 0; U.stableSince = 0; return false; }
+    if (!st.need || st.got < st.need) { warmBase = -1; U.stableSince = 0; return false; }
     // player must be placed at the final spawn (it can jump from 9,9 to ~433) and the ring must stay complete for 1 s
     var key = st.px + ',' + st.pz;
-    if (U.posKey !== key) { U.posKey = key; U.stableSince = performance.now(); warm = 0; return false; }
+    if (U.posKey !== key) { U.posKey = key; U.stableSince = performance.now(); warmBase = -1; return false; }
     if (!U.stableSince) { U.stableSince = performance.now(); return false; }
     if (performance.now() - U.stableSince < 1000) return false;
     if (!settled()) return false;
+    // v1.2.290: the land is built; step into the world behind the cover (screen 'none', started) so the 2 warm frames are real game frames
+    try {
+      if (typeof started !== 'undefined' && !started) {
+        if (!U.entering) { U.entering = 1; try { showScreen('none'); } catch (_) {} try { started = true; } catch (_) {} }
+        return false;
+      }
+    } catch (_) {}
     return warmGpu();
   }
   function showLoading() {
@@ -124774,7 +124808,7 @@ uniform float uMdlNAO, uMdlNCav;
       if (!U.need) return;
       var p = Math.min(99, Math.floor(100 * U.got / U.need));
       if (pct) { pct.textContent = p + '%'; }
-      if (tip && U.got < U.need) tip.textContent = 'Building the land around you… ' + U.got + '/' + U.need;
+      if (tip) tip.textContent = U.got < U.need ? 'Building the land around you… ' + U.got + '/' + U.need : 'Drawing the view…';
       var fill = bar && bar.querySelector('.load-fill');
       if (fill) {
         try { fill.getAnimations().forEach(function (a) { a.cancel(); }); } catch (_) {}
@@ -124788,16 +124822,31 @@ uniform float uMdlNAO, uMdlNCav;
       var m = $('menu'); if (m) m.classList.add('hidden');
       document.body.classList.remove('inmenu');
       try { started = true; } catch (_) {}
-      U.locked = 1;
+      U.locked = 1; U.liftT = performance.now();
+      try { var GLh = WIN.__glenLoad; if (GLh && GLh.uiScreen === 'loading') GLh.uiScreen = 'none'; } catch (_) {}
+      setMute(false);
       try { var l0 = $('scr-loading'); if (l0 && l0.classList.contains('on')) l0.classList.remove('on'); } catch (_) {}
     } catch (_) {}
   }
-  var holding = 0;
+  var holding = 0, muted = 0;
+  /* v1.2.290: gameplay audio (everything routed through the SFX master gain: sfx, ambience, weather, mobs) is muted
+     while the cover is up and the user's own level (SET.sfx) is put back the moment it lifts. Music is left alone. */
+  function setMute(on) {
+    try {
+      if (typeof master === 'undefined' || !master || !master.gain) return;
+      if (on) { if (master.gain.value !== 0) master.gain.value = 0; if (!muted) { muted = 1; U.mutes = (U.mutes || 0) + 1; } }
+      else if (muted) { muted = 0; master.gain.value = (typeof SET !== 'undefined' && typeof SET.sfx === 'number') ? SET.sfx : 0.8; U.unmutes = (U.unmutes || 0) + 1; }
+      U.muted = muted;
+    } catch (_) {}
+  }
+  setInterval(function () {
+    try { setMute(!gtaMode() && !U.done && !U.locked && loadingShown() && (!U.t0 || performance.now() - U.t0 < 6 * MAX_MS)); } catch (_) {}
+  }, 50);
   function tick() {
     try {
       if (gtaMode()) return;
-      // v1.2.287 GLX-LOADONCE: once the cover has lifted for this world load it never comes back.
-      if (U.done || U.locked) return;
+      // GLX-LOADONCE: once the cover has lifted for this world load it never comes back.
+      if (U.done || U.locked) { setMute(false); return; }
       if (!U.clickT) { try { if (typeof current !== 'undefined' && current) U.clickT = performance.now(); } catch (_) {} }
       var shown = loadingShown();
       if (shown && !U.sawLoading) {
@@ -124806,42 +124855,44 @@ uniform float uMdlNAO, uMdlNCav;
         if (hasWorld || (typeof screen !== 'undefined' && screen === 'loading')) { U.sawLoading = 1; U.t0 = performance.now(); U.active = 1; }
       }
       if (!U.active) return;
-      if (shown) {
-        if (!ready()) {
-          holding = 1;
-          paintProgress();
-          try { if (typeof rebuild === 'function' && ((typeof dirtyAll !== 'undefined' && dirtyAll) || (typeof dirtyCh !== 'undefined' && dirtyCh.size))) rebuild(10); } catch (_) {}
-        } else {
-          // ready while the cover is still up: let the normal loader lift it
-          if (holding) { holding = 0; }
-          U.readyWhileShown = 1;
-          // the normal loader already lifted once and this gate put the cover back: lift it ourselves
-          var scrNone = false; try { scrNone = typeof screen !== 'undefined' && screen === 'none' && typeof started !== 'undefined' && started; } catch (_) {}
-          if (scrNone && U.holds) { hideLoading(); U.done = 1; U.doneT = performance.now(); U.released++; U.doneAt = performance.now() - U.t0; }
-        }
+      if (!ready()) {
+        // chunks around the player are not built, compiled and drawn yet: keep (or put back) the cover; the world keeps building behind it
+        holding = 1; U.readyT = 0;
+        if (!shown) { U.holds++; showLoading(); }
+        paintProgress();
+        try { if (typeof rebuild === 'function' && ((typeof dirtyAll !== 'undefined' && dirtyAll) || (typeof dirtyCh !== 'undefined' && dirtyCh.size))) rebuild(24); } catch (_) {}
       } else {
-        // cover was lifted
-        if (!ready() && !U.holds) {
-          U.holds++;
-          holding = 1;
-          showLoading();
-          paintProgress();
-          try { if (typeof rebuild === 'function') rebuild(10); } catch (_) {}
-        } else {
-          U.done = 1; U.doneT = performance.now(); U.released++; U.doneAt = performance.now() - U.t0;
-        }
+        holding = 0; U.readyWhileShown = shown ? 1 : (U.readyWhileShown || 0);
+        if (!U.readyT) U.readyT = performance.now();
+        var scrNone = false; try { scrNone = typeof screen !== 'undefined' && screen === 'none' && typeof started !== 'undefined' && started; } catch (_) {}
+        if (shown && scrNone) { hideLoading(); }
+        else if (shown && performance.now() - U.readyT > 5000) { try { showScreen('none'); started = true; } catch (_) {} hideLoading(); }
+        if (!loadingShown()) { U.done = 1; U.doneT = performance.now(); U.released++; U.doneAt = performance.now() - U.t0; setMute(false); }
       }
     } catch (e) {
       U.err = String(e && e.message || e); U.errs = (U.errs || 0) + 1;
-      // v1.2.287: an error while the gate runs never leaves the cover stuck: lift it.
+      // an error while the gate runs never leaves the cover stuck: lift it.
       try { if (U.active && !U.locked && U.errs >= 3) { hideLoading(); U.done = 1; U.doneT = performance.now(); U.why = 'error'; } } catch (_) {}
     }
   }
+  // the loader's own showScreen('none') lifts the cover before the land is ready: put it straight back, in the same call (no flash)
+  try {
+    if (typeof showScreen === 'function' && !showScreen.__loadLive) {
+      var ssP = showScreen;
+      showScreen = function (name) {
+        var r = ssP.apply(this, arguments);
+        try { if (name === 'none' && !gtaMode() && U.active && !U.done && !U.locked && !ready()) { U.holds++; showLoading(); paintProgress(); } } catch (_) {}
+        return r;
+      };
+      showScreen.__loadLive = 1;
+      try { WIN.showScreen = showScreen; } catch (_) {}
+    }
+  } catch (_) {}
   try {
     var ew0 = typeof enterWorld === 'function' ? enterWorld : null;
     if (ew0 && !ew0.__loadOnce) {
       var ewN = function () {
-        try { U.locked = 0; U.done = 0; U.active = 0; U.sawLoading = 0; U.errs = 0; U.clickT = 0; U.holds = 0; holding = 0; warm = 0; } catch (_) {}
+        try { U.locked = 0; U.done = 0; U.active = 0; U.sawLoading = 0; U.errs = 0; U.clickT = 0; U.holds = 0; holding = 0; U.entering = 0; warmBase = -1; U.frames = 0; U.readyT = 0; } catch (_) {}
         return ew0.apply(this, arguments);
       };
       ewN.__loadOnce = 1;
@@ -124850,98 +124901,6 @@ uniform float uMdlNAO, uMdlNCav;
   } catch (_) {}
   setInterval(tick, 50);
   try { new MutationObserver(tick).observe(document.documentElement, {attributes: true, subtree: true, attributeFilter: ['class'] }); } catch (_) {}
-})(window);
-</script>
-<script id="glx-loadhold2">
-/* v1.2.284 GLX-LOADHOLD2: after the world-loading screen lifts, the 3D view really shows the world around you.
-   Cause found: GLX-LOADFULL (v1.2.282) puts the loading cover back by adding "on" to #scr-loading, and when it
-   finally lifts the cover it only hides #menu, leaving #scr-loading "on". The older loading-meter patch
-   (GLX-LOAD1285) skips the game's render() and step() while #scr-loading has "on" (or its own uiScreen is
-   'loading'). So after the cover was gone the camera stayed on the menu orbit camera (far from the spawn),
-   the chunks around you were frustum-culled (invisible) and nothing was drawn until something else reset it:
-   the world in front of you then "loaded in" in front of you.
-   Fix: once a world load has started, if the menu is hidden (cover gone) and the player is in (started),
-   clear the stale "loading" marks (#scr-loading "on", GLX-LOAD1285 uiScreen) so render/step run again.
-   While the cover is up, and just
-   before the cover lifts the player camera is placed and 2 frames are drawn behind it, so the first frame
-   you see is already the finished view. Works for new and loaded worlds.
-   Old code is unchanged; this only runs after it. Off: ?noLoadHold2=1 or window.__noLoadHold2 = 1. */
-(function loadHold2(WIN) {
-  var off = false;
-  try { off = !!WIN.__noLoadHold2 || /[?&]noLoadHold2=1\b/.test(String(location.search)); } catch (_) {}
-  var U = WIN.__loadHold2 = {on: !off, cleared: 0, warm: 0, built: 0, err: null, sawCover: 0};
-  if (off) return;
-  function $(id) { return document.getElementById(id); }
-  function coverUp() {
-    var l = $('scr-loading'), m = $('menu');
-    return !!(l && l.classList.contains('on') && m && !m.classList.contains('hidden'));
-  }
-  function menuHidden() { var m = $('menu'); return !!(m && m.classList.contains('hidden')); }
-  function isStarted() { try { return typeof started !== 'undefined' && !!started; } catch (_) { return false; } }
-  function inWorldLoad() {
-    try { if (typeof current !== 'undefined' && current) return true; } catch (_) {}
-    return false;
-  }
-  function placePlayerCam() {
-    try {
-      if (typeof placeCamera !== 'function' || typeof P === 'undefined' || !P) return;
-      var rx = Math.cos(P.yaw || 0), rz = -Math.sin(P.yaw || 0);
-      camera.rotation.set(P.pitch || 0, P.yaw || 0, 0);
-      placeCamera(0, 0, rx, rz);
-    } catch (e) { U.err = 'cam ' + e; }
-  }
-  var warmKey = '';
-  function drawBehind() {
-    // keep the player view drawn behind the cover; redraw if the player moved (spawn jumps 9,9 -> ~437) or chunks changed
-    var key = '';
-    try { key = Math.round(P.x) + ',' + Math.round(P.z) + ',' + chunkObjs.size + ',' + dirtyCh.size; } catch (_) {}
-    if (U.warm >= 2 && key === warmKey) return;
-    if (key !== warmKey) U.warm = 0;
-    warmKey = key;
-    placePlayerCam();
-    try { if (renderer && renderer.compile && U.warm === 0) renderer.compile(scene, camera); } catch (_) {}
-    try { renderer.render(scene, camera); U.warm++; } catch (e) { U.err = 'draw ' + e; U.warm = 2; }
-  }
-  function clearStale() {
-    var did = 0;
-    try { var l = $('scr-loading'); if (l && l.classList.contains('on')) { l.classList.remove('on'); did = 1; } } catch (_) {}
-    try { var GL = WIN.__glenLoad; if (GL && GL.uiScreen === 'loading') { GL.uiScreen = 'none'; did = 1; } } catch (_) {}
-    if (did) { U.cleared++; U.clearedAt = Math.round(performance.now()); }
-    return did;
-  }
-  var wasCover = 0;
-  function tick() {
-    try {
-      if (WIN.__lobbyGta) return;
-      if (!inWorldLoad()) return;
-      var cover = coverUp();
-      if (cover) {
-        U.sawCover = 1; wasCover = 1;
-        // behind the cover: once the ring around you is meshed, draw the player view so buffers/shaders are ready
-        try {
-          var LF = WIN.__loadFull;
-          if (LF && LF.need && LF.got >= LF.need) drawBehind();
-        } catch (_) {}
-        return;
-      }
-      var lfDone = true;
-      try { if (WIN.__loadFull && !WIN.__loadFull.done) lfDone = false; } catch (_) {}
-      if (menuHidden() && isStarted() && lfDone && (U.sawCover || wasCover)) {
-        var stale = false;
-        try { var l = $('scr-loading'); stale = !!(l && l.classList.contains('on')); } catch (_) {}
-        try { var GL2 = WIN.__glenLoad; if (GL2 && GL2.uiScreen === 'loading') stale = true; } catch (_) {}
-        if (stale) {
-          placePlayerCam();
-          clearStale();
-          try { renderer.render(scene, camera); } catch (_) {}
-          U.released = 1;
-        }
-        wasCover = 0;
-      }
-    } catch (e) { U.err = String(e && e.message || e); }
-  }
-  setInterval(tick, 60);
-  try { new MutationObserver(tick).observe(document.documentElement, {attributes: true, subtree: true, attributeFilter: ['class']}); } catch (_) {}
 })(window);
 </script>
 </html>
