@@ -1,5 +1,15 @@
 # Credits
 
+## v1.2.285 player foley (GLX-PFOLEY)
+
+Footsteps, cloth, jingle, jump, landing and breathing sounds for the Glencraft player. Everything is CC0 (public domain) or made in code; no game audio was ripped. The sound bank is `sfx/foley/foley_bank.ogg` (embedded in `tools/glx-playerfoley.js`); how it is built is in `tools/playerfoley-source/` (`build_bank.py`, `SOURCES.md`).
+
+- Stone and sand steps: Fantozzi, "Fantozzi's Footsteps (Grass/Sand & Stone)", CC0, freesound.org/people/Fantozzi/packs/10338, sliced by the OpenGameArt uploader (opengameart.org/content/fantozzis-footsteps-grasssand-stone).
+- Wood steps, kilt / cloth rustle, sporran coins and belt buckle: Kenney (kenney.nl), "50 RPG Sound Effects", CC0 (opengameart.org/content/50-rpg-sound-effects).
+- Snow steps: Corsica_S (freesound.org samples 28661 and 28662), released CC0 with permission, extracted by Iwan "qubodup" Gabovitch (opengameart.org/content/42-snow-and-gravel-footsteps).
+- Water wading splashes: rubberduck, "40 CC0 water / splash / slime SFX", CC0 (opengameart.org/content/40-cc0-water-splash-slime-sfx).
+- Made in code (numpy, seeded, in `build_bank.py`): grass blade crush, heel weight, landing thud, breaths and the jump effort breath.
+
 ## v1.2.232 GlenTheftAuto Pilot suit, steering wheel, Dalmuir crossings
 
 The GTA player uses the approved Pilot GLB, recoloured as a black suit after it loads. Pedestrian crossing marks on Dumbarton Road at Dalmuir are from OpenStreetMap (`world/gta-dalmuir-crossings.json`, © OpenStreetMap contributors, ODbL).
@@ -781,3 +791,13 @@ Fine streaks, dark puddles, overlay pass and distance mist are all generated in 
 ## v1.2.271 rain look pass (GLX-RAIN1501d)
 
 Fine streaks, dark puddles, overlay pass and distance mist are all generated in code; no third-party files.
+
+## v1.2.273 main menu theme (GLX-MENUTHEME8, `music/menu_theme8c.ogg`)
+
+The melody, chords and form are transcribed from Frankie Maxwell's own Glencraft menu theme (`music/menu_theme.ogg`) and re-played with sampled instruments:
+- Piano: **Salamander Grand Piano V3** by Alexander Holm, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), via the Tone.js sample mirror (https://tonejs.github.io/audio/salamander/).
+- Viola section, cello section, solo violin, solo contrabass, French horn, harp and glockenspiel: **VSCO 2 Community Edition** by Versilian Studios (Sam Gossner), CC0 1.0 public domain (https://github.com/sgossner/VSCO-2-CE).
+Only the rendered mix is shipped; no sample files are in the repo.
+## v1.2.283 Glencraft Theme master upgrade (GLX-THEMEUP, `music/main-warm/01_glencraft_theme_up.ogg`)
+
+Made only from Frankie Maxwell's own `music/main-warm/01_glencraft_theme.ogg`: the original mix, plus its own bass, drum and music parts split out with Demucs (MIT) and blended back in. Reverb, EQ, compression and limiting are done in code (Spotify Pedalboard, GPL-3.0, used as a tool; not shipped). No third-party audio.
