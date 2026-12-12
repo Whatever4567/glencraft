@@ -769,3 +769,25 @@ Built by `tools/audio-source/main-remix/` with open-source tools: **librosa** (I
 ## v1.2.248 weather realism v6 (GLX-RAIN1500)
 
 All textures (cloud noise, rain streaks) and shapes are generated in code; no third-party files. Technique references (ideas only, no code or assets copied) are listed in tools/rain-v6-source/SOURCES.md.
+
+## v1.2.262 storm arch fix (GLX-RAIN1501 dome)
+
+Storm sky arch fix is code only; no third-party files.
+
+## v1.2.268 rain look pass (GLX-RAIN1501d)
+
+Fine streaks, dark puddles, overlay pass and distance mist are all generated in code; no third-party files.
+
+## v1.2.271 rain look pass (GLX-RAIN1501d)
+
+Fine streaks, dark puddles, overlay pass and distance mist are all generated in code; no third-party files.
+
+## v1.2.273 main menu theme (GLX-MENUTHEME8, `music/menu_theme8c.ogg`)
+
+The melody, chords and form are transcribed from Frankie Maxwell's own Glencraft menu theme (`music/menu_theme.ogg`) and re-played with sampled instruments:
+- Piano: **Salamander Grand Piano V3** by Alexander Holm, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), via the Tone.js sample mirror (https://tonejs.github.io/audio/salamander/).
+- Viola section, cello section, solo violin, solo contrabass, French horn, harp and glockenspiel: **VSCO 2 Community Edition** by Versilian Studios (Sam Gossner), CC0 1.0 public domain (https://github.com/sgossner/VSCO-2-CE).
+Only the rendered mix is shipped; no sample files are in the repo.
+## v1.2.283 Glencraft Theme master upgrade (GLX-THEMEUP, `music/main-warm/01_glencraft_theme_up.ogg`)
+
+Made only from Frankie Maxwell's own `music/main-warm/01_glencraft_theme.ogg`: the original mix, plus its own bass, drum and music parts split out with Demucs (MIT) and blended back in. Reverb, EQ, compression and limiting are done in code (Spotify Pedalboard, GPL-3.0, used as a tool; not shipped). No third-party audio.

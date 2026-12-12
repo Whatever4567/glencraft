@@ -16,7 +16,10 @@ const ap = code.slice(code.indexOf('function apply'), code.indexOf('U.apply = ap
 ok(!/new |\.map\(|\.slice\(|\.concat\(|\[\s*\]/.test(ap.replace('makeMat(cur)', '')), 'no allocations in the per-frame apply (outside the one-time setup)');
 ok(!/morphTargetInfluences|\.quaternion|\.rotation\.|bindMatrix|boneInverses|\.skeleton\.bones\[/.test(code), 'no morph, bone, rest pose or bind writes');
 ok(/EDGE_MAX: 0\.009/.test(src) && /U\.EDGE_MAX \/ m/.test(src), 'collar edge move capped at 9 mm');
-const gv = (html.match(/const GAME_VERSION = '([^']+)'/) || [])[1]; ok(!!gv && src.includes('(v' + gv + ','), 'block header names the shipped version ' + gv);
+const gvNow = (html.match(/const GAME_VERSION = '([^']+)'/) || [])[1];
+const gv = (src.match(/\(v(\d+\.\d+\.\d+),/) || [])[1];   // the block's own release; later game versions are fine
+const vn = v => (v || '0.0.0').split('.').map(Number).reduce((a, x) => a * 1000 + x, 0);
+ok(!!gv && !!gvNow && vn(gv) <= vn(gvNow), 'block header names a released version ' + gv + ' (game ' + gvNow + ')');
 const note = html.match(new RegExp('\\{"v": "v' + (gv || '').replace(/\./g, '\\.') + '", "d": "[^"]+", "notes": ("[^"]+")'));
 ok(note && /neck|face|collar/i.test(note[1]) && !/\b(food|eat|eating|meal|bread|cake|pie|apple|cheese|meat|soup|snack|tasty|chocolate|caramel|honey|coffee|cream|peach|butter)\b/i.test(note[1]), 'patch note is the face/neck, no food words');
 console.log(fail ? 'FAIL' : 'PASS', pass + '/' + (pass + fail)); process.exit(fail ? 1 : 0);
