@@ -112,7 +112,7 @@ ok(src.includes('setReal') && src.includes('yieldPaint') && src.includes('__glen
 ok(src.includes('MessageChannel') && !/setTimeout\(res, 0\)/.test(src), 'yields use MessageChannel + rAF, not setTimeout(0)');
 ok(html.includes('performance.now() - __tSlice > (__SLB())'), 'column loop yields on the adaptive 300-400ms slice budget');
 ok(!html.includes('performance.now() - __tSlice > 40') && !html.includes('performance.now() - __tSlice > 8'), 'old 8ms/40ms yield cadence is gone');
-ok(src.includes('quiet3d') && src.includes('U.uiScreen === \'loading\'') && src.includes("getElementById('scr-loading')") && src.includes('if (U.held) return true'), '3D render/step stay muted on the loading screen until enter (not window.screen)');
+ok(!src.includes('quiet3d') && src.includes('GLX-LOADLIVE') && src.includes('if (U.held) return;'), 'v1.2.290: render/step are no longer skipped behind the loading screen (only generation holds them)');
 ok(src.includes('if (U.held) return') && src.includes('budget == null) budget = 150'), 'generate does not mesh; unbounded rebuild is 150ms, rebuild(150) is unchanged');
 ok(src.includes("Building terrain meshes") && html.includes("Building terrain meshes"), 'spawn-ring meshing reports as Building terrain meshes with chunk counts');
 ok(html.includes("full rebuild'); try { rebuild(150); }") && !html.includes('dirtyAll = true; rebuild(150)'), '20s land retry keeps already-meshed chunks (no dirtyAll wipe)');
