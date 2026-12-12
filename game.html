@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.283';
+const GAME_VERSION = '1.2.290';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65735,7 +65735,9 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
-{"v": "v1.2.283", "d": "2026-12-10", "notes": ["The Glencraft Theme (the song on the title screen) has a new master of the same recording. Nothing in the music changes: same parts, same melody, same tempo, same length. The low end is fuller (his own bass line, reinforced only where it already plays), the muddy low mids are cleared a little, the tune has a touch more presence and air, the pads are a bit wider and sit in a little more space, and the few drum hits land with more punch. Loudness is matched to the other songs.", "Off: window.__noThemeUp = 1, ?nothemeup, or localStorage glen_nothemeup = 1 plays the previous master."]},
+{"v": "v1.2.290", "d": "2026-12-10", "notes": ["The Glencraft Theme (the song on the title screen) has a new master of the same recording. Nothing in the music changes: same parts, same melody, same tempo, same length. The low end is fuller (his own bass line, reinforced only where it already plays), the muddy low mids are cleared a little, the tune has a touch more presence and air, the pads are a bit wider and sit in a little more space, and the few drum hits land with more punch. Loudness is matched to the other songs.", "Off: window.__noThemeUp = 1, ?nothemeup, or localStorage glen_nothemeup = 1 plays the previous master."]},
+{"v": "v1.2.289", "d": "2026-12-10", "notes": "Fixed: after you loaded into a world and started playing, the loading screen could come back and the game got stuck. The loading screen now shows only once per world load and never returns while you play (GLX-LOADONCE)."},
+{"v": "v1.2.284", "d": "2026-12-10", "notes": "Loading a world: the loading screen now keeps the world building behind it and, when it lifts, the land around you is already there and drawn, instead of appearing in front of you afterwards. Works for new and loaded worlds. Off: ?noLoadHold2=1 (GLX-LOADHOLD2)."},
 {"v": "v1.2.282", "d": "2026-12-10", "notes": "Loading screen now waits until the world around you is fully built. The Full screen button is back, with the flip (rotate) button beside it, and the 'Rotate your phone' screen now has a Play anyway button so you can play upright. This site is Glencraft only: the old GlenTheftAuto code and data were removed, and the GlenTheftAuto card opens https://whatever4567.github.io/GlenTheftAuto/."},
 {"v": "v1.2.281", "d": "2026-12-10", "notes": "The pop star you place now really grows: she starts at about 2 blocks tall and steadily grows into a giant, about 12 blocks tall, over about 36 seconds while you can see her. The full screen button is now a flip button: tap it to switch between upright and sideways, and tap again to switch back."},
 {"v": "v1.2.280", "d": "2026-12-08", "notes": "The pop star now starts at normal size when she appears and slowly grows into a giant over about 45 seconds, stopping at about 12 blocks tall."},
@@ -124751,6 +124753,7 @@ uniform float uMdlNAO, uMdlNCav;
     return warmGpu();
   }
   function showLoading() {
+    if (U.locked) { U.blocked = (U.blocked || 0) + 1; return; }
     try {
       var m = $('menu'); if (m) m.classList.remove('hidden');
       document.querySelectorAll('#menu .scr').forEach(function (s) { s.classList.toggle('on', s.id === 'scr-loading'); });
@@ -124794,20 +124797,16 @@ uniform float uMdlNAO, uMdlNCav;
       var m = $('menu'); if (m) m.classList.add('hidden');
       document.body.classList.remove('inmenu');
       try { started = true; } catch (_) {}
+      U.locked = 1;
+      try { var l0 = $('scr-loading'); if (l0 && l0.classList.contains('on')) l0.classList.remove('on'); } catch (_) {}
     } catch (_) {}
   }
   var holding = 0;
   function tick() {
     try {
       if (gtaMode()) return;
-      if (U.done) {
-        if (!U.doneT || performance.now() - U.doneT > 10000) return;
-        if (!loadingShown()) {
-          var st2 = stats();
-          if (st2.need && st2.got < st2.need) { U.done = 0; U.reholds = (U.reholds || 0) + 1; warm = 0; }
-        }
-        if (U.done) return;
-      }
+      // v1.2.287 GLX-LOADONCE: once the cover has lifted for this world load it never comes back.
+      if (U.done || U.locked) return;
       if (!U.clickT) { try { if (typeof current !== 'undefined' && current) U.clickT = performance.now(); } catch (_) {} }
       var shown = loadingShown();
       if (shown && !U.sawLoading) {
@@ -124831,7 +124830,7 @@ uniform float uMdlNAO, uMdlNCav;
         }
       } else {
         // cover was lifted
-        if (!ready()) {
+        if (!ready() && !U.holds) {
           U.holds++;
           holding = 1;
           showLoading();
@@ -124841,10 +124840,117 @@ uniform float uMdlNAO, uMdlNCav;
           U.done = 1; U.doneT = performance.now(); U.released++; U.doneAt = performance.now() - U.t0;
         }
       }
-    } catch (e) { U.err = String(e && e.message || e); }
+    } catch (e) {
+      U.err = String(e && e.message || e); U.errs = (U.errs || 0) + 1;
+      // v1.2.287: an error while the gate runs never leaves the cover stuck: lift it.
+      try { if (U.active && !U.locked && U.errs >= 3) { hideLoading(); U.done = 1; U.doneT = performance.now(); U.why = 'error'; } } catch (_) {}
+    }
   }
+  try {
+    var ew0 = typeof enterWorld === 'function' ? enterWorld : null;
+    if (ew0 && !ew0.__loadOnce) {
+      var ewN = function () {
+        try { U.locked = 0; U.done = 0; U.active = 0; U.sawLoading = 0; U.errs = 0; U.clickT = 0; U.holds = 0; holding = 0; warm = 0; } catch (_) {}
+        return ew0.apply(this, arguments);
+      };
+      ewN.__loadOnce = 1;
+      enterWorld = ewN; try { WIN.enterWorld = ewN; } catch (_) {}
+    }
+  } catch (_) {}
   setInterval(tick, 50);
   try { new MutationObserver(tick).observe(document.documentElement, {attributes: true, subtree: true, attributeFilter: ['class'] }); } catch (_) {}
+})(window);
+</script>
+<script id="glx-loadhold2">
+/* v1.2.284 GLX-LOADHOLD2: after the world-loading screen lifts, the 3D view really shows the world around you.
+   Cause found: GLX-LOADFULL (v1.2.282) puts the loading cover back by adding "on" to #scr-loading, and when it
+   finally lifts the cover it only hides #menu, leaving #scr-loading "on". The older loading-meter patch
+   (GLX-LOAD1285) skips the game's render() and step() while #scr-loading has "on" (or its own uiScreen is
+   'loading'). So after the cover was gone the camera stayed on the menu orbit camera (far from the spawn),
+   the chunks around you were frustum-culled (invisible) and nothing was drawn until something else reset it:
+   the world in front of you then "loaded in" in front of you.
+   Fix: once a world load has started, if the menu is hidden (cover gone) and the player is in (started),
+   clear the stale "loading" marks (#scr-loading "on", GLX-LOAD1285 uiScreen) so render/step run again.
+   While the cover is up, and just
+   before the cover lifts the player camera is placed and 2 frames are drawn behind it, so the first frame
+   you see is already the finished view. Works for new and loaded worlds.
+   Old code is unchanged; this only runs after it. Off: ?noLoadHold2=1 or window.__noLoadHold2 = 1. */
+(function loadHold2(WIN) {
+  var off = false;
+  try { off = !!WIN.__noLoadHold2 || /[?&]noLoadHold2=1\b/.test(String(location.search)); } catch (_) {}
+  var U = WIN.__loadHold2 = {on: !off, cleared: 0, warm: 0, built: 0, err: null, sawCover: 0};
+  if (off) return;
+  function $(id) { return document.getElementById(id); }
+  function coverUp() {
+    var l = $('scr-loading'), m = $('menu');
+    return !!(l && l.classList.contains('on') && m && !m.classList.contains('hidden'));
+  }
+  function menuHidden() { var m = $('menu'); return !!(m && m.classList.contains('hidden')); }
+  function isStarted() { try { return typeof started !== 'undefined' && !!started; } catch (_) { return false; } }
+  function inWorldLoad() {
+    try { if (typeof current !== 'undefined' && current) return true; } catch (_) {}
+    return false;
+  }
+  function placePlayerCam() {
+    try {
+      if (typeof placeCamera !== 'function' || typeof P === 'undefined' || !P) return;
+      var rx = Math.cos(P.yaw || 0), rz = -Math.sin(P.yaw || 0);
+      camera.rotation.set(P.pitch || 0, P.yaw || 0, 0);
+      placeCamera(0, 0, rx, rz);
+    } catch (e) { U.err = 'cam ' + e; }
+  }
+  var warmKey = '';
+  function drawBehind() {
+    // keep the player view drawn behind the cover; redraw if the player moved (spawn jumps 9,9 -> ~437) or chunks changed
+    var key = '';
+    try { key = Math.round(P.x) + ',' + Math.round(P.z) + ',' + chunkObjs.size + ',' + dirtyCh.size; } catch (_) {}
+    if (U.warm >= 2 && key === warmKey) return;
+    if (key !== warmKey) U.warm = 0;
+    warmKey = key;
+    placePlayerCam();
+    try { if (renderer && renderer.compile && U.warm === 0) renderer.compile(scene, camera); } catch (_) {}
+    try { renderer.render(scene, camera); U.warm++; } catch (e) { U.err = 'draw ' + e; U.warm = 2; }
+  }
+  function clearStale() {
+    var did = 0;
+    try { var l = $('scr-loading'); if (l && l.classList.contains('on')) { l.classList.remove('on'); did = 1; } } catch (_) {}
+    try { var GL = WIN.__glenLoad; if (GL && GL.uiScreen === 'loading') { GL.uiScreen = 'none'; did = 1; } } catch (_) {}
+    if (did) { U.cleared++; U.clearedAt = Math.round(performance.now()); }
+    return did;
+  }
+  var wasCover = 0;
+  function tick() {
+    try {
+      if (WIN.__lobbyGta) return;
+      if (!inWorldLoad()) return;
+      var cover = coverUp();
+      if (cover) {
+        U.sawCover = 1; wasCover = 1;
+        // behind the cover: once the ring around you is meshed, draw the player view so buffers/shaders are ready
+        try {
+          var LF = WIN.__loadFull;
+          if (LF && LF.need && LF.got >= LF.need) drawBehind();
+        } catch (_) {}
+        return;
+      }
+      var lfDone = true;
+      try { if (WIN.__loadFull && !WIN.__loadFull.done) lfDone = false; } catch (_) {}
+      if (menuHidden() && isStarted() && lfDone && (U.sawCover || wasCover)) {
+        var stale = false;
+        try { var l = $('scr-loading'); stale = !!(l && l.classList.contains('on')); } catch (_) {}
+        try { var GL2 = WIN.__glenLoad; if (GL2 && GL2.uiScreen === 'loading') stale = true; } catch (_) {}
+        if (stale) {
+          placePlayerCam();
+          clearStale();
+          try { renderer.render(scene, camera); } catch (_) {}
+          U.released = 1;
+        }
+        wasCover = 0;
+      }
+    } catch (e) { U.err = String(e && e.message || e); }
+  }
+  setInterval(tick, 60);
+  try { new MutationObserver(tick).observe(document.documentElement, {attributes: true, subtree: true, attributeFilter: ['class']}); } catch (_) {}
 })(window);
 </script>
 </html>
