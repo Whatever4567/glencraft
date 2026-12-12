@@ -107472,6 +107472,84 @@ try {
 </script>
 
 
+<script id="glx-skhands">
+/* GLX-SKHANDS (Skulpter, hands model for Animations): the first-person glove hand (the hands-fp-1285 clone of the
+   GLOVE | R/L "articulated finger 0" HeadSkin skin, 2220 verts per side, from scottish-base.glb) is re-sculpted onto the
+   locked finger pivots, and its skin weights are smoothed, so finger curls (GLX-ANIHAND, GLX-ANIGUNGRIP, GLX-PHAND1360,
+   the hand magnet) close into a clean fist instead of tearing.
+   Why: in the live mesh each finger sits 14-20 mm palm-side of its .01/.02 pivots and curls away from the bone line,
+   and the weights are hard 1/0 splits that do not sit on the pivots, so a curl rotates the finger about a point 7 mm
+   outside the skin: knuckle spikes, web tears and palm slivers past ~0.7 rad.
+   What changes (geometry and rig weights only, same vertex count, order, UVs, materials and textures):
+   - each finger is straightened onto its bone chain with the pivot inside the finger (centre 2 mm dorsal of the pivot),
+     length kept, lateral spread kept, fingertip pulps from GLX-ARM1390 kept; the palm/web band is blended smoothly;
+   - edge loops are pulled toward each PIP crease (same vertices, more loops on the bend);
+   - weights: smooth hand->.01 blend across the MCP (+-10 mm, split between neighbouring fingers on the palm),
+     .01->.02 across the PIP (+-9 mm), hand<->forearm across the wrist (+-13 mm); <= 4 influences, sum 1;
+   - bones, names, bind matrices, rest pose, sockets, seats, POSES, flex axes and every animation table are untouched;
+     the thumb is NOT moved (its pivots sit 2-6 cm away from any anatomical thumb; flagged to Animations).
+   Order: waits for GLX-ARM1390 (applied once), writes the new data into the glove geometry, and only then lets
+   GLX-MDLHANDMESH subdivide it (holds that glove with a placeholder until then), so the smooth FP mesh is built from
+   the new shape. Third person (the buff player and the base model) is not touched.
+   Data: assets/models/sk-hands-v1/skin-R.bin / skin-L.bin (float32 pos xyz, float32 normal xyz, uint8 joints x4,
+   float32 weights x4, in glTF accessor order).
+   Off (before load): ?noSkHands=1 or window.__noSkHands = true. Stats: window.__skHands. No per-frame work once done. */
+(function skHands(W) {
+  const U = W.__skHands = {ver: 'skhands-1', err: null, on: 0, loaded: 0, applied: 0, held: 0, late: 0, skipped: 0, sides: {}};
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String((e && e.stack) || e).slice(0, 240); };
+  try { if (W.__noSkHands === true || /[?&]noSkHands=1/i.test(location.search)) { U.skipped = 1; return; } } catch (e) { ERR('flag', e); }
+  const N = 2220, HOLD = {skHandsHold: 1}, t0 = performance.now();
+  const PATH = {R: 'assets/models/sk-hands-v1/skin-R.bin', L: 'assets/models/sk-hands-v1/skin-L.bin'};
+  const data = {R: null, L: null}; const done = new WeakSet(); let need = 1;
+  Promise.all(['R', 'L'].map(side => fetch(PATH[side] + '?v=skh1').then(r => { if (!r.ok) throw new Error('fetch ' + side + ' ' + r.status); return r.arrayBuffer(); })
+    .then(b => { if (b.byteLength !== N * 44) throw new Error(side + ' size ' + b.byteLength);
+      data[side] = {pos: new Float32Array(b, 0, N * 3), nrm: new Float32Array(b, N * 12, N * 3), ji: new Uint8Array(b, N * 24, N * 4), wt: new Float32Array(b, N * 28, N * 4)}; })))
+    .then(() => { U.loaded = 1; need = 1; }).catch(e => ERR('load', e));
+  const sideOf = o => { const n = String((o && o.name) || '');
+    if (/_R_articulated|GLOVE_\|_R_|visual_arm_slot0|\| R\b/.test(n)) return 'R'; if (/_L_articulated|GLOVE_\|_L_|visual_arm_slot1|\| L\b/.test(n)) return 'L';
+    const s = o && o.userData && (o.userData.side || o.userData.fpSide); return s === 'R' || s === 'L' ? s : null; };
+  const isGlove = o => !!(o && o.isSkinnedMesh && o.userData && o.userData.fpTpHand1285 && o.geometry && o.geometry.attributes &&
+    o.geometry.attributes.position && o.geometry.attributes.position.count === N && o.geometry.attributes.skinIndex && o.geometry.attributes.skinWeight);
+  const ready1390 = () => { const a = W.__arm1390; return W.__noArm1390 || !a || a.applied >= 1 || performance.now() - t0 > 30000; };
+  function write(g, side) {
+    if (done.has(g)) return 1; const D = data[side]; if (!D) return 0;
+    const A = g.attributes, P = A.position, Nn = A.normal, SI = A.skinIndex, SW = A.skinWeight;
+    if (P.isInterleavedBufferAttribute || SI.isInterleavedBufferAttribute || SW.isInterleavedBufferAttribute || (Nn && Nn.isInterleavedBufferAttribute)) { ERR('interleaved', side); return 0; }
+    if (SI.itemSize !== 4 || SW.itemSize !== 4) { ERR('itemSize', side); return 0; }
+    g.userData = g.userData || {};
+    if (!g.userData._skOrig) g.userData._skOrig = {pos: P.array.slice(), nrm: Nn ? Nn.array.slice() : null, si: SI.array.slice(), sw: SW.array.slice()};
+    P.array.set(D.pos); P.needsUpdate = true;
+    if (Nn) { Nn.array.set(D.nrm); Nn.needsUpdate = true; }
+    for (let i = 0; i < N * 4; i++) { SI.array[i] = D.ji[i]; SW.array[i] = D.wt[i]; }
+    SI.needsUpdate = true; SW.needsUpdate = true;
+    g.computeBoundingBox(); g.computeBoundingSphere(); g.userData.skHands = 1; done.add(g); U.applied++; U.sides[side] = (U.sides[side] || 0) + 1;
+    return 1;
+  }
+  function tick() {
+    try {
+      const R = W.__fpa && typeof W.__fpa.rig === 'function' ? W.__fpa.rig() : null; if (!R) return;
+      let pending = 0;
+      R.traverse(o => { if (!isGlove(o)) return; const side = sideOf(o); if (!side) return;
+        const g = o.geometry, m = o.userData.mdlHandMesh;
+        if (m && m !== HOLD) { // GLX-MDLHANDMESH got here first: fix its source geometry (used when __noMdlHandMesh)
+          if (m.orig && !done.has(m.orig) && U.loaded && ready1390()) { if (write(m.orig, side)) U.late++; } return; }
+        if (done.has(g)) { if (m === HOLD) delete o.userData.mdlHandMesh; return; }
+        if (!m) { o.userData.mdlHandMesh = HOLD; U.held++; }
+        if (U.loaded && ready1390() && write(g, side)) delete o.userData.mdlHandMesh; else pending++;
+      });
+      U.on = U.applied > 0 ? 1 : 0; need = pending ? 1 : 0;
+    } catch (e) { ERR('tick', e); }
+  }
+  function hook() {
+    try { const H = W.__handsFp1285; if (!H || typeof H.updateHand !== 'function' || H.updateHand.__skHands) return;
+      const prev = H.updateHand; const f = function () { const r = prev.apply(this, arguments); if (need) tick(); return r; };
+      f.__skHands = 1; if (prev.__arm1390) f.__arm1390 = prev.__arm1390; H.updateHand = f; } catch (e) { ERR('hook', e); }
+  }
+  // 100 ms while something is pending, then a cheap 1 s rescan for re-built gloves (FP rig only, no scene traverse)
+  let iv = 0; try { iv = setInterval(() => { hook(); if (need || (iv++ % 10) === 0) tick(); }, 100); } catch (e) { ERR('install', e); }
+})(typeof window !== 'undefined' ? window : this);
+</script>
+
 <script id="glx-tex1393">
 /* GLX-TEX1393 (t1393): the grass block's top uses the same rich turf already
    visible on its sides (blades, moss, clover — a top-down view, not a second
