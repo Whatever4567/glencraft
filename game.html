@@ -68743,8 +68743,30 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
     const noSidesAllOff = () => W.__noBuffSidesAll === true || /[?&]noBuffSidesAll=1/i.test(location.search);
     const v4LookOff = () => W.__noBuffV4Look === true || /[?&]noBuffV4Look=1/i.test(location.search);
     let ENV4 = null;
+    /* GLX-BUFFV4ENV (1.2.306 preview fix): the PMREM env map (half-float render targets) came out invalid on the Android lab GPU and
+       turned the whole player solid black. Default is now a tiny 8-bit 32 px sky/ground cube map built on the CPU (same sky as before,
+       mipmapped, sRGB, no render targets, no float textures, ~25 KB of GPU memory). Old PMREM path: ?buffEnvPmrem=1. */
+    const envCubeOn = () => !(W.__buffEnvPmrem === true || /[?&]buffEnvPmrem=1/i.test(location.search));
+    const env4cube = () => {
+      const N = 32, faces = [], sun = [0.45, 0.62, 0.35], rim = [-0.6, 0.35, -0.5];
+      const nz = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+      const S = nz(sun), Rr = nz(rim), mix = (a, b, t) => a + (b - a) * t, cl = (x, a, b) => Math.min(b, Math.max(a, x));
+      const enc = x => Math.round(255 * cl(x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055, 0, 1));
+      const dirs = [(u, v) => [1, -v, -u], (u, v) => [-1, -v, u], (u, v) => [u, 1, v], (u, v) => [u, -1, -v], (u, v) => [u, -v, 1], (u, v) => [-u, -v, -1]];
+      for (let f = 0; f < 6; f++) { const data = new Uint8Array(N * N * 4);
+        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+          const d = nz(dirs[f]((2 * x + 1) / N - 1, (2 * y + 1) / N - 1)), h = d[1]; let c;
+          if (h > 0) { const t = cl(h * 1.4, 0, 1); c = [mix(0.80, 0.32, t), mix(0.85, 0.46, t), mix(0.92, 0.70, t)]; }
+          else { const t = cl(-h * 2.5, 0, 1); c = [mix(0.40, 0.17, t), mix(0.36, 0.16, t), mix(0.31, 0.14, t)]; }
+          const ks = Math.pow(Math.max(d[0] * S[0] + d[1] * S[1] + d[2] * S[2], 0), 48) * 4.0, kr = 0.6 * Math.pow(Math.max(d[0] * Rr[0] + d[1] * Rr[1] + d[2] * Rr[2], 0), 12);
+          const o = (y * N + x) * 4; data[o] = enc(c[0] + ks + kr * 0.9); data[o + 1] = enc(c[1] + ks * 0.93 + kr * 0.95); data[o + 2] = enc(c[2] + ks * 0.82 + kr); data[o + 3] = 255; }
+        const dt = new T.DataTexture(data, N, N, T.RGBAFormat); dt.needsUpdate = true; faces.push(dt); }
+      const ct = new T.CubeTexture(faces); ct.format = T.RGBAFormat; ct.encoding = T.sRGBEncoding; ct.generateMipmaps = true;
+      ct.minFilter = T.LinearMipmapLinearFilter; ct.magFilter = T.LinearFilter; ct.needsUpdate = true; U.env = 'cube'; return ct;
+    };
     const env4 = () => {
       if (ENV4) return ENV4;
+      if (envCubeOn()) { try { ENV4 = env4cube(); return ENV4; } catch (e) { U.err = U.err || ('env4cube ' + String(e).slice(0, 100)); return null; } }
       let R = null; try { R = (typeof renderer !== 'undefined') ? renderer : null; } catch (_) {}
       if (!R || !T.PMREMGenerator) return null;
       const sc = new T.Scene(), geo = new T.SphereGeometry(10, 32, 16);
@@ -68831,6 +68853,17 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
               try { flatten(gltf); texPrep(gltf); try { v4look(gltf); } catch (e) { U.err = U.err || ('v4look ' + String(e).slice(0, 120)); } gltf.scene.userData.buffPlayer1286 = 1; wrapMerge(); U.on = 1; } catch (e) { U.err = 'prep ' + String(e).slice(0, 160); }
               return onLoad && onLoad(gltf);
             }, onProgress, function (e) { U.ktx2 = 0; U.err = 'ktx2 ' + String(e && e.message || e).slice(0, 120); return onError && onError(e); });
+          }
+          /* GLX-BUFFFAR (1.2.306 preview, Grook): the far LOD (16 m+) now uses the v4 far file (scottish-buff-far.glb: 1 material,
+             vertex-coloured from the v4 model, 7,806 tris with the pack, same 58-joint rig) instead of the old v2 far body, so he
+             keeps the v4 look at a distance. If it fails, the old far file loads as before. Off: ?noBuffFar=1 / window.__noBuffFar = true. */
+          if (typeof url === 'string' && url.indexOf('scottish-base-v2/scottish-far.glb') >= 0 && W.__noBuffPlayer !== true &&
+              !(W.__noBuffFar === true || /[?&]noBuffFar=1/i.test(location.search))) {
+            const self = this, FARU = 'assets/models/scottish-buff-v1/scottish-buff-far.glb' + V; U.farUrl = FARU;
+            return prior.call(this, FARU, function (gltf) {
+              try { flatten(gltf); texPrep(gltf); gltf.scene.userData.buffPlayer1286 = 1; gltf.scene.userData.buffFar = 1; wrapMerge(); U.far = 1; } catch (e) { U.err = 'farprep ' + String(e).slice(0, 160); }
+              return onLoad && onLoad(gltf);
+            }, onProgress, function (e) { U.far = 0; U.err = 'far ' + String(e && e.message || e).slice(0, 120); return prior.call(self, url, onLoad, onProgress, onError); });
           }
           if (typeof url === 'string' && url.indexOf(SRC) >= 0 && W.__noBuffPlayer !== true) {
             const ph = isPhone() && W.__noMdlPhoneNear !== true, dst = ph ? PH : TV, self = this;
@@ -68960,20 +68993,37 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
     // context is ever lost, three rebuilds its texture list and would upload them again from nothing, so in that case the page reloads
     // (the game's own way of recovering) instead of showing a blank player.
     const FREE = !(W.__noKtx2Free === true || /[?&]noKtx2Free(?:=(?!0(?:&|$)|false)|&|$)/i.test(QS));
+    const FREE2 = !(W.__noKtx2Free2 === true || /[?&]noKtx2Free2=1/i.test(QS)); U.free2 = FREE2 ? 1 : 0; U.clonesArmed = 0; /* GLX-KTX2FREE2 off: ?noKtx2Free2=1 */
     U.free = FREE ? 1 : 0; U.freed = 0; U.freedBytes = 0; U.armed = 0; U.ctxReload = 0;
     const freedTex = [];
     const freeTex = t => {
       if (!t || t.__k2freed || !t.mipmaps || !t.mipmaps.length) return;
       let b = 0, n = 0;
-      for (const m of t.mipmaps) if (m && m.data && m.data.byteLength > 0) { b += m.data.byteLength; m.data = null; n++; }
+      if (FREE2) {
+        /* GLX-KTX2FREE2 (1.2.306): r128's Texture.clone() copies the mipmaps ARRAY but shares the mip OBJECTS, so nulling m.data on
+           the first upload also emptied every clone made before it (player material clones uploaded later -> "compressedTexImage2D
+           parameter 7 is not of type ArrayBufferView" and a solid black material). Now this texture just drops its own references
+           (fresh mip records with no data); clones keep theirs until they upload, then drop them too (clones are armed below). */
+        t.mipmaps = t.mipmaps.map(m => { if (m && m.data && m.data.byteLength > 0) { b += m.data.byteLength; n++; } return m ? {width: m.width, height: m.height, data: null} : m; });
+      } else for (const m of t.mipmaps) if (m && m.data && m.data.byteLength > 0) { b += m.data.byteLength; m.data = null; n++; }
       t.__k2freed = 1; t.needsUpdate = false; U.freed++; U.freedBytes += b; freedTex.push(t);
+      /* GLX-KTX2FREE2: once the data is gone, a later "needsUpdate = true" (e.g. the anisotropy pass) would make three re-upload
+         empty mips -> compressedTexImage2D error and a black material. Keep the uploaded texture instead (count it). */
+      if (FREE2) try { Object.defineProperty(t, 'needsUpdate', {configurable: true, get: function () { return false; }, set: function (v) { if (v === true) U.reuploadBlocked = (U.reuploadBlocked || 0) + 1; }}); } catch (_) {}
     };
+    // GLX-KTX2FREE2: a clone made before the first upload keeps the mip data and frees its own references after its own upload
+    const armClone = t => { if (t.__k2cloneArmed) return; t.__k2cloneArmed = 1; const pc = t.clone;
+      t.clone = function () { const c = pc.apply(this, arguments);
+        try { if (c && c.isCompressedTexture && c.mipmaps && c.mipmaps.length && c.mipmaps[0] && c.mipmaps[0].data) { U.clonesArmed++;
+          const cp = c.onUpdate; c.onUpdate = function (tx) { try { if (cp) cp.call(this, tx); } catch (_) {} try { freeTex(c); } catch (_) {} c.onUpdate = cp || null; }; armClone(c); } } catch (_) {}
+        return c; }; };
     const armFree = gltf => { if (!FREE) return; const seen = new Set();
       gltf.scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
         for (const m of ms) for (const k in m) { const t = m[k];
           if (t && t.isTexture && t.isCompressedTexture && !seen.has(t)) { seen.add(t); U.armed++;
             const prev = t.onUpdate;
-            t.onUpdate = function (tx) { try { if (prev) prev.call(this, tx); } catch (_) {} try { freeTex(t); } catch (e) { U.freeErr = String(e).slice(0, 120); } t.onUpdate = prev || null; }; } } }); };
+            t.onUpdate = function (tx) { try { if (prev) prev.call(this, tx); } catch (_) {} try { freeTex(t); } catch (e) { U.freeErr = String(e).slice(0, 120); } t.onUpdate = prev || null; };
+            if (FREE2) armClone(t); } } }); };
     const onCtx = () => { if (!FREE || !freedTex.length || U.ctxReload) return; U.ctxReload = 1;
       try { console.warn('GLX-KTX2PLAYER: graphics context lost after compressed player textures were freed; reloading the page'); } catch (_) {}
       try { W.location.reload(); } catch (_) {} };
@@ -125558,7 +125608,7 @@ uniform float uMdlNAO, uMdlNCav;
         if (performance.now() - t0 > 2500 && neckReady()) { meshes.length = 0; build(m); }   // a rebuilt player model gets its own list (geometries are cached)
       }
       for (let i = 0; i < meshes.length; i++) { const o = meshes[i], s = o.userData.mdlSculpt, g = off ? s.orig : s.sub; if (o.geometry !== g) { o.geometry = g; U.swaps++; } }
-      for (let i = 0; i < texs.length; i++) { const t = texs[i], a0 = aOrig.get(t) || 1, a = off ? a0 : Math.max(a0, U.aniso); if (t.anisotropy !== a) { t.anisotropy = a; t.needsUpdate = true; } }
+      for (let i = 0; i < texs.length; i++) { const t = texs[i], a0 = aOrig.get(t) || 1, a = off ? a0 : Math.max(a0, U.aniso); if (t.anisotropy !== a && !t.__k2freed /* GLX-KTX2FREE2: compressed player textures already on the GPU without their data */) { t.anisotropy = a; t.needsUpdate = true; } }
       U.on = !off && meshes.length ? 1 : 0;
     } catch (e) { ERR('sync', e); }
   }
