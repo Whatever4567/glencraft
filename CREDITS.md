@@ -788,3 +788,6 @@ The melody, chords and form are transcribed from Frankie Maxwell's own Glencraft
 - Piano: **Salamander Grand Piano V3** by Alexander Holm, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), via the Tone.js sample mirror (https://tonejs.github.io/audio/salamander/).
 - Viola section, cello section, solo violin, solo contrabass, French horn, harp and glockenspiel: **VSCO 2 Community Edition** by Versilian Studios (Sam Gossner), CC0 1.0 public domain (https://github.com/sgossner/VSCO-2-CE).
 Only the rendered mix is shipped; no sample files are in the repo.
+## v1.2.283 Glencraft Theme master upgrade (GLX-THEMEUP, `music/main-warm/01_glencraft_theme_up.ogg`)
+
+Made only from Frankie Maxwell's own `music/main-warm/01_glencraft_theme.ogg`: the original mix, plus its own bass, drum and music parts split out with Demucs (MIT) and blended back in. Reverb, EQ, compression and limiting are done in code (Spotify Pedalboard, GPL-3.0, used as a tool; not shipped). No third-party audio.
