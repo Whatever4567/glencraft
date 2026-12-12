@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.285';
+const GAME_VERSION = '1.2.293';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -44364,7 +44364,7 @@ body.inmenu #tplHint,body.inmenu #itemName{visibility:hidden!important}`;
         if (h) { gustT += dt; const cave = typeof caveK === 'number' ? caveK : 0, cov = typeof rainCover === 'number' ? rainCover : 0;
           const lvl = weather.type === 'light' ? 0.05 : weather.type === 'thunder' ? 0.11 : 0.08, gust = 0.75 + 0.25 * Math.sin(gustT * 0.37) * Math.sin(gustT * 0.13 + 1);
           const tgt = sn ? lvl * gust * (1 - cave) * (1 - 0.5 * cov) * (typeof SET !== 'undefined' && SET.sfx != null ? SET.sfx : 1) : 0;
-          h.gain.setTargetAtTime((window.__vac && __vac()) ? 0 : tgt, AC.currentTime, 0.6); if (hushF) hushF.frequency.setTargetAtTime(420 + 260 * gust, AC.currentTime, 0.8); U.hush = Math.round(tgt * 1000) / 1000; } } catch (e) { warn('uw', e); }
+          h.gain.setTargetAtTime((window.__vac && __vac()) ? 0 : tgt * (window.__ambDuckK ? window.__ambDuckK('hush') : 1), AC.currentTime, 0.6); if (hushF) hushF.frequency.setTargetAtTime(420 + 260 * gust, AC.currentTime, 0.8); U.hush = Math.round(tgt * 1000) / 1000; } } catch (e) { warn('uw', e); }
       return r; }; } catch (e) { warn('uwrap', e); }
   // saves: which kind is falling
   try { const se = serialize; serialize = function () { const d = se.apply(this, arguments); try { if (d && typeof d === 'object') d.precip = __snowWx() ? 'snow' : __rainWx() ? 'rain' : 'none'; } catch (_) {} return d; }; } catch (e) { warn('save', e); }
@@ -46336,7 +46336,7 @@ function make42(E) {
       for (let i = 0; i < sand.N; i++) { ps[i * 3] += dt * 16; ps[i * 3 + 1] += Math.sin(i + performance.now() / 400) * dt * 0.6; ps[i * 3 + 2] += dt * 5; if (ps[i * 3] > 15) ps[i * 3] -= 30; if (ps[i * 3 + 2] > 15) ps[i * 3 + 2] -= 30; } sand.g.attributes.position.needsUpdate = true;
       try { const f = scene.fog; f.color.lerp(SANDC, stormK * 0.85); if (f.isFogExp2) f.density = f.density * (1 + 5 * stormK); else { if (lastFog === null || f.far !== lastFog) { U.baseFar = f.far; } f.far = U.baseFar * (1 - 0.65 * stormK); f.near = Math.min(f.near, f.far * 0.3); lastFog = f.far; } } catch (_) {} }
     else { if (sand) sand.m.visible = false; try { if (lastFog !== null && scene.fog.far === lastFog && U.baseFar) scene.fog.far = U.baseFar; } catch (_) {} lastFog = null; }
-    if (stormK > 0.01 && !wind) wind = mkWind(); if (wind) { wind.g.gain.value = 0.22 * stormK * (0.7 + 0.3 * Math.sin(performance.now() / 900)); wind.bp.frequency.value = 380 + 260 * Math.sin(performance.now() / 1300); }
+    if (stormK > 0.01 && !wind) wind = mkWind(); if (wind) { wind.g.gain.value = 0.22 * stormK * (window.__ambDuckK ? window.__ambDuckK('sand') : 1) * (0.7 + 0.3 * Math.sin(performance.now() / 900)); wind.bp.frequency.value = 380 + 260 * Math.sin(performance.now() / 1300); }
     // ufos
     if (desert && (ufoT -= dt) <= 0) { ufoT = 50 + Math.random() * 70; try { if (window.__c246) __c246.spawn(); } catch (_) {} }   // v1.0.59: the big saucer encounter lives in c246
     if (ufo) ufoFly(dt); }
@@ -51964,7 +51964,7 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
       const vol = hid ? 0 : Math.max(0, Math.min(1, (SET.music + SET.sfx) / 2)), dim = !DIM.cur, night = typeof isNight !== 'undefined' && isNight, rainy = typeof raining !== 'undefined' && raining;
       const outdoor = (window.__vac && __vac()) ? 0 : dim && !U.enc ? 1 : dim && U.enc === 0.5 ? 0.35 : 0; U.out = outdoor;
       outBus.gain.setTargetAtTime(vol * outdoor * 0.7, t, 1.2);
-      wind.gain.setTargetAtTime(night ? 0.5 : 0.22 + Math.min(0.4, Math.max(0, (P.y - SEA) / 200)), t, 2); windF.frequency.setTargetAtTime(300 + Math.random() * 200, t, 3);
+      wind.gain.setTargetAtTime((night ? 0.5 : 0.22 + Math.min(0.4, Math.max(0, (P.y - SEA) / 200))) * (window.__ambDuckK ? window.__ambDuckK('uks') : 1), t, 2); windF.frequency.setTargetAtTime(300 + Math.random() * 200, t, 3);
       rain.gain.setTargetAtTime(rainy ? 0.0 : night && water ? 0.25 : 0, t, 2); rainF.frequency.setTargetAtTime(night && water ? 900 : 3200, t, 1);
       if (outdoor > 0.3 && t > nextB) { const p = R(-0.9, 0.9), v = R(0.14, 0.32);
         if (window.__bird1377 && __bird1377.play && !window.__noBird1377) { __bird1377.play(night, coast); nextB = t + (night ? R(45, 180) : (__bird1377.dawn ? R(8, 25) : R(20, 90))); }
@@ -65735,7 +65735,11 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
-{"v": "v1.2.285", "d": "2026-12-10", "notes": "Player sounds: your footsteps now sound like the ground under you, grass, stone, wood, sand, snow, or wading through shallow water, with a different take every step so they never repeat, and walking or running changes how hard they land. Your kilt swishes as you move, the sporran and buckle give the odd quiet jingle, a jump has a push-off, a swish and a short breath, landings thud harder the further you fall, and after a long sprint you can hear yourself breathing hard, settling down again when you stop. The old step, jump and landing sounds are kept and come back with the switch off. Off: window.__noPlayerFoley = 1, ?noPlayerFoley=1, or localStorage noPlayerFoley = 1 (GLX-PFOLEY)."},
+{"v": "v1.2.293", "d": "2026-12-10", "notes": "Player sounds: your footsteps now sound like the ground under you, grass, stone, wood, sand, snow, or wading through shallow water, with a different take every step so they never repeat, and walking or running changes how hard they land. Your kilt swishes as you move, the sporran and buckle give the odd quiet jingle, a jump has a push-off, a swish and a short breath, landings thud harder the further you fall, and after a long sprint you can hear yourself breathing hard, settling down again when you stop. The old step, jump and landing sounds are kept and come back with the switch off. Off: window.__noPlayerFoley = 1, ?noPlayerFoley=1, or localStorage noPlayerFoley = 1 (GLX-PFOLEY)."},
+{"v": "v1.2.292", "d": "2026-12-07", "notes": "Places now sound like places: wind in the leaves under trees, sea waves breaking on the shore, a babbling stream near running water and a low hum deep in caves. They fade in and out as you walk, sound muffled indoors and under cover, and step back in heavy rain. The older snow hush, desert storm wind and moor wind now sit under the new weather sounds instead of on top. Light on phones (all made in code, no recordings). Off: window.__noAmbBeds, ?noambbeds or localStorage.noAmbBeds = '1' (window.__noAmbDuck for the old-wind change only)."},
+{"v": "v1.2.291", "d": "2026-12-08", "notes": ["A new main menu theme: the same Glencraft menu melody, chords and shape, re-played by real recorded instruments instead of the old synth sound. Grand piano carries the tune at the start, a string section comes in underneath with long held chords, cellos take the tune in a darker middle part, then everything swells into a big return with violin and viola on the melody, soft French horn, harp and a little glockenspiel, all in a concert-hall reverb, before it fades back to the opening. No drums. It loops with no gap while you stay on the menu and carries on into the world as before.", "Off: window.__noMenuTheme8 = 1, ?nomenutheme8, or localStorage glen_nomenutheme8 = 1 plays the previous launch song."]},
+{"v": "v1.2.290", "d": "2026-12-10", "notes": ["The Glencraft Theme (the song on the title screen) has a new master of the same recording. Nothing in the music changes: same parts, same melody, same tempo, same length. The low end is fuller (his own bass line, reinforced only where it already plays), the muddy low mids are cleared a little, the tune has a touch more presence and air, the pads are a bit wider and sit in a little more space, and the few drum hits land with more punch. Loudness is matched to the other songs.", "Off: window.__noThemeUp = 1, ?nothemeup, or localStorage glen_nothemeup = 1 plays the previous master."]},
+{"v": "v1.2.289", "d": "2026-12-10", "notes": "Fixed: after you loaded into a world and started playing, the loading screen could come back and the game got stuck. The loading screen now shows only once per world load and never returns while you play (GLX-LOADONCE)."},
 {"v": "v1.2.284", "d": "2026-12-10", "notes": "Loading a world: the loading screen now keeps the world building behind it and, when it lifts, the land around you is already there and drawn, instead of appearing in front of you afterwards. Works for new and loaded worlds. Off: ?noLoadHold2=1 (GLX-LOADHOLD2)."},
 {"v": "v1.2.282", "d": "2026-12-10", "notes": "Loading screen now waits until the world around you is fully built. The Full screen button is back, with the flip (rotate) button beside it, and the 'Rotate your phone' screen now has a Play anyway button so you can play upright. This site is Glencraft only: the old GlenTheftAuto code and data were removed, and the GlenTheftAuto card opens https://whatever4567.github.io/GlenTheftAuto/."},
 {"v": "v1.2.281", "d": "2026-12-10", "notes": "The pop star you place now really grows: she starts at about 2 blocks tall and steadily grows into a giant, about 12 blocks tall, over about 36 seconds while you can see her. The full screen button is now a flip button: tap it to switch between upright and sideways, and tap again to switch back."},
@@ -105337,6 +105341,20 @@ try {
   // Clean Edition: music/main/ removed. ?nomainostwarm / __noMainOstWarm also use music/main-warm/.
   const WARM = true;
   const BASE = 'music/main-warm/';
+  /* GLX-MENUTHEME8: the title-screen (launch) song is the menu theme re-orchestrated (same melody and chords as menu_theme) with sampled piano, strings, horn, harp and glockenspiel.
+     It loops seamlessly while you stay on the menu and carries on into the world like song 1 did. The shuffle, the
+     other songs and GLX-MENU1377 are unchanged. Off: window.__noMenuTheme8 = 1, ?nomenutheme8, or
+     localStorage glen_nomenutheme8 = '1' (song 1 from music/main-warm/ plays at launch again). */
+  const M8_SRC = 'music/menu_theme8c.ogg';
+  const M8 = !(WIN.__noMenuTheme8 || (typeof location !== 'undefined' && /[?&]nomenutheme8\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nomenutheme8') === '1'; } catch (_) { return false; } })());
+  U.menu8 = M8 ? 1 : 0;
+  /* GLX-THEMEUP (v1.2.283): song 1 (Glencraft Theme) plays from a mix-upgraded master of the same recording:
+     same audio, arrangement, tempo, melody and length, with a fuller low end from its own bass, clearer low mids,
+     a little more presence, air, width and depth, mastered to about -14 LUFS. The original file stays in place.
+     Off: window.__noThemeUp = 1, ?nothemeup, or localStorage glen_nothemeup = '1' (plays 01_glencraft_theme.ogg again). */
+  const TU_FILE = '01_glencraft_theme_up.ogg';
+  const TU = !(WIN.__noThemeUp || (typeof location !== 'undefined' && /[?&]nothemeup\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nothemeup') === '1'; } catch (_) { return false; } })());
+  U.themeUp = TU ? 1 : 0;
   const MAIN = /*MAIN_LIST*/[{"id":"glencraft_theme","file":"01_glencraft_theme.ogg","title":"Glencraft Theme","dur":776},{"id":"highland_mist","file":"02_highland_mist.ogg","title":"Highland Mist","dur":752},{"id":"glen_dawn","file":"03_glen_dawn.ogg","title":"Glen Dawn","dur":729},{"id":"loch_night","file":"04_loch_night.ogg","title":"Loch Night","dur":752},{"id":"heather_air","file":"05_heather_air.ogg","title":"Heather Air","dur":706},{"id":"under_the_glen","file":"06_under_the_glen.ogg","title":"Under the Glen","dur":729},{"id":"old_pine","file":"07_old_pine.ogg","title":"Old Pine","dur":706},{"id":"skye_embers","file":"08_skye_embers.ogg","title":"Skye Embers","dur":729},{"id":"stone_and_peat","file":"09_stone_and_peat.ogg","title":"Stone and Peat","dur":711},{"id":"cairn","file":"10_cairn.ogg","title":"Cairn","dur":729},{"id":"ember_sea","file":"11_ember_sea.ogg","title":"Ember Sea","dur":755}]/*END*/;
   const CAVES = /*CAVE_LIST*/{"cave1": "cave_deep.ogg", "blue": "cave_blue.ogg", "purple": "cave_purple.ogg", "agartha": "cave_agartha.ogg", "hell": "cave_hell.ogg"}/*END*/;
   const GAP_MIN = 180, GAP_MAX = 240;          // silence between songs, seconds
@@ -105363,7 +105381,7 @@ try {
         P.a = a;
       }
       P.item = item;
-      P.a.src = BASE + item.file;
+      P.a.src = item.src || (BASE + ((TU && item.file === '01_glencraft_theme.ogg') ? TU_FILE : item.file));   /* GLX-MENUTHEME8 launch item may carry its own src; GLX-THEMEUP */
       try { P.a.load(); } catch (_) {}
     };
     P.release = () => {
@@ -105392,7 +105410,8 @@ try {
       if (!U.hist.length && launchFirst) { id = launchFirst; U.launch = 1; U.bag = MAIN.map(s => s.id).filter(i => i !== launchFirst); for (let i = U.bag.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = U.bag[i]; U.bag[i] = U.bag[j]; U.bag[j] = t; } }
       else id = pickNext();
     } else { const k = U.bag.indexOf(id); if (k >= 0) U.bag.splice(k, 1); }
-    const item = MAIN.find(s => s.id === id) || MAIN[0];
+    let item = MAIN.find(s => s.id === id) || MAIN[0];
+    if (M8 && U.launch === 1 && U.plays === 0 && item.id === launchFirst) item = Object.assign({}, item, {src: M8_SRC, m8: 1});   /* GLX-MENUTHEME8 */
     U.hist.push(item.id); if (U.hist.length > 40) U.hist.shift();
     U.song = item.id; U.plays++;
     M.attach(item); M.vol = 1; M.tgt = 1; M.playing = 1; M.seek = 0; M.wantPlay = 1; M.gapAt = 0;
@@ -105486,6 +105505,7 @@ try {
         if (t - zoneSince >= settle) { zoneCur = raw; if (raw === 'cave' || raw === 'nether') caveEnterAt = t; }
       }
       U.zone = zoneCur; U.mood = moodNow;
+      try { if (M.a && M.item && M.item.m8) { const lp = zoneCur === 'menu'; if (M.a.loop !== lp) M.a.loop = lp; } } catch (_) {}   /* GLX-MENUTHEME8: seamless loop on the title screen only */
       const off = duckNow() || hiddenTab() || userVol() < 0.01;
       const inMain = (zoneCur === 'menu' || zoneCur === 'world');
       const inCave = (zoneCur === 'cave' || zoneCur === 'nether');
@@ -123424,6 +123444,129 @@ uniform float uMdlNAO, uMdlNCav;
   } catch (e) { ERR('install', e); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
+<script id="glx-ambbeds">
+/* GLX-AMBBED (v1.2.260): place ambience beds, made in code (no recordings, no files): wind in the leaves under trees, sea waves on the shore,
+   a babbling stream or river near flowing water, and a low room tone in caves. Each bed fades in and out with what is around you (a cheap
+   scan of nearby blocks twice a second), is softened (low-passed) indoors and under cover, and steps back in heavy rain. Plays through the
+   game SFX volume, so the GLX-UKS room reverb applies to it too. It also finishes the weather mix: while the GLX-WAMB weather ambience is
+   running, the older snow hush (GLX-C201), desert storm wind (GLX-C243) and UK soundscape wind (GLX-UKS) are turned down under it instead of
+   playing on top (they are not deleted, and come back in full with any off switch).
+   One shared context (the game's), about 20 nodes, two small stereo noise buffers (about 1.4 MB), everything asleep when hidden, paused, on menus or
+   with the SFX volume at 0. Off: window.__noAmbBeds = 1 before load, ?noambbeds, or localStorage.noAmbBeds = '1'.
+   Test helpers: window.__ambBeds.status(), .force({leaves, sea, stream, cave, out, rain}), .disable(). */
+(function ambBeds(WIN) {
+  'use strict';
+  const VER = '1.2.260';
+  let lsOff = false; try { lsOff = !!(WIN.localStorage && WIN.localStorage.getItem('noAmbBeds') === '1'); } catch (_) {}
+  const qs = (typeof location !== 'undefined' && location.search) || '';
+  const OFF = !!(WIN.__noAmbBeds || /[?&]noambbeds\b/i.test(qs) || lsOff);
+  const U = WIN.__ambBeds = {ver: VER, on: 0, off: OFF ? 1 : 0, err: null, why: 'init', S: null, lv: {}, scans: 0, scanMs: 0, awake: 0, ducks: 0};
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && e.stack || e).slice(0, 300); };
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  function rng(seed) { let a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  // pink noise loop (stereo-decorrelated pair from one buffer) and a white loop, both seamless; 22.05 kHz
+  function mkNoise(ctx, secs, pink, seed) { const sr = 22050, N = Math.round(sr * secs), F = Math.round(sr * 0.25), b = ctx.createBuffer(2, N, sr);   // two independent channels: a wide, natural stereo image
+    for (let c = 0; c < 2; c++) { const R = rng(seed + c * 7919), O = new Float32Array(N + F); let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < N + F; i++) { const w = R() * 2 - 1; if (!pink) { O[i] = w * 0.25; continue; } b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898; O[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.05; b6 = w * 0.115926; }
+      const d = b.getChannelData(c); for (let i = 0; i < N; i++) d[i] = O[i]; for (let i = 0; i < F; i++) { const k = i / F; d[i] = d[i] * Math.sqrt(k) + O[N + i] * Math.sqrt(1 - k); } }
+    return b; }
+  // levels relative to the SFX master; calibrated against the GLX-WAMB rain (qa/overnight-glencraft)
+  const LV = {leaves: 0.09, sea: 0.28, foam: 0.1, stream: 0.11, gurgle: 0.16, cave: 0.13, caveAir: 0.05};
+  U.LV = LV;
+  /* ---------------- the engine (also runs on an OfflineAudioContext for previews) ---------------- */
+  function Engine(ctx, dest, opt) {
+    opt = opt || {}; const R = rng((opt.seed || 3) * 2654435761 >>> 0);
+    const E = {ctx, awake: false, lv: {}, wave: 0, nextW: 0, wv: [], gT: 0.5, g: 0.5, nextG: 0, nextB: 0};
+    const out = ctx.createGain(); out.gain.value = 1; const occ = ctx.createBiquadFilter(); occ.type = 'lowpass'; occ.frequency.value = 16000; occ.Q.value = 0.5; occ.connect(out); out.connect(dest); E.out = out; E.occ = occ;
+    let B = null; const bufs = () => B || (B = {pink: mkNoise(ctx, 5.3, true, 17), white: mkNoise(ctx, 3.1, false, 29)});
+    const filt = (type, f, q) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+    const gn = v => { const g = ctx.createGain(); g.gain.value = v || 0; return g; };
+    const pan = (v, dst) => { if (!ctx.createStereoPanner) return dst; const p = ctx.createStereoPanner(); p.pan.value = v; p.connect(dst); return p; };
+    const tgt = (p, v, t, tc) => { try { p.setTargetAtTime(v, t, tc); } catch (_) { p.value = v; } };
+    let L = null;
+    E.wake = () => { if (L) return L; const b = bufs(); const src = (k, rate, off) => { const s = ctx.createBufferSource(); s.buffer = b[k]; s.loop = true; s.playbackRate.value = rate; s.start(ctx.currentTime, off); return s; };
+      const sP1 = src('pink', 1, 0), sP2 = src('pink', 0.83, 2.1), sW = src('white', 1, 0.7);
+      // leaves: bright rustle from the white loop, two bands, swaying with the gusts
+      const lvBP = filt('bandpass', 2400, 0.5), lvHS = filt('highpass', 900, 0.5), gLv = gn(); sW.connect(lvHS); lvHS.connect(lvBP); lvBP.connect(gLv); gLv.connect(pan(-0.2, occ));
+      // sea: low swell through a sweeping low-pass, a bright foam wash behind each wave
+      const seaLP = filt('lowpass', 500, 0.7), gSea = gn(), foHP = filt('highpass', 1800, 0.5), gFoam = gn(); sP1.connect(seaLP); seaLP.connect(gSea); gSea.connect(pan(0.25, occ)); sW.connect(foHP); foHP.connect(gFoam); gFoam.connect(pan(0.3, occ));
+      // stream: a soft hiss bed plus two resonant 'gurgle' bands whose pitch hops every 60-220 ms (running water over stones)
+      const stBP = filt('bandpass', 1500, 0.5), gSt = gn(), gu1 = filt('bandpass', 900, 5), gu2 = filt('bandpass', 1600, 6), gG1 = gn(), gG2 = gn(); sP2.connect(stBP); stBP.connect(gSt); gSt.connect(occ);
+      sP2.connect(gu1); gu1.connect(gG1); gG1.connect(pan(-0.35, occ)); sW.connect(gu2); gu2.connect(gG2); gG2.connect(pan(0.35, occ));
+      // cave: a low room tone (felt more than heard) and a faint moving air band
+      const cvLP = filt('lowpass', 140, 0.7), gCv = gn(), caBP = filt('bandpass', 420, 1.2), gCa = gn(); sP2.connect(cvLP); cvLP.connect(gCv); gCv.connect(out); sP1.connect(caBP); caBP.connect(gCa); gCa.connect(out);
+      L = {src: [sP1, sP2, sW], gLv, lvBP, seaLP, gSea, gFoam, gSt, gu1, gu2, gG1, gG2, gCv, gCa, caBP}; E.awake = true; return L; };
+    E.sleep = () => { if (!L) return; for (const s of L.src) { try { s.stop(); s.disconnect(); } catch (_) {} } L = null; E.awake = false; };
+    // S = {leaves 0-1, sea 0-1, stream 0-1, cave 0-1, out 0-1 (outdoors), shel 0-1 (cover overhead), rain 0-1, gust 0-1 (optional)}
+    E.update = (S, t, dt) => { if (!L) E.wake(); E.S = S;
+      if (typeof S.gust === 'number') E.g = S.gust; else { if (t >= E.nextG) { E.gT = 0.15 + 0.85 * R(); E.nextG = t + 1.5 + R() * 4; } E.g += (E.gT - E.g) * Math.min(1, dt / (E.gT > E.g ? 1 : 2.4)); }
+      const g = clamp(E.g, 0, 1), out = clamp(S.out == null ? 1 : S.out, 0, 1), shel = clamp(S.shel || 0, 0, 1), rain = clamp(S.rain || 0, 0, 1), cave = clamp(S.cave || 0, 0, 1);
+      const rk = 1 - 0.55 * rain, openK = out * (1 - cave);
+      tgt(E.occ.frequency, 16000 * Math.pow(900 / 16000, clamp(Math.max(shel * 0.7, 1 - out), 0, 1)), t, 0.5);   // indoors / under cover: muffled
+      const lv = LV.leaves * clamp(S.leaves || 0, 0, 1) * openK * rk * (0.25 + 0.75 * g * g) * (0.9 + 0.1 * Math.sin(t * 7.3 + Math.sin(t * 2.1) * 3));
+      tgt(L.gLv.gain, lv, t, 0.25); tgt(L.lvBP.frequency, 1700 + 1700 * g, t, 0.4);
+      // waves: each arrives over 2-3.5 s, breaks, then washes back for 3-5 s; a new one every 6-11 s (sometimes a pair)
+      const sea = clamp(S.sea || 0, 0, 1) * Math.max(openK, 0.35 * (1 - cave));
+      if (sea > 0.01 && t >= E.nextW) { const pair = R() < 0.25; E.wv.push({t0: t, up: 2 + R() * 1.5, dn: 3 + R() * 2, a: 0.6 + 0.4 * R()}); if (pair) E.wv.push({t0: t + 1.6 + R(), up: 1.5 + R(), dn: 2.5 + R() * 1.5, a: 0.4 + 0.3 * R()}); E.nextW = t + 6 + R() * 5; }
+      let w = 0, f = 0; E.wv = E.wv.filter(v => t < v.t0 + v.up + v.dn * 3); for (const v of E.wv) { const u = t - v.t0; if (u < 0) continue; const k = u < v.up ? Math.pow(u / v.up, 2) : Math.exp(-(u - v.up) / v.dn); w += v.a * k; f += v.a * (u < v.up ? 0 : Math.exp(-(u - v.up) / (v.dn * 0.6))); }
+      w = Math.min(1.2, w); f = Math.min(1, f);
+      tgt(L.gSea.gain, LV.sea * sea * (0.18 + 0.82 * w), t, 0.25); tgt(L.seaLP.frequency, 320 + 1500 * w, t, 0.3); tgt(L.gFoam.gain, LV.foam * sea * f, t, 0.2);
+      // stream: the gurgle bands hop to new pitches at random (not a rhythm), the hiss stays steady
+      const st = clamp(S.stream || 0, 0, 1) * Math.max(openK, 0.4 * (1 - cave)) * (1 - 0.3 * rain);
+      tgt(L.gSt.gain, LV.stream * st, t, 0.4);
+      if (st > 0.01) { for (let k = 0; k < 3 && E.nextB < t + 0.12; k++) { const tb = Math.max(t, E.nextB); L.gu1.frequency.setTargetAtTime(500 + Math.pow(R(), 1.3) * 1300, tb, 0.025); L.gu2.frequency.setTargetAtTime(1100 + Math.pow(R(), 1.2) * 1900, tb + 0.03, 0.02);
+          L.gG1.gain.setTargetAtTime(LV.gurgle * st * (0.25 + 0.75 * R()), tb, 0.03); L.gG2.gain.setTargetAtTime(LV.gurgle * 0.7 * st * (0.2 + 0.8 * R()), tb + 0.03, 0.03); E.nextB = tb + 0.06 + R() * 0.16; } }
+      else { tgt(L.gG1.gain, 0, t, 0.3); tgt(L.gG2.gain, 0, t, 0.3); E.nextB = t; }
+      tgt(L.gCv.gain, LV.cave * cave, t, 1); tgt(L.gCa.gain, LV.caveAir * cave * (0.5 + 0.5 * g), t, 0.8); tgt(L.caBP.frequency, 300 + 260 * g, t, 1);
+      E.lv = {leaves: +lv.toFixed(3), sea: +(LV.sea * sea).toFixed(3), wave: +w.toFixed(2), stream: +(LV.stream * st).toFixed(3), cave: +(LV.cave * cave).toFixed(3), occ: Math.round(E.occ.frequency.value)};
+      E.silent = !(lv > 0.001 || sea > 0.01 || st > 0.01 || cave > 0.01); };
+    return E;
+  }
+  U.Engine = Engine;
+  if (OFF) return;
+
+  /* ---------------- runtime ---------------- */
+  const GET = {}; const g = k => { try { return (GET[k] || (GET[k] = Function('return typeof ' + k + " !== 'undefined' ? " + k + ' : undefined;')))(); } catch (_) { return undefined; } };
+  const scrOn = id => { try { const el = document.getElementById(id); return !!(el && el.classList.contains('on')); } catch (_) { return false; } };
+  function gate() { if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return 'hidden'; if (!g('started')) return 'menu'; if (g('paused')) return 'paused'; if (g('dead')) return 'dead';
+    if (scrOn('scr-pick') || scrOn('scr-title')) return 'menu'; const SET = g('SET'); if (!SET || !(Number(SET.sfx) > 0)) return 'sfx0'; try { if (WIN.__vac && WIN.__vac()) return 'space'; } catch (_) {} const D = g('DIM'); if (D && D.cur) return 'dim'; return ''; }
+  // finishing the weather mix: older weather layers step back under GLX-WAMB while it runs (read by three one-line guards in the old code)
+  const DUCK = {hush: 0.3, sand: 0.35, uks: 0.45};
+  WIN.__ambDuckK = k => { try { if (U.off || WIN.__noAmbBeds || WIN.__noAmbDuck || !(WIN.__weatherAmb && WIN.__weatherAmb.oldQuiet)) return 1; U.ducks++; return DUCK[k] != null ? DUCK[k] : 1; } catch (_) { return 1; } };
+  // what is around you: a coarse scan of nearby blocks (about 700 reads, twice a second)
+  let LEAF = null, scanT = 0, SC = {leaves: 0, sea: 0, stream: 0};
+  function scan() { const t0 = performance.now(); try { const T = g('T'), P = g('P'), getB = g('getB'), SEA = g('SEA'); if (!T || !P || typeof getB !== 'function') return;
+      if (!LEAF) { LEAF = new Set(); for (const k in T) if (/LEAVES|LEAF/.test(k)) LEAF.add(T[k]); }
+      const px = Math.floor(P.x), py = Math.floor(P.y), pz = Math.floor(P.z), WA = T.WATER; let lf = 0, sea = 0, st = 0;
+      for (let dx = -12; dx <= 12; dx += 3) for (let dz = -12; dz <= 12; dz += 3) { const d = Math.hypot(dx, dz), wd = 1 / (1 + d / 6);
+        for (let dy = -6; dy <= 9; dy += 3) { const y = py + dy, b = getB(px + dx, y, pz + dz); if (!b) continue;
+          if (LEAF.has(b) && dy >= 0 && d < 10) lf += wd;
+          else if (b === WA) { if (y <= SEA) sea += wd; else st += wd; } } }
+      SC = {leaves: clamp(lf / 6, 0, 1), sea: clamp(sea / 14, 0, 1), stream: clamp(st / 5, 0, 1)};
+    } catch (e) { ERR('scan', e); } U.scans++; U.scanMs = Math.max(U.scanMs * 0.9, performance.now() - t0); }
+  function sense() { const S = Object.assign({}, SC); const K = WIN.__uks, A = WIN.__weatherAmb && WIN.__weatherAmb.S;
+    S.out = K && typeof K.out === 'number' ? K.out : 1; S.cave = K && K.cave ? 1 : clamp(+g('caveK') || 0, 0, 1);
+    if (A) { S.shel = A.shel || 0; S.rain = A.type === 'rain' ? A.inten : A.type === 'snow' || A.type === 'sand' ? 0.6 * A.inten : 0; } else { S.shel = clamp(+g('rainCover') || 0, 0, 1); S.rain = 0; }
+    try { const E2 = WIN.__weatherAmb && WIN.__weatherAmb.E; if (E2 && typeof E2.g === 'number') S.gust = E2.g; } catch (_) {}
+    if (U.forced) Object.assign(S, U.forced); return S; }
+  let E = null, eAC = null, idle = 0, last = 0;
+  function tick() { try { const now = performance.now() / 1000, dt = last ? Math.min(0.5, now - last) : 0.1; last = now;
+      const why = gate(); U.why = why; const AC = g('AC'), master = g('master'); if (!AC || !master || AC.state !== 'running') return;
+      if (!E || eAC !== AC) { E = Engine(AC, master, {seed: (Date.now() & 0xffff) + 3}); eAC = AC; U.E = E; }
+      if (why) { E.out.gain.setTargetAtTime(0, AC.currentTime, 0.15); if (E.awake && (idle += dt) > 1.5) { E.sleep(); U.awake = 0; } return; }
+      if ((scanT -= dt) <= 0) { scanT = 0.5; scan(); }
+      const S = sense(); U.S = S;
+      if (!E.awake && S.leaves + S.sea + S.stream + S.cave < 0.02) { U.awake = 0; return; }
+      E.out.gain.setTargetAtTime(1, AC.currentTime, 0.5); E.update(S, AC.currentTime + 0.02, dt); U.lv = E.lv; U.awake = 1;
+      if (E.silent) { if ((idle += dt) > 8) { E.sleep(); U.awake = 0; } } else idle = 0;
+    } catch (e) { ERR('tick', e); } }
+  U.force = o => { U.forced = o ? Object.assign({}, U.forced || {}, o) : null; return U.forced; };
+  U.status = () => ({ver: VER, on: U.on, off: U.off, why: U.why, awake: U.awake, S: U.S, lv: U.lv, scans: U.scans, scanMs: +U.scanMs.toFixed(3), ducks: U.ducks, err: U.err});
+  U.disable = () => { try { clearInterval(U.iv); } catch (_) {} try { if (E) { E.out.gain.setTargetAtTime(0, E.ctx.currentTime, 0.1); setTimeout(() => { try { E.sleep(); } catch (_) {} }, 400); } } catch (_) {} WIN.__noAmbBeds = 1; U.on = 0; };
+  U.tick = tick; U.on = 1; U.iv = setInterval(tick, 100);
+  try { document.addEventListener('visibilitychange', tick); } catch (_) {}
+})(typeof window !== 'undefined' ? window : this);
+</script>
 <script id="glx-ani-handmagnet">
 /* GLX-ANIHANDMAGNET (v1.2.268, Animations): hands stay on what they hold, fingers never bend backwards, guns lag less.
    Runs once per drawn pass, at the very last moment before the first-person arms are drawn (a tiny invisible sentinel that
@@ -124744,6 +124887,7 @@ uniform float uMdlNAO, uMdlNCav;
     return warmGpu();
   }
   function showLoading() {
+    if (U.locked) { U.blocked = (U.blocked || 0) + 1; return; }
     try {
       var m = $('menu'); if (m) m.classList.remove('hidden');
       document.querySelectorAll('#menu .scr').forEach(function (s) { s.classList.toggle('on', s.id === 'scr-loading'); });
@@ -124787,20 +124931,16 @@ uniform float uMdlNAO, uMdlNCav;
       var m = $('menu'); if (m) m.classList.add('hidden');
       document.body.classList.remove('inmenu');
       try { started = true; } catch (_) {}
+      U.locked = 1;
+      try { var l0 = $('scr-loading'); if (l0 && l0.classList.contains('on')) l0.classList.remove('on'); } catch (_) {}
     } catch (_) {}
   }
   var holding = 0;
   function tick() {
     try {
       if (gtaMode()) return;
-      if (U.done) {
-        if (!U.doneT || performance.now() - U.doneT > 10000) return;
-        if (!loadingShown()) {
-          var st2 = stats();
-          if (st2.need && st2.got < st2.need) { U.done = 0; U.reholds = (U.reholds || 0) + 1; warm = 0; }
-        }
-        if (U.done) return;
-      }
+      // v1.2.287 GLX-LOADONCE: once the cover has lifted for this world load it never comes back.
+      if (U.done || U.locked) return;
       if (!U.clickT) { try { if (typeof current !== 'undefined' && current) U.clickT = performance.now(); } catch (_) {} }
       var shown = loadingShown();
       if (shown && !U.sawLoading) {
@@ -124824,7 +124964,7 @@ uniform float uMdlNAO, uMdlNCav;
         }
       } else {
         // cover was lifted
-        if (!ready()) {
+        if (!ready() && !U.holds) {
           U.holds++;
           holding = 1;
           showLoading();
@@ -124834,8 +124974,23 @@ uniform float uMdlNAO, uMdlNCav;
           U.done = 1; U.doneT = performance.now(); U.released++; U.doneAt = performance.now() - U.t0;
         }
       }
-    } catch (e) { U.err = String(e && e.message || e); }
+    } catch (e) {
+      U.err = String(e && e.message || e); U.errs = (U.errs || 0) + 1;
+      // v1.2.287: an error while the gate runs never leaves the cover stuck: lift it.
+      try { if (U.active && !U.locked && U.errs >= 3) { hideLoading(); U.done = 1; U.doneT = performance.now(); U.why = 'error'; } } catch (_) {}
+    }
   }
+  try {
+    var ew0 = typeof enterWorld === 'function' ? enterWorld : null;
+    if (ew0 && !ew0.__loadOnce) {
+      var ewN = function () {
+        try { U.locked = 0; U.done = 0; U.active = 0; U.sawLoading = 0; U.errs = 0; U.clickT = 0; U.holds = 0; holding = 0; warm = 0; } catch (_) {}
+        return ew0.apply(this, arguments);
+      };
+      ewN.__loadOnce = 1;
+      enterWorld = ewN; try { WIN.enterWorld = ewN; } catch (_) {}
+    }
+  } catch (_) {}
   setInterval(tick, 50);
   try { new MutationObserver(tick).observe(document.documentElement, {attributes: true, subtree: true, attributeFilter: ['class'] }); } catch (_) {}
 })(window);
