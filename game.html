@@ -107500,6 +107500,10 @@ try {
   try { if (W.__noSkHands === true || /[?&]noSkHands=1/i.test(location.search)) { U.skipped = 1; return; } } catch (e) { ERR('flag', e); }
   const N = 2220, HOLD = {skHandsHold: 1}, t0 = performance.now();
   const PATH = {R: 'assets/models/sk-hands-v1/skin-R.bin', L: 'assets/models/sk-hands-v1/skin-L.bin'};
+  // the 40 joints of scottish-base.glb in skin order: the bins carry these indices; the FP glove clone (1285) keeps only
+  // part of the skeleton and renumbers it, so indices are mapped by bone name per glove (missing bone -> that side's hand)
+  const JOINTS = ["root", "pelvis", "spine.001", "spine.002", "clavicle.L", "upper_arm.L", "forearm.L", "hand.L", "finger.L.0.01", "finger.L.0.02", "finger.L.1.01", "finger.L.1.02", "finger.L.2.01", "finger.L.2.02", "finger.L.3.01", "finger.L.3.02", "thumb.L.01", "thumb.L.02", "clavicle.R", "upper_arm.R", "forearm.R", "hand.R", "finger.R.0.01", "finger.R.0.02", "finger.R.1.01", "finger.R.1.02", "finger.R.2.01", "finger.R.2.02", "finger.R.3.01", "finger.R.3.02", "thumb.R.01", "thumb.R.02", "neck", "head", "thigh.L", "shin.L", "foot.L", "thigh.R", "shin.R", "foot.R"];
+  const norm = s => String(s || '').replace(/[\s.:\/\[\]]/g, '');
   const data = {R: null, L: null}; const done = new WeakSet(); let need = 1;
   Promise.all(['R', 'L'].map(side => fetch(PATH[side] + '?v=skh1').then(r => { if (!r.ok) throw new Error('fetch ' + side + ' ' + r.status); return r.arrayBuffer(); })
     .then(b => { if (b.byteLength !== N * 44) throw new Error(side + ' size ' + b.byteLength);
@@ -107508,11 +107512,21 @@ try {
   const sideOf = o => { const n = String((o && o.name) || '');
     if (/_R_articulated|GLOVE_\|_R_|visual_arm_slot0|\| R\b/.test(n)) return 'R'; if (/_L_articulated|GLOVE_\|_L_|visual_arm_slot1|\| L\b/.test(n)) return 'L';
     const s = o && o.userData && (o.userData.side || o.userData.fpSide); return s === 'R' || s === 'L' ? s : null; };
-  const isGlove = o => !!(o && o.isSkinnedMesh && o.userData && o.userData.fpTpHand1285 && o.geometry && o.geometry.attributes &&
-    o.geometry.attributes.position && o.geometry.attributes.position.count === N && o.geometry.attributes.skinIndex && o.geometry.attributes.skinWeight);
+  const srcGeo = o => { const m = o.userData && o.userData.mdlHandMesh; return m && m !== HOLD && m.orig ? m.orig : o.geometry; };
+  const isGlove = o => { if (!(o && o.isSkinnedMesh && o.userData && o.userData.fpTpHand1285)) return false; const g = srcGeo(o);
+    return !!(g && g.attributes && g.attributes.position && g.attributes.position.count === N && g.attributes.skinIndex && g.attributes.skinWeight); };
   const ready1390 = () => { const a = W.__arm1390; return W.__noArm1390 || !a || a.applied >= 1 || performance.now() - t0 > 30000; };
-  function write(g, side) {
+  function boneMap(o, side) {
+    const bones = o.skeleton && o.skeleton.bones; if (!bones || !bones.length) return null;
+    const at = new Map(); for (let i = 0; i < bones.length; i++) at.set(norm(bones[i].name), i);
+    const hand = at.get('hand' + side); if (hand === undefined) return null;
+    const map = new Uint16Array(JOINTS.length); let miss = 0;
+    for (let j = 0; j < JOINTS.length; j++) { const k = at.get(norm(JOINTS[j])); if (k === undefined) { map[j] = hand; miss++; } else map[j] = k; }
+    U.boneMiss = miss; U.bones = bones.length; return map;
+  }
+  function write(g, side, o) {
     if (done.has(g)) return 1; const D = data[side]; if (!D) return 0;
+    const map = boneMap(o, side); if (!map) { ERR('bones', side); return 0; }
     const A = g.attributes, P = A.position, Nn = A.normal, SI = A.skinIndex, SW = A.skinWeight;
     if (P.isInterleavedBufferAttribute || SI.isInterleavedBufferAttribute || SW.isInterleavedBufferAttribute || (Nn && Nn.isInterleavedBufferAttribute)) { ERR('interleaved', side); return 0; }
     if (SI.itemSize !== 4 || SW.itemSize !== 4) { ERR('itemSize', side); return 0; }
@@ -107520,7 +107534,7 @@ try {
     if (!g.userData._skOrig) g.userData._skOrig = {pos: P.array.slice(), nrm: Nn ? Nn.array.slice() : null, si: SI.array.slice(), sw: SW.array.slice()};
     P.array.set(D.pos); P.needsUpdate = true;
     if (Nn) { Nn.array.set(D.nrm); Nn.needsUpdate = true; }
-    for (let i = 0; i < N * 4; i++) { SI.array[i] = D.ji[i]; SW.array[i] = D.wt[i]; }
+    for (let i = 0; i < N * 4; i++) { SI.array[i] = map[D.ji[i]]; SW.array[i] = D.wt[i]; }
     SI.needsUpdate = true; SW.needsUpdate = true;
     g.computeBoundingBox(); g.computeBoundingSphere(); g.userData.skHands = 1; done.add(g); U.applied++; U.sides[side] = (U.sides[side] || 0) + 1;
     return 1;
@@ -107531,13 +107545,13 @@ try {
       let pending = 0;
       R.traverse(o => { if (!isGlove(o)) return; const side = sideOf(o); if (!side) return;
         const g = o.geometry, m = o.userData.mdlHandMesh;
-        if (m && m !== HOLD) { // GLX-MDLHANDMESH got here first: fix its source geometry (used when __noMdlHandMesh)
-          if (m.orig && !done.has(m.orig) && U.loaded && ready1390()) { if (write(m.orig, side)) U.late++; } return; }
+        if (m && m !== HOLD) { // GLX-MDLHANDMESH got here first (should not happen): fix its source geometry (used when __noMdlHandMesh), count it
+          if (m.orig && !done.has(m.orig) && U.loaded && ready1390()) { if (write(m.orig, side, o)) U.late++; } return; }
         if (done.has(g)) { if (m === HOLD) delete o.userData.mdlHandMesh; return; }
         if (!m) { o.userData.mdlHandMesh = HOLD; U.held++; }
-        if (U.loaded && ready1390() && write(g, side)) delete o.userData.mdlHandMesh; else pending++;
+        if (U.loaded && ready1390() && write(g, side, o)) delete o.userData.mdlHandMesh; else pending++;
       });
-      U.on = U.applied > 0 ? 1 : 0; need = pending ? 1 : 0;
+      U.on = U.applied > 0 ? 1 : 0; U.ticks = (U.ticks || 0) + 1; need = (pending || !(U.sides.R && U.sides.L)) ? 1 : 0; // keep watching every frame until both FP gloves carry the new data
     } catch (e) { ERR('tick', e); }
   }
   function hook() {
