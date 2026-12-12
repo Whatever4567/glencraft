@@ -133,13 +133,14 @@ try {
     const snowLine = (window.__snowY || (SEA + 30));
     const maxY = snowLine - 0.2; // stand at Y < 71 when SEA+30 === 71
     const sp = (window.__v1308 && __v1308.spawn) || (typeof g9spawn !== 'undefined' && g9spawn) || [680, 71, 948];
-    const starts = [[sp[0], sp[2]]];
+    const starts = window.__labFar ? [] : [[sp[0], sp[2]]];
     try {
       const c = __c339, xz = (lat, lon) => [
         Math.round((W >> 1) + (lon - c.LON0) * c.K * Math.cos(lat * Math.PI / 180)),
         Math.round((D >> 1) + (c.LAT0 - lat) * c.K)
       ];
       starts.push(xz(56.35, -3.5), xz(57.15, -5.1), xz(56.8, -4.2));
+      if (window.__labFar) starts.push([sp[0], sp[2]]);
     } catch (_) {}
 
     let best = null;
@@ -156,7 +157,10 @@ try {
             const t = top(x + i, z + j);
             if (t[0] === y && grass.has(t[1])) flat++;
           }
-          if (flat >= 18) { best = [x, y + 1, z, b, flat]; break; }
+          // GLX-RAIN1501d lab framing: also need open ground around (no houses / walls within ~14 blocks) so the storm reads from ground level
+          let open = 0;
+          if (flat >= 18 && !window.__labNoOpen) { for (let k = 0; k < (window.__labFar ? 48 : 24); k++) { const an = (k % 12) * 0.2618 * 1.0, rr = window.__labFar ? [6, 12, 20, 28][k / 12 | 0] : (k < 12 ? 8 : 16); const t = top((x + Math.cos(an * 2) * rr) | 0, (z + Math.sin(an * 2) * rr) | 0); if (t[0] <= y + 3) open++; } }
+          if (flat >= 18 && (window.__labNoOpen || open >= (window.__labFar ? 46 : 24))) { best = [x, y + 1, z, b, flat, open]; break; }
         }
         if (best) break;
       }
@@ -178,7 +182,7 @@ try {
   try { await page.touchscreen.tap(30, 30); } catch (_) {}
   const clampY = () => page.evaluate(() => { try { const s = (typeof SEA === 'number' ? SEA + 30 : 71); if (P.y >= s - 0.2) { P.y = s - 1.05; P.vy = 0; } } catch (_) {} });
   const setRain = w => page.evaluate(w => { window.__labRain = w; const f = () => { try { if (window.__labRain === 'clear') { if (weather.type !== 'clear') setWeather('clear'); } else if (weather.type !== window.__labRain) { if (window.__c164 && __c164.force) __c164.force(window.__labRain); else setWeather(window.__labRain); } weather.pending = null; } catch (e) { console.log('rainerr', e); } }; f(); if (!window.__labRainI) window.__labRainI = setInterval(f, 1000); }, w);
-  const hud = () => page.evaluate(() => { try { paused = false; menuOpen = false; } catch (_) {} ['hotbar','statBar','xpBar','hearts','hungerPips','acts','loadTip','scr-loading','scr-title'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; }); try { if (held) held.visible = false; } catch (_) {} });
+  const hud = () => page.evaluate(() => { try { const cu = document.getElementById('chestUI'); if (cu && getComputedStyle(cu).display !== 'none') { const b = document.getElementById('chestClose'); if (b) b.click(); cu.style.display = 'none'; } } catch (_) {} try { paused = false; menuOpen = false; } catch (_) {} ['hotbar','statBar','xpBar','hearts','hungerPips','acts','loadTip','scr-loading','scr-title'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; }); try { if (held) held.visible = false; } catch (_) {} });
   const shot = async n => { await hud(); await clampY(); const p = `${SHOT_DIR}/${TAG}-${n}.png`; await page.screenshot({path: p}); const i = await info(); log('SHOT', p, JSON.stringify({pos: i.pos, w: i.w, snowy: i.snowy, v6: i.v6 && {k: i.v6.k, vis: i.v6.vis, cloud: i.v6.cloud, rings: i.v6.rings, mist: i.v6.mist, drips: i.v6.drips, rainbow: i.v6.rainbow, err: i.v6.err}, wet: i.wet, pud: i.pud})); result.shots = result.shots || {}; result.shots[n] = {path: p, info: i}; return i; };
   if (MODE === 'perf') {
     await setRain(RAIN);
@@ -208,16 +212,167 @@ try {
     await page.evaluate(() => { P.yaw = 0.7; P.pitch = -0.1; });
     await page.waitForTimeout(32000);
     await shot('wide');
+    if (process.env.FRANKIE) {
+      // GLX-RAIN1501d: 3 outdoor shots for review: storm wide (open view), wet ground + puddle, distance mist. UI hidden.
+      const yaw = await page.evaluate(() => { let best = 0, bd = -1; for (let k = 0; k < 24; k++) { const a = k * 0.2618; let d = 0; for (let r = 2; r <= 70; r += 2) { const x = Math.floor(P.x + Math.sin(a) * -r), z = Math.floor(P.z + Math.cos(a) * -r); let t = 0; try { t = groundTop(x, z); } catch (_) {} if (t > P.y + 1.5 + r * 0.05) break; d = r; } if (d > bd) { bd = d; best = a; } } return [best, bd]; });
+      log('FRANKIE yaw', JSON.stringify(yaw));
+      await page.evaluate(() => { const cv = renderer.domElement; for (const e of Array.from(document.body.children)) { if (e === cv || e.contains(cv) || e.tagName === 'SCRIPT') continue; e.style.visibility = 'hidden'; } try { if (held) held.visible = false; } catch (_) {} });
+      for (const [nm, dy, pt] of [['storm-wide', 0, 0.06], ['wet-ground', 0.35, -0.42], ['distance-mist', -0.3, 0.0]]) {
+        await page.evaluate(([y, p]) => { P.yaw = y; P.pitch = p; }, [yaw[0] + dy, pt]);
+        await page.waitForTimeout(2200); await shot('F-' + nm);
+      }
+    }
+    if (process.env.DRAWS) {
+      // GLX-RAIN1501d diag: how often each rain mesh is actually drawn (onBeforeRender fires only for real draws) over 3 s
+      const dc = await page.evaluate(async () => {
+        const out = {}, objs = [];
+        const add = (o, n) => { if (!o || o.__dcHook) return; o.__dcHook = 1; const prev = o.onBeforeRender; out[n] = {n: 0, vis: o.visible, inScene: false, cnt: null}; o.onBeforeRender = function () { out[n].n++; return prev.apply(this, arguments); }; objs.push([o, n]); };
+        try { const r0 = window.__rain1440; if (r0 && r0.meshes) for (const k in r0.meshes) add(r0.meshes[k], '1440.' + k); } catch (_) {}
+        try { const r8 = window.__rain1480; if (r8 && r8.meshes) for (const k in r8.meshes) add(r8.meshes[k], '1480.' + k); } catch (_) {}
+        try { const r5 = window.__rain1490; if (r5 && r5.meshes) for (const k in r5.meshes) add(r5.meshes[k], '1490.' + k); } catch (_) {}
+        scene.traverse(o => { if (/^rain1(4|5)\d\d|^skrain/.test(o.name || '')) add(o, o.name); });
+        try { const ov = window.__rain1500 && __rain1500.ovScene; if (ov) ov.traverse(o => { if (o !== ov) add(o, 'ov:' + (o.name || o.type)); }); } catch (_) {}
+        const i0 = {calls: renderer.info.render.calls, frame: renderer.info.render.frame};
+        await new Promise(r => setTimeout(r, 3000));
+        for (const [o, n] of objs) { let inS = false; let q = o; while (q) { if (q === scene) inS = true; q = q.parent; } out[n].inScene = inS; out[n].vis = o.visible; try { out[n].cnt = o.geometry && (o.geometry.instanceCount != null ? o.geometry.instanceCount : o.count); } catch (_) {} }
+        return {out, info: {calls: renderer.info.render.calls, frame: renderer.info.render.frame, i0}, drops: window.__rain1440 && __rain1440.drops, scale: window.__rain1440 && __rain1440.scale};
+      });
+      log('DRAWCOUNT', JSON.stringify(dc)); result.draws = dc;
+    }
+    if (process.env.DIAG) {
+      const list = await page.evaluate(() => { const out = []; scene.traverse(o => { const m = o.material; if (!o.isMesh && !o.isPoints && !o.isLine) return; if (!m || Array.isArray(m)) return; if (!m.transparent) return; if (!o.visible) return; if (o.renderOrder === 0 && m.depthWrite) return; const g = o.geometry; out.push({n: (o.name || '(' + o.type + ')') + ':' + (g && g.type) + ':' + (g && g.parameters ? JSON.stringify(g.parameters).slice(0, 80) : ''), ro: o.renderOrder, u: o.uuid, dw: m.depthWrite, op: m.opacity, side: m.side}); }); return out; });
+      log('DIAGLIST', JSON.stringify(list));
+      let k = 0;
+      for (const o of list.slice(0, 24)) {
+        await page.evaluate(u => { scene.traverse(x => { if (x.uuid === u) x.material.visible = false; }); }, o.u);
+        await page.waitForTimeout(350);
+        await hud(); await page.screenshot({path: `${SHOT_DIR}/${TAG}-diag${k}.png`});
+        log('DIAGSHOT', k, o.n, o.ro, o.op);
+        await page.evaluate(u => { scene.traverse(x => { if (x.uuid === u) x.material.visible = true; }); }, o.u);
+        k++;
+      }
+    }
+    const doToggle = async (tag) => {
+      // GLX-RAIN1501b diag: hide each candidate mesh in turn at the wide view
+      const groups = JSON.parse(process.env.TOGGLE);
+      for (const [nm, names] of groups) {
+        await page.evaluate(ns => { window.__tg = window.__tg || []; scene.traverse(o => { let hit = ns.includes(o.name); try { const r0 = window.__rain1440; if (ns.includes('pud1440') && r0 && r0.meshes && r0.meshes.puddles === o) hit = true; try { const r0b = window.__rain1440; if (ns.includes('mist1440') && r0b && r0b.meshes && r0b.meshes.mist === o) hit = true; } catch (_) {} const r5 = window.__rain1490; if (ns.includes('extra1490') && r5 && r5.meshes && r5.meshes.extra === o) hit = true; } catch (_) {} if (hit && o.material) { window.__tg.push(o.material); o.material.visible = false; } }); }, names);
+        await page.waitForTimeout(500); await hud(); await page.screenshot({path: `${SHOT_DIR}/${TAG}-tg${tag}-${nm}.png`}); log('TOGGLE' + tag, nm, names.join(','));
+        await page.evaluate(() => { (window.__tg || []).forEach(m => { m.visible = true; }); window.__tg = []; });
+      }
+      const lst = await page.evaluate(() => { const out = []; scene.traverse(o => { if (!(o.isMesh || o.isPoints)) return; const m = o.material; if (!m || Array.isArray(m) || !o.visible) return; if (!m.transparent) return; out.push([o.name || o.type, o.renderOrder, m.depthTest ? 1 : 0, m.opacity]); }); return out; });
+      log('TGLIST', JSON.stringify(lst));
+    }
+    if (process.env.TOGGLE) await doToggle('');
     await page.evaluate(() => { P.yaw = 2.2; P.pitch = 0.25; });
     await page.waitForTimeout(2500); await shot('clouds');
     const aim = await page.evaluate(() => {
       const L = (window.__rainPuddles && __rainPuddles.list) || [], snowY = (typeof SEA === 'number' ? SEA + 30 : 71);
       let b = null, bd = 1e9; for (const q of L) { const d = Math.hypot(q.x - P.x, q.z - P.z); if (q.y < snowY - 1 && d < bd) { bd = d; b = q; } }
-      if (b) { P.x = b.x + 0.2; P.z = b.z + 2.8; P.y = Math.min(b.y + 0.05, snowY - 1.05); P.vy = 0; P.yaw = 0; P.pitch = -0.7; } else P.pitch = -0.75;
+      if (b) {
+        const dx0 = P.x - b.x, dz0 = P.z - b.z, dl = Math.hypot(dx0, dz0) || 1, ux = dx0 / dl, uz = dz0 / dl, d = Math.max(4, b.r + 2.5);
+        const nx = b.x + ux * d, nz = b.z + uz * d;
+        let gy = b.y; try { gy = groundTop(Math.floor(nx), Math.floor(nz)) + 1; } catch (_) {}
+        P.x = nx; P.z = nz; P.y = Math.min(Math.max(gy, b.y - 0.2), snowY - 1.05); P.vy = 0;
+        P.yaw = Math.atan2(nx - b.x, nz - b.z); P.pitch = -Math.atan2(1.7 + (P.y - b.y), d) * 0.9;
+      } else P.pitch = -0.75;
       return b ? {x: b.x, y: b.y, z: b.z, r: b.r} : null;
     });
     log('aim', JSON.stringify(aim)); result.aim = aim;
+    if (process.env.PD && aim) {
+      const pd = await page.evaluate(a => {
+        const out = {aim: a, P: {x: P.x, y: P.y, z: P.z}, objs: []};
+        try { out.gTop = groundTop(Math.floor(a.x), Math.floor(a.z)); } catch (e) { out.gTop = String(e).slice(0, 60); }
+        scene.traverse(o => {
+          const n = o.name || '';
+          if (!/pud|pool|rain1490|rain1480|rain1500/i.test(n)) return;
+          const g = o.geometry; let cnt = null, aa = null, bb = null;
+          try { cnt = g.instanceCount; const A = g.attributes.aA, B = g.attributes.aB; if (A) aa = Array.from(A.array.slice(0, 16)).map(v => +v.toFixed(2)); if (B) bb = Array.from(B.array.slice(0, 8)).map(v => +v.toFixed(2)); } catch (_) {}
+          const m = o.material;
+          out.objs.push({n, vis: o.visible, ro: o.renderOrder, cnt, aa, bb, op: m && m.opacity, dt: m && m.depthTest, dw: m && m.depthWrite, tr: m && m.transparent});
+        });
+        return out;
+      }, aim);
+      log('PD', JSON.stringify(pd).slice(0, 2500));
+    if (process.env.POOLDBG && aim) {
+      const r = await page.evaluate(() => {
+        let o = null; scene.traverse(x => { if (x.name === 'rain1500-pools') o = x; });
+        if (!o) return 'none';
+        const m = o.material; window.__dbgOld = {c: m.color && m.color.clone()};
+        m.fragmentShader = 'void main(){ gl_FragColor = vec4(1.0, 0.0, 1.0, 1.0); }'; m.depthTest = false; m.needsUpdate = true; o.renderOrder = 999;
+        const gg = o.geometry; const pr = new THREE.Vector3(); o.getWorldPosition(pr);
+        let cam = null; try { cam = camera.position.toArray().map(v => +v.toFixed(2)); } catch (_) {}
+        return JSON.stringify({idx: gg.index ? gg.index.count : null, pos: gg.attributes.position.count, ic: gg.instanceCount, aA: Array.from(gg.attributes.aA.array.slice(0, 8)).map(v => +v.toFixed(2)), wp: pr.toArray(), cam, parent: o.parent && (o.parent.name || o.parent.type), vis: o.visible, fr: gg.attributes.position.array.slice(0, 12).join(','), layers: o.layers.mask});
+      });
+      log('POOLDBG', r);
+      await page.waitForTimeout(600); await hud(); await page.screenshot({path: `${SHOT_DIR}/${TAG}-pooldbg.png`});
+    }
+    if (process.env.POOLPROBE && aim) {
+      const pr = await page.evaluate(() => {
+        const out = {};
+        try {
+          camera.updateMatrixWorld();
+          const W2 = renderer.domElement.width, H2 = renderer.domElement.height;
+          const proj = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return [Math.round((v.x * 0.5 + 0.5) * W2), Math.round((1 - (v.y * 0.5 + 0.5)) * H2), +v.z.toFixed(3)]; };
+          out.canvas = [W2, H2];
+          out.cam = camera.position.toArray().map(v => +v.toFixed(2)); out.yaw = +P.yaw.toFixed(2); out.pitch = +P.pitch.toFixed(2);
+          const L = (window.__rainPuddles && __rainPuddles.list) || [];
+          out.list = L.slice(0, 8).map(p => ({x: +p.x.toFixed(1), y: +p.y.toFixed(2), z: +p.z.toFixed(1), r: +p.r.toFixed(1), k: +p.k.toFixed(2), scr: proj(p.x, p.y, p.z), gt: (() => { try { return groundTop(Math.floor(p.x), Math.floor(p.z)); } catch (_) { return null; } })()}));
+          for (const nm of ['rain1500-pools', 'rain1501-poolb']) {
+            let o = null; scene.traverse(x => { if (x.name === nm) o = x; });
+            if (!o) { out[nm] = 'none'; continue; }
+            const g = o.geometry, d = {vis: o.visible, ro: o.renderOrder, ic: g.instanceCount, maxIc: g._maxInstanceCount, dr: g.drawRange && g.drawRange.count, dt: o.material.depthTest};
+            if (nm === 'rain1501-poolb') { const a = g.attributes.position.array; d.p0 = Array.from(a.slice(0, 9)).map(v => +v.toFixed(2)); d.scr = proj(a[0], a[1], a[2]); }
+            out[nm] = d;
+          }
+          const r0 = window.__rain1440; if (r0 && r0.meshes && r0.meshes.puddles) { const pm = r0.meshes.puddles; out.pud1440 = {vis: pm.visible, ro: pm.renderOrder, ic: pm.geometry.instanceCount}; }
+        } catch (e) { out.err = String(e); }
+        return out;
+      });
+      log('POOLPROBE', JSON.stringify(pr));
+    }
+    if (process.env.DROPD && !aim) {}
+    if (process.env.DROPD) {
+      const dd = await page.evaluate(() => {
+        const out = {objs: []};
+        scene.traverse(o => {
+          if (!(o.isMesh || o.isPoints || o.isLine)) return;
+          const m = o.material; if (!m || Array.isArray(m)) return;
+          if (!m.transparent) return;
+          if (o.renderOrder < 4) return;
+          const g = o.geometry;
+          out.objs.push({n: o.name || o.type, vis: o.visible, mv: m.visible, ro: o.renderOrder, ic: g && g.instanceCount, pv: g && g.attributes.position ? g.attributes.position.count : null, op: m.opacity});
+        });
+        try { const r0 = window.__rain1440; out.r0 = r0 && {drops: r0.drops, on: r0.on}; } catch (_) {}
+        return out;
+      });
+      log('DROPD', JSON.stringify(dd).slice(0, 3000));
+    }
+    if (process.env.HIDEPOOL && aim) {
+      for (const nm of ['pools', 'nopools']) {
+        await page.evaluate(h => { scene.traverse(o => { if (o.name === 'rain1500-pools') o.visible = !h; }); }, nm === 'nopools');
+        await page.waitForTimeout(700); await hud(); await page.screenshot({path: `${SHOT_DIR}/${TAG}-${nm}.png`});
+      }
+      await page.evaluate(() => { scene.traverse(o => { if (o.name === 'rain1500-pools') o.visible = true; }); });
+    }
+    }
     await page.waitForTimeout(2500); await shot('puddle');
+    if (process.env.PUD2 && aim) {
+      for (const [nm, dm, ex] of [['puddle2', 0.6, 0], ['puddle3', 2.5, 0]]) {
+        const pj = await page.evaluate(([a, dm]) => {
+          const snowY = (typeof SEA === 'number' ? SEA + 30 : 71);
+          const dx0 = P.x - a.x, dz0 = P.z - a.z, dl = Math.hypot(dx0, dz0) || 1, d = Math.max(3, a.r * dm + 2.2);
+          const nx = a.x + dx0 / dl * d, nz = a.z + dz0 / dl * d;
+          let gy = a.y; try { gy = groundTop(Math.floor(nx), Math.floor(nz)) + 1; } catch (_) {}
+          P.x = nx; P.z = nz; P.y = Math.min(Math.max(gy, a.y + 0.8), snowY - 1.05); P.vy = 0;
+          P.yaw = Math.atan2(nx - a.x, nz - a.z); P.pitch = -Math.atan2(1.6 + (P.y - a.y), d);
+          return {d, py: P.y};
+        }, [aim, dm]);
+        log('PUD2', nm, JSON.stringify(pj));
+        await page.waitForTimeout(1800); await shot(nm);
+        if (process.env.TOGGLE && nm === 'puddle2') await doToggle('-p2');
+      }
+    }
     await page.evaluate(() => { P.yaw = 0.7; P.pitch = 0.05; try { if (window.__rain1500 && __rain1500.testBolt) __rain1500.testBolt(30); else if (typeof strike === 'function') strike(); } catch (_) {} });
     await page.waitForTimeout(170); await shot('lightning');
     await page.waitForTimeout(2500); result.afterBolt = await info(); log('AFTERBOLT', JSON.stringify({wamb: result.afterBolt.wamb, lastBolt: result.afterBolt.lastBolt, ws: result.afterBolt.ws}));
