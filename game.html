@@ -107509,11 +107509,11 @@ try {
   // part of the skeleton and renumbers it, so indices are mapped by bone name per glove (missing bone -> that side's hand)
   const JOINTS = ["root", "pelvis", "spine.001", "spine.002", "clavicle.L", "upper_arm.L", "forearm.L", "hand.L", "finger.L.0.01", "finger.L.0.02", "finger.L.1.01", "finger.L.1.02", "finger.L.2.01", "finger.L.2.02", "finger.L.3.01", "finger.L.3.02", "thumb.L.01", "thumb.L.02", "clavicle.R", "upper_arm.R", "forearm.R", "hand.R", "finger.R.0.01", "finger.R.0.02", "finger.R.1.01", "finger.R.1.02", "finger.R.2.01", "finger.R.2.02", "finger.R.3.01", "finger.R.3.02", "thumb.R.01", "thumb.R.02", "neck", "head", "thigh.L", "shin.L", "foot.L", "thigh.R", "shin.R", "foot.R"];
   const norm = s => String(s || '').replace(/[\s.:\/\[\]]/g, '');
-  const data = {R: null, L: null}; const done = new WeakSet(); let need = 1;
+  const data = {R: null, L: null}; const done = new WeakSet(); let need = 1, failed = 0;
   Promise.all(['R', 'L'].map(side => fetch(PATH[side] + '?v=skh2').then(r => { if (!r.ok) throw new Error('fetch ' + side + ' ' + r.status); return r.arrayBuffer(); })
     .then(b => { if (b.byteLength !== N * 44) throw new Error(side + ' size ' + b.byteLength);
       data[side] = {pos: new Float32Array(b, 0, N * 3), nrm: new Float32Array(b, N * 12, N * 3), ji: new Uint8Array(b, N * 24, N * 4), wt: new Float32Array(b, N * 28, N * 4)}; })))
-    .then(() => { U.loaded = 1; need = 1; }).catch(e => ERR('load', e));
+    .then(() => { U.loaded = 1; need = 1; }).catch(e => { ERR('load', e); failed = 1; need = 1; tick(); });
   const sideOf = o => { const n = String((o && o.name) || '');
     if (/_R_articulated|GLOVE_\|_R_|visual_arm_slot0|\| R\b/.test(n)) return 'R'; if (/_L_articulated|GLOVE_\|_L_|visual_arm_slot1|\| L\b/.test(n)) return 'L';
     const s = o && o.userData && (o.userData.side || o.userData.fpSide); return s === 'R' || s === 'L' ? s : null; };
@@ -107571,13 +107571,14 @@ try {
       let pending = 0;
       R.traverse(o => { if (!isGlove(o)) return; const side = sideOf(o); if (!side) return;
         const g = o.geometry, m = o.userData.mdlHandMesh;
+        if (failed) { if (m === HOLD) delete o.userData.mdlHandMesh; return; }
         if (m && m !== HOLD) { // GLX-MDLHANDMESH got here first (should not happen): fix its source geometry (used when __noMdlHandMesh), count it
           if (m.orig && !done.has(m.orig) && U.loaded && ready1390()) { if (write(m.orig, side, o)) U.late++; } return; }
         if (done.has(g)) { if (m === HOLD) delete o.userData.mdlHandMesh; return; }
         if (!m) { o.userData.mdlHandMesh = HOLD; U.held++; }
         if (U.loaded && ready1390() && write(g, side, o)) delete o.userData.mdlHandMesh; else pending++;
       });
-      U.on = U.applied > 0 ? 1 : 0; U.ticks = (U.ticks || 0) + 1; need = (pending || !(U.sides.R && U.sides.L)) ? 1 : 0; // keep watching every frame until both FP gloves carry the new data
+      U.on = U.applied > 0 ? 1 : 0; U.ticks = (U.ticks || 0) + 1; need = failed ? 0 : ((pending || !(U.sides.R && U.sides.L)) ? 1 : 0); // keep watching every frame until both FP gloves carry the new data
     } catch (e) { ERR('tick', e); }
   }
   function hook() {
