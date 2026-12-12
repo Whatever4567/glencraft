@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.293';
+const GAME_VERSION = '1.2.294';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65735,6 +65735,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.294", "d": "2026-12-08", "notes": "Sheep fleece is no longer drawn too dark. The fleece picture was being shown at about half its painted brightness, so white sheep looked grey and dark sheep looked black; it now shows the colours it was painted with, the same way the blocks do. Only sheep change (pigs, haggis and everything else look the same). Off: window.__noSheepFix = true."},
 {"v": "v1.2.293", "d": "2026-12-10", "notes": "Player sounds: your footsteps now sound like the ground under you, grass, stone, wood, sand, snow, or wading through shallow water, with a different take every step so they never repeat, and walking or running changes how hard they land. Your kilt swishes as you move, the sporran and buckle give the odd quiet jingle, a jump has a push-off, a swish and a short breath, landings thud harder the further you fall, and after a long sprint you can hear yourself breathing hard, settling down again when you stop. The old step, jump and landing sounds are kept and come back with the switch off. Off: window.__noPlayerFoley = 1, ?noPlayerFoley=1, or localStorage noPlayerFoley = 1 (GLX-PFOLEY)."},
 {"v": "v1.2.292", "d": "2026-12-07", "notes": "Places now sound like places: wind in the leaves under trees, sea waves breaking on the shore, a babbling stream near running water and a low hum deep in caves. They fade in and out as you walk, sound muffled indoors and under cover, and step back in heavy rain. The older snow hush, desert storm wind and moor wind now sit under the new weather sounds instead of on top. Light on phones (all made in code, no recordings). Off: window.__noAmbBeds, ?noambbeds or localStorage.noAmbBeds = '1' (window.__noAmbDuck for the old-wind change only)."},
 {"v": "v1.2.291", "d": "2026-12-08", "notes": ["A new main menu theme: the same Glencraft menu melody, chords and shape, re-played by real recorded instruments instead of the old synth sound. Grand piano carries the tune at the start, a string section comes in underneath with long held chords, cellos take the tune in a darker middle part, then everything swells into a big return with violin and viola on the melody, soft French horn, harp and a little glockenspiel, all in a concert-hall reverb, before it fades back to the opening. No drums. It loops with no gap while you stay on the menu and carries on into the world as before.", "Off: window.__noMenuTheme8 = 1, ?nomenutheme8, or localStorage glen_nomenutheme8 = 1 plays the previous launch song."]},
@@ -124572,6 +124573,42 @@ uniform float uMdlNAO, uMdlNCav;
   U.tick = tick; U.kill = function () { clearInterval(iv); off0 = 1; try { unapply(); } catch (_) {} try { if (sent && sent.parent) sent.parent.remove(sent); } catch (_) {} try { const P1 = W.__pilot1235; if (P1 && P1.sync && P1.sync.__agp2 && P1.sync.__orig) P1.sync = P1.sync.__orig; } catch (_) {} };
 })(typeof window !== 'undefined' ? window : this);
 </script>
+<script id="glx-sheepfix">
+/* GLX-SHEEPFIX (v1.2.277, Visualz): the sheep's fleece was drawn about half as bright as the painted texture.
+   Cause: GLX-C313 (v1.1.23, `use()` in the block that starts "GLX-C313 (v1.1.23): our own haggis model") tags sheep2_2k/4k.webp as sRGB, but this
+   renderer outputs LINEAR (outputEncoding 3000) with ACES and never converts back, so a 160/255 fleece texel lands at 0.36 instead of 0.63. The baked
+   vertex colours (~0.64) then darken it again. Block textures are not tagged sRGB (used as-is), so the sheep was the odd one out.
+   Fix: on the sheep's own materials only, re-encode the sampled texel back to sRGB inside map_fragment (net = the painted value, like the blocks).
+   Per-material shader patch chained after the existing onBeforeCompile; it replaces map_fragment (3 lines in r128). No new texture, no extra
+   upload, no per-frame cost. Off: window.__noSheepFix = true (read live, once a second). Pig, cow, haggis and everything else are untouched. */
+(function glxSheepFix(W) {
+  'use strict';
+  const U = W.__glxSheepFix = {ver: 'sheepfix-1', err: null, patched: 0};
+  const SF = {value: 1};
+  const sync = () => { SF.value = W.__noSheepFix ? 0 : 1; };
+  sync(); setInterval(sync, 1000);
+  const MAPF = '#ifdef USE_MAP\n  /* sheepfix: as map_fragment, but undo the sRGB decode on the fleece texel */\n  vec4 texelColor = texture2D( map, vUv );\n  texelColor = mapTexelToLinear( texelColor );\n  texelColor = mix( texelColor, LinearTosRGB( texelColor ), sheepFixOn );\n  diffuseColor *= texelColor;\n#endif';
+  function patchMat(m) {
+    if (!m || !m.userData || m.userData.__sheepFix) return;
+    m.userData.__sheepFix = 1;
+    const prev = m.onBeforeCompile;
+    m.onBeforeCompile = function (sh) {
+      try { if (prev) prev.apply(this, arguments); } catch (_) {}
+      if (sh.fragmentShader.indexOf('#include <map_fragment>') < 0) return;
+      sh.uniforms.sheepFixOn = SF;
+      sh.fragmentShader = 'uniform float sheepFixOn;\n' + sh.fragmentShader.replace('#include <map_fragment>', MAPF);
+    };
+    m.needsUpdate = true; U.patched++;
+  }
+  function patchModel(root) { root.traverse(o => { if (o.isMesh) for (const mm of [].concat(o.material)) patchMat(mm); }); }
+  function install() {
+    const C = W.__c135; if (!C || !C.post) return false;
+    if (C.__sheepFix) return true; C.__sheepFix = 1;
+    C.post.push((a, c, M, m) => { try { if (a && a.kind === 'sheep' && c && c.f === 'sheep2' && m) patchModel(m); } catch (e) { U.err = U.err || String(e); } });
+    try { if (typeof mobs !== 'undefined') for (const a of mobs) if (a && a.kind === 'sheep' && a.__hd && a.__hd.m) patchModel(a.__hd.m); } catch (e) { U.err = U.err || String(e); }
+    return true;
+  }
+  try { if (!install()) { let n = 0; const iv = setInterval(() => { if (install() || ++n > 120) clearInterval(iv); }, 500); } } catch (e) { U.err = String(e); }
 <script id="glx-popgiant">
 /* GLX-POPGIANT (v1.2.280): the pop star starts at normal size (about 2 blocks tall) when she appears and slowly grows
    into a giant, smoothly eased over 45 s, stopping at 12 blocks tall (not the old 32). Her group is scaled from the feet,
