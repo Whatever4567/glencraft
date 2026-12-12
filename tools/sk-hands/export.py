@@ -1,12 +1,13 @@
 
 import sys, json, struct, numpy as np, copy, os
-sys.path.insert(0,'tools/sk-hands')
+sys.path.insert(0,'/tmp/skulpter/work')
 from skrig import Rig, qmat
 from build import build, CFG
+import thumb as TH
 from glb import load, acc
 OUT=sys.argv[1]; os.makedirs(OUT,exist_ok=True)
 rig=Rig(); hR=rig.hand('R'); hL=rig.hand('L')
-P0R=np.fromfile('assets/models/fp-hands-1390/skin-R-pos.bin',np.float32).reshape(-1,3).astype(np.float64)
+P0R=np.fromfile('/tmp/skulpter/gc-skhands/assets/models/fp-hands-1390/skin-R-pos.bin',np.float32).reshape(-1,3).astype(np.float64)
 def wnormals(P,F):
     key=np.round(P*1e6).astype(np.int64); _,inv=np.unique(key,axis=0,return_inverse=True); inv=inv.ravel()
     n=np.cross(P[F[:,1]]-P[F[:,0]],P[F[:,2]]-P[F[:,0]]); acc_=np.zeros((inv.max()+1,3))
@@ -24,7 +25,7 @@ def tips_for(P,J,W):
     return T
 # first pass (no tips) to place DIP joints from the straightened mesh
 P1,J1,W1,rep1,_=build(rig,P0R,hR['J'],hR['W'],'R',F=hR['F'])
-TIPS=tips_for(P1,J1,W1)
+TIPS={}
 # tips joint indices appended after 39 in buff order
 TIPNAMES=['finger.L.0.03','finger.L.1.03','finger.L.2.03','finger.L.3.03','thumb.L.03','finger.R.0.03','finger.R.1.03','finger.R.2.03','finger.R.3.03','thumb.R.03']
 def lr_map(names):
@@ -42,6 +43,8 @@ def write_variant(tag, tips):
         rig.jn=jn
     else:
         P,J,W,rep,_=build(rig,P0R,hR['J'],hR['W'],'R',F=hR['F'])
+    M1,M2=TH.frames_R()
+    J,W,wtt=TH.reweight(rig,'R',P,J,W,hR['J'],hR['W'],M1,M2)
     names=jn+(TIPNAMES if tips else [])
     N=wnormals(P,hR['F'])
     mp=lr_map(names)
@@ -73,8 +76,25 @@ def write_variant(tag, tips):
             if k in s: n[k]=copy.deepcopy(s[k])
         n['extras']={'alias_of':src,'skulpter':'GLX-SKHANDS'}
         nodes.append(n); nodes[byname[parent]].setdefault('children',[]).append(len(nodes)-1)
+    # thumb re-bind: new local TRS for thumb.R/L.01/.02 and new inverse bind matrices
+    ibm=list(rig.ibm); THJ={}
+    for side,(A,B) in {'R':(M1,M2),'L':(TH.mirror_frame(M1),TH.mirror_frame(M2))}.items():
+        hw=rig.bw[rig.jn.index('hand.'+side)]
+        L1=np.linalg.inv(hw)@A; L2=np.linalg.inv(A)@B
+        for nm,Lm,Mw in [('thumb.%s.01'%side,L1,A),('thumb.%s.02'%side,L2,B)]:
+            k=rig.jn.index(nm); nd=nodes[rig.jidx[k]]
+            for key in ('matrix','translation','rotation','scale'): nd.pop(key,None)
+            q=TH.quat(Lm[:3,:3]); nd['translation']=[float(x) for x in Lm[:3,3]]; nd['rotation']=[float(x) for x in q]
+            ibm[k]=np.linalg.inv(Mw); THJ[nm]={'p':[round(float(x),6) for x in Lm[:3,3]],'q':[round(float(x),6) for x in q]}
+    ibmarr=np.array([m.T for m in ibm],np.float32).reshape(-1,16)
+    while len(binb)%4: binb.append(0)
+    off=len(binb); binb.extend(ibmarr.tobytes())
+    j['bufferViews'].append({'buffer':0,'byteOffset':off,'byteLength':ibmarr.nbytes})
+    j['accessors'].append({'bufferView':len(j['bufferViews'])-1,'componentType':5126,'count':len(ibmarr),'type':'MAT4'})
+    sk['inverseBindMatrices']=len(j['accessors'])-1
+    json.dump(THJ,open(os.path.join(OUT,'thumb-bind.json'),'w'),indent=1)
     if tips:
-        brig=Rig('assets/models/scottish-buff-v1/scottish-buff-with-jetpack.glb')
+        brig=Rig('/tmp/skulpter/gc-skhands/assets/models/scottish-buff-v1/scottish-buff-with-jetpack.glb')
         ibm=list(rig.ibm)
         for nm in TIPNAMES:
             side=nm.split('.')[1]; par=nm[:-2]+'02'
@@ -154,9 +174,8 @@ def write_variant(tag, tips):
     open(fn,'wb').write(out); print('wrote',fn,len(out),json.dumps(rep,default=float)[:300])
     return runtime,runtime_L,names
 rt,rtL,names=write_variant('v1',False)
-write_variant('v1-tips',True)
 # runtime bins for the game patch (FP glove): per side positions f32x3, normals f32x3, joints u8x4, weights f32x4
 for side,(PP,NN,JJ,WW) in {'R':rt,'L':rtL}.items():
     blob=PP.astype(np.float32).tobytes()+NN.astype(np.float32).tobytes()+JJ.astype(np.uint8).tobytes()+WW.astype(np.float32).tobytes()
     open(os.path.join(OUT,'skin-%s.bin'%side),'wb').write(blob); print('bin',side,len(blob))
-json.dump({k:[v[0].tolist(),v[1].tolist()] for k,v in TIPS.items()},open(os.path.join(OUT,'tips-R.json'),'w'))
+

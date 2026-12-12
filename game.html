@@ -107487,7 +107487,11 @@ try {
    - weights: smooth hand->.01 blend across the MCP (+-10 mm, split between neighbouring fingers on the palm),
      .01->.02 across the PIP (+-9 mm), hand<->forearm across the wrist (+-13 mm); <= 4 influences, sum 1;
    - bones, names, bind matrices, rest pose, sockets, seats, POSES, flex axes and every animation table are untouched;
-     the thumb is NOT moved (its pivots sit 2-6 cm away from any anatomical thumb; flagged to Animations).
+     - thumb (v2): thumb.R/L.01 and .02 are re-bound onto the real mesh thumb (.01 at the thumb root, .02 at the IP crease, local +Y
+       down the thumb, local +X = the curl axis: positive +X curls the thumb across the palm toward the fingers; L is the mirror), its skin
+       weights are smooth hand -> .01 -> .02 blends across the web and the IP crease (<= 4 influences, sum 1). Applied to the FP glove's
+       own bone copies only (local position/quaternion, bindQ, along/dorsal/flex, boneInverses), never to the shared glTF, so the base and
+       buff third-person models keep their original thumbs; the 40 joints, names, parents and every finger bind are unchanged.
    Order: waits for GLX-ARM1390 (applied once), writes the new data into the glove geometry, and only then lets
    GLX-MDLHANDMESH subdivide it (holds that glove with a placeholder until then), so the smooth FP mesh is built from
    the new shape. Third person (the buff player and the base model) is not touched.
@@ -107495,17 +107499,18 @@ try {
    float32 weights x4, in glTF accessor order).
    Off (before load): ?noSkHands=1 or window.__noSkHands = true. Stats: window.__skHands. No per-frame work once done. */
 (function skHands(W) {
-  const U = W.__skHands = {ver: 'skhands-1', err: null, on: 0, loaded: 0, applied: 0, held: 0, late: 0, skipped: 0, sides: {}};
+  const U = W.__skHands = {ver: 'skhands-2', err: null, on: 0, loaded: 0, applied: 0, held: 0, late: 0, skipped: 0, sides: {}};
   const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String((e && e.stack) || e).slice(0, 240); };
   try { if (W.__noSkHands === true || /[?&]noSkHands=1/i.test(location.search)) { U.skipped = 1; return; } } catch (e) { ERR('flag', e); }
   const N = 2220, HOLD = {skHandsHold: 1}, t0 = performance.now();
+  const THUMB = {R: {a: {"p":[0.035471,0.029501,0.01443],"q":[0.039026,-0.551813,-0.363879,0.749381]}, b: {"p":[0.0,0.041476,0.0],"q":[-0.025946,0.015027,-0.02805,0.999157]}}, L: {a: {"p":[-0.035471,0.029501,0.01443],"q":[0.039026,0.551813,0.363879,0.749381]}, b: {"p":[-0.0,0.041476,0.0],"q":[-0.025946,-0.015027,0.02805,0.999157]}}}; // local TRS of thumb.01 (in hand.<side>) and thumb.02 (in thumb.01), glTF xyzw
   const PATH = {R: 'assets/models/sk-hands-v1/skin-R.bin', L: 'assets/models/sk-hands-v1/skin-L.bin'};
   // the 40 joints of scottish-base.glb in skin order: the bins carry these indices; the FP glove clone (1285) keeps only
   // part of the skeleton and renumbers it, so indices are mapped by bone name per glove (missing bone -> that side's hand)
   const JOINTS = ["root", "pelvis", "spine.001", "spine.002", "clavicle.L", "upper_arm.L", "forearm.L", "hand.L", "finger.L.0.01", "finger.L.0.02", "finger.L.1.01", "finger.L.1.02", "finger.L.2.01", "finger.L.2.02", "finger.L.3.01", "finger.L.3.02", "thumb.L.01", "thumb.L.02", "clavicle.R", "upper_arm.R", "forearm.R", "hand.R", "finger.R.0.01", "finger.R.0.02", "finger.R.1.01", "finger.R.1.02", "finger.R.2.01", "finger.R.2.02", "finger.R.3.01", "finger.R.3.02", "thumb.R.01", "thumb.R.02", "neck", "head", "thigh.L", "shin.L", "foot.L", "thigh.R", "shin.R", "foot.R"];
   const norm = s => String(s || '').replace(/[\s.:\/\[\]]/g, '');
   const data = {R: null, L: null}; const done = new WeakSet(); let need = 1;
-  Promise.all(['R', 'L'].map(side => fetch(PATH[side] + '?v=skh1').then(r => { if (!r.ok) throw new Error('fetch ' + side + ' ' + r.status); return r.arrayBuffer(); })
+  Promise.all(['R', 'L'].map(side => fetch(PATH[side] + '?v=skh2').then(r => { if (!r.ok) throw new Error('fetch ' + side + ' ' + r.status); return r.arrayBuffer(); })
     .then(b => { if (b.byteLength !== N * 44) throw new Error(side + ' size ' + b.byteLength);
       data[side] = {pos: new Float32Array(b, 0, N * 3), nrm: new Float32Array(b, N * 12, N * 3), ji: new Uint8Array(b, N * 24, N * 4), wt: new Float32Array(b, N * 28, N * 4)}; })))
     .then(() => { U.loaded = 1; need = 1; }).catch(e => ERR('load', e));
@@ -107524,9 +107529,30 @@ try {
     for (let j = 0; j < JOINTS.length; j++) { const k = at.get(norm(JOINTS[j])); if (k === undefined) { map[j] = hand; miss++; } else map[j] = k; }
     U.boneMiss = miss; U.bones = bones.length; return map;
   }
+  const rebound = new WeakSet();
+  function rebindThumb(o, side) { // re-bind this glove's own thumb bone copies (never the shared glTF) BEFORE the new skin weights go in
+    const sk = o.skeleton; if (!sk) return 0; if (rebound.has(sk)) return 1;
+    const T = W.THREE || (typeof THREE !== 'undefined' ? THREE : null); if (!T) { ERR('three', 0); return 0; }
+    const bones = sk.bones, at = new Map(); for (let i = 0; i < bones.length; i++) at.set(norm(bones[i].name), i);
+    const ih = at.get('hand' + side), i1 = at.get('thumb' + side + '01'), i2 = at.get('thumb' + side + '02');
+    if (ih === undefined || i1 === undefined || i2 === undefined) { ERR('thumb bones', side); return 0; }
+    const bh = bones[ih], b1 = bones[i1], b2 = bones[i2], D = THUMB[side];
+    if (b1.parent !== bh || b2.parent !== b1) { ERR('thumb chain', side); return 0; }
+    const Hw = sk.boneInverses[ih].clone().invert();            // the hand's bind-time world matrix (same space the inverses use)
+    const L1 = new T.Matrix4().compose(new T.Vector3().fromArray(D.a.p), new T.Quaternion().fromArray(D.a.q), b1.scale);
+    const L2 = new T.Matrix4().compose(new T.Vector3().fromArray(D.b.p), new T.Quaternion().fromArray(D.b.q), b2.scale);
+    const W1 = new T.Matrix4().multiplyMatrices(Hw, L1), W2 = new T.Matrix4().multiplyMatrices(W1, L2);
+    sk.boneInverses[i1].copy(W1).invert(); sk.boneInverses[i2].copy(W2).invert();
+    b1.position.fromArray(D.a.p); b1.quaternion.fromArray(D.a.q); b2.position.fromArray(D.b.p); b2.quaternion.fromArray(D.b.q);
+    for (const b of [b1, b2]) { const u = b.userData; u.bindQ = b.quaternion.clone();
+      u.along = new T.Vector3(0, 1, 0); u.dorsal = new T.Vector3(0, 0, -1); u.flex = new T.Vector3(1, 0, 0); // local +X: positive angle curls toward the palm
+      u.len = b === b1 ? b2.position.length() : 0.0236; b.updateMatrix(); }
+    rebound.add(sk); U.thumb = (U.thumb || 0) + 1; return 1;
+  }
   function write(g, side, o) {
     if (done.has(g)) return 1; const D = data[side]; if (!D) return 0;
     const map = boneMap(o, side); if (!map) { ERR('bones', side); return 0; }
+    if (!rebindThumb(o, side)) return 0;
     const A = g.attributes, P = A.position, Nn = A.normal, SI = A.skinIndex, SW = A.skinWeight;
     if (P.isInterleavedBufferAttribute || SI.isInterleavedBufferAttribute || SW.isInterleavedBufferAttribute || (Nn && Nn.isInterleavedBufferAttribute)) { ERR('interleaved', side); return 0; }
     if (SI.itemSize !== 4 || SW.itemSize !== 4) { ERR('itemSize', side); return 0; }
