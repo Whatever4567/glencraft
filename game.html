@@ -107590,27 +107590,31 @@ try {
   let iv = 0; try { iv = setInterval(() => { hook(); if (need || (iv++ % 10) === 0) tick(); }, 100); } catch (e) { ERR('install', e); }
 })(typeof window !== 'undefined' ? window : this);
 
-/* GLX-ANISKHANDSPOSE (Animations, on top of GLX-SKHANDS, draft; no version bump): retunes the first-person hand poses for the new hands mesh.
-   Why: GLX-SKHANDS put the finger and thumb pivots on the real mesh, so the old tables (tuned on the offset mesh) now close too far and the thumb
-   twist/swing (tY about +Y, tZ about +Z, tuned when the thumb joints sat 2-6 cm off the mesh) folds the web of the hand.
-   What (only lowers numbers: caps, so it is safe to run again on copies of an already retuned table; edits in place, no per-frame work,
-   no scene walk, nothing allocated per tick):
+/* GLX-ANISKHANDSPOSE (Animations, on top of GLX-SKHANDS, draft; no version bump): retunes the first-person hand poses and seats for the new hands mesh.
+   Why: GLX-SKHANDS put the finger and thumb pivots on the real mesh, so the old tables (tuned on the offset mesh) now close too far, the thumb
+   twist/swing (tY about +Y, tZ about +Z, tuned when the thumb joints sat 2-6 cm off the mesh) folds the web of the hand, and the seats are a little off.
+   Several layers rewrite these tables while you play (GLX-PMAG1359, GLX-PHAND1360 (pose and seat.pistol.y), GLX-ARM1373 (replaces H.seat[k] objects
+   and POSES), GLX-ARM1380 (support pose)), so everything here is re-applied once per frame from a wrapper of the game's updateHand(), i.e. after
+   those layers and before the frame draws, plus a 100 ms safety tick. Nothing is allocated per frame.
+   Pose (only lowers numbers: caps, so it is safe on copies of an already capped table):
      - thumb twist/swing tY/tZ capped: tools, fists, swords 0.32 / 0.21; pistol 0.22 / 0.13; musket 0.27 / 0.16; musket support hand 0.07 / 0.04;
-     - finger curls capped at the clean fist the new mesh was skinned for: knuckle and middle/end <= 1.40 rad, thumb base <= 1.10, thumb tip <= 1.00;
-     - tables edited: __handsFp1285.POSES (tools, swords, fists, pistol, musket, support) and the sources that copy into them
-       (__fp1347.mh.rPose / lPose, which GLX-ANIGUNGRIP points at its own musket / support tables);
-     - GLX-ANIHAND's relaxed empty hand: thumb twist thY 0.20 -> 0.08. Empty and block tables, and every seat, are not changed.
-   Off: ?noSkHandsPose=1 or window.__noSkHandsPose = true before load; also off whenever GLX-SKHANDS is off (?noSkHands=1 / window.__noSkHands) or has
-   not applied. Stats: window.__aniSkHandsPose. */
+     - finger curls capped at 1.40 rad (knuckle, middle/end), thumb base 1.10, thumb tip 1.00;
+     - tables: __handsFp1285.POSES and __fp1347.mh.rPose / lPose; GLX-ANIHAND's empty hand thumb twist thY 0.20 -> 0.08.
+   Seat: the right glove (state.wrap, in the hand mount's space) gets an extra offset on top of whatever the other layers set (tune + seat[kind]):
+     window.__aniSkHandsPose.off.pick / .pistol = {x, y, z, rx, ry, rz} (pick -4.5 cm x, -3 cm y puts the shaft through the fist; pistol -8 cm x, +2 cm y puts the grip in the hand); zero = unchanged.
+   Off: ?noSkHandsPose=1 or window.__noSkHandsPose = true; also off whenever GLX-SKHANDS is off (?noSkHands=1 / window.__noSkHands) or has not applied.
+   Turning it off at run time stops new writes (a reload restores the old tables). Stats: window.__aniSkHandsPose. */
 (function aniSkHandsPose(W) {
   'use strict';
-  const U = W.__aniSkHandsPose = {err: null, ver: 'aniskhandspose-2', on: 0, writes: 0, ticks: 0};
+  const U = W.__aniSkHandsPose = {err: null, ver: 'aniskhandspose-3', on: 0, writes: 0, ticks: 0, frames: 0, hooked: 0,
+    off: {pick: {x: -0.045, y: -0.03, z: 0, rx: 0, ry: 0, rz: 0}, pistol: {x: -0.08, y: 0.02, z: 0, rx: 0, ry: 0, rz: 0}}};
   const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String((e && e.stack) || e).slice(0, 200); };
   let qs = ''; try { qs = String(location.search || ''); } catch (_) {}
-  const off = () => !!(W.__noSkHandsPose || W.__noSkHands || /[?&]noSkHandsPose=1/.test(qs) || /[?&]noSkHands=1/.test(qs));
+  const disabled = () => !!(W.__noSkHandsPose || W.__noSkHands || /[?&]noSkHandsPose=1/.test(qs) || /[?&]noSkHands=1/.test(qs));
   const CAP = {pick: [0.32, 0.21], p761: [0.32, 0.21], p760: [0.32, 0.21], sword: [0.32, 0.21], bucket: [0.32, 0.21], torch: [0.32, 0.21],
     axe: [0.32, 0.21], shovel: [0.32, 0.21], hoe: [0.32, 0.21], pistol: [0.22, 0.13], musket: [0.27, 0.16], support: [0.07, 0.04]};
   const KEYS = Object.keys(CAP);
+  const SEATK = {pick: 'pick', p761: 'pick', p760: 'pick', pistol: 'pistol'};
   const CAP_P = 1.40, CAP_D = 1.40, CAP_T0 = 1.10, CAP_T1 = 1.00;
   function tune(P, c) {
     if (!P || !P.p || !P.d || !P.t) return 0;
@@ -107623,19 +107627,35 @@ try {
     if (ch) U.writes++;
     return ch;
   }
-  function tick() {
-    try {
-      U.ticks++;
-      const H = W.__handsFp1285, SK = W.__skHands;
-      if (off() || !H || !H.POSES || !H.attached || !SK || !(SK.applied >= 1)) { U.on = 0; return; }
-      U.on = 1; let dirty = 0;
-      for (let i = 0; i < KEYS.length; i++) if (tune(H.POSES[KEYS[i]], CAP[KEYS[i]])) dirty = 1;
-      const MH = W.__fp1347 && W.__fp1347.mh;
-      if (MH) { if (tune(MH.rPose, CAP.musket)) dirty = 1; if (tune(MH.lPose, CAP.support)) dirty = 1; }
-      const A = W.__aniHand; if (A && A.cfg && A.cfg.thY > 0.08) A.cfg.thY = 0.08;
-      if (dirty && H.poseKind && H.kind) H.poseKind(H.kind);
-    } catch (e) { ERR('tick', e); }
+  function seatR(H) {
+    const st = H.sides && H.sides.R, k = SEATK[H.kind]; if (!st || !st.wrap || !k || !st.wrap.visible) return;
+    const o = U.off[k]; if (!o || !(o.x || o.y || o.z || o.rx || o.ry || o.rz)) return;
+    const t = H.tune || {}, s = (H.seat && H.seat[H.kind]) || {};
+    st.wrap.position.set((t.x || 0) + (s.x || 0) + o.x, (t.y || 0) + (s.y || 0) + o.y, (t.z || 0) + (s.z || 0) + o.z);
+    st.wrap.rotation.set((t.rx || 0) + (s.rx || 0) + o.rx, (t.ry || 0) + (s.ry || 0) + o.ry, (t.rz || 0) + (s.rz || 0) + o.rz);
   }
+  function apply() {
+    const H = W.__handsFp1285, SK = W.__skHands;
+    if (disabled() || !H || !H.POSES || !H.attached || !SK || !(SK.applied >= 1)) { U.on = 0; return; }
+    U.on = 1; let dirty = 0;
+    for (let i = 0; i < KEYS.length; i++) if (tune(H.POSES[KEYS[i]], CAP[KEYS[i]])) dirty = 1;
+    const MH = W.__fp1347 && W.__fp1347.mh;
+    if (MH) { if (tune(MH.rPose, CAP.musket)) dirty = 1; if (tune(MH.lPose, CAP.support)) dirty = 1; }
+    const A = W.__aniHand; if (A && A.cfg && A.cfg.thY > 0.08) A.cfg.thY = 0.08;
+    if (dirty && H.poseKind && H.kind) H.poseKind(H.kind);
+    seatR(H);
+  }
+  function tick() { try { U.ticks++; apply(); } catch (e) { ERR('tick', e); } }
+  function hook() {
+    if (U.hooked) return;
+    try {
+      if (typeof W.updateHand !== 'function' || W.updateHand.__aniSkp) return;
+      const uh = W.updateHand;
+      const w = function () { U.frames++; try { apply(); } catch (e) { ERR('frame', e); } return uh.apply(this, arguments); };
+      w.__aniSkp = 1; W.updateHand = w; U.hooked = 1;
+    } catch (e) { ERR('hook', e); }
+  }
+  hook(); [500, 2000, 6000, 15000].forEach(function (t) { setTimeout(hook, t); });
   setInterval(tick, 100);
   U.tick = tick;
 })(typeof window !== 'undefined' ? window : this);
