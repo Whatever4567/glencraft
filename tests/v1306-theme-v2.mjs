@@ -1,4 +1,4 @@
-// GLX-THEMEV2 (v1.2.306): song 1 plays the new master of the original recording at launch and in the shuffle.
+// GLX-THEMEV2 (v1.2.312): song 1 plays the new master of the original recording at launch and in the shuffle.
 // Static checks always run. Browser checks run when Playwright + Chrome are available (PW_CORE / CHROME env or the box defaults).
 import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import {fileURLToPath} from 'node:url'; import {createRequire} from 'node:module'; import assert from 'node:assert/strict';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -12,7 +12,7 @@ ok(mod.includes("V2_FILE = '01_glencraft_theme_v2.ogg'") && mod.includes('WIN.__
 ok(mod.includes("const M8 = !!(WIN.__menuTheme8On") && mod.includes("const TU = !!(WIN.__themeUpOn"), 'GLX-MENUTHEME8 and GLX-THEMEUP are opt-in (off by default), code kept');
 ok(mod.includes("(V2 ? V2_FILE : (TU ? TU_FILE : item.file))"), 'song 1 swaps to v2 by default; other songs unchanged');
 ok((() => { try { new Function(mod.slice(mod.indexOf('>') + 1)); return true; } catch (_) { return false; } })(), 'GLX-MAINOST script parses');
-ok(html.includes("const GAME_VERSION = '1.2.306'") && /"v": "v1\.2\.306"/.test(html) && JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).v === '1.2.306', 'version 1.2.306 with patch note');
+ok(html.includes("const GAME_VERSION = '1.2.312'") && /"v": "v1\.2\.312"/.test(html) && JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).v === '1.2.312', 'version 1.2.312 with patch note');
 const PW = process.env.PW_CORE || '/usr/local/lib/pnpm/5/.pnpm/playwright-core@1.59.1/node_modules/playwright-core/index.js';
 const CH = process.env.CHROME || '/usr/bin/google-chrome';
 if (!fs.existsSync(PW) || !fs.existsSync(CH)) { console.log('SKIP browser checks (no Playwright/Chrome)'); console.log('PASS', k); process.exit(0); }
