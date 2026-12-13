@@ -12,7 +12,9 @@ ok(mod.includes("V2_FILE = '01_glencraft_theme_v2.ogg'") && mod.includes('WIN.__
 ok(mod.includes("const M8 = !!(WIN.__menuTheme8On") && mod.includes("const TU = !!(WIN.__themeUpOn"), 'GLX-MENUTHEME8 and GLX-THEMEUP are opt-in (off by default), code kept');
 ok(mod.includes("(V2 ? V2_FILE : (TU ? TU_FILE : item.file))"), 'song 1 swaps to v2 by default; other songs unchanged');
 ok((() => { try { new Function(mod.slice(mod.indexOf('>') + 1)); return true; } catch (_) { return false; } })(), 'GLX-MAINOST script parses');
-ok(html.includes("const GAME_VERSION = '1.2.312'") && /"v": "v1\.2\.312"/.test(html) && JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).v === '1.2.312', 'version 1.2.312 with patch note');
+/* v1.2.313 rain release: version moved on from 1.2.312, so check the version is 1.2.312 or later (same version in game.html + version.json) and the v1.2.312 patch note is kept.
+   old: ok(html.includes("const GAME_VERSION = '1.2.312'") && /"v": "v1\.2\.312"/.test(html) && JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).v === '1.2.312', 'version 1.2.312 with patch note'); */
+{ const vj = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).v; const vn = v => v.split('.').map(Number); const ge = (a, b) => { a = vn(a); b = vn(b); for (let i = 0; i < 3; i++) { if (a[i] !== b[i]) return a[i] > b[i]; } return true; }; ok(html.includes("const GAME_VERSION = '" + vj + "'") && /"v": "v1\.2\.312"/.test(html) && ge(vj, '1.2.312'), 'version 1.2.312 or later (matching game.html) with the v1.2.312 patch note kept'); }
 const PW = process.env.PW_CORE || '/usr/local/lib/pnpm/5/.pnpm/playwright-core@1.59.1/node_modules/playwright-core/index.js';
 const CH = process.env.CHROME || '/usr/bin/google-chrome';
 if (!fs.existsSync(PW) || !fs.existsSync(CH)) { console.log('SKIP browser checks (no Playwright/Chrome)'); console.log('PASS', k); process.exit(0); }
