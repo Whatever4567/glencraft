@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.307';
+const GAME_VERSION = '1.2.308';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65745,6 +65745,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.308", "d": "2026-12-13", "notes": "The player model is back to the previous live version by default (the v3.2 kilted Highlander). The alternate player from v1.2.307 can still be previewed with ?skPlayer=1 (GLX-SKPLAYER, now opt-in). The v1.2.305 first-person hands are unchanged."},
 {"v": "v1.2.307", "d": "2026-12-12", "notes": "The kilted Highlander has his original face back: the earlier face shape with his blue eyes and clean skin, joined smoothly onto the new stronger neck and body. Also new: 21 deep knife pleats round the back and sides of the kilt with a rolled hem (front apron, kilt pin and sporran chain unchanged), bevelled silver edges on the kilt pin, sporran and claymore, and thicker layered hair that is messier at the front. Phones stay within the same triangle budget. Off: ?noSkPlayer=1 (GLX-SKPLAYER)."},
 {"v": "v1.2.305", "d": "2026-12-12", "notes": "Better first-person hands: the glove hands are re-shaped onto their real finger joints with smooth knuckle, palm and wrist bending, so fingers now close into a clean fist without spikes or tears. Both thumbs now bend from their real root and crease and curl across the palm toward the fingers instead of bending backwards. Finger and thumb curls are tuned to the new joints, and the pickaxe shaft and pistol grip now sit squarely in the palm (GLX-SKHANDS + GLX-ANISKHANDSPOSE, off: ?noSkHands=1 and ?noSkHandsPose=1)."},
 {"v": "v1.2.304", "d": "2026-12-12", "notes": "New kilted Highlander player: rugged face (heavier brow, cheekbones, square jaw, stubble, scar), fitted linen sleeves with real folds, bigger chest, lats and forearms, deeper kilt pleats with a frayed hem, studded bracers, leather cross strap, claymore on the back and a leather satchel. Phones get a compressed version that uses about a quarter of the graphics memory (GLX-BUFFPLAYER2, off: ?noBuffPlayer=1, compressed files off: ?noKtx2Player=1)."},
@@ -68801,10 +68802,14 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
    same meshes/primitive counts, <= 4 weights, separate (non-interleaved) attributes, same KTX2 + meshopt packing as GLX-BUFFPLAYER2.
    How: only re-points GLX-BUFFPLAYER2's compressed-file entry in window.__ktx2PlayerMap; GLX-BUFFPLAYER2 does the same prep on it.
    If the file fails, GLX-KTX2PLAYER falls back to the v3.2 PNG/JPG player exactly as before. ?noKtx2Player=1 also keeps the v3.2 player.
-   Off (before load): ?noSkPlayer=1 or window.__noSkPlayer = true. Stats: window.__skPlayer. No per-frame work. */
+   Off (before load): ?noSkPlayer=1 or window.__noSkPlayer = true. Stats: window.__skPlayer. No per-frame work.
+   v1.2.308: OFF by default; the previous live player (Grook's v3.2 kilted Highlander) is used unless ?skPlayer=1 or window.__skPlayer = true. */
 (function skPlayer(W) {
-  const U = W.__skPlayer = {ver: 'skplayer-1', err: null, mapped: 0, used: 0, url: null, skipped: 0};
+  const OPTIN = W.__skPlayer === true || /[?&]skPlayer=1/i.test(String(W.location && W.location.search || ''));
+  const U = W.__skPlayer = {ver: 'skplayer-1', err: null, mapped: 0, used: 0, url: null, skipped: 0, optIn: OPTIN ? 1 : 0};
   try {
+    // v1.2.308: OFF by default (Frankie prefers the previous live player). Opt in: ?skPlayer=1 or window.__skPlayer = true (before load).
+    if (!OPTIN) { U.skipped = 1; U.off = 1; return; }
     if (W.__noSkPlayer === true || /[?&]noSkPlayer=1/i.test(location.search)) { U.skipped = 1; return; }
     const M = W.__ktx2PlayerMap, SRC = 'scottish-base-v2/scottish-base-with-jetpack.glb';
     if (!M || typeof M !== 'object') { U.err = 'no ktx2 map (v3.2 player stays)'; return; }
