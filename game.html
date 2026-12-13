@@ -121485,15 +121485,20 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
         sbT = 2;
         try {
           U.skyBlob1502.scans++;
-          scene.traverse(o => {
-            if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
-            const m = o.material;
-            if (m.userData.sb1502 || m.transparent || !m.emissive || !m.color) return;
-            const c = m.color.getHex(), e = m.emissive.getHex();
-            if (!((c === 0x8a96aa && e === 0x182030) || (c === 0x5a6478 && e === 0x101828))) return;
-            m.userData.sb1502 = {c: c, e: e, dark: c === 0x5a6478 ? 1 : 0};
-            sbMats.add(m); U.skyBlob1502.mats = sbMats.size;
-          });
+          // GLX-RAIN1502b: the puffs are white-coloured textured materials (colour lives in the 'wisp' map), so find them through the mob list:
+          // every mob of kind nm22 (Storm Bogle / Thunner Cloudie), its opaque lit meshes only (face plane is transparent, bolts are unlit basic).
+          const ML = (typeof mobs !== 'undefined' && Array.isArray(mobs)) ? mobs : [];
+          for (const mb of ML) {
+            if (!mb || mb.kind !== 'nm22' || !mb.g) continue;
+            mb.g.traverse(o => {
+              if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+              const m = o.material;
+              if (m.userData.sb1502 || m.transparent || !m.emissive || !m.color || m.isMeshBasicMaterial) return;
+              const c = m.color.getHex(), e = m.emissive.getHex();
+              m.userData.sb1502 = {c: c, e: e, dark: (e === 0x101828 || c === 0x5a6478) ? 1 : 0};
+              sbMats.add(m); U.skyBlob1502.mats = sbMats.size;
+            });
+          }
         } catch (e) { ERR(e); }
       }
       if (!sbMats.size) return;
@@ -121503,7 +121508,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
           const o = m.userData.sb1502;
           // emissive: the fog/sky colour itself (a cloud lit by the same grey storm light), a little darker for the under-puffs
           m.emissive.copy(sbFog).multiplyScalar(o.dark ? 0.55 : 0.72);
-          sbTmp.setHex(o.c); m.color.copy(sbTmp).lerp(sbFog, 0.5).multiplyScalar(0.6);
+          sbTmp.setHex(o.c); m.color.copy(sbTmp).lerp(sbFog, 0.6).multiplyScalar(1.1);   // pulled toward the storm grey; the wisp map still shapes the puffs
         }
       } catch (e) { ERR(e); }
     }
