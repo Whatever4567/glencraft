@@ -388,6 +388,46 @@
       for (const m of [sheetMesh, ringMesh, poolMesh, poolB, mistMesh, dripMesh]) ovTrack(m);
     }
 
+    // ---------- 0d. GLX-RAIN1502 sky blob: the dark-navy 'blob' hanging near the top of storm shots is the Storm Bogle mob (MODELS.nm22 + __cl1222.dress):
+    // a cluster of low-poly Lambert puff spheres (0x8a96aa / 0x5a6478, emissive navy 0x182030 / 0x101828) that floats a few blocks above you in storms.
+    // In storm light the Lambert shading collapses to the navy emissive, so it reads as a hard dark-blue cutout against the grey storm sky.
+    // Fix: its puff materials take a storm-grey tint that follows the live fog/sky colour (emissive from the fog colour, body colour pulled toward it),
+    // so it reads as part of the storm cloud deck. Face, bolts, AI and hitbox are untouched. Old colours kept in userData. Off: window.__noRainSkyBlobFix1502
+    // or localStorage glen_rainskyblob1502 = 'off'.
+    let SBF = !WIN.__noRainSkyBlobFix1502;
+    try { if (typeof localStorage !== 'undefined' && localStorage.getItem('glen_rainskyblob1502') === 'off') SBF = false; } catch (_) {}
+    U.skyBlob1502 = {on: SBF ? 1 : 0, mats: 0, scans: 0};
+    const sbMats = new Set(), sbFog = new THREE.Color(), sbTmp = new THREE.Color();
+    let sbT = 0;
+    function fixSkyBlob(dt) {
+      if (!SBF) return;
+      if ((sbT -= dt) <= 0) {
+        sbT = 2;
+        try {
+          U.skyBlob1502.scans++;
+          scene.traverse(o => {
+            if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+            const m = o.material;
+            if (m.userData.sb1502 || m.transparent || !m.emissive || !m.color) return;
+            const c = m.color.getHex(), e = m.emissive.getHex();
+            if (!((c === 0x8a96aa && e === 0x182030) || (c === 0x5a6478 && e === 0x101828))) return;
+            m.userData.sb1502 = {c: c, e: e, dark: c === 0x5a6478 ? 1 : 0};
+            sbMats.add(m); U.skyBlob1502.mats = sbMats.size;
+          });
+        } catch (e) { ERR(e); }
+      }
+      if (!sbMats.size) return;
+      try {
+        if (scene.fog && scene.fog.color) sbFog.copy(scene.fog.color); else sbFog.setRGB(0.42, 0.46, 0.5);
+        for (const m of sbMats) {
+          const o = m.userData.sb1502;
+          // emissive: the fog/sky colour itself (a cloud lit by the same grey storm light), a little darker for the under-puffs
+          m.emissive.copy(sbFog).multiplyScalar(o.dark ? 0.55 : 0.72);
+          sbTmp.setHex(o.c); m.color.copy(sbTmp).lerp(sbFog, 0.5).multiplyScalar(0.6);
+        }
+      } catch (e) { ERR(e); }
+    }
+
     // ---------- 1. cloud deck: two flat cloud layers projected onto the far plane ----------
     let cloudMesh = null;
     const cUni = {
@@ -1130,6 +1170,7 @@
         }
         fixDome(fdt);
         fixFine(fdt);
+        try { fixSkyBlob(fdt); } catch (e) { ERR(e); }
         fixDrops(fdt);
         ovStep(fdt);
         stepBolt(fdt, tNow, precipK);

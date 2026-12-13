@@ -65745,7 +65745,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
-{"v": "v1.2.311", "d": "2026-12-13", "notes": "Rain: the closest raindrops no longer flash past as short bright white ticks. Near drops now fade in gently, stay hair-thin and are soft cool storm-grey streaks, and drops seen end-on when you look down fade away, while the rain further out stays dense and the misty grey distance is unchanged. Off: window.__noRainCloseSoft1502, or localStorage glen_rainclosesoft1502 = off."},
+{"v": "v1.2.311", "d": "2026-12-13", "notes": "Rain: the closest raindrops no longer flash past as short bright white ticks. Near drops now fade in gently, stay hair-thin and are soft cool storm-grey streaks, and drops seen end-on when you look down fade away, while the rain further out stays dense and the misty grey distance is unchanged. Off: window.__noRainCloseSoft1502, or localStorage glen_rainclosesoft1502 = off. Storm sky: the dark-blue blob that hung near the top of the screen in storms was the Storm Bogle cloud creature drawn in flat navy; it now takes the grey of the storm sky around it. Off: window.__noRainSkyBlobFix1502, or localStorage glen_rainskyblob1502 = off."},
 {"v": "v1.2.309", "d": "2026-12-13", "notes": "Preview: the kilted Highlander v4.2. Shorter, thicker, more muscular neck sitting into broad shoulders and the open collar; warm tanned skin with light freckles, bright ice-blue eyes, weathered light beige linen shirt, deeper Black Watch green and navy tartan, dark brown fur sporran with a silver top, dark brown leather and off-white ribbed socks with green flashes, and near-black hair. The distant version matches him too."},
 {"v": "v1.2.308", "d": "2026-12-13", "notes": "The player model is back to the previous live version by default (the v3.2 kilted Highlander). The alternate player from v1.2.307 can still be previewed with ?skPlayer=1 (GLX-SKPLAYER, now opt-in). The v1.2.305 first-person hands are unchanged."},
 {"v": "v1.2.307", "d": "2026-12-12", "notes": "The kilted Highlander has his original face back: the earlier face shape with his blue eyes and clean skin, joined smoothly onto the new stronger neck and body. Also new: 21 deep knife pleats round the back and sides of the kilt with a rolled hem (front apron, kilt pin and sporran chain unchanged), bevelled silver edges on the kilt pin, sporran and claymore, and thicker layered hair that is messier at the front. Phones stay within the same triangle budget. Off: ?noSkPlayer=1 (GLX-SKPLAYER)."},
@@ -121457,6 +121457,46 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       for (const m of [sheetMesh, ringMesh, poolMesh, poolB, mistMesh, dripMesh]) ovTrack(m);
     }
 
+    // ---------- 0d. GLX-RAIN1502 sky blob: the dark-navy 'blob' hanging near the top of storm shots is the Storm Bogle mob (MODELS.nm22 + __cl1222.dress):
+    // a cluster of low-poly Lambert puff spheres (0x8a96aa / 0x5a6478, emissive navy 0x182030 / 0x101828) that floats a few blocks above you in storms.
+    // In storm light the Lambert shading collapses to the navy emissive, so it reads as a hard dark-blue cutout against the grey storm sky.
+    // Fix: its puff materials take a storm-grey tint that follows the live fog/sky colour (emissive from the fog colour, body colour pulled toward it),
+    // so it reads as part of the storm cloud deck. Face, bolts, AI and hitbox are untouched. Old colours kept in userData. Off: window.__noRainSkyBlobFix1502
+    // or localStorage glen_rainskyblob1502 = 'off'.
+    let SBF = !WIN.__noRainSkyBlobFix1502;
+    try { if (typeof localStorage !== 'undefined' && localStorage.getItem('glen_rainskyblob1502') === 'off') SBF = false; } catch (_) {}
+    U.skyBlob1502 = {on: SBF ? 1 : 0, mats: 0, scans: 0};
+    const sbMats = new Set(), sbFog = new THREE.Color(), sbTmp = new THREE.Color();
+    let sbT = 0;
+    function fixSkyBlob(dt) {
+      if (!SBF) return;
+      if ((sbT -= dt) <= 0) {
+        sbT = 2;
+        try {
+          U.skyBlob1502.scans++;
+          scene.traverse(o => {
+            if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+            const m = o.material;
+            if (m.userData.sb1502 || m.transparent || !m.emissive || !m.color) return;
+            const c = m.color.getHex(), e = m.emissive.getHex();
+            if (!((c === 0x8a96aa && e === 0x182030) || (c === 0x5a6478 && e === 0x101828))) return;
+            m.userData.sb1502 = {c: c, e: e, dark: c === 0x5a6478 ? 1 : 0};
+            sbMats.add(m); U.skyBlob1502.mats = sbMats.size;
+          });
+        } catch (e) { ERR(e); }
+      }
+      if (!sbMats.size) return;
+      try {
+        if (scene.fog && scene.fog.color) sbFog.copy(scene.fog.color); else sbFog.setRGB(0.42, 0.46, 0.5);
+        for (const m of sbMats) {
+          const o = m.userData.sb1502;
+          // emissive: the fog/sky colour itself (a cloud lit by the same grey storm light), a little darker for the under-puffs
+          m.emissive.copy(sbFog).multiplyScalar(o.dark ? 0.55 : 0.72);
+          sbTmp.setHex(o.c); m.color.copy(sbTmp).lerp(sbFog, 0.5).multiplyScalar(0.6);
+        }
+      } catch (e) { ERR(e); }
+    }
+
     // ---------- 1. cloud deck: two flat cloud layers projected onto the far plane ----------
     let cloudMesh = null;
     const cUni = {
@@ -122199,6 +122239,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
         }
         fixDome(fdt);
         fixFine(fdt);
+        try { fixSkyBlob(fdt); } catch (e) { ERR(e); }
         fixDrops(fdt);
         ovStep(fdt);
         stepBolt(fdt, tNow, precipK);

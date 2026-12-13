@@ -38,6 +38,15 @@ await page.addInitScript(() => {
   window.requestAnimationFrame = function (cb) { return raf(function (ts) { if (ts !== curTs) { if (window.__jsOn && curTs >= 0 && acc > 0) window.__jsT.push(acc); curTs = ts; acc = 0; } const t0 = performance.now(); try { return cb(ts); } finally { acc += performance.now() - t0; } }); };
 });
 if (INIT) await page.addInitScript(INIT);
+if (process.env.RDIAG) await page.addInitScript(() => {
+  // GLX-RAIN1502 diag: name the object whose draw throws 'isInterleavedBufferAttribute' (every later object in the list is skipped that frame)
+  window.__rdiag = {fails: {}, n: 0};
+  const iv = setInterval(() => { try { if (typeof renderer === 'undefined' || !renderer || renderer.__rdiag) return; renderer.__rdiag = 1; clearInterval(iv);
+    const rb = renderer.renderBufferDirect.bind(renderer);
+    renderer.renderBufferDirect = function (cam, sc, geo, mat, obj, grp) { try { return rb(cam, sc, geo, mat, obj, grp); } catch (e) { let p = obj, path = []; while (p) { path.push((p.name || p.type) + (p.userData && Object.keys(p.userData).length ? '{' + Object.keys(p.userData).slice(0, 4).join(',') + '}' : '')); p = p.parent; } const bad = []; try { for (const k in geo.attributes) if (!geo.attributes[k]) bad.push(k); } catch (_) {} const key = path.slice(0, 7).join('<'); const f = window.__rdiag.fails[key] = window.__rdiag.fails[key] || {n: 0, geo: geo && geo.type, attrs: geo && Object.keys(geo.attributes || {}), bad, mat: mat && mat.type, prog: mat && mat.isShaderMaterial ? 'shader' : '', inst: !!(obj && obj.isInstancedMesh), ic: obj && obj.instanceColor === undefined ? 'undef' : (obj && obj.instanceColor ? 'set' : 'null'), err: String(e).slice(0, 120)}; f.n++; window.__rdiag.n++; throw e; } };
+  } catch (_) {} }, 200);
+});
+
 const info = () => page.evaluate(() => {
   const g = o => { try { return o && o.info ? o.info() : null; } catch (e) { return {err: String(e)}; } };
   let snowy = null; try { snowy = !!(window.__snowWx && __snowWx()); } catch (_) {}
@@ -233,6 +242,7 @@ try {
       await page.waitForTimeout(1500);
       const wd = await page.evaluate(() => { const out = []; const chk = (o, sc) => { const g = o.geometry; if (!g || !g.attributes) return; const bad = []; for (const k in g.attributes) if (!g.attributes[k]) bad.push(k); if (g.morphAttributes) for (const k in g.morphAttributes) { const a = g.morphAttributes[k]; if (Array.isArray(a)) a.forEach((x, i) => { if (!x) bad.push('morph.' + k + i); }); } if (g.index === undefined) bad.push('index-undef'); if (bad.length) { let p = o, path = []; while (p) { path.push(p.name || p.type); p = p.parent; } out.push({sc, path: path.slice(0, 6).join('<'), bad, vis: o.visible}); } }; scene.traverse(o => chk(o, 'main')); try { const ov = window.__rain1500 && __rain1500.ovScene; if (ov) ov.traverse(o => chk(o, 'ov')); } catch (_) {} return out.slice(0, 30); });
       log('WETDIAG', JSON.stringify(wd));
+      log('RDIAG', JSON.stringify(await page.evaluate(() => window.__rdiag || null)).slice(0, 3000));
       result.wetdiag = wd;
     }
     if (process.env.BLOB) {
@@ -258,7 +268,7 @@ try {
           window.__blobHits = hs.map(hh => hh.object);
           const big = []; for (const o of all) { try { const g = o.geometry; if (!g) continue; if (!g.boundingSphere) g.computeBoundingSphere(); const s = new THREE.Vector3(); o.getWorldScale(s); const rr = g.boundingSphere.radius * Math.max(s.x, s.y, s.z); const wp = new THREE.Vector3(); o.getWorldPosition(wp); if (rr > 30 || wp.y > 100 || o.frustumCulled === false) big.push(o); } catch (_) {} }
           window.__blobBig = big;
-          const d = o => { const m = Array.isArray(o.material) ? o.material[0] : o.material; const wp = new THREE.Vector3(); o.getWorldPosition(wp); return {n: o.name || o.type, t: o.type, g: o.geometry && o.geometry.type, ro: o.renderOrder, wp: wp.toArray().map(v => Math.round(v)), par: o.parent && (o.parent.name || o.parent.type), mt: m && m.type, col: m && m.color ? '#' + m.color.getHexString() : null, tr: m && m.transparent, op: m && m.opacity, dt: m && m.depthTest, dw: m && m.depthWrite, fog: m && m.fog, side: m && m.side, map: !!(m && m.map), sh: !!(m && m.fragmentShader)}; };
+          const d = o => { const m = Array.isArray(o.material) ? o.material[0] : o.material; const wp = new THREE.Vector3(); o.getWorldPosition(wp); let pp = o, path = []; while (pp && pp !== scene) { path.push((pp.name || pp.type) + (pp.userData && Object.keys(pp.userData).length ? '{' + Object.keys(pp.userData).slice(0, 5).join(',') + '}' : '')); pp = pp.parent; } const ws = new THREE.Vector3(); o.getWorldScale(ws); return {path: path.slice(0, 8).join('<'), gp: o.geometry && o.geometry.parameters ? JSON.stringify(o.geometry.parameters).slice(0, 90) : null, ws: ws.toArray().map(v => +v.toFixed(2)), mapsrc: (() => { try { const m0 = Array.isArray(o.material) ? o.material[0] : o.material; const im = m0 && m0.map && m0.map.image; return im ? String(im.src || im.currentSrc || (im.width + 'x' + im.height)).slice(0, 90) : null; } catch (_) { return null; } })(), n: o.name || o.type, t: o.type, g: o.geometry && o.geometry.type, ro: o.renderOrder, wp: wp.toArray().map(v => Math.round(v)), par: o.parent && (o.parent.name || o.parent.type), mt: m && m.type, col: m && m.color ? '#' + m.color.getHexString() : null, tr: m && m.transparent, op: m && m.opacity, dt: m && m.depthTest, dw: m && m.depthWrite, fog: m && m.fog, side: m && m.side, map: !!(m && m.map), sh: !!(m && m.fragmentShader)}; };
           return {hits: hs.slice(0, 20).map(hh => Object.assign(d(hh.object), {dist: Math.round(hh.distance)})), big: big.map(d)};
         }, [found.c.cx, found.c.cy, found.c.w, found.c.h]);
         log('BLOBHITS', JSON.stringify(hits).slice(0, 6000)); result.blob.hits = hits;

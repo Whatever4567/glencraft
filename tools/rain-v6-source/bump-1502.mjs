@@ -7,7 +7,8 @@ const ver = process.argv[2];
 if (!/^\d+\.\d+\.\d+$/.test(ver || '')) { console.error('usage: bump-1502.mjs x.y.z'); process.exit(2); }
 const notes = 'Rain: the closest raindrops no longer flash past as short bright white ticks. Near drops now fade in gently, stay hair-thin and are soft cool storm-grey streaks, ' +
   'and drops seen end-on when you look down fade away, while the rain further out stays dense and the misty grey distance is unchanged. ' +
-  'Off: window.__noRainCloseSoft1502, or localStorage glen_rainclosesoft1502 = off.';
+  'Off: window.__noRainCloseSoft1502, or localStorage glen_rainclosesoft1502 = off. ' +
+  'Storm sky: the dark-blue blob that hung near the top of the screen in storms was the Storm Bogle cloud creature drawn in flat navy; it now takes the grey of the storm sky around it. Off: window.__noRainSkyBlobFix1502, or localStorage glen_rainskyblob1502 = off.';
 fs.writeFileSync(path.join(root, 'version.json'), JSON.stringify({v: ver}) + '\n');
 const gp = path.join(root, 'game.html');
 let html = fs.readFileSync(gp, 'utf8');

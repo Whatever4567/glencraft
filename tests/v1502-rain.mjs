@@ -17,4 +17,9 @@ ok(src.includes("'position.x * 0.0045 * aVar.y'") && src.includes('min(a * 0.45,
 ok(src.includes("min(c * 0.92, vec3(0.84, 0.87, 0.91)), min(a, 0.62)") && src.includes('GLX-RAIN1501c: ~1.7 px hairline'), 'old 1501 SOFT/fine shaders kept for flag-off');
 for (const f of ['__noRain1500', '__noRainFix1501', '__noRainFine1501', '__noRainSoft1501', '__noRainPoolB1501', '__noRainOverlay1501', '__noRainDrops1501']) ok(src.includes(f), 'flag kept ' + f);
 ok(src.includes('__weatherState') && src.includes("'glencraft-lightning'") && src.includes('__rainWet') && src.includes('__skRainDetail'), 'Muzic audio hooks + Skulpter gate intact');
+ok(src.includes('WIN.__noRainSkyBlobFix1502') && src.includes("glen_rainskyblob1502"), 'sky blob kill switch __noRainSkyBlobFix1502 + localStorage');
+ok(src.includes('c === 0x8a96aa && e === 0x182030') && src.includes('c === 0x5a6478 && e === 0x101828'), 'sky blob fix targets only the Storm Bogle puff materials');
+ok(src.includes('m.userData.sb1502 = {c: c, e: e'), 'Storm Bogle original colours kept');
+ok(src.includes('try { fixSkyBlob(fdt); }'), 'sky blob fix wired into the rain update');
+ok(html.includes("MODELS.nm22 = K =>") && html.includes("cm = K.M(0x8a96aa, 'wisp', {em: 0x182030})"), 'Storm Bogle model code untouched');
 console.log('v1502 rain static: ' + n + ' passed');
