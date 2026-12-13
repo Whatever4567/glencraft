@@ -804,6 +804,6 @@ Only the rendered mix is shipped; no sample files are in the repo.
 
 Made only from Frankie Maxwell's own `music/main-warm/01_glencraft_theme.ogg`: the original mix, plus its own bass, drum and music parts split out with Demucs (MIT) and blended back in. Reverb, EQ, compression and limiting are done in code (Spotify Pedalboard, GPL-3.0, used as a tool; not shipped). No third-party audio.
 
-## v1.2.310 soft close rain streaks (GLX-RAIN1502)
+## v1.2.311 soft close rain streaks (GLX-RAIN1502)
 
 Close-streak softening is code only; no third-party files.
