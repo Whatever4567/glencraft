@@ -243,6 +243,12 @@
     U.fine = {on: FINE ? 1 : 0, drops: 0, close: 0, far: 0, sheets: 0};
     const fineU = {uInvH: {value: 1 / 390}};
     const SOFT = FINE && !WIN.__noRainSoft1501;
+    // GLX-RAIN1502: close-up streak softening. The nearest drops read as short bright white ticks (worst looking down at wet ground).
+    // Near drops now fade out smoothly inside ~4.5 blocks, stay ~1.2 px wide, fade when seen end-on, and are slightly longer, softer-edged,
+    // lower-contrast cool storm-grey streaks. Mid-range density is kept. Off: window.__noRainCloseSoft1502 or localStorage glen_rainclosesoft1502 = 'off'
+    let SOFT2 = SOFT && !WIN.__noRainCloseSoft1502;
+    try { if (typeof localStorage !== 'undefined' && localStorage.getItem('glen_rainclosesoft1502') === 'off') SOFT2 = false; } catch (_) {}
+    U.closeSoft1502 = SOFT2 ? 1 : 0;
     let fineT = 0;
     function fixFine(dt) {
       if (!FINE) return;
@@ -264,23 +270,28 @@
             ' float jr = (hh - 0.5) * 0.14; vec2 wd = vec2(uWind.x * cos(jr) - uWind.y * sin(jr), uWind.x * sin(jr) + uWind.y * cos(jr));\n' +
             ' vec3 vel = vec3(wd.x, -aVar.x, wd.y); vec3 ax = normalize(vel);\n' +
             ' if (cp > 0.5) base += vec3(hh - 0.5, (h1(aPos.zxy + cp * 3.7) - 0.5) * 1.4, h1(aPos.yzx + cp * 5.3) - 0.5) * (1.3 + 0.5 * cp);\n' +
-            ' float L = aVar.x * 0.034 * aVar.y * (0.42 + 0.30 * hh) * (1.0 + uCamMove * 0.5);\n' +
+            ' float L = aVar.x * 0.034 * aVar.y * (0.42 + 0.30 * hh) * (1.0 + uCamMove * 0.5)' + (SOFT2 ? ' * 1.45' : '') + ';\n' +   // GLX-RAIN1502: longer, softer motion streaks
             ' vec3 mid = base - ax * (L * position.y); float d = distance(cameraPosition, mid);\n' +
             ' vec3 side = normalize(cross(ax, normalize(cameraPosition - mid)));\n' +
-            ' float w = d * 3.4 / projectionMatrix[1][1] * uInvH * (0.85 + 0.3 * hh);   // GLX-RAIN1501c: ~1.7 px hairline\n' +
+            (SOFT2 ? ' float w = d * 2.5 / projectionMatrix[1][1] * uInvH * (0.85 + 0.3 * hh) * mix(0.75, 1.0, smoothstep(0.8, 3.5, d));   // GLX-RAIN1502: ~1.2 px, thinner still near the lens\n' :
+            ' float w = d * 3.4 / projectionMatrix[1][1] * uInvH * (0.85 + 0.3 * hh);   // GLX-RAIN1501c: ~1.7 px hairline\n') +
             ' vec3 wp = mid + side * position.x * w;\n' +
             ' float fade = (1.0 - smoothstep(uR * 0.55, uR * 1.02, d)) * smoothstep(0.35, 1.8, d);\n' +
             ' float dep = 1.0 - smoothstep(3.0, 12.0, d);\n' +
-            ' vA = fade * mix(0.58, 0.80, hh) * mix(0.80, 1.0, dep) * (cp > 0.5 ? 0.9 : 1.0); vT = mix(1.0, 0.7, dep); vUv = vec2(position.x * 0.5 + 0.5, position.y);\n' +
+            (SOFT2 ?
+            ' float nf = smoothstep(1.1, 4.5, d); float eo = abs(dot(ax, normalize(mid - cameraPosition)));\n' +   // GLX-RAIN1502: gentle near-camera fade + end-on fade
+            ' vA = fade * nf * (1.0 - 0.85 * smoothstep(0.70, 0.96, eo)) * mix(0.46, 0.64, hh) * (cp > 0.5 ? 0.9 : 1.0); vT = 1.15; vUv = vec2(position.x * 0.5 + 0.5, position.y);\n' :
+            ' vA = fade * mix(0.58, 0.80, hh) * mix(0.80, 1.0, dep) * (cp > 0.5 ? 0.9 : 1.0); vT = mix(1.0, 0.7, dep); vUv = vec2(position.x * 0.5 + 0.5, position.y);\n') +
             ' gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);\n}';
           m.fragmentShader =
             'uniform vec3 uCol; uniform float uK; uniform float uLight; varying vec2 vUv; varying float vA; varying float vT;\n' +
             'void main() {\n float x = vUv.x * 2.0 - 1.0; float ex = exp(-x * x * 3.2);\n' +
-            ' float ey = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.70, vUv.y);\n' +
+            (SOFT2 ? ' float ey = smoothstep(0.0, 0.42, vUv.y) * smoothstep(1.0, 0.58, vUv.y);\n' : ' float ey = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.70, vUv.y);\n') +   // GLX-RAIN1502: long soft taper both ends
             ' float a = vA * pow(ex, vT) * ey; if (a < 0.006) discard;\n' +
             ' vec3 gr = vec3(dot(uCol, vec3(0.333))) * vec3(0.84, 0.92, 1.06);\n' +
             ' vec3 c = mix(uCol, gr, 0.5) * (1.25 + 0.15 * uLight) + vec3(0.36, 0.39, 0.43);   // GLX-RAIN1501c: light grey-white hairlines, clearly visible\n' +
-            (SOFT ? ' gl_FragColor = vec4(min(c * 0.92, vec3(0.84, 0.87, 0.91)), min(a, 0.62));\n}' :   // GLX-RAIN1501d: softer grey hairlines, no white dashes (off: __noRainSoft1501)
+            (SOFT2 ? ' vec3 sg = vec3(0.58, 0.63, 0.69) * (0.92 + 0.18 * uLight); gl_FragColor = vec4(min(mix(c * 0.82, sg, 0.55), vec3(0.72, 0.76, 0.82)), min(a, 0.46));\n}' :   // GLX-RAIN1502: cool storm grey, lower contrast, no white
+            SOFT ? ' gl_FragColor = vec4(min(c * 0.92, vec3(0.84, 0.87, 0.91)), min(a, 0.62));\n}' :   // GLX-RAIN1501d: softer grey hairlines, no white dashes (off: __noRainSoft1501)
             ' gl_FragColor = vec4(min(c, vec3(0.92, 0.94, 0.98)), min(a, 0.72));\n}');
           m.needsUpdate = true; U.fine.drops = 1;
         }
@@ -290,11 +301,12 @@
         if (cl && cl.material && !U.fine.close && cl.material.vertexShader) {
           const m = cl.material;
           m.vertexShader = m.vertexShader.replace('position.x * 0.028 * aVar.y', 'position.x * 0.0075 * aVar.y');
+          if (SOFT2) m.vertexShader = m.vertexShader.replace('position.x * 0.0075 * aVar.y', 'position.x * 0.0045 * aVar.y').replace(' vA = aVar.z;', ' vA = aVar.z * smoothstep(1.0, 3.5, distance(cameraPosition, mid));');   // GLX-RAIN1502: thinner, fade by the lens
           m.fragmentShader = 'uniform vec3 uCol; uniform float uK; uniform float uLight; varying vec2 vUv; varying float vA;\n' +
             'void main() {\n float x = vUv.x * 2.0 - 1.0; float ex = exp(-x * x * 3.0); float ey = pow(sin(3.14159 * clamp(vUv.y, 0.0, 1.0)), 0.8);\n' +
             ' float a = vA * uK * ex * ey * 1.3; if (a < 0.006) discard;\n' +
             ' vec3 gr = vec3(dot(uCol, vec3(0.333))) * vec3(0.84, 0.92, 1.06);\n' +
-            ' gl_FragColor = vec4(min(mix(uCol, gr, 0.5) * (1.1 + 0.2 * uLight) + vec3(0.22, 0.25, 0.29), vec3(0.88, 0.91, 0.96)), ' + (SOFT ? 'min(a * 0.7, 0.3)' : 'min(a, 0.45)') + ');\n}';
+            ' gl_FragColor = vec4(min(mix(uCol, gr, 0.5) * (1.1 + 0.2 * uLight) + vec3(0.22, 0.25, 0.29), vec3(0.88, 0.91, 0.96)), ' + (SOFT2 ? 'min(a * 0.45, 0.16)' : SOFT ? 'min(a * 0.7, 0.3)' : 'min(a, 0.45)') + ');\n}';
           m.needsUpdate = true; U.fine.close = 1;
         }
         const fr = r8 && r8.meshes && r8.meshes.far;

@@ -1,0 +1,20 @@
+// GLX-RAIN1502 static checks: close-streak softening flag, old shaders kept, audio/Skulpter hooks intact
+import fs from 'node:fs';
+const html = fs.readFileSync(new URL('../game.html', import.meta.url), 'utf8');
+const src = fs.readFileSync(new URL('../tools/rain-v6-source/rain1500.js', import.meta.url), 'utf8');
+const ver = JSON.parse(fs.readFileSync(new URL('../version.json', import.meta.url), 'utf8')).v;
+let n = 0; const ok = (c, m) => { if (!c) { console.error('FAIL ' + m); process.exit(1); } n++; console.log('ok ' + n + ' ' + m); };
+ok(html.includes("const GAME_VERSION = '" + ver + "'"), 'GAME_VERSION matches version.json');
+const a = html.indexOf('<script id="glx-rain1500">'), b = html.indexOf('<\/script>', a);
+ok(a > 0 && html.slice(a + '<script id="glx-rain1500">'.length, b).trim() === src.trim(), 'game.html rain1500 block in sync with tools/rain-v6-source/rain1500.js');
+ok(src.includes('WIN.__noRainCloseSoft1502') && src.includes("glen_rainclosesoft1502"), 'kill switch __noRainCloseSoft1502 + localStorage');
+ok(/let SOFT2 = SOFT && !WIN.__noRainCloseSoft1502/.test(src), 'CloseSoft gated on SOFT (1501) chain');
+ok(src.includes('smoothstep(1.1, 4.5, d)'), 'smooth near-camera fade');
+ok(src.includes('smoothstep(0.70, 0.96, eo)'), 'end-on (looking down) fade');
+ok(src.includes('d * 2.5 / projectionMatrix[1][1]'), 'thinner ~1.2 px width');
+ok(src.includes("min(a, 0.46)") && src.includes('vec3(0.72, 0.76, 0.82)'), 'cool storm grey, alpha cap 0.46, no white');
+ok(src.includes("'position.x * 0.0045 * aVar.y'") && src.includes('min(a * 0.45, 0.16)'), '1480 close drops thinner/softer');
+ok(src.includes("min(c * 0.92, vec3(0.84, 0.87, 0.91)), min(a, 0.62)") && src.includes('GLX-RAIN1501c: ~1.7 px hairline'), 'old 1501 SOFT/fine shaders kept for flag-off');
+for (const f of ['__noRain1500', '__noRainFix1501', '__noRainFine1501', '__noRainSoft1501', '__noRainPoolB1501', '__noRainOverlay1501', '__noRainDrops1501']) ok(src.includes(f), 'flag kept ' + f);
+ok(src.includes('__weatherState') && src.includes("'glencraft-lightning'") && src.includes('__rainWet') && src.includes('__skRainDetail'), 'Muzic audio hooks + Skulpter gate intact');
+console.log('v1502 rain static: ' + n + ' passed');

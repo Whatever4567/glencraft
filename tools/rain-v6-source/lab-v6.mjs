@@ -222,6 +222,57 @@ try {
         await page.waitForTimeout(2200); await shot('F-' + nm);
       }
     }
+    if (process.env.SPHPROBE) {
+      // GLX-RAIN1502 diag: the 1.2.268 navy blob was a near textured MeshLambert SphereGeometry in a Group; list any such meshes near the player
+      const sp = await page.evaluate(() => { const out = []; const wp = new THREE.Vector3(); scene.traverse(o => { if (!o.isMesh || !o.geometry || o.geometry.type !== 'SphereGeometry') return; const m = o.material; if (!m || m.type !== 'MeshLambertMaterial') return; o.getWorldPosition(wp); const d = Math.hypot(wp.x - P.x, wp.y - P.y, wp.z - P.z); if (d > 40) return; let p = o, path = []; while (p && p !== scene) { path.push((p.name || p.type) + (p.userData && Object.keys(p.userData).length ? '{' + Object.keys(p.userData).slice(0, 4).join(',') + '}' : '')); p = p.parent; } out.push({d: Math.round(d), y: Math.round(wp.y), vis: o.visible, path: path.slice(0, 6).join('<'), col: m.color && m.color.getHexString(), r: o.geometry.parameters && o.geometry.parameters.radius}); }); return out.slice(0, 20); });
+      log('SPHPROBE', JSON.stringify(sp)); result.sphprobe = sp;
+    }
+    if (process.env.WETDIAG) {
+      // GLX-RAIN1502 diag: which mesh has a null attribute (render loop error 'isInterleavedBufferAttribute' when looking down)
+      await page.evaluate(() => { P.pitch = -0.42; });
+      await page.waitForTimeout(1500);
+      const wd = await page.evaluate(() => { const out = []; const chk = (o, sc) => { const g = o.geometry; if (!g || !g.attributes) return; const bad = []; for (const k in g.attributes) if (!g.attributes[k]) bad.push(k); if (g.morphAttributes) for (const k in g.morphAttributes) { const a = g.morphAttributes[k]; if (Array.isArray(a)) a.forEach((x, i) => { if (!x) bad.push('morph.' + k + i); }); } if (g.index === undefined) bad.push('index-undef'); if (bad.length) { let p = o, path = []; while (p) { path.push(p.name || p.type); p = p.parent; } out.push({sc, path: path.slice(0, 6).join('<'), bad, vis: o.visible}); } }; scene.traverse(o => chk(o, 'main')); try { const ov = window.__rain1500 && __rain1500.ovScene; if (ov) ov.traverse(o => chk(o, 'ov')); } catch (_) {} return out.slice(0, 30); });
+      log('WETDIAG', JSON.stringify(wd));
+      result.wetdiag = wd;
+    }
+    if (process.env.BLOB) {
+      // GLX-RAIN1502 diag: find the dark-navy sky blob: count navy pixels, raycast through its centroid, hide each hit/candidate in turn
+      const navy = async () => { const b = await page.screenshot(); return page.evaluate(async (d) => { const im = new Image(); im.src = 'data:image/png;base64,' + d; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const a = x.getImageData(0, 0, c.width, c.height).data; let n = 0, sx = 0, sy = 0; for (let y = 0; y < c.height * 0.6; y++) for (let q = 0; q < c.width; q++) { const i = (y * c.width + q) * 4, r = a[i], g = a[i + 1], bb = a[i + 2]; if (bb - r >= 18 && bb - g >= 10 && r < 40 && bb < 110) { n++; sx += q; sy += y; } } return {n, cx: n ? Math.round(sx / n) : -1, cy: n ? Math.round(sy / n) : -1, w: c.width, h: c.height}; }, b.toString('base64')); };
+      let found = null;
+      for (let k = 0; k < 24 && !found; k++) for (const pt of [0.06, 0.35, 0.7]) {
+        await page.evaluate(([y, p]) => { P.yaw = y; P.pitch = p; }, [k * 0.2618, pt]);
+        await page.waitForTimeout(700); const c = await navy();
+        if (c.n > 150) { found = {yaw: k * 0.2618, pitch: pt, c}; break; }
+      }
+      log('BLOBSCAN', JSON.stringify(found));
+      log('BLOBSKY', JSON.stringify(await page.evaluate(() => { const o = {}; try { o.daylight = daylight; o.c249 = window.__c249 && {vis: __c249.vis, op: __c249.op, err: __c249.err}; o.nsky = window.__nsky && __nsky.k; o.w = weather.type; o.dayClock = dayClock / CYCLE; } catch (e) { o.err = String(e); } const vis = []; scene.children.forEach(c => { if (c.visible && c.name && !/^ch|chunk/i.test(c.name)) vis.push(c.name); }); o.vis = vis.slice(0, 120); return o; })));
+      result.blob = {found};
+      if (!found) { await page.evaluate(() => { P.yaw = 2.2; P.pitch = 0.3; }); await page.waitForTimeout(2200); await shot('sky-check'); }
+      if (found) {
+        await hud(); await page.screenshot({path: SHOT_DIR + '/' + TAG + '-blob-found.png'});
+        const hits = await page.evaluate(([cx, cy, w, h]) => {
+          camera.updateMatrixWorld(); const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(cx / w * 2 - 1, -(cy / h) * 2 + 1), camera); rc.far = 1e6;
+          const all = []; scene.traverse(o => { if ((o.isMesh || o.isPoints || o.isSprite) && o.visible) all.push(o); });
+          try { const ov = window.__rain1500 && __rain1500.ovScene; if (ov) ov.traverse(o => { if ((o.isMesh || o.isSprite) && o.visible) all.push(o); }); } catch (_) {}
+          let hs = []; try { hs = rc.intersectObjects(all, false); } catch (e) { return {err: String(e)}; }
+          window.__blobHits = hs.map(hh => hh.object);
+          const big = []; for (const o of all) { try { const g = o.geometry; if (!g) continue; if (!g.boundingSphere) g.computeBoundingSphere(); const s = new THREE.Vector3(); o.getWorldScale(s); const rr = g.boundingSphere.radius * Math.max(s.x, s.y, s.z); const wp = new THREE.Vector3(); o.getWorldPosition(wp); if (rr > 30 || wp.y > 100 || o.frustumCulled === false) big.push(o); } catch (_) {} }
+          window.__blobBig = big;
+          const d = o => { const m = Array.isArray(o.material) ? o.material[0] : o.material; const wp = new THREE.Vector3(); o.getWorldPosition(wp); return {n: o.name || o.type, t: o.type, g: o.geometry && o.geometry.type, ro: o.renderOrder, wp: wp.toArray().map(v => Math.round(v)), par: o.parent && (o.parent.name || o.parent.type), mt: m && m.type, col: m && m.color ? '#' + m.color.getHexString() : null, tr: m && m.transparent, op: m && m.opacity, dt: m && m.depthTest, dw: m && m.depthWrite, fog: m && m.fog, side: m && m.side, map: !!(m && m.map), sh: !!(m && m.fragmentShader)}; };
+          return {hits: hs.slice(0, 20).map(hh => Object.assign(d(hh.object), {dist: Math.round(hh.distance)})), big: big.map(d)};
+        }, [found.c.cx, found.c.cy, found.c.w, found.c.h]);
+        log('BLOBHITS', JSON.stringify(hits).slice(0, 6000)); result.blob.hits = hits;
+        const n0 = found.c.n; const tests = [];
+        const nBig = (hits.big || []).length, nHit = (hits.hits || []).length;
+        for (const [arr, cnt] of [['__blobHits', Math.min(nHit, 20)], ['__blobBig', Math.min(nBig, 40)]]) for (let i = 0; i < cnt; i++) {
+          const nm = await page.evaluate(([a, i]) => { const o = window[a][i]; window.__blobPrevVis = o.visible; o.visible = false; return (o.name || o.type) + ':' + (o.geometry && o.geometry.type); }, [arr, i]);
+          await page.waitForTimeout(400); const c = await navy();
+          await page.evaluate(([a, i]) => { window[a][i].visible = window.__blobPrevVis; }, [arr, i]);
+          tests.push({arr, i, nm, n: c.n}); log('BLOBHIDE', arr, i, nm, c.n, 'of', n0);
+        }
+        result.blob.tests = tests;
+      }
+    }
     if (process.env.DRAWS) {
       // GLX-RAIN1501d diag: how often each rain mesh is actually drawn (onBeforeRender fires only for real draws) over 3 s
       const dc = await page.evaluate(async () => {
@@ -239,6 +290,7 @@ try {
       });
       log('DRAWCOUNT', JSON.stringify(dc)); result.draws = dc;
     }
+    if (process.env.SKIPREST) { result.pageErrs = pageErrs; result.newPage = pageErrs.filter(s => !KNOWN.test(s)); writeFileSync(OUT_JSON, JSON.stringify(result, null, 2)); log('DONE skiprest errs', JSON.stringify(pageErrs.slice(0, 5))); try { await browser.close(); } catch (_) {} process.exit(result.newPage.length ? 8 : 0); }
     if (process.env.DIAG) {
       const list = await page.evaluate(() => { const out = []; scene.traverse(o => { const m = o.material; if (!o.isMesh && !o.isPoints && !o.isLine) return; if (!m || Array.isArray(m)) return; if (!m.transparent) return; if (!o.visible) return; if (o.renderOrder === 0 && m.depthWrite) return; const g = o.geometry; out.push({n: (o.name || '(' + o.type + ')') + ':' + (g && g.type) + ':' + (g && g.parameters ? JSON.stringify(g.parameters).slice(0, 80) : ''), ro: o.renderOrder, u: o.uuid, dw: m.depthWrite, op: m.opacity, side: m.side}); }); return out; });
       log('DIAGLIST', JSON.stringify(list));
