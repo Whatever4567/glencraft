@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.309';
+const GAME_VERSION = '1.2.312';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65745,6 +65745,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.312", "d": "2026-12-13", "notes": ["The Glencraft Theme is back to Frankie's own recording at launch and as song 1, now with an upgraded pro master made straight from that original file. Nothing is re-played or split apart: the music, mix and length are exactly his. The few sharp, piercing moments in the upper mids are calmed only while they flare, the quieter parts get a little more warm low-end weight, a soft tape-style warmth and a quiet hall add depth, the deep bass sits in the centre so it holds up on phones and TVs, and the loudness now matches the other songs.", "The re-played menu theme and the earlier theme remix no longer play unless you turn them on. Off: window.__noThemeV2 = 1, ?nothemev2, or localStorage glen_nothemev2 = 1 plays the untouched original file."]},
 {"v": "v1.2.309", "d": "2026-12-13", "notes": "Preview: the kilted Highlander v4.2. Shorter, thicker, more muscular neck sitting into broad shoulders and the open collar; warm tanned skin with light freckles, bright ice-blue eyes, weathered light beige linen shirt, deeper Black Watch green and navy tartan, dark brown fur sporran with a silver top, dark brown leather and off-white ribbed socks with green flashes, and near-black hair. The distant version matches him too."},
 {"v": "v1.2.308", "d": "2026-12-13", "notes": "The player model is back to the previous live version by default (the v3.2 kilted Highlander). The alternate player from v1.2.307 can still be previewed with ?skPlayer=1 (GLX-SKPLAYER, now opt-in). The v1.2.305 first-person hands are unchanged."},
 {"v": "v1.2.307", "d": "2026-12-12", "notes": "The kilted Highlander has his original face back: the earlier face shape with his blue eyes and clean skin, joined smoothly onto the new stronger neck and body. Also new: 21 deep knife pleats round the back and sides of the kilt with a rolled hem (front apron, kilt pin and sporran chain unchanged), bevelled silver edges on the kilt pin, sporran and claymore, and thicker layered hair that is messier at the front. Phones stay within the same triangle budget. Off: ?noSkPlayer=1 (GLX-SKPLAYER)."},
@@ -105794,15 +105795,27 @@ try {
      other songs and GLX-MENU1377 are unchanged. Off: window.__noMenuTheme8 = 1, ?nomenutheme8, or
      localStorage glen_nomenutheme8 = '1' (song 1 from music/main-warm/ plays at launch again). */
   const M8_SRC = 'music/menu_theme8c.ogg';
-  const M8 = !(WIN.__noMenuTheme8 || (typeof location !== 'undefined' && /[?&]nomenutheme8\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nomenutheme8') === '1'; } catch (_) { return false; } })());
+  /* v1.2.306 GLX-THEMEV2: GLX-MENUTHEME8 is opt-in now (window.__menuTheme8On = 1, ?menutheme8, or localStorage glen_menutheme8 = '1'); the old off switches still win.
+     old: const M8 = !(WIN.__noMenuTheme8 || (typeof location !== 'undefined' && /[?&]nomenutheme8\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nomenutheme8') === '1'; } catch (_) { return false; } })()); */
+  const M8 = !!(WIN.__menuTheme8On || (typeof location !== 'undefined' && /[?&]menutheme8\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_menutheme8') === '1'; } catch (_) { return false; } })()) && !(WIN.__noMenuTheme8 || (typeof location !== 'undefined' && /[?&]nomenutheme8\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nomenutheme8') === '1'; } catch (_) { return false; } })());
   U.menu8 = M8 ? 1 : 0;
   /* GLX-THEMEUP (v1.2.283): song 1 (Glencraft Theme) plays from a mix-upgraded master of the same recording:
      same audio, arrangement, tempo, melody and length, with a fuller low end from its own bass, clearer low mids,
      a little more presence, air, width and depth, mastered to about -14 LUFS. The original file stays in place.
      Off: window.__noThemeUp = 1, ?nothemeup, or localStorage glen_nothemeup = '1' (plays 01_glencraft_theme.ogg again). */
   const TU_FILE = '01_glencraft_theme_up.ogg';
-  const TU = !(WIN.__noThemeUp || (typeof location !== 'undefined' && /[?&]nothemeup\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nothemeup') === '1'; } catch (_) { return false; } })());
+  /* v1.2.306 GLX-THEMEV2: GLX-THEMEUP is opt-in now (window.__themeUpOn = 1, ?themeup, or localStorage glen_themeup = '1'), and only when GLX-THEMEV2 is off.
+     old: const TU = !(WIN.__noThemeUp || (typeof location !== 'undefined' && /[?&]nothemeup\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nothemeup') === '1'; } catch (_) { return false; } })()); */
+  const TU = !!(WIN.__themeUpOn || (typeof location !== 'undefined' && /[?&]themeup\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_themeup') === '1'; } catch (_) { return false; } })()) && !(WIN.__noThemeUp || (typeof location !== 'undefined' && /[?&]nothemeup\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nothemeup') === '1'; } catch (_) { return false; } })());
   U.themeUp = TU ? 1 : 0;
+  /* GLX-THEMEV2 (v1.2.306): song 1, at launch and in the world shuffle, plays a new master of Frankie's own
+     01_glencraft_theme.ogg, worked straight on the original stereo recording (no stem splitting, nothing re-played):
+     the harsh upper-mid peaks are calmed only in the moments they flare, a gentle warm low-end lift where the bass is
+     light, soft tape-style warmth, a quiet band-limited hall, mono-safe low end, about -14 LUFS / -1 dBTP.
+     Off: window.__noThemeV2 = 1, ?nothemev2, or localStorage glen_nothemev2 = '1' (plays the untouched 01_glencraft_theme.ogg). */
+  const V2_FILE = '01_glencraft_theme_v2.ogg';
+  const V2 = !(WIN.__noThemeV2 || (typeof location !== 'undefined' && /[?&]nothemev2\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nothemev2') === '1'; } catch (_) { return false; } })());
+  U.themeV2 = V2 ? 1 : 0;
   const MAIN = /*MAIN_LIST*/[{"id":"glencraft_theme","file":"01_glencraft_theme.ogg","title":"Glencraft Theme","dur":776},{"id":"highland_mist","file":"02_highland_mist.ogg","title":"Highland Mist","dur":752},{"id":"glen_dawn","file":"03_glen_dawn.ogg","title":"Glen Dawn","dur":729},{"id":"loch_night","file":"04_loch_night.ogg","title":"Loch Night","dur":752},{"id":"heather_air","file":"05_heather_air.ogg","title":"Heather Air","dur":706},{"id":"under_the_glen","file":"06_under_the_glen.ogg","title":"Under the Glen","dur":729},{"id":"old_pine","file":"07_old_pine.ogg","title":"Old Pine","dur":706},{"id":"skye_embers","file":"08_skye_embers.ogg","title":"Skye Embers","dur":729},{"id":"stone_and_peat","file":"09_stone_and_peat.ogg","title":"Stone and Peat","dur":711},{"id":"cairn","file":"10_cairn.ogg","title":"Cairn","dur":729},{"id":"ember_sea","file":"11_ember_sea.ogg","title":"Ember Sea","dur":755}]/*END*/;
   const CAVES = /*CAVE_LIST*/{"cave1": "cave_deep.ogg", "blue": "cave_blue.ogg", "purple": "cave_purple.ogg", "agartha": "cave_agartha.ogg", "hell": "cave_hell.ogg"}/*END*/;
   const GAP_MIN = 180, GAP_MAX = 240;          // silence between songs, seconds
@@ -105829,7 +105842,8 @@ try {
         P.a = a;
       }
       P.item = item;
-      P.a.src = item.src || (BASE + ((TU && item.file === '01_glencraft_theme.ogg') ? TU_FILE : item.file));   /* GLX-MENUTHEME8 launch item may carry its own src; GLX-THEMEUP */
+      /* old: P.a.src = item.src || (BASE + ((TU && item.file === '01_glencraft_theme.ogg') ? TU_FILE : item.file));   (GLX-MENUTHEME8 launch item may carry its own src; GLX-THEMEUP) */
+      P.a.src = item.src || (BASE + (item.file === '01_glencraft_theme.ogg' ? (V2 ? V2_FILE : (TU ? TU_FILE : item.file)) : item.file));   /* GLX-THEMEV2 (then GLX-MENUTHEME8 / GLX-THEMEUP when opted in) */
       try { P.a.load(); } catch (_) {}
     };
     P.release = () => {
