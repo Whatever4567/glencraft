@@ -386,6 +386,17 @@
       try { const r0 = R0(); if (r0 && r0.meshes) { ovTrack(r0.meshes.drops, '1440.drops'); } } catch (_) {}
       try { const r8 = WIN.__rain1480; if (r8 && r8.meshes) for (const k in r8.meshes) ovTrack(r8.meshes[k], '1480.' + k); } catch (_) {}
       for (const m of [sheetMesh, ringMesh, poolMesh, poolB, mistMesh, dripMesh]) ovTrack(m);
+      // GLX-RAIN1502: GLX-C79c's phone draw-cull hides every small top-level mesh whose ORIGIN is past the fog (76 blocks on phones). The rain meshes keep
+      // their origin at 0,0,0 and place drops in the shader, so on phones the near streaks, rings, sheets and mist were culled every frame (0 draws).
+      // Mark them as huge (__dcR 1e9) so the cull skips them. Off: window.__noRainDcFix1502
+      if (!WIN.__noRainDcFix1502) {
+        const dcFix = m => { if (m && m.userData) { m.userData.__dcK = m.children.length; m.userData.__dcR = 1e9; } };
+        try { const r0 = R0(); if (r0 && r0.meshes) for (const k in r0.meshes) dcFix(r0.meshes[k]); } catch (_) {}
+        try { const r8 = WIN.__rain1480; if (r8 && r8.meshes) for (const k in r8.meshes) dcFix(r8.meshes[k]); } catch (_) {}
+        try { const r9 = WIN.__rain1490; if (r9 && r9.meshes) for (const k in r9.meshes) dcFix(r9.meshes[k]); } catch (_) {}
+        for (const m of [cloudMesh, sheetMesh, ringMesh, poolMesh, poolB, mistMesh, dripMesh]) dcFix(m);
+        U.dcFix1502 = 1;
+      }
     }
 
     // ---------- 0d. GLX-RAIN1502 sky blob: the dark-navy 'blob' hanging near the top of storm shots is the Storm Bogle mob (MODELS.nm22 + __cl1222.dress):

@@ -22,4 +22,5 @@ ok(src.includes('c === 0x8a96aa && e === 0x182030') && src.includes('c === 0x5a6
 ok(src.includes('m.userData.sb1502 = {c: c, e: e'), 'Storm Bogle original colours kept');
 ok(src.includes('try { fixSkyBlob(fdt); }'), 'sky blob fix wired into the rain update');
 ok(html.includes("MODELS.nm22 = K =>") && html.includes("cm = K.M(0x8a96aa, 'wisp', {em: 0x182030})"), 'Storm Bogle model code untouched');
+ok(src.includes('WIN.__noRainDcFix1502') && src.includes('m.userData.__dcR = 1e9'), 'rain meshes exempt from the C79c phone draw-cull (__noRainDcFix1502)');
 console.log('v1502 rain static: ' + n + ' passed');
