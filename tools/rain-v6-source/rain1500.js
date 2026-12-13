@@ -141,8 +141,14 @@
     let FIX = !WIN.__noRainFix1501;
     try { if (typeof localStorage !== 'undefined' && localStorage.getItem('glen_rainfix1501') === 'off') FIX = false; } catch (_) {}
     U.fix = FIX ? 1 : 0;
+    // GLX-RAIN1502f (v1.2.311 rain richness): reflective Fresnel puddles + crisp splash rings (__noRainPuddleRich1502 / localStorage glen_rainpuddlerich1502='off'),
+    // and smooth radial/box alpha feathering of the ground quads so no hard rectangle ever shows (__noRainMistEdgeFix1502 / glen_rainmistedge1502='off').
+    // The richer streaks (__noRainRich1502 / glen_rainrich1502='off') are defined next to SOFT2 below. Old shaders and values are kept for flag-off.
+    let PUDR = FIX && !WIN.__noRainPuddleRich1502, MEF = FIX && !WIN.__noRainMistEdgeFix1502;
+    try { if (typeof localStorage !== 'undefined') { if (localStorage.getItem('glen_rainpuddlerich1502') === 'off') PUDR = false; if (localStorage.getItem('glen_rainmistedge1502') === 'off') MEF = false; } } catch (_) {}
+    U.puddleRich1502 = PUDR ? 1 : 0; U.mistEdge1502 = MEF ? 1 : 0;
     const N_SHEET = TRIM ? (TIER === 'low' ? 2 : TIER === 'mid' ? 3 : 7) : N_SHEET_OLD;
-    const N_RING = TRIM ? (TIER === 'low' ? 14 : TIER === 'mid' ? 24 : 72) : N_RING_OLD;
+    const N_RING = TRIM ? (TIER === 'low' ? (PUDR ? 18 : 14) : TIER === 'mid' ? (PUDR ? 40 : 24) : 72) : N_RING_OLD;   // GLX-RAIN1502f: rich rings live ~1 s, so a few more slots (tiny quads)
     const N_MIST = TRIM ? (TIER === 'low' ? 3 : TIER === 'mid' ? 4 : 10) : N_MIST_OLD;
     const N_DRIP = TRIM ? (TIER === 'low' ? 8 : TIER === 'mid' ? 12 : 40) : N_DRIP_OLD;
     const HALF = TRIM && TIER !== 'full';   // mist + drips step at half rate on mid / low
@@ -249,6 +255,11 @@
     let SOFT2 = SOFT && !WIN.__noRainCloseSoft1502;
     try { if (typeof localStorage !== 'undefined' && localStorage.getItem('glen_rainclosesoft1502') === 'off') SOFT2 = false; } catch (_) {}
     U.closeSoft1502 = SOFT2 ? 1 : 0;
+    // GLX-RAIN1502f: richer streaks = per-drop brightness / length variation, a crisp luminous cool silver-blue head tapering into a soft misty tail,
+    // coherent wind-slant patches, subtle twinkle, lightning glints, and silver-blue far curtains. Near-camera + end-on fades from 1502 are untouched.
+    let RICH = SOFT2 && !WIN.__noRainRich1502;
+    try { if (typeof localStorage !== 'undefined' && localStorage.getItem('glen_rainrich1502') === 'off') RICH = false; } catch (_) {}
+    U.rich1502 = RICH ? 1 : 0;
     let fineT = 0;
     function fixFine(dt) {
       if (!FINE) return;
@@ -294,6 +305,30 @@
             ' gl_FragColor = vec4(mix(nearC, midC, vMid), min(a, mix(0.40, 0.58, vMid)));\n}' :   // GLX-RAIN1502: near = soft cool storm grey (cap 0.72-0.82, alpha<=0.40); mid-range keeps readable density (cap 0.80-0.89, alpha<=0.58), never white   // GLX-RAIN1502: cool storm grey, lower contrast, no white
             SOFT ? ' gl_FragColor = vec4(min(c * 0.92, vec3(0.84, 0.87, 0.91)), min(a, 0.62));\n}' :   // GLX-RAIN1501d: softer grey hairlines, no white dashes (off: __noRainSoft1501)
             ' gl_FragColor = vec4(min(c, vec3(0.92, 0.94, 0.98)), min(a, 0.72));\n}');
+          if (RICH) {   // GLX-RAIN1502f: richer streaks (old SOFT2 shader strings above are untouched and used when __noRainRich1502 is set)
+            m.vertexShader = m.vertexShader
+              .replace('varying float vT;', 'varying float vT; varying float vH; uniform float uTime;')
+              .replace(' float jr =', ' float h2 = h1(aPos.zxy * 1.31 + cp * 2.9 + 5.0); vH = h2;\n float jr =')
+              .replace(' vec3 vel = vec3(wd.x, -aVar.x, wd.y);', ' wd *= 1.0 + 0.20 * sin(dot(aPos.xz, vec2(0.11, 0.07)) + uTime * 0.35);   // coherent wind-slant patches\n vec3 vel = vec3(wd.x, -aVar.x, wd.y);')
+              .replace(' * 1.45;', ' * 1.45 * (0.72 + 0.62 * h2);')
+              .replace('mix(0.55, 0.78, hh)', 'mix(0.55, 0.78, hh) * mix(0.62, 1.22, h2)');
+            m.fragmentShader =
+              'uniform vec3 uCol; uniform float uK; uniform float uLight; uniform float uTime; uniform float uFlash; varying vec2 vUv; varying float vA; varying float vT; varying float vMid; varying float vH;\n' +
+              'void main() {\n float x = vUv.x * 2.0 - 1.0; float ex = exp(-x * x * 3.2); float y = vUv.y;\n' +
+              ' float head = exp(-pow((y - 0.13) / 0.085, 2.0));\n' +
+              ' float tail = pow(1.0 - smoothstep(0.0, 1.0, y), 1.5) * smoothstep(0.0, 0.05, y);\n' +
+              ' float a = vA * pow(ex, vT) * (tail * 0.62 + head * (0.45 + 0.5 * vH));\n' +
+              ' a *= (0.84 + 0.16 * sin(uTime * (5.0 + 9.0 * vH) + vH * 50.0)) * (1.0 + 0.9 * uFlash); if (a < 0.006) discard;\n' +
+              ' vec3 gr = vec3(dot(uCol, vec3(0.333))) * vec3(0.84, 0.92, 1.06);\n' +
+              ' vec3 c = mix(uCol, gr, 0.5) * (1.25 + 0.15 * uLight) + vec3(0.36, 0.39, 0.43);\n' +
+              ' vec3 sg = vec3(0.58, 0.63, 0.69) * (0.92 + 0.18 * uLight); vec3 nearC = min(mix(c * 0.82, sg, 0.55), vec3(0.72, 0.76, 0.82)); vec3 midC = min(c * 0.90, vec3(0.80, 0.84, 0.89));\n' +
+              ' vec3 base = mix(nearC, midC, vMid);\n' +
+              ' vec3 silver = mix(vec3(0.50, 0.60, 0.75), vec3(0.80, 0.87, 0.96), clamp(head * 1.2, 0.0, 1.0)) * (0.86 + 0.22 * uLight);\n' +
+              ' vec3 col = min(mix(base, silver, 0.55) + vec3(0.40, 0.46, 0.62) * uFlash * 0.45, vec3(0.84, 0.89, 0.96));\n' +
+              ' gl_FragColor = vec4(col, min(a, mix(0.42, 0.60, vMid)));\n}';
+            try { m.uniforms.uTime = uni.uTime; m.uniforms.uFlash = cUni.uFlash; } catch (_) { m.uniforms.uTime = {value: 0}; m.uniforms.uFlash = {value: 0}; }
+            U.rich1502drops = 1;
+          }
           m.needsUpdate = true; U.fine.drops = 1;
         }
       } catch (e) { ERR(e); }
@@ -325,6 +360,23 @@
             ' float a = uK * fade * (0.045 + 0.04 * t + 0.03 * t2); a = min(a, 0.12); if (a < 0.004) discard;\n' +
             ' vec3 c = (uFogCol * 1.05 + vec3(0.02)) * (0.8 + 0.2 * uLight);\n' +
             ' gl_FragColor = vec4(c, a);\n}';
+          if (RICH) {   // GLX-RAIN1502f: wind-slanted, clustered silver-blue rain curtains in the mid-distance
+            m.fragmentShader =
+              'uniform sampler2D uMap; uniform vec3 uCol; uniform float uK; uniform float uTime; uniform vec2 uWind; uniform float uFlash;\n' +
+              'uniform float uNearR; uniform float uFarR; uniform float uLight; uniform vec3 uFogCol; uniform float uFogNear; uniform float uFogFar; uniform float uBands;\n' +
+              'varying vec2 vUv; varying vec3 vW; varying float vY;\n' +
+              'void main() {\n float d = length(vW.xz - cameraPosition.xz);\n' +
+              ' float fade = smoothstep(uNearR * 0.7, uNearR + 6.0, d) * (1.0 - smoothstep(uFarR * 0.7, uFarR, d));\n' +
+              ' fade *= smoothstep(0.0, 0.22, vUv.y) * (1.0 - smoothstep(0.78, 1.0, vUv.y));\n' +
+              ' float t = texture2D(uMap, fract(vec2(vUv.x * 30.0 + uWind.x * 0.02 + vUv.y * 2.4, vUv.y * 7.0 + uTime * 1.6 + vUv.x * 0.5))).a;\n' +
+              ' float t2 = texture2D(uMap, fract(vec2(vUv.x * 9.0 + 0.37 + vUv.y * 1.1, vUv.y * 3.0 + uTime * 0.9))).a;\n' +
+              ' float cur = smoothstep(0.30, 0.80, texture2D(uMap, fract(vec2(vUv.x * 4.0 + uTime * 0.012 + vUv.y * 0.35, 0.37))).a);\n' +
+              ' float a = uK * fade * (0.022 + 0.05 * t + 0.035 * t2) * (0.45 + 1.15 * cur); a = min(a, 0.15); if (a < 0.004) discard;\n' +
+              ' vec3 c = (uFogCol * 1.02 + vec3(0.02)) * (0.8 + 0.2 * uLight);\n' +
+              ' c = mix(c, vec3(0.62, 0.70, 0.82) * (0.8 + 0.2 * uLight), 0.30 * cur) + vec3(0.40, 0.46, 0.60) * uFlash * 0.4;\n' +
+              ' gl_FragColor = vec4(c, a);\n}';
+            try { m.uniforms.uFlash = cUni.uFlash; } catch (_) { m.uniforms.uFlash = {value: 0}; }
+          }
           m.needsUpdate = true; U.fine.far = 1;
         }
       } catch (e) { ERR(e); }
@@ -409,6 +461,12 @@
     try { if (typeof localStorage !== 'undefined' && localStorage.getItem('glen_rainskyblob1502') === 'off') SBF = false; } catch (_) {}
     U.skyBlob1502 = {on: SBF ? 1 : 0, mats: 0, scans: 0};
     const sbMats = new Set(), sbFog = new THREE.Color(), sbTmp = new THREE.Color();
+    const sbHook = new WeakSet();   // GLX-RAIN1502f: puff meshes that carry the draw-time recolour hook
+    function sbApply(m) {   // GLX-RAIN1502f: recolour a tracked puff material (also called right before each puff is drawn)
+      const o = m && m.userData && m.userData.sb1502; if (!o) return;
+      m.emissive.copy(sbFog).multiplyScalar(o.dark ? 0.55 : 0.72);
+      sbTmp.setHex(o.c); m.color.copy(sbTmp).lerp(sbFog, 0.6).multiplyScalar(1.1);
+    }
     let sbT = 0;
     function fixSkyBlob(dt) {
       if (!SBF) return;
@@ -424,6 +482,15 @@
             mb.g.traverse(o => {
               if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
               const m = o.material;
+              // GLX-RAIN1502f: other mob code re-sets the puff colours after our per-frame recolour (and material.clone() copies userData, so a cloned puff looked 'already handled').
+              // Track by identity and ALSO recolour right before each puff is drawn (onBeforeRender), so the navy never reaches the screen. Off: __noRainSkyBlobRescan1502
+              if (!WIN.__noRainSkyBlobRescan1502) {
+                if (!m.transparent && m.emissive && m.color && !m.isMeshBasicMaterial) {
+                  if (!sbMats.has(m)) { const c0 = m.color.getHex(), e0 = m.emissive.getHex(); m.userData.sb1502 = m.userData.sb1502 || {c: c0, e: e0, dark: (e0 === 0x101828 || c0 === 0x5a6478) ? 1 : 0}; sbMats.add(m); U.skyBlob1502.mats = sbMats.size; }
+                  if (!sbHook.has(o)) { sbHook.add(o); const prevOBR = o.onBeforeRender; o.onBeforeRender = function () { try { sbApply(this.material); } catch (_) {} return prevOBR.apply(this, arguments); }; U.skyBlob1502.hooks = (U.skyBlob1502.hooks || 0) + 1; }
+                }
+                return;
+              }
               if (m.userData.sb1502 || m.transparent || !m.emissive || !m.color || m.isMeshBasicMaterial) return;
               const c = m.color.getHex(), e = m.emissive.getHex();
               m.userData.sb1502 = {c: c, e: e, dark: (e === 0x101828 || c === 0x5a6478) ? 1 : 0};
@@ -514,7 +581,7 @@
           'varying vec2 vUv; varying float vD; varying float vA; varying float vPh; varying float vW; varying vec3 vWP;\n' +
           'void main(){\n float rag = texture2D(uTex, vec2(vUv.x * 0.55 + vPh, vUv.y * 0.18 + uTime * 0.012)).r;\n' +
           ' float ex = smoothstep(0.0, 0.4, vUv.x) * smoothstep(1.0, 0.6, vUv.x) * smoothstep(0.15, 0.8, rag + 0.2);\n' +
-          ' float ey = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.3, vUv.y);\n' +
+          ' float ey = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.3, vUv.y)' + (MEF ? ' * smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);   // GLX-RAIN1502f: hard-edge guard\n' : ';\n') +
           ' float s = texture2D(uStreak, vec2(vUv.x * vW * 0.09 + vPh, vUv.y * 2.2 + uTime * 1.9)).r;\n' +
           ' float dist = distance(vWP.xz, cameraPosition.xz);\n' +
           ' float nearF = smoothstep(26.0, 48.0, dist);\n' +
@@ -537,6 +604,8 @@
           ' vec3 c = mix(uFogCol * 0.78, uFogCol * 1.12 + vec3(0.03), s * 0.6) * (0.75 + 0.25 * uLight);\n' +
           ' gl_FragColor = vec4(c, min(a * 1.25, 0.62));\n}'
       });
+      // GLX-RAIN1502f: cool silver glint in the curtain streaks + slightly higher alpha cap (off: __noRainRich1502; FIX shader only)
+      if (RICH && FIX) { mat.fragmentShader = mat.fragmentShader.replace('vec3 c = (uFogCol * 0.96 + vec3(0.03)) * (0.85 + 0.15 * uLight);', 'vec3 c = (uFogCol * 0.96 + vec3(0.03)) * (0.85 + 0.15 * uLight) + vec3(0.05, 0.075, 0.115) * s;').replace('min(a, 0.09)', 'min(a, 0.12)'); }
       sheetMesh = new THREE.Mesh(geo, mat);
       sheetMesh.frustumCulled = false; sheetMesh.renderOrder = 6; sheetMesh.visible = false; sheetMesh.name = 'rain1500-sheets';
       scene.add(sheetMesh);
@@ -593,7 +662,23 @@
           ' vec3 wp = aA.xyz + position * aB.x; vD = distance(wp, cameraPosition);\n' +
           ' if (vAge < 0.0 || vAge > 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }\n' +
           ' gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0); }',
-        fragmentShader:
+        fragmentShader: PUDR ?
+          'uniform vec3 uSky; ' + FOG_GLSL + 'varying vec2 vUv; varying float vAge; varying float vS; varying float vD;\n' +
+          'void main(){ if (vAge < 0.0 || vAge > 1.0) discard;\n' +   // GLX-RAIN1502f: crisp bright silver crest, dark trough, two trailing rings, fast-then-slow growth, clean fade
+          ' float r = length(vUv * 2.0 - 1.0); float rad = 0.10 + 0.84 * (1.0 - pow(1.0 - vAge, 1.8));\n' +
+          ' float w = mix(0.034, 0.062, vAge);\n' +
+          ' float e1 = (r - rad) / w; float crest = exp(-e1 * e1);\n' +
+          ' float e2 = (r - rad * 0.66) / (w * 1.1); float in1 = exp(-e2 * e2) * smoothstep(0.10, 0.30, vAge) * 0.55;\n' +
+          ' float e3 = (r - rad * 0.38) / (w * 1.2); float in2 = exp(-e3 * e3) * smoothstep(0.20, 0.45, vAge) * 0.30;\n' +
+          ' float et = (r - (rad - w * 1.9)) / (w * 1.2); float trough = exp(-et * et) * 0.5;\n' +
+          ' float dot0 = exp(-r * r * 140.0) * max(0.0, 1.0 - vAge * 9.0) * 1.2;\n' +
+          ' float fade = pow(1.0 - vAge, 1.35) * (1.0 - smoothstep(0.80, 1.0, r)) * vS;\n' +
+          ' float hi = (crest + in1 + in2 + dot0) * fade; float lo = trough * fade;\n' +
+          ' float fg = 1.0 - smoothstep(uFogNear * 0.6, uFogFar * 0.5, vD);\n' +
+          ' float a = (hi * 1.12 + lo * 0.6) * fg; if (a < 0.012) discard;\n' +
+          ' vec3 crestC = min(uSky * 0.5 + vec3(0.50, 0.55, 0.63), vec3(0.95, 0.98, 1.0)); vec3 troughC = vec3(0.07, 0.09, 0.13);\n' +
+          ' gl_FragColor = vec4(mix(troughC, crestC, hi / (hi + lo + 1e-4)), min(a, 0.86)); }'
+          :
           'uniform vec3 uSky; ' + FOG_GLSL + 'varying vec2 vUv; varying float vAge; varying float vS; varying float vD;\n' +
           'void main(){ if (vAge < 0.0 || vAge > 1.0) discard;\n' +
           ' float r = length(vUv * 2.0 - 1.0); float rad = 0.08 + vAge * 0.88;\n' +
@@ -605,7 +690,7 @@
           ' if (a < 0.01) discard; gl_FragColor = vec4(uSky, min(a, 0.85)); }'
       });
       ringMesh = new THREE.Mesh(geo, mat);
-      ringMesh.frustumCulled = false; ringMesh.renderOrder = 5; ringMesh.visible = false; ringMesh.name = 'rain1500-rings';
+      ringMesh.frustumCulled = false; ringMesh.renderOrder = PUDR ? 9 : 5;   // GLX-RAIN1502f: after poolb (8.5) so puddle rings are not darkened by the pool ringMesh.visible = false; ringMesh.name = 'rain1500-rings';
       scene.add(ringMesh);
     }
     function addRing(x, y, z, size, strength, dur, tNow) {
@@ -619,6 +704,11 @@
       U.rings++;
     }
     let pudNear = [], pudT = 0, pudAcc = 0, gndAcc = 0;
+    function pudSurfY(p) {   // GLX-RAIN1502f: same surface height poolb uses
+      let py = p.y;
+      try { const gy = groundTop(Math.floor(p.x), Math.floor(p.z)); if (gy != null && isFinite(gy) && gy + 1 > py && gy + 1 - py < 3) py = gy + 1; } catch (_) {}
+      return py;
+    }
     function openTop(x, z) {   // surface Y on open ground (rain reaches it), or -1
       try {
         const ct = colTop(x, z); if (!(ct > 0)) return -1;
@@ -639,16 +729,21 @@
       const rate = (LOW ? 0.65 : 1) * rainK;
       // puddle rings: heavy rain ~20/s across nearby pools
       if (pudNear.length) {
-        pudAcc += dt * 36 * rate;
+        pudAcc += dt * (PUDR ? 30 : 36) * rate;
         while (pudAcc >= 1) {
           pudAcc -= 1;
           const p = pudNear[(Math.random() * pudNear.length) | 0], a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * p.r * 0.82;
+          if (PUDR) {   // GLX-RAIN1502f: bigger, varied rings above the pool surface; ~1 in 4 drops makes a small echo ring a moment later
+            const rx = p.x + Math.cos(a) * rr, rz = p.z + Math.sin(a) * rr, ry = pudSurfY(p) + 0.045, big = Math.random() < 0.3;
+            addRing(rx, ry, rz, big ? 1.2 + Math.random() * 0.7 : 0.6 + Math.random() * 0.55, 0.65 + Math.random() * 0.35, big ? 1.3 + Math.random() * 0.5 : 0.85 + Math.random() * 0.5, tNow);
+            if (Math.random() < 0.25) addRing(rx + (Math.random() - 0.5) * 0.25, ry, rz + (Math.random() - 0.5) * 0.25, 0.35 + Math.random() * 0.3, 0.5 + Math.random() * 0.3, 0.6 + Math.random() * 0.3, tNow + 0.001);
+          } else
           addRing(p.x + Math.cos(a) * rr, p.y + 0.012, p.z + Math.sin(a) * rr, 0.45 + Math.random() * 0.55, 0.55 + Math.random() * 0.35, 0.7 + Math.random() * 0.35, tNow);
           lastRingT = tNow;
         }
       } else pudAcc = 0;
       // faint splash rings on open wet ground, mostly in view
-      gndAcc += dt * 14 * rate;
+      gndAcc += dt * (PUDR ? 9 : 14) * rate;
       let tries = 0;
       if (gndAcc >= 1) camera.getWorldDirection(fwd);
       while (gndAcc >= 1 && tries < (HALF ? 3 : 6)) {
@@ -659,6 +754,8 @@
         else { const a = Math.random() * 6.283; ax = P.x + Math.cos(a) * d; az = P.z + Math.sin(a) * d; }
         const ix = Math.floor(ax), iz = Math.floor(az), y = openTop(ix, iz);
         if (y < 0 || Math.abs(y - P.y) > 6) continue;
+        if (PUDR) addRing(ax, y + 0.015, az, 0.34 + Math.random() * 0.46, 0.34 + 0.4 * clamp01(WIN.__rainWet || 0), 0.7 + Math.random() * 0.5, tNow);   // GLX-RAIN1502f: larger, longer, readable ground splashes
+        else
         addRing(ax, y + 0.015, az, 0.22 + Math.random() * 0.25, 0.22 + 0.25 * clamp01(WIN.__rainWet || 0), 0.5 + Math.random() * 0.2, tNow);
         lastRingT = tNow;
       }
@@ -756,11 +853,39 @@
         vertexShader:
           'attribute vec3 aC; varying vec2 vC; varying vec3 vWP; varying float vK;\n' +
           'void main(){ vC = aC.xy; vK = aC.z; vWP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
-        fragmentShader:
+        fragmentShader: PUDR ?
+          'uniform sampler2D uTex; uniform float uTime, uFlash; uniform vec3 uFogCol; varying vec2 vC; varying vec3 vWP; varying float vK;\n' +
+          // GLX-RAIN1502f: analytical Fresnel sky reflection (cool silver-blue), drop-ripple normal perturbation, deep glossy wet base, organic feathered border
+          'float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n' +
+          'vec3 rip(vec2 p, float sc, float sd){ vec2 q = p * sc; vec2 id = floor(q); vec2 f = fract(q) - 0.5; float h = h21(id + sd); float h2 = h21(id * 1.7 + sd + 9.1);\n' +
+          ' vec2 c = (vec2(h, h2) - 0.5) * 0.36; float t = fract(uTime * (0.55 + 0.5 * h) + h2 * 3.7); vec2 d = f - c; float r = length(d) + 1e-4; float R = t * 0.30;\n' +
+          ' float on = step(0.35, h2); float P = exp(-pow((r - R) / 0.04, 2.0)) * pow(1.0 - t, 1.5) * on; float dP = -2.0 * (r - R) / 0.0009 * P * 0.004;\n' +
+          ' return vec3(d / r * dP, P); }\n' +
+          'void main(){\n float r = length(vC); float bx = max(abs(vC.x), abs(vC.y));\n' +
+          ' float nz = texture2D(uTex, vWP.xz * 0.16).r; float nz2 = texture2D(uTex, vWP.xz * 0.05 + 0.37).g;\n' +
+          ' float rr = r + (nz - 0.5) * 0.55 + (nz2 - 0.5) * 0.40;\n' +
+          ' float m = smoothstep(0.98, 0.42, rr) * (1.0 - smoothstep(0.70, 0.96, r)) * (1.0 - smoothstep(0.78, 0.98, bx));\n' +
+          ' if (m < 0.02) discard;\n' +
+          ' vec3 V = normalize(cameraPosition - vWP);\n' +
+          ' vec3 r1 = rip(vWP.xz, 2.3, 0.0); vec3 r2 = rip(vWP.xz + 7.3, 1.45, 4.0);   // GLX-RAIN1502f perf trim: 2 ripple layers (was 3)\n' +
+          ' vec3 N = normalize(vec3((r1.x + r2.x) * 6.75, 1.0, (r1.y + r2.y) * 6.75));\n' +
+          ' float ndv = clamp(dot(N, V), 0.0, 1.0); float F = clamp((0.06 + 0.94 * pow(1.0 - ndv, 3.5)) * 1.45 + 0.05, 0.0, 1.0);\n' +
+          ' vec3 R = reflect(-V, N); float hor = 1.0 - clamp(R.y, 0.0, 1.0);\n' +
+          ' float cl = texture2D(uTex, R.xz / (abs(R.y) + 0.35) * 0.22 + vec2(uTime * 0.004, 0.31)).r;\n' +
+          ' vec3 skyC = mix(uFogCol * 0.55 + vec3(0.03, 0.04, 0.06), uFogCol * 1.0 + vec3(0.10, 0.13, 0.18), hor * hor) * (0.62 + 0.85 * cl);\n' +
+          ' skyC = mix(skyC, vec3(dot(skyC, vec3(0.333))) * vec3(0.86, 0.97, 1.12), 0.55) + vec3(0.45, 0.50, 0.62) * uFlash;\n' +
+          ' vec3 deep = vec3(0.016, 0.021, 0.028) + uFogCol * 0.045;\n' +
+          ' vec3 c = mix(deep, skyC, F) + vec3(0.55, 0.62, 0.72) * (r1.z + r2.z) * 0.57 * (0.4 + 0.6 * F);\n' +
+          ' c *= mix(0.60, 1.0, smoothstep(0.0, 0.5, m));\n' +
+          ' c = min(c, vec3(0.80, 0.86, 0.94));\n' +
+          ' float nearF = smoothstep(1.2, 3.0, length(cameraPosition - vWP));\n' +
+          ' gl_FragColor = vec4(c, m * clamp(0.55 + 0.45 * vK, 0.0, 1.0) * mix(0.86, 0.95, F) * mix(0.35, 1.0, nearF));\n}'
+          :
           'uniform sampler2D uTex; uniform float uTime, uFlash; uniform vec3 uFogCol; varying vec2 vC; varying vec3 vWP; varying float vK;\n' +
           'void main(){\n float r = length(vC);\n' +
           ' float nz = texture2D(uTex, vWP.xz * 0.16).r; float nz2 = texture2D(uTex, vWP.xz * 0.05 + 0.37).g;\n' +
           ' float m = smoothstep(1.0, 0.50, r + (nz - 0.5) * 0.45 + (nz2 - 0.5) * 0.35);\n' +
+          (MEF ? ' m *= (1.0 - smoothstep(0.70, 0.96, r)) * (1.0 - smoothstep(0.78, 0.98, max(abs(vC.x), abs(vC.y))));   // GLX-RAIN1502f: never reaches the quad edge\n' : '') +
           ' if (m < 0.03) discard;\n' +
           ' vec3 V = normalize(cameraPosition - vWP);\n' +
           ' float fr = pow(1.0 - clamp(V.y, 0.0, 1.0), 2.4);\n' +
@@ -791,7 +916,7 @@
           const p = cand[i][1];
           let py = p.y;
           try { const gy = groundTop(Math.floor(p.x), Math.floor(p.z)); if (gy != null && isFinite(gy) && gy + 1 > py && gy + 1 - py < 3) py = gy + 1; } catch (_) {}
-          const y = py + 0.035, rad = Math.max(1.1, Math.min(2.4, p.r * 0.55));   // GLX-RAIN1501c: was min 5.5 -> quads reached past the camera = screen-filling pale sheet
+          const y = py + 0.035, rad = PUDR ? Math.max(1.3, Math.min(2.8, p.r * 0.62)) : Math.max(1.1, Math.min(2.4, p.r * 0.55));   // GLX-RAIN1501c: was min 5.5 -> quads reached past the camera = screen-filling pale sheet
           for (let v = 0; v < 6; v++) {
             const o = (n * 6 + v) * 3;
             P6[o] = p.x + cx[v] * rad; P6[o + 1] = y; P6[o + 2] = p.z + cz[v] * rad;
@@ -831,6 +956,7 @@
           'void main(){ float n = texture2D(uTex, vec2(vUv.x * 0.6 + vPh + uTime * 0.006, vUv.y * 0.32 + vPh * 0.7)).r;\n' +
           ' float n2 = texture2D(uTex, vec2(vUv.x * 1.7 - uTime * 0.01, vUv.y * 0.9 + vPh)).g;\n' +
           ' float shape = pow(sin(vUv.x * 3.14159), 1.4) * smoothstep(0.0, 0.4, vUv.y) * smoothstep(1.0, 0.45, vUv.y);\n' +
+          (MEF ? ' shape *= smoothstep(0.0, 0.10, vUv.x) * smoothstep(1.0, 0.90, vUv.x) * smoothstep(0.0, 0.18, vUv.y) * smoothstep(1.0, 0.82, vUv.y);   // GLX-RAIN1502f: hard-edge guard\n' : '') +
           ' float a = smoothstep(0.32, 0.85, n * 0.75 + n2 * 0.35) * shape * vA * uMK * ' + (FIX && !WIN.__noRainMistFar1501 ? 'smoothstep(16.0, 34.0, vD) * 0.75;\n' : 'smoothstep(4.0, 16.0, vD);\n') +   // GLX-RAIN1501d: mist banks only read in the distance (off: __noRainMistFar1501)
           ' if (a < 0.008) discard; gl_FragColor = vec4(uFogCol * 1.07 + vec3(0.02), min(a, 0.55)); }'
       });

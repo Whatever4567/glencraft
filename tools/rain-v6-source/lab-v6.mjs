@@ -229,7 +229,52 @@ try {
       for (const [nm, dy, pt] of [['storm-wide', 0, 0.06], ['wet-ground', 0.35, -0.42], ['distance-mist', -0.3, 0.0]]) {
         await page.evaluate(([y, p]) => { P.yaw = y; P.pitch = p; }, [yaw[0] + dy, pt]);
         await page.waitForTimeout(2200); await shot('F-' + nm);
+        if (nm === (process.env.CARDSHOT || 'storm-wide') && process.env.CARDDIAG) {
+          // GLX-RAIN1502f diag: hide each transparent rain-ish mesh in turn and measure mean luminance of the card region (CARDDIAG=x,y,w,h)
+          const [cx, cy, cw, ch] = process.env.CARDDIAG.split(',').map(Number);
+          const lum = async () => { const b = await page.screenshot({clip: {x: cx, y: cy, width: cw, height: ch}}); return page.evaluate(async (d) => { const im = new Image(); im.src = 'data:image/png;base64,' + d; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const px = x.getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < px.length; i += 4) s += px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11; return Math.round(s / (px.length / 4)); }, b.toString('base64')); };
+          const base = await lum(); log('CARDBASE', base);
+          const cand = await page.evaluate(() => { window.__cd = []; const out = []; const add = (o, n) => { if (o && o.material && !Array.isArray(o.material) && o.material.transparent && o.visible && window.__cd.indexOf(o) < 0) { window.__cd.push(o); out.push(n); } }; scene.traverse(o => { if (!(o.isMesh || o.isPoints)) return; if (o.renderOrder >= 4 || /rain/.test(o.name || '')) add(o, (o.name || o.type) + '#' + o.renderOrder + ':' + (o.geometry ? o.geometry.type + ':' + (o.geometry.instanceCount != null && o.geometry.instanceCount < 1e9 ? 'i' + o.geometry.instanceCount : (o.geometry.attributes.position ? o.geometry.attributes.position.count : 0)) : '')); }); try { const ov = window.__rain1500 && __rain1500.ovScene; if (ov) ov.traverse(o => { if (o.isMesh) add(o, 'ov:' + (o.name || o.type)); }); } catch (_) {} for (const k of ['__rain1440', '__rain1480', '__rain1490']) { try { const r0 = window[k]; if (r0 && r0.meshes) for (const q in r0.meshes) add(r0.meshes[q], k + '.' + q + '#' + r0.meshes[q].renderOrder); } catch (_) {} } return out; });
+          log('CARDCAND', JSON.stringify(cand));
+          for (let i = 0; i < cand.length; i++) {
+            await page.evaluate(i => { window.__cd[i].material.visible = false; }, i);
+            await page.waitForTimeout(350); const l = await lum();
+            await page.evaluate(i => { window.__cd[i].material.visible = true; }, i);
+            log('CARDHIDE', cand[i], l, 'base', base);
+          }
+        }
       }
+    }
+    if (process.env.PUDCLOSE) {
+      // GLX-RAIN1502f: angled, closer look at the nearest wet puddle (Fresnel sheen + concentric splash rings). UI stays hidden.
+      const pc = await page.evaluate(() => {
+        const L = (window.__rainPuddles && __rainPuddles.list) || [], snowY = (typeof SEA === 'number' ? SEA + 30 : 71);
+        let b = null, bd = 1e9; for (const q of L) { const d = Math.hypot(q.x - P.x, q.z - P.z); if (q.y < snowY - 1 && Math.abs(q.y - P.y) < 6 && q.k >= 0.2 && d < bd) { bd = d; b = q; } }
+        if (!b) return null;
+        const dx0 = P.x - b.x, dz0 = P.z - b.z, dl = Math.hypot(dx0, dz0) || 1, d = Math.max(3.0, Math.min(4.2, b.r * 0.35 + 1.6));
+        const nx = b.x + dx0 / dl * d, nz = b.z + dz0 / dl * d;
+        let gy = b.y; try { gy = groundTop(Math.floor(nx), Math.floor(nz)) + 1; } catch (_) {}
+        P.x = nx; P.z = nz; P.y = Math.min(Math.max(gy, b.y - 0.2), snowY - 1.05); P.vy = 0;
+        P.yaw = Math.atan2(nx - b.x, nz - b.z); P.pitch = -Math.atan2(1.0 + (P.y - b.y), d) * 0.8;
+        return {x: +b.x.toFixed(1), y: +b.y.toFixed(1), z: +b.z.toFixed(1), r: +b.r.toFixed(1), k: +(b.k || 0).toFixed(2), d: +d.toFixed(1), py: +P.y.toFixed(2), n: L.length};
+      });
+      log('PUDCLOSE', JSON.stringify(pc)); result.pudclose = pc;
+      await page.waitForTimeout(2600); await shot('F-puddle-close');
+    }
+    if (process.env.SBFORCE) {
+      // GLX-RAIN1502f: force a Storm Bogle (nm22) into view and look at it, to prove the storm-cloud recolour holds (dumps puff colours before drawing)
+      const sb = await page.evaluate(() => {
+        const yaw = P.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+        const out = {};
+        try { const x = P.x + fx * 14, z = P.z + fz * 14; const m = (window.__c123 && __c123.spawnKind) ? __c123.spawnKind('nm22', x, P.y + 7, z, {home: 'rain'}) : spawn('nm22', x, P.y + 7, z, 'rain'); out.spawned = !!m; if (m && m.g) m.g.position.set(x, P.y + 7, z); } catch (e) { out.err = String(e).slice(0, 120); }
+        try { P.pitch = 0.2; } catch (_) {}
+        return out;
+      });
+      log('SBFORCE', JSON.stringify(sb));
+      await page.waitForTimeout(3500);
+      const dump = await page.evaluate(() => { const o = []; for (const m of mobs) { if (!m || m.kind !== 'nm22' || !m.g) continue; m.g.traverse(x => { if (x.isMesh && x.material && !Array.isArray(x.material) && x.material.emissive && !x.material.transparent && !x.material.isMeshBasicMaterial) o.push([x.material.emissive.getHexString(), x.material.color.getHexString(), !!(x.material.userData && x.material.userData.sb1502), !!x.onBeforeRender.toString().match(/sbApply|prevOBR/)]); }); } return {n: o.length, sample: o.slice(0, 8), sb: window.__rain1500 && __rain1500.skyBlob1502, fog: scene.fog && scene.fog.color.getHexString()}; });
+      log('SBDUMP', JSON.stringify(dump)); result.sbdump = dump;
+      await hud(); await page.screenshot({path: SHOT_DIR + '/' + TAG + '-bogle.png'});
     }
     if (process.env.SPHPROBE) {
       // GLX-RAIN1502 diag: the 1.2.268 navy blob was a near textured MeshLambert SphereGeometry in a Group; list any such meshes near the player
@@ -275,7 +320,7 @@ try {
         log('BLOBHITS', JSON.stringify(hits).slice(0, 6000)); result.blob.hits = hits;
         const n0 = found.c.n; const tests = [];
         const nBig = (hits.big || []).length, nHit = (hits.hits || []).length;
-        for (const [arr, cnt] of [['__blobHits', Math.min(nHit, 20)], ['__blobBig', Math.min(nBig, 40)]]) for (let i = 0; i < cnt; i++) {
+        for (const [arr, cnt] of (process.env.BLOBNOHIDE ? [] : [['__blobHits', Math.min(nHit, 20)], ['__blobBig', Math.min(nBig, 40)]])) for (let i = 0; i < cnt; i++) {
           const nm = await page.evaluate(([a, i]) => { const o = window[a][i]; window.__blobPrevVis = o.visible; o.visible = false; return (o.name || o.type) + ':' + (o.geometry && o.geometry.type); }, [arr, i]);
           await page.waitForTimeout(400); const c = await navy();
           await page.evaluate(([a, i]) => { window[a][i].visible = window.__blobPrevVis; }, [arr, i]);
