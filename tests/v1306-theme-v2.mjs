@@ -12,7 +12,8 @@ ok(mod.includes("V2_FILE = '01_glencraft_theme_v2.ogg'") && mod.includes('WIN.__
 ok(mod.includes("const M8 = !!(WIN.__menuTheme8On") && mod.includes("const TU = !!(WIN.__themeUpOn"), 'GLX-MENUTHEME8 and GLX-THEMEUP are opt-in (off by default), code kept');
 /* v1.2.315: GLX-THEMEV3 plays on top of v2 by default; v2 is what plays with ?nothemev3.
    old: ok(mod.includes("(V2 ? V2_FILE : (TU ? TU_FILE : item.file))"), 'song 1 swaps to v2 by default; other songs unchanged'); */
-ok(mod.includes("(V2 ? (V3 ? V3_FILE : V2_FILE) : (TU ? TU_FILE : item.file))"), 'song 1 swaps to v2 (or v3 on top of it); other songs unchanged');
+/* v1.2.318: GLX-THEMEV4 plays on top of v3 and v2 by default. old: ok(mod.includes("(V2 ? (V3 ? V3_FILE : V2_FILE) : (TU ? TU_FILE : item.file))"), 'song 1 swaps to v2 (or v3 on top of it); other songs unchanged'); */
+ok(mod.includes("(V2 ? (V3 ? (V4 ? V4_FILE : V3_FILE) : V2_FILE) : (TU ? TU_FILE : item.file))"), 'song 1 swaps to v2 (or v3/v4 on top of it); other songs unchanged');
 ok((() => { try { new Function(mod.slice(mod.indexOf('>') + 1)); return true; } catch (_) { return false; } })(), 'GLX-MAINOST script parses');
 /* v1.2.313 rain release: version moved on from 1.2.312, so check the version is 1.2.312 or later (same version in game.html + version.json) and the v1.2.312 patch note is kept.
    old: ok(html.includes("const GAME_VERSION = '1.2.312'") && /"v": "v1\.2\.312"/.test(html) && JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).v === '1.2.312', 'version 1.2.312 with patch note'); */
