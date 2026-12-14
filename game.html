@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.310';
+const GAME_VERSION = '1.2.314';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65745,7 +65745,10 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
-{"v": "v1.2.310", "d": "2026-12-13", "notes": "Preview: the kilted Highlander v5.1. A shorter, stronger neck that flows smoothly into his chest, real muscle shape on his arms and chest, and a sun-tanned skin tone with freckles. He now wears a soft off-white crew-neck t-shirt under his laced shirt, so his chest is covered. His linen shirt has puffed short sleeves with a few small tears and a laced V-neck, his tartan sash keeps his rich green Black Watch tartan, the leather straps, belt and bracers are a deeper oiled brown with a new double-bar buckle, and the silver top of his sporran is a half-moon with a Celtic knot pattern. The distant version matches him too."},
+{"v": "v1.2.314", "d": "2026-12-14", "notes": "The kilted Highlander v5.2. He keeps his rich original Glencraft colours, and his face, neck, shoulders, sleeves, shirt and kilt are now built from about three times as many small smooth curves, so the blocky corners are gone. His skin looks warmer and more like a real person, with fine pores, a soft warm glow in the shadows and a light natural shine, his eyes have a wet glassy glint, his hair catches soft strand highlights, and his shirt, kilt and leather show fine woven thread and grain detail. He still wears the soft off-white crew-neck t-shirt under his laced shirt and his rich green tartan sash, and the silver top of his sporran keeps its Celtic knot pattern."},
+{"v": "v1.2.313", "d": "2026-12-13", "notes": "Rain: the closest raindrops no longer flash past as short bright white ticks. Near drops now fade in gently, stay hair-thin and are soft cool storm-grey streaks, and drops seen end-on when you look down fade away. Rain falling on water and wet ground looks richer: silver-blue streaks with soft heads and tails, reflective puddles that mirror the sky with ripples and splash rings, and a softer far mist. Storm sky: the dark-blue blob near the top of the screen was the Storm Bogle cloud creature drawn in flat navy; it now takes the grey of the storm sky around it. Rain now draws on phones again. Off switches: window.__noRainCloseSoft1502, __noRainDcFix1502, __noRainSkyBlobFix1502, __noRainRich1502, __noRainPuddleRich1502, __noRainMistEdgeFix1502."},
+{"v": "v1.2.312", "d": "2026-12-13", "notes": ["The Glencraft Theme is back to Frankie's own recording at launch and as song 1, now with an upgraded pro master made straight from that original file. Nothing is re-played or split apart: the music, mix and length are exactly his. The few sharp, piercing moments in the upper mids are calmed only while they flare, the quieter parts get a little more warm low-end weight, a soft tape-style warmth and a quiet hall add depth, the deep bass sits in the centre so it holds up on phones and TVs, and the loudness now matches the other songs.", "The re-played menu theme and the earlier theme remix no longer play unless you turn them on. Off: window.__noThemeV2 = 1, ?nothemev2, or localStorage glen_nothemev2 = 1 plays the untouched original file."]},
+{"v": "v1.2.311", "d": "2026-12-13", "notes": "Rain: the closest raindrops no longer flash past as short bright white ticks. Near drops now fade in gently, stay hair-thin and are soft cool storm-grey streaks, and drops seen end-on when you look down fade away, while the rain further out stays dense and the misty grey distance is unchanged. Off: window.__noRainCloseSoft1502, or localStorage glen_rainclosesoft1502 = off. Storm sky: the dark-blue blob that hung near the top of the screen in storms was the Storm Bogle cloud creature drawn in flat navy; it now takes the grey of the storm sky around it. Off: window.__noRainSkyBlobFix1502, or localStorage glen_rainskyblob1502 = off."},
 {"v": "v1.2.309", "d": "2026-12-13", "notes": "Preview: the kilted Highlander v4.2. Shorter, thicker, more muscular neck sitting into broad shoulders and the open collar; warm tanned skin with light freckles, bright ice-blue eyes, weathered light beige linen shirt, deeper Black Watch green and navy tartan, dark brown fur sporran with a silver top, dark brown leather and off-white ribbed socks with green flashes, and near-black hair. The distant version matches him too."},
 {"v": "v1.2.308", "d": "2026-12-13", "notes": "The player model is back to the previous live version by default (the v3.2 kilted Highlander). The alternate player from v1.2.307 can still be previewed with ?skPlayer=1 (GLX-SKPLAYER, now opt-in). The v1.2.305 first-person hands are unchanged."},
 {"v": "v1.2.307", "d": "2026-12-12", "notes": "The kilted Highlander has his original face back: the earlier face shape with his blue eyes and clean skin, joined smoothly onto the new stronger neck and body. Also new: 21 deep knife pleats round the back and sides of the kilt with a rolled hem (front apron, kilt pin and sporran chain unchanged), bevelled silver edges on the kilt pin, sporran and claymore, and thicker layered hair that is messier at the front. Phones stay within the same triangle budget. Off: ?noSkPlayer=1 (GLX-SKPLAYER)."},
@@ -105932,15 +105935,27 @@ try {
      other songs and GLX-MENU1377 are unchanged. Off: window.__noMenuTheme8 = 1, ?nomenutheme8, or
      localStorage glen_nomenutheme8 = '1' (song 1 from music/main-warm/ plays at launch again). */
   const M8_SRC = 'music/menu_theme8c.ogg';
-  const M8 = !(WIN.__noMenuTheme8 || (typeof location !== 'undefined' && /[?&]nomenutheme8\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nomenutheme8') === '1'; } catch (_) { return false; } })());
+  /* v1.2.306 GLX-THEMEV2: GLX-MENUTHEME8 is opt-in now (window.__menuTheme8On = 1, ?menutheme8, or localStorage glen_menutheme8 = '1'); the old off switches still win.
+     old: const M8 = !(WIN.__noMenuTheme8 || (typeof location !== 'undefined' && /[?&]nomenutheme8\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nomenutheme8') === '1'; } catch (_) { return false; } })()); */
+  const M8 = !!(WIN.__menuTheme8On || (typeof location !== 'undefined' && /[?&]menutheme8\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_menutheme8') === '1'; } catch (_) { return false; } })()) && !(WIN.__noMenuTheme8 || (typeof location !== 'undefined' && /[?&]nomenutheme8\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nomenutheme8') === '1'; } catch (_) { return false; } })());
   U.menu8 = M8 ? 1 : 0;
   /* GLX-THEMEUP (v1.2.283): song 1 (Glencraft Theme) plays from a mix-upgraded master of the same recording:
      same audio, arrangement, tempo, melody and length, with a fuller low end from its own bass, clearer low mids,
      a little more presence, air, width and depth, mastered to about -14 LUFS. The original file stays in place.
      Off: window.__noThemeUp = 1, ?nothemeup, or localStorage glen_nothemeup = '1' (plays 01_glencraft_theme.ogg again). */
   const TU_FILE = '01_glencraft_theme_up.ogg';
-  const TU = !(WIN.__noThemeUp || (typeof location !== 'undefined' && /[?&]nothemeup\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nothemeup') === '1'; } catch (_) { return false; } })());
+  /* v1.2.306 GLX-THEMEV2: GLX-THEMEUP is opt-in now (window.__themeUpOn = 1, ?themeup, or localStorage glen_themeup = '1'), and only when GLX-THEMEV2 is off.
+     old: const TU = !(WIN.__noThemeUp || (typeof location !== 'undefined' && /[?&]nothemeup\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nothemeup') === '1'; } catch (_) { return false; } })()); */
+  const TU = !!(WIN.__themeUpOn || (typeof location !== 'undefined' && /[?&]themeup\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_themeup') === '1'; } catch (_) { return false; } })()) && !(WIN.__noThemeUp || (typeof location !== 'undefined' && /[?&]nothemeup\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nothemeup') === '1'; } catch (_) { return false; } })());
   U.themeUp = TU ? 1 : 0;
+  /* GLX-THEMEV2 (v1.2.306): song 1, at launch and in the world shuffle, plays a new master of Frankie's own
+     01_glencraft_theme.ogg, worked straight on the original stereo recording (no stem splitting, nothing re-played):
+     the harsh upper-mid peaks are calmed only in the moments they flare, a gentle warm low-end lift where the bass is
+     light, soft tape-style warmth, a quiet band-limited hall, mono-safe low end, about -14 LUFS / -1 dBTP.
+     Off: window.__noThemeV2 = 1, ?nothemev2, or localStorage glen_nothemev2 = '1' (plays the untouched 01_glencraft_theme.ogg). */
+  const V2_FILE = '01_glencraft_theme_v2.ogg';
+  const V2 = !(WIN.__noThemeV2 || (typeof location !== 'undefined' && /[?&]nothemev2\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nothemev2') === '1'; } catch (_) { return false; } })());
+  U.themeV2 = V2 ? 1 : 0;
   const MAIN = /*MAIN_LIST*/[{"id":"glencraft_theme","file":"01_glencraft_theme.ogg","title":"Glencraft Theme","dur":776},{"id":"highland_mist","file":"02_highland_mist.ogg","title":"Highland Mist","dur":752},{"id":"glen_dawn","file":"03_glen_dawn.ogg","title":"Glen Dawn","dur":729},{"id":"loch_night","file":"04_loch_night.ogg","title":"Loch Night","dur":752},{"id":"heather_air","file":"05_heather_air.ogg","title":"Heather Air","dur":706},{"id":"under_the_glen","file":"06_under_the_glen.ogg","title":"Under the Glen","dur":729},{"id":"old_pine","file":"07_old_pine.ogg","title":"Old Pine","dur":706},{"id":"skye_embers","file":"08_skye_embers.ogg","title":"Skye Embers","dur":729},{"id":"stone_and_peat","file":"09_stone_and_peat.ogg","title":"Stone and Peat","dur":711},{"id":"cairn","file":"10_cairn.ogg","title":"Cairn","dur":729},{"id":"ember_sea","file":"11_ember_sea.ogg","title":"Ember Sea","dur":755}]/*END*/;
   const CAVES = /*CAVE_LIST*/{"cave1": "cave_deep.ogg", "blue": "cave_blue.ogg", "purple": "cave_purple.ogg", "agartha": "cave_agartha.ogg", "hell": "cave_hell.ogg"}/*END*/;
   const GAP_MIN = 180, GAP_MAX = 240;          // silence between songs, seconds
@@ -105967,7 +105982,8 @@ try {
         P.a = a;
       }
       P.item = item;
-      P.a.src = item.src || (BASE + ((TU && item.file === '01_glencraft_theme.ogg') ? TU_FILE : item.file));   /* GLX-MENUTHEME8 launch item may carry its own src; GLX-THEMEUP */
+      /* old: P.a.src = item.src || (BASE + ((TU && item.file === '01_glencraft_theme.ogg') ? TU_FILE : item.file));   (GLX-MENUTHEME8 launch item may carry its own src; GLX-THEMEUP) */
+      P.a.src = item.src || (BASE + (item.file === '01_glencraft_theme.ogg' ? (V2 ? V2_FILE : (TU ? TU_FILE : item.file)) : item.file));   /* GLX-THEMEV2 (then GLX-MENUTHEME8 / GLX-THEMEUP when opted in) */
       try { P.a.load(); } catch (_) {}
     };
     P.release = () => {
@@ -121347,8 +121363,14 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     let FIX = !WIN.__noRainFix1501;
     try { if (typeof localStorage !== 'undefined' && localStorage.getItem('glen_rainfix1501') === 'off') FIX = false; } catch (_) {}
     U.fix = FIX ? 1 : 0;
+    // GLX-RAIN1502f (v1.2.311 rain richness): reflective Fresnel puddles + crisp splash rings (__noRainPuddleRich1502 / localStorage glen_rainpuddlerich1502='off'),
+    // and smooth radial/box alpha feathering of the ground quads so no hard rectangle ever shows (__noRainMistEdgeFix1502 / glen_rainmistedge1502='off').
+    // The richer streaks (__noRainRich1502 / glen_rainrich1502='off') are defined next to SOFT2 below. Old shaders and values are kept for flag-off.
+    let PUDR = FIX && !WIN.__noRainPuddleRich1502, MEF = FIX && !WIN.__noRainMistEdgeFix1502;
+    try { if (typeof localStorage !== 'undefined') { if (localStorage.getItem('glen_rainpuddlerich1502') === 'off') PUDR = false; if (localStorage.getItem('glen_rainmistedge1502') === 'off') MEF = false; } } catch (_) {}
+    U.puddleRich1502 = PUDR ? 1 : 0; U.mistEdge1502 = MEF ? 1 : 0;
     const N_SHEET = TRIM ? (TIER === 'low' ? 2 : TIER === 'mid' ? 3 : 7) : N_SHEET_OLD;
-    const N_RING = TRIM ? (TIER === 'low' ? 14 : TIER === 'mid' ? 24 : 72) : N_RING_OLD;
+    const N_RING = TRIM ? (TIER === 'low' ? (PUDR ? 18 : 14) : TIER === 'mid' ? (PUDR ? 40 : 24) : 72) : N_RING_OLD;   // GLX-RAIN1502f: rich rings live ~1 s, so a few more slots (tiny quads)
     const N_MIST = TRIM ? (TIER === 'low' ? 3 : TIER === 'mid' ? 4 : 10) : N_MIST_OLD;
     const N_DRIP = TRIM ? (TIER === 'low' ? 8 : TIER === 'mid' ? 12 : 40) : N_DRIP_OLD;
     const HALF = TRIM && TIER !== 'full';   // mist + drips step at half rate on mid / low
@@ -121449,6 +121471,17 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     U.fine = {on: FINE ? 1 : 0, drops: 0, close: 0, far: 0, sheets: 0};
     const fineU = {uInvH: {value: 1 / 390}};
     const SOFT = FINE && !WIN.__noRainSoft1501;
+    // GLX-RAIN1502: close-up streak softening. The nearest drops read as short bright white ticks (worst looking down at wet ground).
+    // Near drops now fade out smoothly inside ~4.5 blocks, stay ~1.2 px wide, fade when seen end-on, and are slightly longer, softer-edged,
+    // lower-contrast cool storm-grey streaks. Mid-range density is kept. Off: window.__noRainCloseSoft1502 or localStorage glen_rainclosesoft1502 = 'off'
+    let SOFT2 = SOFT && !WIN.__noRainCloseSoft1502;
+    try { if (typeof localStorage !== 'undefined' && localStorage.getItem('glen_rainclosesoft1502') === 'off') SOFT2 = false; } catch (_) {}
+    U.closeSoft1502 = SOFT2 ? 1 : 0;
+    // GLX-RAIN1502f: richer streaks = per-drop brightness / length variation, a crisp luminous cool silver-blue head tapering into a soft misty tail,
+    // coherent wind-slant patches, subtle twinkle, lightning glints, and silver-blue far curtains. Near-camera + end-on fades from 1502 are untouched.
+    let RICH = SOFT2 && !WIN.__noRainRich1502;
+    try { if (typeof localStorage !== 'undefined' && localStorage.getItem('glen_rainrich1502') === 'off') RICH = false; } catch (_) {}
+    U.rich1502 = RICH ? 1 : 0;
     let fineT = 0;
     function fixFine(dt) {
       if (!FINE) return;
@@ -121464,30 +121497,60 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
           g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 0, 0, 1, 1, 0, -1, 1, 0, -1, 0, 1, 1, 0, 1, 1, 1, 1, -1, 0, 1, 1, 1, 1, -1, 1, 1, -1, 0, 2, 1, 0, 2, 1, 1, 2, -1, 0, 2, 1, 1, 2, -1, 1, 2, -1, 0, 3, 1, 0, 3, 1, 1, 3, -1, 0, 3, 1, 1, 3, -1, 1, 3, -1, 0, 4, 1, 0, 4, 1, 1, 4, -1, 0, 4, 1, 1, 4, -1, 1, 4, -1, 0, 5, 1, 0, 5, 1, 1, 5, -1, 0, 5, 1, 1, 5, -1, 1, 5, -1, 0, 6, 1, 0, 6, 1, 1, 6, -1, 0, 6, 1, 1, 6, -1, 1, 6, -1, 0, 7, 1, 0, 7, 1, 1, 7, -1, 0, 7, 1, 1, 7, -1, 1, 7]), 3));   // GLX-RAIN1501c: 8 streak quads per drop instance (density x8, GPU only)
           m.uniforms.uInvH = fineU.uInvH;
           m.vertexShader =
-            'attribute vec3 aPos; attribute vec3 aVar; uniform vec2 uWind; uniform float uR; uniform float uCamMove; uniform float uInvH; varying vec2 vUv; varying float vA; varying float vT;\n' +
+            'attribute vec3 aPos; attribute vec3 aVar; uniform vec2 uWind; uniform float uR; uniform float uCamMove; uniform float uInvH; varying vec2 vUv; varying float vA; varying float vT;' + (SOFT2 ? ' varying float vMid;' : '') + '\n' +
             'float h1(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\n' +
             'void main() {\n float cp = position.z; vec3 base = aPos; float hh = h1(aPos + cp * 7.0);\n' +
             ' float jr = (hh - 0.5) * 0.14; vec2 wd = vec2(uWind.x * cos(jr) - uWind.y * sin(jr), uWind.x * sin(jr) + uWind.y * cos(jr));\n' +
             ' vec3 vel = vec3(wd.x, -aVar.x, wd.y); vec3 ax = normalize(vel);\n' +
             ' if (cp > 0.5) base += vec3(hh - 0.5, (h1(aPos.zxy + cp * 3.7) - 0.5) * 1.4, h1(aPos.yzx + cp * 5.3) - 0.5) * (1.3 + 0.5 * cp);\n' +
-            ' float L = aVar.x * 0.034 * aVar.y * (0.42 + 0.30 * hh) * (1.0 + uCamMove * 0.5);\n' +
+            ' float L = aVar.x * 0.034 * aVar.y * (0.42 + 0.30 * hh) * (1.0 + uCamMove * 0.5)' + (SOFT2 ? ' * 1.45' : '') + ';\n' +   // GLX-RAIN1502: longer, softer motion streaks
             ' vec3 mid = base - ax * (L * position.y); float d = distance(cameraPosition, mid);\n' +
             ' vec3 side = normalize(cross(ax, normalize(cameraPosition - mid)));\n' +
-            ' float w = d * 3.4 / projectionMatrix[1][1] * uInvH * (0.85 + 0.3 * hh);   // GLX-RAIN1501c: ~1.7 px hairline\n' +
+            (SOFT2 ? ' float w = d * 2.5 / projectionMatrix[1][1] * uInvH * (0.85 + 0.3 * hh) * mix(0.75, 1.0, smoothstep(0.8, 3.5, d));   // GLX-RAIN1502: ~1.2 px, thinner still near the lens\n' :
+            ' float w = d * 3.4 / projectionMatrix[1][1] * uInvH * (0.85 + 0.3 * hh);   // GLX-RAIN1501c: ~1.7 px hairline\n') +
             ' vec3 wp = mid + side * position.x * w;\n' +
             ' float fade = (1.0 - smoothstep(uR * 0.55, uR * 1.02, d)) * smoothstep(0.35, 1.8, d);\n' +
             ' float dep = 1.0 - smoothstep(3.0, 12.0, d);\n' +
-            ' vA = fade * mix(0.58, 0.80, hh) * mix(0.80, 1.0, dep) * (cp > 0.5 ? 0.9 : 1.0); vT = mix(1.0, 0.7, dep); vUv = vec2(position.x * 0.5 + 0.5, position.y);\n' +
+            (SOFT2 ?
+            ' float nf = smoothstep(1.1, 4.5, d); float eo = abs(dot(ax, normalize(mid - cameraPosition)));\n' +   // GLX-RAIN1502: gentle near-camera fade + end-on fade
+            ' vMid = smoothstep(3.0, 7.0, d); vA = fade * nf * (1.0 - 0.85 * smoothstep(0.70, 0.96, eo)) * mix(0.55, 0.78, hh) * (cp > 0.5 ? 0.9 : 1.0); vT = 1.15; vUv = vec2(position.x * 0.5 + 0.5, position.y);\n' :   // 1502b: mid-range keeps contrast
+            ' vA = fade * mix(0.58, 0.80, hh) * mix(0.80, 1.0, dep) * (cp > 0.5 ? 0.9 : 1.0); vT = mix(1.0, 0.7, dep); vUv = vec2(position.x * 0.5 + 0.5, position.y);\n') +
             ' gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);\n}';
           m.fragmentShader =
-            'uniform vec3 uCol; uniform float uK; uniform float uLight; varying vec2 vUv; varying float vA; varying float vT;\n' +
+            'uniform vec3 uCol; uniform float uK; uniform float uLight; varying vec2 vUv; varying float vA; varying float vT;' + (SOFT2 ? ' varying float vMid;' : '') + '\n' +
             'void main() {\n float x = vUv.x * 2.0 - 1.0; float ex = exp(-x * x * 3.2);\n' +
-            ' float ey = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.70, vUv.y);\n' +
+            (SOFT2 ? ' float ey = smoothstep(0.0, 0.42, vUv.y) * smoothstep(1.0, 0.58, vUv.y);\n' : ' float ey = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.70, vUv.y);\n') +   // GLX-RAIN1502: long soft taper both ends
             ' float a = vA * pow(ex, vT) * ey; if (a < 0.006) discard;\n' +
             ' vec3 gr = vec3(dot(uCol, vec3(0.333))) * vec3(0.84, 0.92, 1.06);\n' +
             ' vec3 c = mix(uCol, gr, 0.5) * (1.25 + 0.15 * uLight) + vec3(0.36, 0.39, 0.43);   // GLX-RAIN1501c: light grey-white hairlines, clearly visible\n' +
-            (SOFT ? ' gl_FragColor = vec4(min(c * 0.92, vec3(0.84, 0.87, 0.91)), min(a, 0.62));\n}' :   // GLX-RAIN1501d: softer grey hairlines, no white dashes (off: __noRainSoft1501)
+            (SOFT2 ? ' vec3 sg = vec3(0.58, 0.63, 0.69) * (0.92 + 0.18 * uLight); vec3 nearC = min(mix(c * 0.82, sg, 0.55), vec3(0.72, 0.76, 0.82)); vec3 midC = min(c * 0.90, vec3(0.80, 0.84, 0.89));\n' +
+            ' gl_FragColor = vec4(mix(nearC, midC, vMid), min(a, mix(0.40, 0.58, vMid)));\n}' :   // GLX-RAIN1502: near = soft cool storm grey (cap 0.72-0.82, alpha<=0.40); mid-range keeps readable density (cap 0.80-0.89, alpha<=0.58), never white   // GLX-RAIN1502: cool storm grey, lower contrast, no white
+            SOFT ? ' gl_FragColor = vec4(min(c * 0.92, vec3(0.84, 0.87, 0.91)), min(a, 0.62));\n}' :   // GLX-RAIN1501d: softer grey hairlines, no white dashes (off: __noRainSoft1501)
             ' gl_FragColor = vec4(min(c, vec3(0.92, 0.94, 0.98)), min(a, 0.72));\n}');
+          if (RICH) {   // GLX-RAIN1502f: richer streaks (old SOFT2 shader strings above are untouched and used when __noRainRich1502 is set)
+            m.vertexShader = m.vertexShader
+              .replace('varying float vT;', 'varying float vT; varying float vH; uniform float uTime;')
+              .replace(' float jr =', ' float h2 = h1(aPos.zxy * 1.31 + cp * 2.9 + 5.0); vH = h2;\n float jr =')
+              .replace(' vec3 vel = vec3(wd.x, -aVar.x, wd.y);', ' wd *= 1.0 + 0.20 * sin(dot(aPos.xz, vec2(0.11, 0.07)) + uTime * 0.35);   // coherent wind-slant patches\n vec3 vel = vec3(wd.x, -aVar.x, wd.y);')
+              .replace(' * 1.45;', ' * 1.45 * (0.72 + 0.62 * h2);')
+              .replace('mix(0.55, 0.78, hh)', 'mix(0.55, 0.78, hh) * mix(0.62, 1.22, h2)');
+            m.fragmentShader =
+              'uniform vec3 uCol; uniform float uK; uniform float uLight; uniform float uTime; uniform float uFlash; varying vec2 vUv; varying float vA; varying float vT; varying float vMid; varying float vH;\n' +
+              'void main() {\n float x = vUv.x * 2.0 - 1.0; float ex = exp(-x * x * 3.2); float y = vUv.y;\n' +
+              ' float head = exp(-pow((y - 0.13) / 0.085, 2.0));\n' +
+              ' float tail = pow(1.0 - smoothstep(0.0, 1.0, y), 1.5) * smoothstep(0.0, 0.05, y);\n' +
+              ' float a = vA * pow(ex, vT) * (tail * 0.62 + head * (0.45 + 0.5 * vH));\n' +
+              ' a *= (0.84 + 0.16 * sin(uTime * (5.0 + 9.0 * vH) + vH * 50.0)) * (1.0 + 0.9 * uFlash); if (a < 0.006) discard;\n' +
+              ' vec3 gr = vec3(dot(uCol, vec3(0.333))) * vec3(0.84, 0.92, 1.06);\n' +
+              ' vec3 c = mix(uCol, gr, 0.5) * (1.25 + 0.15 * uLight) + vec3(0.36, 0.39, 0.43);\n' +
+              ' vec3 sg = vec3(0.58, 0.63, 0.69) * (0.92 + 0.18 * uLight); vec3 nearC = min(mix(c * 0.82, sg, 0.55), vec3(0.72, 0.76, 0.82)); vec3 midC = min(c * 0.90, vec3(0.80, 0.84, 0.89));\n' +
+              ' vec3 base = mix(nearC, midC, vMid);\n' +
+              ' vec3 silver = mix(vec3(0.50, 0.60, 0.75), vec3(0.80, 0.87, 0.96), clamp(head * 1.2, 0.0, 1.0)) * (0.86 + 0.22 * uLight);\n' +
+              ' vec3 col = min(mix(base, silver, 0.55) + vec3(0.40, 0.46, 0.62) * uFlash * 0.45, vec3(0.84, 0.89, 0.96));\n' +
+              ' gl_FragColor = vec4(col, min(a, mix(0.42, 0.60, vMid)));\n}';
+            try { m.uniforms.uTime = uni.uTime; m.uniforms.uFlash = cUni.uFlash; } catch (_) { m.uniforms.uTime = {value: 0}; m.uniforms.uFlash = {value: 0}; }
+            U.rich1502drops = 1;
+          }
           m.needsUpdate = true; U.fine.drops = 1;
         }
       } catch (e) { ERR(e); }
@@ -121496,11 +121559,12 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
         if (cl && cl.material && !U.fine.close && cl.material.vertexShader) {
           const m = cl.material;
           m.vertexShader = m.vertexShader.replace('position.x * 0.028 * aVar.y', 'position.x * 0.0075 * aVar.y');
+          if (SOFT2) m.vertexShader = m.vertexShader.replace('position.x * 0.0075 * aVar.y', 'position.x * 0.0045 * aVar.y').replace(' vA = aVar.z;', ' vA = aVar.z * smoothstep(1.0, 3.5, distance(cameraPosition, mid));');   // GLX-RAIN1502: thinner, fade by the lens
           m.fragmentShader = 'uniform vec3 uCol; uniform float uK; uniform float uLight; varying vec2 vUv; varying float vA;\n' +
             'void main() {\n float x = vUv.x * 2.0 - 1.0; float ex = exp(-x * x * 3.0); float ey = pow(sin(3.14159 * clamp(vUv.y, 0.0, 1.0)), 0.8);\n' +
             ' float a = vA * uK * ex * ey * 1.3; if (a < 0.006) discard;\n' +
             ' vec3 gr = vec3(dot(uCol, vec3(0.333))) * vec3(0.84, 0.92, 1.06);\n' +
-            ' gl_FragColor = vec4(min(mix(uCol, gr, 0.5) * (1.1 + 0.2 * uLight) + vec3(0.22, 0.25, 0.29), vec3(0.88, 0.91, 0.96)), ' + (SOFT ? 'min(a * 0.7, 0.3)' : 'min(a, 0.45)') + ');\n}';
+            ' gl_FragColor = vec4(min(mix(uCol, gr, 0.5) * (1.1 + 0.2 * uLight) + vec3(0.22, 0.25, 0.29), vec3(0.88, 0.91, 0.96)), ' + (SOFT2 ? 'min(a * 0.45, 0.16)' : SOFT ? 'min(a * 0.7, 0.3)' : 'min(a, 0.45)') + ');\n}';
           m.needsUpdate = true; U.fine.close = 1;
         }
         const fr = r8 && r8.meshes && r8.meshes.far;
@@ -121518,6 +121582,23 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
             ' float a = uK * fade * (0.045 + 0.04 * t + 0.03 * t2); a = min(a, 0.12); if (a < 0.004) discard;\n' +
             ' vec3 c = (uFogCol * 1.05 + vec3(0.02)) * (0.8 + 0.2 * uLight);\n' +
             ' gl_FragColor = vec4(c, a);\n}';
+          if (RICH) {   // GLX-RAIN1502f: wind-slanted, clustered silver-blue rain curtains in the mid-distance
+            m.fragmentShader =
+              'uniform sampler2D uMap; uniform vec3 uCol; uniform float uK; uniform float uTime; uniform vec2 uWind; uniform float uFlash;\n' +
+              'uniform float uNearR; uniform float uFarR; uniform float uLight; uniform vec3 uFogCol; uniform float uFogNear; uniform float uFogFar; uniform float uBands;\n' +
+              'varying vec2 vUv; varying vec3 vW; varying float vY;\n' +
+              'void main() {\n float d = length(vW.xz - cameraPosition.xz);\n' +
+              ' float fade = smoothstep(uNearR * 0.7, uNearR + 6.0, d) * (1.0 - smoothstep(uFarR * 0.7, uFarR, d));\n' +
+              ' fade *= smoothstep(0.0, 0.22, vUv.y) * (1.0 - smoothstep(0.78, 1.0, vUv.y));\n' +
+              ' float t = texture2D(uMap, fract(vec2(vUv.x * 30.0 + uWind.x * 0.02 + vUv.y * 2.4, vUv.y * 7.0 + uTime * 1.6 + vUv.x * 0.5))).a;\n' +
+              ' float t2 = texture2D(uMap, fract(vec2(vUv.x * 9.0 + 0.37 + vUv.y * 1.1, vUv.y * 3.0 + uTime * 0.9))).a;\n' +
+              ' float cur = smoothstep(0.30, 0.80, texture2D(uMap, fract(vec2(vUv.x * 4.0 + uTime * 0.012 + vUv.y * 0.35, 0.37))).a);\n' +
+              ' float a = uK * fade * (0.022 + 0.05 * t + 0.035 * t2) * (0.45 + 1.15 * cur); a = min(a, 0.15); if (a < 0.004) discard;\n' +
+              ' vec3 c = (uFogCol * 1.02 + vec3(0.02)) * (0.8 + 0.2 * uLight);\n' +
+              ' c = mix(c, vec3(0.62, 0.70, 0.82) * (0.8 + 0.2 * uLight), 0.30 * cur) + vec3(0.40, 0.46, 0.60) * uFlash * 0.4;\n' +
+              ' gl_FragColor = vec4(c, a);\n}';
+            try { m.uniforms.uFlash = cUni.uFlash; } catch (_) { m.uniforms.uFlash = {value: 0}; }
+          }
           m.needsUpdate = true; U.fine.far = 1;
         }
       } catch (e) { ERR(e); }
@@ -121579,6 +121660,77 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       try { const r0 = R0(); if (r0 && r0.meshes) { ovTrack(r0.meshes.drops, '1440.drops'); } } catch (_) {}
       try { const r8 = WIN.__rain1480; if (r8 && r8.meshes) for (const k in r8.meshes) ovTrack(r8.meshes[k], '1480.' + k); } catch (_) {}
       for (const m of [sheetMesh, ringMesh, poolMesh, poolB, mistMesh, dripMesh]) ovTrack(m);
+      // GLX-RAIN1502: GLX-C79c's phone draw-cull hides every small top-level mesh whose ORIGIN is past the fog (76 blocks on phones). The rain meshes keep
+      // their origin at 0,0,0 and place drops in the shader, so on phones the near streaks, rings, sheets and mist were culled every frame (0 draws).
+      // Mark them as huge (__dcR 1e9) so the cull skips them. Off: window.__noRainDcFix1502
+      if (!WIN.__noRainDcFix1502) {
+        const dcFix = m => { if (m && m.userData) { m.userData.__dcK = m.children.length; m.userData.__dcR = 1e9; } };
+        try { const r0 = R0(); if (r0 && r0.meshes) for (const k in r0.meshes) dcFix(r0.meshes[k]); } catch (_) {}
+        try { const r8 = WIN.__rain1480; if (r8 && r8.meshes) for (const k in r8.meshes) dcFix(r8.meshes[k]); } catch (_) {}
+        try { const r9 = WIN.__rain1490; if (r9 && r9.meshes) for (const k in r9.meshes) dcFix(r9.meshes[k]); } catch (_) {}
+        for (const m of [cloudMesh, sheetMesh, ringMesh, poolMesh, poolB, mistMesh, dripMesh]) dcFix(m);
+        U.dcFix1502 = 1;
+      }
+    }
+
+    // ---------- 0d. GLX-RAIN1502 sky blob: the dark-navy 'blob' hanging near the top of storm shots is the Storm Bogle mob (MODELS.nm22 + __cl1222.dress):
+    // a cluster of low-poly Lambert puff spheres (0x8a96aa / 0x5a6478, emissive navy 0x182030 / 0x101828) that floats a few blocks above you in storms.
+    // In storm light the Lambert shading collapses to the navy emissive, so it reads as a hard dark-blue cutout against the grey storm sky.
+    // Fix: its puff materials take a storm-grey tint that follows the live fog/sky colour (emissive from the fog colour, body colour pulled toward it),
+    // so it reads as part of the storm cloud deck. Face, bolts, AI and hitbox are untouched. Old colours kept in userData. Off: window.__noRainSkyBlobFix1502
+    // or localStorage glen_rainskyblob1502 = 'off'.
+    let SBF = !WIN.__noRainSkyBlobFix1502;
+    try { if (typeof localStorage !== 'undefined' && localStorage.getItem('glen_rainskyblob1502') === 'off') SBF = false; } catch (_) {}
+    U.skyBlob1502 = {on: SBF ? 1 : 0, mats: 0, scans: 0};
+    const sbMats = new Set(), sbFog = new THREE.Color(), sbTmp = new THREE.Color();
+    const sbHook = new WeakSet();   // GLX-RAIN1502f: puff meshes that carry the draw-time recolour hook
+    function sbApply(m) {   // GLX-RAIN1502f: recolour a tracked puff material (also called right before each puff is drawn)
+      const o = m && m.userData && m.userData.sb1502; if (!o) return;
+      m.emissive.copy(sbFog).multiplyScalar(o.dark ? 0.55 : 0.72);
+      sbTmp.setHex(o.c); m.color.copy(sbTmp).lerp(sbFog, 0.6).multiplyScalar(1.1);
+    }
+    let sbT = 0;
+    function fixSkyBlob(dt) {
+      if (!SBF) return;
+      if ((sbT -= dt) <= 0) {
+        sbT = 2;
+        try {
+          U.skyBlob1502.scans++;
+          // GLX-RAIN1502b: the puffs are white-coloured textured materials (colour lives in the 'wisp' map), so find them through the mob list:
+          // every mob of kind nm22 (Storm Bogle / Thunner Cloudie), its opaque lit meshes only (face plane is transparent, bolts are unlit basic).
+          const ML = (typeof mobs !== 'undefined' && Array.isArray(mobs)) ? mobs : [];
+          for (const mb of ML) {
+            if (!mb || mb.kind !== 'nm22' || !mb.g) continue;
+            mb.g.traverse(o => {
+              if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+              const m = o.material;
+              // GLX-RAIN1502f: other mob code re-sets the puff colours after our per-frame recolour (and material.clone() copies userData, so a cloned puff looked 'already handled').
+              // Track by identity and ALSO recolour right before each puff is drawn (onBeforeRender), so the navy never reaches the screen. Off: __noRainSkyBlobRescan1502
+              if (!WIN.__noRainSkyBlobRescan1502) {
+                if (!m.transparent && m.emissive && m.color && !m.isMeshBasicMaterial) {
+                  if (!sbMats.has(m)) { const c0 = m.color.getHex(), e0 = m.emissive.getHex(); m.userData.sb1502 = m.userData.sb1502 || {c: c0, e: e0, dark: (e0 === 0x101828 || c0 === 0x5a6478) ? 1 : 0}; sbMats.add(m); U.skyBlob1502.mats = sbMats.size; }
+                  if (!sbHook.has(o)) { sbHook.add(o); const prevOBR = o.onBeforeRender; o.onBeforeRender = function () { try { sbApply(this.material); } catch (_) {} return prevOBR.apply(this, arguments); }; U.skyBlob1502.hooks = (U.skyBlob1502.hooks || 0) + 1; }
+                }
+                return;
+              }
+              if (m.userData.sb1502 || m.transparent || !m.emissive || !m.color || m.isMeshBasicMaterial) return;
+              const c = m.color.getHex(), e = m.emissive.getHex();
+              m.userData.sb1502 = {c: c, e: e, dark: (e === 0x101828 || c === 0x5a6478) ? 1 : 0};
+              sbMats.add(m); U.skyBlob1502.mats = sbMats.size;
+            });
+          }
+        } catch (e) { ERR(e); }
+      }
+      if (!sbMats.size) return;
+      try {
+        if (scene.fog && scene.fog.color) sbFog.copy(scene.fog.color); else sbFog.setRGB(0.42, 0.46, 0.5);
+        for (const m of sbMats) {
+          const o = m.userData.sb1502;
+          // emissive: the fog/sky colour itself (a cloud lit by the same grey storm light), a little darker for the under-puffs
+          m.emissive.copy(sbFog).multiplyScalar(o.dark ? 0.55 : 0.72);
+          sbTmp.setHex(o.c); m.color.copy(sbTmp).lerp(sbFog, 0.6).multiplyScalar(1.1);   // pulled toward the storm grey; the wisp map still shapes the puffs
+        }
+      } catch (e) { ERR(e); }
     }
 
     // ---------- 1. cloud deck: two flat cloud layers projected onto the far plane ----------
@@ -121651,7 +121803,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
           'varying vec2 vUv; varying float vD; varying float vA; varying float vPh; varying float vW; varying vec3 vWP;\n' +
           'void main(){\n float rag = texture2D(uTex, vec2(vUv.x * 0.55 + vPh, vUv.y * 0.18 + uTime * 0.012)).r;\n' +
           ' float ex = smoothstep(0.0, 0.4, vUv.x) * smoothstep(1.0, 0.6, vUv.x) * smoothstep(0.15, 0.8, rag + 0.2);\n' +
-          ' float ey = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.3, vUv.y);\n' +
+          ' float ey = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.3, vUv.y)' + (MEF ? ' * smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);   // GLX-RAIN1502f: hard-edge guard\n' : ';\n') +
           ' float s = texture2D(uStreak, vec2(vUv.x * vW * 0.09 + vPh, vUv.y * 2.2 + uTime * 1.9)).r;\n' +
           ' float dist = distance(vWP.xz, cameraPosition.xz);\n' +
           ' float nearF = smoothstep(26.0, 48.0, dist);\n' +
@@ -121674,6 +121826,8 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
           ' vec3 c = mix(uFogCol * 0.78, uFogCol * 1.12 + vec3(0.03), s * 0.6) * (0.75 + 0.25 * uLight);\n' +
           ' gl_FragColor = vec4(c, min(a * 1.25, 0.62));\n}'
       });
+      // GLX-RAIN1502f: cool silver glint in the curtain streaks + slightly higher alpha cap (off: __noRainRich1502; FIX shader only)
+      if (RICH && FIX) { mat.fragmentShader = mat.fragmentShader.replace('vec3 c = (uFogCol * 0.96 + vec3(0.03)) * (0.85 + 0.15 * uLight);', 'vec3 c = (uFogCol * 0.96 + vec3(0.03)) * (0.85 + 0.15 * uLight) + vec3(0.05, 0.075, 0.115) * s;').replace('min(a, 0.09)', 'min(a, 0.12)'); }
       sheetMesh = new THREE.Mesh(geo, mat);
       sheetMesh.frustumCulled = false; sheetMesh.renderOrder = 6; sheetMesh.visible = false; sheetMesh.name = 'rain1500-sheets';
       scene.add(sheetMesh);
@@ -121730,7 +121884,23 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
           ' vec3 wp = aA.xyz + position * aB.x; vD = distance(wp, cameraPosition);\n' +
           ' if (vAge < 0.0 || vAge > 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }\n' +
           ' gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0); }',
-        fragmentShader:
+        fragmentShader: PUDR ?
+          'uniform vec3 uSky; ' + FOG_GLSL + 'varying vec2 vUv; varying float vAge; varying float vS; varying float vD;\n' +
+          'void main(){ if (vAge < 0.0 || vAge > 1.0) discard;\n' +   // GLX-RAIN1502f: crisp bright silver crest, dark trough, two trailing rings, fast-then-slow growth, clean fade
+          ' float r = length(vUv * 2.0 - 1.0); float rad = 0.10 + 0.84 * (1.0 - pow(1.0 - vAge, 1.8));\n' +
+          ' float w = mix(0.034, 0.062, vAge);\n' +
+          ' float e1 = (r - rad) / w; float crest = exp(-e1 * e1);\n' +
+          ' float e2 = (r - rad * 0.66) / (w * 1.1); float in1 = exp(-e2 * e2) * smoothstep(0.10, 0.30, vAge) * 0.55;\n' +
+          ' float e3 = (r - rad * 0.38) / (w * 1.2); float in2 = exp(-e3 * e3) * smoothstep(0.20, 0.45, vAge) * 0.30;\n' +
+          ' float et = (r - (rad - w * 1.9)) / (w * 1.2); float trough = exp(-et * et) * 0.5;\n' +
+          ' float dot0 = exp(-r * r * 140.0) * max(0.0, 1.0 - vAge * 9.0) * 1.2;\n' +
+          ' float fade = pow(1.0 - vAge, 1.35) * (1.0 - smoothstep(0.80, 1.0, r)) * vS;\n' +
+          ' float hi = (crest + in1 + in2 + dot0) * fade; float lo = trough * fade;\n' +
+          ' float fg = 1.0 - smoothstep(uFogNear * 0.6, uFogFar * 0.5, vD);\n' +
+          ' float a = (hi * 1.12 + lo * 0.6) * fg; if (a < 0.012) discard;\n' +
+          ' vec3 crestC = min(uSky * 0.5 + vec3(0.50, 0.55, 0.63), vec3(0.95, 0.98, 1.0)); vec3 troughC = vec3(0.07, 0.09, 0.13);\n' +
+          ' gl_FragColor = vec4(mix(troughC, crestC, hi / (hi + lo + 1e-4)), min(a, 0.86)); }'
+          :
           'uniform vec3 uSky; ' + FOG_GLSL + 'varying vec2 vUv; varying float vAge; varying float vS; varying float vD;\n' +
           'void main(){ if (vAge < 0.0 || vAge > 1.0) discard;\n' +
           ' float r = length(vUv * 2.0 - 1.0); float rad = 0.08 + vAge * 0.88;\n' +
@@ -121742,7 +121912,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
           ' if (a < 0.01) discard; gl_FragColor = vec4(uSky, min(a, 0.85)); }'
       });
       ringMesh = new THREE.Mesh(geo, mat);
-      ringMesh.frustumCulled = false; ringMesh.renderOrder = 5; ringMesh.visible = false; ringMesh.name = 'rain1500-rings';
+      ringMesh.frustumCulled = false; ringMesh.renderOrder = PUDR ? 9 : 5;   // GLX-RAIN1502f: after poolb (8.5) so puddle rings are not darkened by the pool ringMesh.visible = false; ringMesh.name = 'rain1500-rings';
       scene.add(ringMesh);
     }
     function addRing(x, y, z, size, strength, dur, tNow) {
@@ -121756,6 +121926,11 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       U.rings++;
     }
     let pudNear = [], pudT = 0, pudAcc = 0, gndAcc = 0;
+    function pudSurfY(p) {   // GLX-RAIN1502f: same surface height poolb uses
+      let py = p.y;
+      try { const gy = groundTop(Math.floor(p.x), Math.floor(p.z)); if (gy != null && isFinite(gy) && gy + 1 > py && gy + 1 - py < 3) py = gy + 1; } catch (_) {}
+      return py;
+    }
     function openTop(x, z) {   // surface Y on open ground (rain reaches it), or -1
       try {
         const ct = colTop(x, z); if (!(ct > 0)) return -1;
@@ -121776,16 +121951,21 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       const rate = (LOW ? 0.65 : 1) * rainK;
       // puddle rings: heavy rain ~20/s across nearby pools
       if (pudNear.length) {
-        pudAcc += dt * 36 * rate;
+        pudAcc += dt * (PUDR ? 30 : 36) * rate;
         while (pudAcc >= 1) {
           pudAcc -= 1;
           const p = pudNear[(Math.random() * pudNear.length) | 0], a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * p.r * 0.82;
+          if (PUDR) {   // GLX-RAIN1502f: bigger, varied rings above the pool surface; ~1 in 4 drops makes a small echo ring a moment later
+            const rx = p.x + Math.cos(a) * rr, rz = p.z + Math.sin(a) * rr, ry = pudSurfY(p) + 0.045, big = Math.random() < 0.3;
+            addRing(rx, ry, rz, big ? 1.2 + Math.random() * 0.7 : 0.6 + Math.random() * 0.55, 0.65 + Math.random() * 0.35, big ? 1.3 + Math.random() * 0.5 : 0.85 + Math.random() * 0.5, tNow);
+            if (Math.random() < 0.25) addRing(rx + (Math.random() - 0.5) * 0.25, ry, rz + (Math.random() - 0.5) * 0.25, 0.35 + Math.random() * 0.3, 0.5 + Math.random() * 0.3, 0.6 + Math.random() * 0.3, tNow + 0.001);
+          } else
           addRing(p.x + Math.cos(a) * rr, p.y + 0.012, p.z + Math.sin(a) * rr, 0.45 + Math.random() * 0.55, 0.55 + Math.random() * 0.35, 0.7 + Math.random() * 0.35, tNow);
           lastRingT = tNow;
         }
       } else pudAcc = 0;
       // faint splash rings on open wet ground, mostly in view
-      gndAcc += dt * 14 * rate;
+      gndAcc += dt * (PUDR ? 9 : 14) * rate;
       let tries = 0;
       if (gndAcc >= 1) camera.getWorldDirection(fwd);
       while (gndAcc >= 1 && tries < (HALF ? 3 : 6)) {
@@ -121796,6 +121976,8 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
         else { const a = Math.random() * 6.283; ax = P.x + Math.cos(a) * d; az = P.z + Math.sin(a) * d; }
         const ix = Math.floor(ax), iz = Math.floor(az), y = openTop(ix, iz);
         if (y < 0 || Math.abs(y - P.y) > 6) continue;
+        if (PUDR) addRing(ax, y + 0.015, az, 0.34 + Math.random() * 0.46, 0.34 + 0.4 * clamp01(WIN.__rainWet || 0), 0.7 + Math.random() * 0.5, tNow);   // GLX-RAIN1502f: larger, longer, readable ground splashes
+        else
         addRing(ax, y + 0.015, az, 0.22 + Math.random() * 0.25, 0.22 + 0.25 * clamp01(WIN.__rainWet || 0), 0.5 + Math.random() * 0.2, tNow);
         lastRingT = tNow;
       }
@@ -121893,11 +122075,39 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
         vertexShader:
           'attribute vec3 aC; varying vec2 vC; varying vec3 vWP; varying float vK;\n' +
           'void main(){ vC = aC.xy; vK = aC.z; vWP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
-        fragmentShader:
+        fragmentShader: PUDR ?
+          'uniform sampler2D uTex; uniform float uTime, uFlash; uniform vec3 uFogCol; varying vec2 vC; varying vec3 vWP; varying float vK;\n' +
+          // GLX-RAIN1502f: analytical Fresnel sky reflection (cool silver-blue), drop-ripple normal perturbation, deep glossy wet base, organic feathered border
+          'float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n' +
+          'vec3 rip(vec2 p, float sc, float sd){ vec2 q = p * sc; vec2 id = floor(q); vec2 f = fract(q) - 0.5; float h = h21(id + sd); float h2 = h21(id * 1.7 + sd + 9.1);\n' +
+          ' vec2 c = (vec2(h, h2) - 0.5) * 0.36; float t = fract(uTime * (0.55 + 0.5 * h) + h2 * 3.7); vec2 d = f - c; float r = length(d) + 1e-4; float R = t * 0.30;\n' +
+          ' float on = step(0.35, h2); float P = exp(-pow((r - R) / 0.04, 2.0)) * pow(1.0 - t, 1.5) * on; float dP = -2.0 * (r - R) / 0.0009 * P * 0.004;\n' +
+          ' return vec3(d / r * dP, P); }\n' +
+          'void main(){\n float r = length(vC); float bx = max(abs(vC.x), abs(vC.y));\n' +
+          ' float nz = texture2D(uTex, vWP.xz * 0.16).r; float nz2 = texture2D(uTex, vWP.xz * 0.05 + 0.37).g;\n' +
+          ' float rr = r + (nz - 0.5) * 0.55 + (nz2 - 0.5) * 0.40;\n' +
+          ' float m = smoothstep(0.98, 0.42, rr) * (1.0 - smoothstep(0.70, 0.96, r)) * (1.0 - smoothstep(0.78, 0.98, bx));\n' +
+          ' if (m < 0.02) discard;\n' +
+          ' vec3 V = normalize(cameraPosition - vWP);\n' +
+          ' vec3 r1 = rip(vWP.xz, 2.3, 0.0); vec3 r2 = rip(vWP.xz + 7.3, 1.45, 4.0);   // GLX-RAIN1502f perf trim: 2 ripple layers (was 3)\n' +
+          ' vec3 N = normalize(vec3((r1.x + r2.x) * 6.75, 1.0, (r1.y + r2.y) * 6.75));\n' +
+          ' float ndv = clamp(dot(N, V), 0.0, 1.0); float F = clamp((0.06 + 0.94 * pow(1.0 - ndv, 3.5)) * 1.45 + 0.05, 0.0, 1.0);\n' +
+          ' vec3 R = reflect(-V, N); float hor = 1.0 - clamp(R.y, 0.0, 1.0);\n' +
+          ' float cl = texture2D(uTex, R.xz / (abs(R.y) + 0.35) * 0.22 + vec2(uTime * 0.004, 0.31)).r;\n' +
+          ' vec3 skyC = mix(uFogCol * 0.55 + vec3(0.03, 0.04, 0.06), uFogCol * 1.0 + vec3(0.10, 0.13, 0.18), hor * hor) * (0.62 + 0.85 * cl);\n' +
+          ' skyC = mix(skyC, vec3(dot(skyC, vec3(0.333))) * vec3(0.86, 0.97, 1.12), 0.55) + vec3(0.45, 0.50, 0.62) * uFlash;\n' +
+          ' vec3 deep = vec3(0.016, 0.021, 0.028) + uFogCol * 0.045;\n' +
+          ' vec3 c = mix(deep, skyC, F) + vec3(0.55, 0.62, 0.72) * (r1.z + r2.z) * 0.57 * (0.4 + 0.6 * F);\n' +
+          ' c *= mix(0.60, 1.0, smoothstep(0.0, 0.5, m));\n' +
+          ' c = min(c, vec3(0.80, 0.86, 0.94));\n' +
+          ' float nearF = smoothstep(1.2, 3.0, length(cameraPosition - vWP));\n' +
+          ' gl_FragColor = vec4(c, m * clamp(0.55 + 0.45 * vK, 0.0, 1.0) * mix(0.86, 0.95, F) * mix(0.35, 1.0, nearF));\n}'
+          :
           'uniform sampler2D uTex; uniform float uTime, uFlash; uniform vec3 uFogCol; varying vec2 vC; varying vec3 vWP; varying float vK;\n' +
           'void main(){\n float r = length(vC);\n' +
           ' float nz = texture2D(uTex, vWP.xz * 0.16).r; float nz2 = texture2D(uTex, vWP.xz * 0.05 + 0.37).g;\n' +
           ' float m = smoothstep(1.0, 0.50, r + (nz - 0.5) * 0.45 + (nz2 - 0.5) * 0.35);\n' +
+          (MEF ? ' m *= (1.0 - smoothstep(0.70, 0.96, r)) * (1.0 - smoothstep(0.78, 0.98, max(abs(vC.x), abs(vC.y))));   // GLX-RAIN1502f: never reaches the quad edge\n' : '') +
           ' if (m < 0.03) discard;\n' +
           ' vec3 V = normalize(cameraPosition - vWP);\n' +
           ' float fr = pow(1.0 - clamp(V.y, 0.0, 1.0), 2.4);\n' +
@@ -121928,7 +122138,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
           const p = cand[i][1];
           let py = p.y;
           try { const gy = groundTop(Math.floor(p.x), Math.floor(p.z)); if (gy != null && isFinite(gy) && gy + 1 > py && gy + 1 - py < 3) py = gy + 1; } catch (_) {}
-          const y = py + 0.035, rad = Math.max(1.1, Math.min(2.4, p.r * 0.55));   // GLX-RAIN1501c: was min 5.5 -> quads reached past the camera = screen-filling pale sheet
+          const y = py + 0.035, rad = PUDR ? Math.max(1.3, Math.min(2.8, p.r * 0.62)) : Math.max(1.1, Math.min(2.4, p.r * 0.55));   // GLX-RAIN1501c: was min 5.5 -> quads reached past the camera = screen-filling pale sheet
           for (let v = 0; v < 6; v++) {
             const o = (n * 6 + v) * 3;
             P6[o] = p.x + cx[v] * rad; P6[o + 1] = y; P6[o + 2] = p.z + cz[v] * rad;
@@ -121968,6 +122178,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
           'void main(){ float n = texture2D(uTex, vec2(vUv.x * 0.6 + vPh + uTime * 0.006, vUv.y * 0.32 + vPh * 0.7)).r;\n' +
           ' float n2 = texture2D(uTex, vec2(vUv.x * 1.7 - uTime * 0.01, vUv.y * 0.9 + vPh)).g;\n' +
           ' float shape = pow(sin(vUv.x * 3.14159), 1.4) * smoothstep(0.0, 0.4, vUv.y) * smoothstep(1.0, 0.45, vUv.y);\n' +
+          (MEF ? ' shape *= smoothstep(0.0, 0.10, vUv.x) * smoothstep(1.0, 0.90, vUv.x) * smoothstep(0.0, 0.18, vUv.y) * smoothstep(1.0, 0.82, vUv.y);   // GLX-RAIN1502f: hard-edge guard\n' : '') +
           ' float a = smoothstep(0.32, 0.85, n * 0.75 + n2 * 0.35) * shape * vA * uMK * ' + (FIX && !WIN.__noRainMistFar1501 ? 'smoothstep(16.0, 34.0, vD) * 0.75;\n' : 'smoothstep(4.0, 16.0, vD);\n') +   // GLX-RAIN1501d: mist banks only read in the distance (off: __noRainMistFar1501)
           ' if (a < 0.008) discard; gl_FragColor = vec4(uFogCol * 1.07 + vec3(0.02), min(a, 0.55)); }'
       });
@@ -122323,6 +122534,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
         }
         fixDome(fdt);
         fixFine(fdt);
+        try { fixSkyBlob(fdt); } catch (e) { ERR(e); }
         fixDrops(fdt);
         ovStep(fdt);
         stepBolt(fdt, tNow, precipK);

@@ -803,3 +803,15 @@ Only the rendered mix is shipped; no sample files are in the repo.
 ## v1.2.283 Glencraft Theme master upgrade (GLX-THEMEUP, `music/main-warm/01_glencraft_theme_up.ogg`)
 
 Made only from Frankie Maxwell's own `music/main-warm/01_glencraft_theme.ogg`: the original mix, plus its own bass, drum and music parts split out with Demucs (MIT) and blended back in. Reverb, EQ, compression and limiting are done in code (Spotify Pedalboard, GPL-3.0, used as a tool; not shipped). No third-party audio.
+
+## v1.2.312 Glencraft Theme upgraded pro master (GLX-THEMEV2, `music/main-warm/01_glencraft_theme_v2.ogg`)
+
+Made only from Frankie Maxwell's own `music/main-warm/01_glencraft_theme.ogg`, processed directly as one stereo recording (no stem splitting, nothing re-played). Dynamic EQ, warmth, reverb, compression and limiting are done in code (NumPy/SciPy and Spotify Pedalboard, used as tools; not shipped). No third-party audio.
+
+## v1.2.311 soft close rain streaks (GLX-RAIN1502)
+
+Close-streak softening is code only; no third-party files.
+
+## v1.2.313 rain and water richness (GLX-RAIN1502f)
+
+Rain and puddle upgrades are code only; no third-party files.
