@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.317';
+const GAME_VERSION = '1.2.318';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65745,6 +65745,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.318", "d": "2026-12-14", "notes": "Loading screen: the white shine on the loading bar now stays inside the bar instead of sticking out past its left end. Off: ?noBarClip=1 (GLX-BARCLIP)."},
 {"v": "v1.2.317", "d": "2026-12-14", "notes": "New extra player skin: the AI Highlander, made by AI from Frankie's T-pose pictures. Pick it in Settings > Game > Player skin (the default player stays the default). Shows in third person; first-person hands are unchanged. Off: ?noaihl=1 (GLX-AIHIGHLANDER)."},
 {"v": "v1.2.316", "d": "2026-12-14", "notes": "Rain drops: thinner see-through motion streaks that catch the sky colour, softer up close, finer in the distance. Off: window.__noRainDrops1503, or localStorage glen_raindrops1503 = off."},
 {"v": "v1.2.315", "d": "2026-12-14", "notes": ["Theme: deeper, warmer lead melody. The lead line in the Glencraft Theme now sits an octave lower with a rounder, softer tone and more warm body underneath, so the whole track feels deeper and richer instead of high and piercing. It is still Frankie's own recording, mastered the same careful way.", "Off: window.__noThemeV3 = 1, ?nothemev3, or localStorage glen_nothemev3 = 1 plays the previous master (v1.2.312). ?nothemev2 still plays the untouched original."]},
@@ -123439,6 +123440,20 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   function tick() { rafOn = 0; const m = M7(); if (!(m && m.open)) { sync(); return; } sync(); if (U.marker) { rafOn = 1; requestAnimationFrame(tick); } }
   setInterval(() => { try { build(); if (!rafOn) sync(); } catch (e) { ERR('int', e); } }, 200);
 })(typeof window !== 'undefined' ? window : this);
+</script>
+<script>
+/* v1.2.318 GLX-BARCLIP: the white shine (.load-wave) sits inside the green fill (.load-fill). The fill is
+   scaled sideways to show progress, and the shine sweeps from left of the fill to right of it. The v1313 loading
+   look sets the bar track to overflow:visible (so the gold end caps can show), and the fill did not clip, so the
+   shine painted outside the bar. Clipping the fill keeps the shine inside the filled part of the bar, follows the
+   fill's rounded corners, and leaves the gold end caps alone. Nothing old is removed. Off: ?noBarClip=1 */
+(function(){ try {
+  var off = /[?&]noBarClip=1/i.test(location.search) || window.__noBarClip === true;
+  if (off) { document.documentElement.classList.add('noBarClip'); return; }
+  var st = document.createElement('style'); st.id = 'barClip1318';
+  st.textContent = 'html:not(.noBarClip) body #scr-loading #loadW .load-fill, html:not(.noBarClip) body #scr-loading #loadW > i.load-fill{overflow:hidden!important}';
+  (document.head || document.documentElement).appendChild(st);
+} catch (e) {} })();
 </script>
 </body>
 
