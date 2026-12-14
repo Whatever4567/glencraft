@@ -10,7 +10,9 @@ ok(fs.existsSync(v3) && fs.statSync(v3).size > 8e6 && fs.statSync(v3).size < 16e
 for (const f of ['music/main-warm/01_glencraft_theme.ogg', 'music/main-warm/01_glencraft_theme_v2.ogg', 'music/main-warm/01_glencraft_theme_up.ogg', 'music/menu_theme8c.ogg']) ok(fs.existsSync(path.join(root, f)), f + ' is kept');
 ok(mod.includes("V3_FILE = '01_glencraft_theme_v3.ogg'") && mod.includes('WIN.__noThemeV3') && /\[\?&\]nothemev3/.test(mod) && mod.includes("'glen_nothemev3') === '1'"), 'off switch: window.__noThemeV3, ?nothemev3, localStorage glen_nothemev3');
 ok(mod.includes('const V3 = V2 && !('), 'v3 only plays on top of v2 (the v2 off switch still gives the original)');
-ok(mod.includes("(V2 ? (V3 ? V3_FILE : V2_FILE) : (TU ? TU_FILE : item.file))"), 'song 1: v3 by default, v2 when v3 is off, original when v2 is off; other songs unchanged');
+/* v1.2.318: GLX-THEMEV4 plays on top of v3 by default; v3 is what plays with ?nothemev4.
+   old: ok(mod.includes("(V2 ? (V3 ? V3_FILE : V2_FILE) : (TU ? TU_FILE : item.file))"), 'song 1: v3 by default, v2 when v3 is off, original when v2 is off; other songs unchanged'); */
+ok(mod.includes("(V2 ? (V3 ? (V4 ? V4_FILE : V3_FILE) : V2_FILE) : (TU ? TU_FILE : item.file))"), 'song 1: v3 (or v4 on top of it) by default, v2 when v3 is off, original when v2 is off; other songs unchanged');
 ok((() => { try { new Function(mod.slice(mod.indexOf('>') + 1)); return true; } catch (_) { return false; } })(), 'GLX-MAINOST script parses');
 { const vj = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).v; const vn = v => v.split('.').map(Number); const ge = (a, b) => { a = vn(a); b = vn(b); for (let i = 0; i < 3; i++) { if (a[i] !== b[i]) return a[i] > b[i]; } return true; }; ok(html.includes("const GAME_VERSION = '" + vj + "'") && /"v": "v1\.2\.315"/.test(html) && ge(vj, '1.2.315'), 'version 1.2.315 or later (matching game.html) with the v1.2.315 patch note kept'); }
 ok(/## v1\.2\.315 Glencraft Theme deeper lead[\s\S]*Frankie Maxwell/.test(fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8')), 'CREDITS.md has the v1.2.315 entry');
@@ -31,10 +33,11 @@ async function run(q) {
   await p.close(); return {errs, music: [...music], st};
 }
 const T = 'music/main-warm/01_glencraft_theme';
-const d = await run('');
-ok(d.st.v3 === 1 && d.st.v2 === 1 && d.st.song === 'glencraft_theme', 'default: v3 on, song 1 at launch ' + JSON.stringify(d.st));
-ok(d.music.includes(T + '_v3.ogg') && !d.music.some(u => /theme_v2|menu_theme8c|theme_up|main-warm\/01_glencraft_theme\.ogg/.test(u)), 'default loads only 01_glencraft_theme_v3.ogg');
-ok(d.errs.length === 0, 'default: zero page errors ' + JSON.stringify(d.errs.slice(0, 3)));
+/* v1.2.318: the v3 default is checked with ?nothemev4 now (v4 is the default). old: const d = await run(''); */
+const d = await run('?nothemev4');
+ok(d.st.v3 === 1 && d.st.v2 === 1 && d.st.song === 'glencraft_theme', '?nothemev4: v3 on, song 1 at launch ' + JSON.stringify(d.st));
+ok(d.music.includes(T + '_v3.ogg') && !d.music.some(u => /theme_v2|menu_theme8c|theme_up|main-warm\/01_glencraft_theme\.ogg/.test(u)), '?nothemev4 loads only 01_glencraft_theme_v3.ogg');
+ok(d.errs.length === 0, '?nothemev4: zero page errors ' + JSON.stringify(d.errs.slice(0, 3)));
 const o3 = await run('?nothemev3=1');
 ok(o3.st.v3 === 0 && o3.st.v2 === 1 && o3.music.includes(T + '_v2.ogg') && !o3.music.some(u => /theme_v3/.test(u)), '?nothemev3=1 plays 01_glencraft_theme_v2.ogg');
 ok(o3.errs.length === 0, '?nothemev3=1: zero page errors ' + JSON.stringify(o3.errs.slice(0, 3)));

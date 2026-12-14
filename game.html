@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.318';
+const GAME_VERSION = '1.2.319';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65745,7 +65745,8 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
-{"v": "v1.2.318", "d": "2026-12-14", "notes": "Loading screen: the white shine on the loading bar now stays inside the bar instead of sticking out past its left end. Off: ?noBarClip=1 (GLX-BARCLIP)."},
+{"v": "v1.2.319", "d": "2026-12-14", "notes": "Loading screen: the white shine on the loading bar now stays inside the bar instead of sticking out past its left end. Off: ?noBarClip=1 (GLX-BARCLIP)."},
+{"v": "v1.2.318", "d": "2026-12-14", "notes": ["Theme: the Glencraft Theme keeps its deeper, warmer piano-like lead melody, now with a little more clarity and definition so it reads clearly on phones and TVs, a wider, more cinematic sense of space around the lead, a touch more deep bass weight, and bigger, clearer lifts going into the big sections. It is still Frankie's own recording.", "Off: window.__noThemeV4 = 1, ?nothemev4, or localStorage glen_nothemev4 = 1 plays the previous deeper-lead master (v1.2.315). ?nothemev3 plays the v1.2.312 master, and ?nothemev2 still plays the untouched original."]},
 {"v": "v1.2.317", "d": "2026-12-14", "notes": "New extra player skin: the AI Highlander, made by AI from Frankie's T-pose pictures. Pick it in Settings > Game > Player skin (the default player stays the default). Shows in third person; first-person hands are unchanged. Off: ?noaihl=1 (GLX-AIHIGHLANDER)."},
 {"v": "v1.2.316", "d": "2026-12-14", "notes": "Rain drops: thinner see-through motion streaks that catch the sky colour, softer up close, finer in the distance. Off: window.__noRainDrops1503, or localStorage glen_raindrops1503 = off."},
 {"v": "v1.2.315", "d": "2026-12-14", "notes": ["Theme: deeper, warmer lead melody. The lead line in the Glencraft Theme now sits an octave lower with a rounder, softer tone and more warm body underneath, so the whole track feels deeper and richer instead of high and piercing. It is still Frankie's own recording, mastered the same careful way.", "Off: window.__noThemeV3 = 1, ?nothemev3, or localStorage glen_nothemev3 = 1 plays the previous master (v1.2.312). ?nothemev2 still plays the untouched original."]},
@@ -106072,6 +106073,12 @@ try {
   const V3_FILE = '01_glencraft_theme_v3.ogg';
   const V3 = V2 && !(WIN.__noThemeV3 || (typeof location !== 'undefined' && /[?&]nothemev3\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nothemev3') === '1'; } catch (_) { return false; } })());
   U.themeV3 = V3 ? 1 : 0;
+  /* GLX-THEMEV4 (v1.2.318): song 1 plays the refined deeper-lead master of Frankie's own recording, built on GLX-THEMEV3: a little more lead clarity for phones and TVs,
+     a wider, more cinematic reverb blend around the lead, a touch more deep bass weight and gentle section lifts into the big parts (about -14 LUFS, true peak -1.6 dBTP).
+     Off: window.__noThemeV4 = 1, ?nothemev4, or localStorage glen_nothemev4 = '1' (plays 01_glencraft_theme_v3.ogg again). ?nothemev3 still falls back to v2, ?nothemev2 to the untouched original. */
+  const V4_FILE = '01_glencraft_theme_v4.ogg';
+  const V4 = V3 && !(WIN.__noThemeV4 || (typeof location !== 'undefined' && /[?&]nothemev4\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nothemev4') === '1'; } catch (_) { return false; } })());
+  U.themeV4 = V4 ? 1 : 0;
   const MAIN = /*MAIN_LIST*/[{"id":"glencraft_theme","file":"01_glencraft_theme.ogg","title":"Glencraft Theme","dur":776},{"id":"highland_mist","file":"02_highland_mist.ogg","title":"Highland Mist","dur":752},{"id":"glen_dawn","file":"03_glen_dawn.ogg","title":"Glen Dawn","dur":729},{"id":"loch_night","file":"04_loch_night.ogg","title":"Loch Night","dur":752},{"id":"heather_air","file":"05_heather_air.ogg","title":"Heather Air","dur":706},{"id":"under_the_glen","file":"06_under_the_glen.ogg","title":"Under the Glen","dur":729},{"id":"old_pine","file":"07_old_pine.ogg","title":"Old Pine","dur":706},{"id":"skye_embers","file":"08_skye_embers.ogg","title":"Skye Embers","dur":729},{"id":"stone_and_peat","file":"09_stone_and_peat.ogg","title":"Stone and Peat","dur":711},{"id":"cairn","file":"10_cairn.ogg","title":"Cairn","dur":729},{"id":"ember_sea","file":"11_ember_sea.ogg","title":"Ember Sea","dur":755}]/*END*/;
   const CAVES = /*CAVE_LIST*/{"cave1": "cave_deep.ogg", "blue": "cave_blue.ogg", "purple": "cave_purple.ogg", "agartha": "cave_agartha.ogg", "hell": "cave_hell.ogg"}/*END*/;
   const GAP_MIN = 180, GAP_MAX = 240;          // silence between songs, seconds
@@ -106100,7 +106107,8 @@ try {
       P.item = item;
       /* old: P.a.src = item.src || (BASE + ((TU && item.file === '01_glencraft_theme.ogg') ? TU_FILE : item.file));   (GLX-MENUTHEME8 launch item may carry its own src; GLX-THEMEUP) */
       /* old (v1.2.312): P.a.src = item.src || (BASE + (item.file === '01_glencraft_theme.ogg' ? (V2 ? V2_FILE : (TU ? TU_FILE : item.file)) : item.file));   (GLX-THEMEV2) */
-      P.a.src = item.src || (BASE + (item.file === '01_glencraft_theme.ogg' ? (V2 ? (V3 ? V3_FILE : V2_FILE) : (TU ? TU_FILE : item.file)) : item.file));   /* GLX-THEMEV3 (then GLX-THEMEV2 / GLX-MENUTHEME8 / GLX-THEMEUP) */
+      /* old (v1.2.315): item.src || (BASE + (item.file === '01_glencraft_theme.ogg' ? (V2 ? (V3 ? V3_FILE : V2_FILE) : (TU ? TU_FILE : item.file)) : item.file));   (GLX-THEMEV3, then GLX-THEMEV2 / GLX-MENUTHEME8 / GLX-THEMEUP) */
+      P.a.src = item.src || (BASE + (item.file === '01_glencraft_theme.ogg' ? (V2 ? (V3 ? (V4 ? V4_FILE : V3_FILE) : V2_FILE) : (TU ? TU_FILE : item.file)) : item.file));   /* GLX-THEMEV4 (then GLX-THEMEV3 / GLX-THEMEV2 / GLX-MENUTHEME8 / GLX-THEMEUP) */
       try { P.a.load(); } catch (_) {}
     };
     P.release = () => {
@@ -123442,7 +123450,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script>
-/* v1.2.318 GLX-BARCLIP: the white shine (.load-wave) sits inside the green fill (.load-fill). The fill is
+/* v1.2.319 GLX-BARCLIP: the white shine (.load-wave) sits inside the green fill (.load-fill). The fill is
    scaled sideways to show progress, and the shine sweeps from left of the fill to right of it. The v1313 loading
    look sets the bar track to overflow:visible (so the gold end caps can show), and the fill did not clip, so the
    shine painted outside the bar. Clipping the fill keeps the shine inside the filled part of the bar, follows the
