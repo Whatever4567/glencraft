@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.315';
+const GAME_VERSION = '1.2.316';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65745,6 +65745,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.316", "d": "2026-12-14", "notes": "Rain drops: thinner see-through motion streaks that catch the sky colour, softer up close, finer in the distance. Off: window.__noRainDrops1503, or localStorage glen_raindrops1503 = off."},
 {"v": "v1.2.315", "d": "2026-12-14", "notes": ["Theme: deeper, warmer lead melody. The lead line in the Glencraft Theme now sits an octave lower with a rounder, softer tone and more warm body underneath, so the whole track feels deeper and richer instead of high and piercing. It is still Frankie's own recording, mastered the same careful way.", "Off: window.__noThemeV3 = 1, ?nothemev3, or localStorage glen_nothemev3 = 1 plays the previous master (v1.2.312). ?nothemev2 still plays the untouched original."]},
 {"v": "v1.2.314", "d": "2026-12-14", "notes": "The kilted Highlander v5.2. He keeps his rich original Glencraft colours, and his face, neck, shoulders, sleeves, shirt and kilt are now built from about three times as many small smooth curves, so the blocky corners are gone. His skin looks warmer and more like a real person, with fine pores, a soft warm glow in the shadows and a light natural shine, his eyes have a wet glassy glint, his hair catches soft strand highlights, and his shirt, kilt and leather show fine woven thread and grain detail. He still wears the soft off-white crew-neck t-shirt under his laced shirt and his rich green tartan sash, and the silver top of his sporran keeps its Celtic knot pattern."},
 {"v": "v1.2.313", "d": "2026-12-13", "notes": "Rain: the closest raindrops no longer flash past as short bright white ticks. Near drops now fade in gently, stay hair-thin and are soft cool storm-grey streaks, and drops seen end-on when you look down fade away. Rain falling on water and wet ground looks richer: silver-blue streaks with soft heads and tails, reflective puddles that mirror the sky with ripples and splash rings, and a softer far mist. Storm sky: the dark-blue blob near the top of the screen was the Storm Bogle cloud creature drawn in flat navy; it now takes the grey of the storm sky around it. Rain now draws on phones again. Off switches: window.__noRainCloseSoft1502, __noRainDcFix1502, __noRainSkyBlobFix1502, __noRainRich1502, __noRainPuddleRich1502, __noRainMistEdgeFix1502."},
@@ -121490,6 +121491,15 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     let RICH = SOFT2 && !WIN.__noRainRich1502;
     try { if (typeof localStorage !== 'undefined' && localStorage.getItem('glen_rainrich1502') === 'off') RICH = false; } catch (_) {}
     U.rich1502 = RICH ? 1 : 0;
+    // GLX-RAIN1503 (v1.2.316): falling drops only. Physically-inspired motion-blur streaks: 16 view-aligned streaks per drop instance,
+    // length = fall speed x a ~1/30 s 'shutter' with per-drop speed/length variation, alpha conserved over the streak so long streaks stay
+    // see-through, pixel-coverage AA (sub-pixel far drops get 1 px wide and fainter instead of shimmering), defocus-soft near drops (few, wider,
+    // fainter), crisp mid layer, fine far layer fading into the fog, fake refraction (each drop shows the bright sky above it, so drops read
+    // light against dark ground and low-contrast against the sky), a faint leading-tip glint instead of a white dot, lightning glints.
+    // Puddles, rings, wet ground, clouds, sky, mist and rain sheets are NOT touched. Off: window.__noRainDrops1503 or localStorage glen_raindrops1503 = 'off'
+    let DR3 = FINE && !WIN.__noRainDrops1503;
+    try { if (typeof localStorage !== 'undefined' && localStorage.getItem('glen_raindrops1503') === 'off') DR3 = false; } catch (_) {}
+    U.drops1503 = DR3 ? 1 : 0;
     let fineT = 0;
     function fixFine(dt) {
       if (!FINE) return;
@@ -121558,6 +121568,55 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
               ' gl_FragColor = vec4(col, min(a, mix(0.42, 0.60, vMid)));\n}';
             try { m.uniforms.uTime = uni.uTime; m.uniforms.uFlash = cUni.uFlash; } catch (_) { m.uniforms.uTime = {value: 0}; m.uniforms.uFlash = {value: 0}; }
             U.rich1502drops = 1;
+          }
+          if (DR3) {   // GLX-RAIN1503: new drop streak shaders (all older shader strings above are kept and used when __noRainDrops1503 is set)
+            const q = []; for (let k = 0; k < 16; k++) q.push(-1, 0, k, 1, 0, k, 1, 1, k, -1, 0, k, 1, 1, k, -1, 1, k);
+            g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(q), 3));   // 16 streaks per drop instance (GPU only)
+            m.vertexShader =
+              'attribute vec3 aPos; attribute vec3 aVar; uniform vec2 uWind; uniform float uR; uniform float uCamMove; uniform float uInvH; uniform float uTime;\n' +
+              'varying vec2 vUv; varying float vA; varying float vH; varying float vD; varying float vSky;\n' +
+              'float h1(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\n' +
+              'void main() {\n float cp = position.z; vec3 base = aPos;\n' +
+              ' float hh = h1(aPos + cp * 7.0); float h2 = h1(aPos.zxy * 1.31 + cp * 2.9 + 5.0); float h3 = h1(aPos.yzx * 0.77 + cp * 11.3 + 2.0); vH = h2;\n' +
+              ' float jr = (hh - 0.5) * 0.10; vec2 wd = vec2(uWind.x * cos(jr) - uWind.y * sin(jr), uWind.x * sin(jr) + uWind.y * cos(jr));\n' +
+              ' wd *= 1.0 + 0.18 * sin(dot(aPos.xz, vec2(0.11, 0.07)) + uTime * 0.35);   // coherent gust patches keep the slant alive\n' +
+              ' float sp = aVar.x * (0.82 + 0.36 * h3);   // per-drop fall speed variation (big drops fall faster)\n' +
+              ' vec3 vel = vec3(wd.x, -sp, wd.y); vec3 ax = normalize(vel);\n' +
+              ' if (cp > 0.5) base += vec3(hh - 0.5, (h1(aPos.zxy + cp * 3.7) - 0.5) * 1.6, h1(aPos.yzx + cp * 5.3) - 0.5) * (1.4 + 0.42 * cp);\n' +
+              ' float L = length(vel) * 0.034 * aVar.y * (0.55 + 0.70 * h2) * 1.10 * (1.0 + uCamMove * 0.5);   // speed x shutter\n' +
+              ' vec3 mid = base - ax * (L * position.y); vec3 vd = mid - cameraPosition; float d = length(vd);\n' +
+              ' vec3 side = normalize(cross(ax, -vd / max(d, 1e-3)));\n' +
+              ' float nearL = 1.0 - smoothstep(1.6, 3.6, d); float farL = smoothstep(7.0, 15.0, d);\n' +
+              ' float px = mix(mix(1.15, 2.3, nearL), 1.0, farL) * (0.85 + 0.3 * hh);   // near = defocus-soft, mid crisp, far 1 px\n' +
+              ' float w = d * 2.0 / projectionMatrix[1][1] * uInvH * px;\n' +
+              ' vec3 wp = mid + side * position.x * w;\n' +
+              ' float fade = (1.0 - smoothstep(uR * 0.55, uR * 1.02, d)) * smoothstep(0.9, 2.2, d);\n' +
+              ' float eo = abs(dot(ax, vd / max(d, 1e-3)));\n' +
+              ' float few = nearL > 0.01 && h3 > 0.4 ? 0.0 : 1.0;   // only ~40% of the drops right by the lens are drawn\n' +
+              ' float cov = mix(1.0, clamp(6.0 / d, 0.30, 1.0), farL);   // coverage AA: far drops fainter, never shimmering sub-pixel\n' +
+              ' float soft = mix(1.0, 0.42, nearL);   // defocused near drops spread the same light over more pixels\n' +
+              ' vD = d; vSky = smoothstep(-0.05, 0.35, vd.y / max(d, 1e-3));\n' +
+              ' vA = fade * few * cov * soft * (1.0 - 0.9 * smoothstep(0.72, 0.96, eo)) * mix(0.55, 1.0, hh) * mix(0.75, 1.15, h2);\n' +
+              ' vUv = vec2(position.x * 0.5 + 0.5, position.y);\n' +
+              ' gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);\n}';
+            m.fragmentShader =
+              'uniform vec3 uCol; uniform vec3 uFogCol; uniform float uK; uniform float uLight; uniform float uTime; uniform float uFlash; uniform float uR;\n' +
+              'varying vec2 vUv; varying float vA; varying float vH; varying float vD; varying float vSky;\n' +
+              'void main() {\n float x = vUv.x * 2.0 - 1.0; float y = vUv.y;\n' +
+              ' float ex = exp(-x * x * 2.6);\n' +
+              ' float ey = smoothstep(0.0, 0.10, y) * (1.0 - smoothstep(0.30, 1.0, y));   // soft leading end, long fading motion tail\n' +
+              ' float tip = exp(-pow((y - 0.07) / 0.07, 2.0));\n' +
+              ' float a = vA * ex * ey * (0.85 + 0.25 * tip) * (1.0 + 0.8 * uFlash); if (a < 0.005) discard;\n' +
+              ' vec3 sky = mix(uFogCol, max(uCol, uFogCol), 0.6) * vec3(0.95, 0.99, 1.06);   // fake refraction: a drop is a tiny lens showing the bright sky above\n' +
+              ' vec3 col = sky * (1.02 + 0.10 * uLight) + vec3(0.04, 0.05, 0.07) * tip * (0.6 + 0.8 * vH);\n' +
+              ' col = mix(col, uFogCol * 1.06, smoothstep(8.0, uR, vD) * 0.55) + vec3(0.40, 0.46, 0.60) * uFlash * 0.5;\n' +
+              ' col = min(col, vec3(0.80, 0.84, 0.90));\n' +
+              ' a *= mix(1.0, 0.55, vSky);   // against the sky drops are low-contrast, against ground they catch the light\n' +
+              ' gl_FragColor = vec4(col, min(a, 0.42));\n}';
+            try { m.uniforms.uTime = uni.uTime; m.uniforms.uFlash = cUni.uFlash; } catch (_) { m.uniforms.uTime = {value: 0}; m.uniforms.uFlash = {value: 0}; }
+            try { m.uniforms.uFogCol = uni.uFogCol; } catch (_) { m.uniforms.uFogCol = {value: new THREE.Color(0.6, 0.63, 0.68)}; }
+            if (!m.uniforms.uR) m.uniforms.uR = {value: 24};
+            U.drops1503on = 1;
           }
           m.needsUpdate = true; U.fine.drops = 1;
         }
