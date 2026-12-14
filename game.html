@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.318';
+const GAME_VERSION = '1.2.319';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65745,6 +65745,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.319", "d": "2026-12-14", "notes": ["Held tools and weapons now use the new chunky cube art style: every pickaxe, axe, shovel, hoe, sword, shield, gun and the rest in your hand is rebuilt from loads of small bevelled cubes (about twice as fine as a classic 16-pixel item), coloured from the game’s own item colours. Grip, swing, aim and place moves are unchanged, and held blocks keep the game’s own block textures. Off switch: ?noCubeItems=1"]},
 {"v": "v1.2.318", "d": "2026-12-14", "notes": ["Theme: the Glencraft Theme keeps its deeper, warmer piano-like lead melody, now with a little more clarity and definition so it reads clearly on phones and TVs, a wider, more cinematic sense of space around the lead, a touch more deep bass weight, and bigger, clearer lifts going into the big sections. It is still Frankie's own recording.", "Off: window.__noThemeV4 = 1, ?nothemev4, or localStorage glen_nothemev4 = 1 plays the previous deeper-lead master (v1.2.315). ?nothemev3 plays the v1.2.312 master, and ?nothemev2 still plays the untouched original."]},
 {"v": "v1.2.317", "d": "2026-12-14", "notes": "New extra player skin: the AI Highlander, made by AI from Frankie's T-pose pictures. Pick it in Settings > Game > Player skin (the default player stays the default). Shows in third person; first-person hands are unchanged. Off: ?noaihl=1 (GLX-AIHIGHLANDER)."},
 {"v": "v1.2.316", "d": "2026-12-14", "notes": "Rain drops: thinner see-through motion streaks that catch the sky colour, softer up close, finer in the distance. Off: window.__noRainDrops1503, or localStorage glen_raindrops1503 = off."},
@@ -127603,5 +127604,385 @@ uniform float uMdlNAO, uMdlNCav;
   U.disable = () => { WIN.__noPlayerFoley = 1; U.on = 0; };
   U.on = 1; U.iv = setInterval(tick, 100); U.tick = tick; tick();
 })(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-cube-items">
+/* GLX-CUBEITEMS (v1.2.319): first-person held tools and weapons are rebuilt as chunky models made of many small bevelled cubes.
+   How it works (the classic voxel "held item" approach): the item's existing 3D model is sampled into a 3D grid about twice
+   as fine as a 16px item (up to 32 cubes along its longest side), the inside is filled, and only the outer faces are kept.
+   Faces with the same colour are merged into big rectangles (greedy meshing), and one shared tiled bevel texture draws the
+   edge of every single cube on them, so each item is ONE merged geometry with ONE shared material.
+   The cube model is added beside the old model inside the same item group, so grip points, offsets, pivots, the
+   gripping hands and every swing / aim / place / bob animation stay exactly as they were. The old model is only hidden
+   (never deleted). Held blocks are not touched, they keep the game's own block textures.
+   Off switch: ?noCubeItems=1 (or window.__noCubeItems = true, or localStorage glen_nocubeitems = 1). */
+(function () {
+  var U = window.__cubeItems = {on: false, built: 0, cached: 0, last: null, err: null, ms: 0};
+  try {
+    var q = new URLSearchParams(location.search);
+    var off = q.get('noCubeItems') === '1' || q.has('nocubeitems') || window.__noCubeItems;
+    try { if (localStorage.getItem('glen_nocubeitems') === '1') off = true; } catch (_) {}
+    if (off) { U.off = 1; return; }
+  } catch (_) {}
+  U.on = true;
+  var RES = 32, MAXTRIS = 3000;
+  var WEAPON_RX = /sword|blade|claymore|dirk|sgian|dagger|knife|shield|targe|\bbat\b|bomb|musket|pistol|gun|rifle|spear|mace|hammer|club|axe|pick|shovel|spade|hoe|scythe|flail|lance|bow\b|crossbow/i;
+  var SKIP_RX = /hand|finger|thumb|knuckle|palm|wrist|glove|fist|sleeve|\barm\b|cuff|skin/i;
+  var cache = {};
+  var mat = null;
+  function THREE_() { return window.THREE; }
+  function wanted(id) {
+    try {
+      if (typeof TOOLS !== 'undefined' && TOOLS.has(id)) return true;
+      if (typeof TOOL !== 'undefined' && TOOL[id]) return true;
+      var n = (typeof NAMES !== 'undefined' && NAMES[id]) || '';
+      if (!n) return false;
+      if (/armou?r|helmet|chestplate|leggings|boots|ingot|ore|raw |nugget|block of|bucket|potion|seeds|head\b/i.test(n)) return false;
+      return WEAPON_RX.test(n);
+    } catch (_) { return false; }
+  }
+  function bevelTex() {
+    var T = THREE_();
+    var S = 16, c = document.createElement('canvas'); c.width = c.height = S;
+    var x = c.getContext('2d');
+    x.fillStyle = 'rgb(232,232,232)'; x.fillRect(0, 0, S, S);
+    /* bevel: light top/left rim, dark bottom/right rim, thin dark seam between cubes */
+    x.fillStyle = 'rgb(255,255,255)'; x.fillRect(1, 1, S - 2, 2); x.fillRect(1, 1, 2, S - 2);
+    x.fillStyle = 'rgb(176,176,176)'; x.fillRect(1, S - 3, S - 2, 2); x.fillRect(S - 3, 1, 2, S - 2);
+    x.fillStyle = 'rgb(120,120,120)'; x.fillRect(0, 0, S, 1); x.fillRect(0, 0, 1, S); x.fillRect(0, S - 1, S, 1); x.fillRect(S - 1, 0, 1, S);
+    var t = new T.CanvasTexture(c);
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true;
+    try { t.anisotropy = 2; } catch (_) {}
+    try { if (!isLin()) { if ('colorSpace' in t && T.SRGBColorSpace) t.colorSpace = T.SRGBColorSpace; else if (T.sRGBEncoding) t.encoding = T.sRGBEncoding; } } catch (_) {}
+    return t;
+  }
+  function getMat() {
+    if (mat) return mat;
+    var T = THREE_();
+    mat = new T.MeshPhongMaterial({vertexColors: true, map: bevelTex(), shininess: 34, specular: 0x2a2a2a});
+    mat.userData.cubeItems = 1;
+    return mat;
+  }
+  /* texture readers (only for plain image / canvas maps; GPU-compressed maps fall back to the material colour) */
+  var texCache = new WeakMap();
+  function texReader(tex) {
+    if (!tex || tex.isCompressedTexture || tex.isDataTexture && !tex.image) return null;
+    if (texCache.has(tex)) return texCache.get(tex);
+    var r = null;
+    try {
+      var img = tex.image;
+      if (tex.isDataTexture && img && img.data && img.width) {
+        var d0 = img.data, w0 = img.width, h0 = img.height, st = d0.length / (w0 * h0);
+        if (st >= 3 && (d0 instanceof Uint8Array || d0 instanceof Uint8ClampedArray)) r = {w: w0, h: h0, d: d0, st: st | 0, flip: tex.flipY};
+      } else if (img && (img.width || img.videoWidth)) {
+        var w = Math.min(128, img.width || img.videoWidth), h = Math.min(128, img.height || img.videoHeight);
+        var c = document.createElement('canvas'); c.width = w; c.height = h;
+        var x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(img, 0, 0, w, h);
+        r = {w: w, h: h, d: x.getImageData(0, 0, w, h).data, st: 4, flip: tex.flipY};
+      }
+    } catch (e) { r = null; }
+    texCache.set(tex, r);
+    return r;
+  }
+  /* the game renders with the default (linear) output, so colours are used as they are; if it ever switches to sRGB output we convert */
+  function isLin() { try { return !(renderer && renderer.outputEncoding === 3001); } catch (_) { return true; } }
+  function s2l(v) { v /= 255; if (isLin()) return v; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+  function hidden(o, root) { while (o && o !== root) { if (!o.visible) return true; o = o.parent; } return false; }
+  function skipObj(o, root) {
+    var gh = null; try { gh = (typeof gripHand !== 'undefined' && gripHand) || (window.__fpLegacy && window.__fpLegacy.gripHand); } catch (_) {}
+    var p = o;
+    while (p && p !== root) {
+      if (p === gh) return true;
+      if (p.isSkinnedMesh || p.isBone) return true;
+      if (SKIP_RX.test(p.name || '')) return true;
+      var ud = p.userData || {};
+      if (ud.hand || ud.glove || ud.gripHand || ud.fpHand || ud.cubeItem) return true;
+      p = p.parent;
+    }
+    return false;
+  }
+  function collect(root) {
+    var T = THREE_(); var list = [];
+    root.updateMatrixWorld(true);
+    root.traverse(function (o) {
+      if (!o.isMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
+      if (o.layers.mask === 0 || (o.userData && o.userData.cubeItem)) return;
+      if (hidden(o, root) || skipObj(o, root)) return;
+      var m = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (!m || m.visible === false) return;
+      if (m.transparent && m.opacity < 0.45) return;
+      if (m.blending === T.AdditiveBlending) return;
+      o.updateWorldMatrix(true, false); /* some loaded model parts keep a stale world matrix */
+      list.push(o);
+    });
+    root.updateWorldMatrix(true, false);
+    return list;
+  }
+  /* which moving part of the item a mesh belongs to: guns have a slide and a magazine that animate, and a rig that recoils */
+  function groupOf(o, root) {
+    var ud = root.userData || {}, p = o;
+    while (p && p !== root) {
+      if (ud.slide && p === ud.slide) return 'slide';
+      if (ud.mag && p === ud.mag) return 'mag';
+      if (ud.rig && p === ud.rig) return 'rig';
+      p = p.parent;
+    }
+    return 'root';
+  }
+  function nodeOf(root, g) { var ud = root.userData || {}; return g === 'root' ? root : (ud[g] || root); }
+  function build(root) {
+    var T = THREE_(); var t0 = performance.now();
+    var objs = collect(root);
+    if (!objs.length) return null;
+    var invRoot = new T.Matrix4().copy(root.matrixWorld).invert();
+    var byGroup = {}, box = new T.Box3(), masks = {};
+    for (var oi = 0; oi < objs.length; oi++) {
+      var gname = groupOf(objs[oi], root);
+      (byGroup[gname] = byGroup[gname] || []).push(objs[oi]);
+      masks[objs[oi].layers.mask] = (masks[objs[oi].layers.mask] || 0) + 1;
+    }
+    var names = Object.keys(byGroup);
+    var groups = [];
+    for (var gi0 = 0; gi0 < names.length; gi0++) {
+      var gn = names[gi0], node = nodeOf(root, gn);
+      node.updateWorldMatrix(true, false);
+      var invN = new T.Matrix4().copy(node.matrixWorld).invert();
+      var tris = [];
+      for (var oj = 0; oj < byGroup[gn].length; oj++) {
+        var o = byGroup[gn][oj], M = new T.Matrix4().multiplyMatrices(invN, o.matrixWorld);
+        var MR = new T.Matrix4().multiplyMatrices(invRoot, o.matrixWorld);
+        addTris(o, M, MR, tris, box, T);
+      }
+      var rel = new T.Matrix4().multiplyMatrices(invRoot, node.matrixWorld), sc = Math.cbrt(Math.abs(rel.determinant())) || 1;
+      groups.push({name: gn, tris: tris, sc: sc});
+    }
+    var size = box.getSize(new T.Vector3());
+    var maxD = Math.max(size.x, size.y, size.z);
+    if (!(maxD > 0) || !isFinite(maxD)) return null;
+    var res = RES, out = null;
+    while (res >= 16) {
+      out = {parts: [], tris: 0};
+      for (var gi = 0; gi < groups.length; gi++) {
+        var sub = new T.Box3(); for (var q = 0; q < groups[gi].tris.length; q++) for (var k = 0; k < 3; k++) sub.expandByPoint(groups[gi].tris[q].p[k]);
+        var vm = voxelMesh(groups[gi].tris, sub, maxD / res / groups[gi].sc, T);
+        (U.dbg = U.dbg || []).push({g: groups[gi].name, n: groups[gi].tris.length, sub: [sub.min.x, sub.min.y, sub.min.z, sub.max.x, sub.max.y, sub.max.z].map(function (x) { return +x.toPrecision(3); }), s: maxD / res / groups[gi].sc, sc: groups[gi].sc, maxD: maxD});
+        if (vm) { out.parts.push({name: groups[gi].name, geo: vm.geo}); out.tris += vm.tris; }
+      }
+      if (out.tris <= MAXTRIS) break;
+      for (var di = 0; di < out.parts.length; di++) out.parts[di].geo.dispose();
+      res -= 4;
+    }
+    if (!out.parts.length) return null;
+    var best = 1, bc = 0; for (var mk in masks) if (+mk !== 0 && masks[mk] > bc) { bc = masks[mk]; best = +mk; }
+    out.mask = best; out.res = res; out.ms = Math.round(performance.now() - t0);
+    return out;
+  }
+  /* read an attribute value, undoing 'normalized' integer storage (loaded gun models are packed that way) */
+  function gv(a, i, c) {
+    var v = c === 0 ? a.getX(i) : c === 1 ? a.getY(i) : c === 2 ? a.getZ(i) : a.getW(i);
+    if (a.normalized) { var arr = a.array || (a.data && a.data.array); var n = arr instanceof Int16Array ? 32767 : arr instanceof Uint16Array ? 65535 : arr instanceof Int8Array ? 127 : arr instanceof Uint8Array ? 255 : 0; if (n) v = Math.max(-1, v / n); }
+    return v;
+  }
+  function addTris(o, M, MR, tris, box, T) {
+    var g = o.geometry, pos = g.attributes.position, idx = g.index, uv = g.attributes.uv, vc = g.attributes.color;
+    var mats = Array.isArray(o.material) ? o.material : [o.material];
+    var groups = (g.groups && g.groups.length && Array.isArray(o.material)) ? g.groups : [{start: 0, count: idx ? idx.count : pos.count, materialIndex: 0}];
+    for (var gi = 0; gi < groups.length; gi++) {
+      var mm = mats[groups[gi].materialIndex] || mats[0]; if (!mm) continue;
+      var base = mm.color ? mm.color.clone() : new T.Color(1, 1, 1);
+      if (mm.emissive && (mm.emissive.r + mm.emissive.g + mm.emissive.b) > 0.05) { var ei = (mm.emissiveIntensity == null ? 1 : mm.emissiveIntensity) * 0.35; base.r = Math.min(1, base.r + mm.emissive.r * ei); base.g = Math.min(1, base.g + mm.emissive.g * ei); base.b = Math.min(1, base.b + mm.emissive.b * ei); }
+      var rd = (mm.map && uv) ? texReader(mm.map) : null;
+      var useVC = !!(mm.vertexColors && vc);
+      var end = Math.min(groups[gi].start + groups[gi].count, idx ? idx.count : pos.count);
+      for (var i = groups[gi].start; i + 2 < end; i += 3) {
+        var t = {p: [], uv: rd ? [] : null, vc: useVC ? [] : null, base: base, rd: rd, rep: mm.map ? mm.map.repeat : null, off: mm.map ? mm.map.offset : null};
+        for (var k = 0; k < 3; k++) {
+          var ii = idx ? idx.getX(i + k) : i + k;
+          var p = new T.Vector3(gv(pos, ii, 0), gv(pos, ii, 1), gv(pos, ii, 2));
+          box.expandByPoint(p.clone().applyMatrix4(MR));
+          t.p.push(p.applyMatrix4(M));
+          if (rd) t.uv.push([gv(uv, ii, 0), gv(uv, ii, 1)]);
+          if (useVC) t.vc.push([gv(vc, ii, 0), gv(vc, ii, 1), gv(vc, ii, 2)]);
+        }
+        tris.push(t);
+      }
+    }
+  }
+  function voxelMesh(tris, box, s, T) {
+    var pad = 1;
+    var nx = Math.max(1, Math.ceil((box.max.x - box.min.x) / s)) + 2 * pad, ny = Math.max(1, Math.ceil((box.max.y - box.min.y) / s)) + 2 * pad, nz = Math.max(1, Math.ceil((box.max.z - box.min.z) / s)) + 2 * pad;
+    var N = nx * ny * nz;
+    if (N > 400000) return null;
+    var ox = box.min.x - pad * s + ((nx - 2 * pad) * s - (box.max.x - box.min.x)) * -0.5;
+    var oy = box.min.y - pad * s + ((ny - 2 * pad) * s - (box.max.y - box.min.y)) * -0.5;
+    var oz = box.min.z - pad * s + ((nz - 2 * pad) * s - (box.max.z - box.min.z)) * -0.5;
+    var acc = new Float32Array(N * 4); /* r,g,b,count */
+    var a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
+    for (var ti = 0; ti < tris.length; ti++) {
+      var t = tris[ti];
+      var p0 = t.p[0], p1 = t.p[1], p2 = t.p[2];
+      var e = Math.max(p0.distanceTo(p1), p1.distanceTo(p2), p2.distanceTo(p0));
+      var n = Math.min(160, Math.max(1, Math.ceil(e / (s * 0.45))));
+      for (var i = 0; i <= n; i++) for (var j = 0; j <= n - i; j++) {
+        var u = i / n, w = j / n, z = 1 - u - w;
+        var x = p0.x * z + p1.x * u + p2.x * w, y = p0.y * z + p1.y * u + p2.y * w, zz = p0.z * z + p1.z * u + p2.z * w;
+        var ix = Math.floor((x - ox) / s), iy = Math.floor((y - oy) / s), iz = Math.floor((zz - oz) / s);
+        if (ix < pad) ix = pad; if (iy < pad) iy = pad; if (iz < pad) iz = pad;
+        if (ix >= nx - pad) ix = nx - pad - 1; if (iy >= ny - pad) iy = ny - pad - 1; if (iz >= nz - pad) iz = nz - pad - 1;
+        var r = t.base.r, g = t.base.g, bb = t.base.b;
+        if (t.vc) { r *= t.vc[0][0] * z + t.vc[1][0] * u + t.vc[2][0] * w; g *= t.vc[0][1] * z + t.vc[1][1] * u + t.vc[2][1] * w; bb *= t.vc[0][2] * z + t.vc[1][2] * u + t.vc[2][2] * w; }
+        if (t.rd) {
+          var tu = t.uv[0][0] * z + t.uv[1][0] * u + t.uv[2][0] * w, tv = t.uv[0][1] * z + t.uv[1][1] * u + t.uv[2][1] * w;
+          if (t.rep) { tu = tu * t.rep.x + t.off.x; tv = tv * t.rep.y + t.off.y; }
+          tu -= Math.floor(tu); tv -= Math.floor(tv);
+          var R = t.rd, px = Math.min(R.w - 1, (tu * R.w) | 0), py = Math.min(R.h - 1, ((R.flip !== false ? 1 - tv : tv) * R.h) | 0), o = (py * R.w + px) * R.st;
+          if (R.st < 4 || R.d[o + 3] > 40) { r *= s2l(R.d[o]); g *= s2l(R.d[o + 1]); bb *= s2l(R.d[o + 2]); } else continue;
+        }
+        var q = ((ix * ny + iy) * nz + iz) * 4;
+        acc[q] += r; acc[q + 1] += g; acc[q + 2] += bb; acc[q + 3] += 1;
+      }
+    }
+    /* fill the inside: flood the outside air from the padded border, everything not reached is solid */
+    var state = new Uint8Array(N); /* 0 air-unknown, 1 surface, 2 outside, 3 inside */
+    for (var q2 = 0; q2 < N; q2++) if (acc[q2 * 4 + 3] > 0) state[q2] = 1;
+    var stack = [0]; state[0] = 2;
+    var I = function (x, y, z) { return (x * ny + y) * nz + z; };
+    while (stack.length) {
+      var cI = stack.pop(); var cz = cI % nz, cy = ((cI - cz) / nz) % ny, cx = (cI - cz - cy * nz) / (nz * ny);
+      var nb = [cx > 0 ? cI - ny * nz : -1, cx < nx - 1 ? cI + ny * nz : -1, cy > 0 ? cI - nz : -1, cy < ny - 1 ? cI + nz : -1, cz > 0 ? cI - 1 : -1, cz < nz - 1 ? cI + 1 : -1];
+      for (var k = 0; k < 6; k++) { var m = nb[k]; if (m >= 0 && state[m] === 0) { state[m] = 2; stack.push(m); } }
+    }
+    /* colour key per voxel: linear colour quantised (sRGB 5 bits) so the merge stays effective */
+    var key = new Int32Array(N).fill(-1);
+    var pal = [], palMap = {};
+    function l2s(v) { if (isLin()) return v; return v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055; }
+    for (var q3 = 0; q3 < N; q3++) {
+      if (state[q3] === 2) continue;
+      if (state[q3] === 0) { state[q3] = 3; key[q3] = 0x7fffffff; continue; }
+      var cn = acc[q3 * 4 + 3];
+      var sr = Math.round(Math.min(1, l2s(acc[q3 * 4] / cn)) * 15), sg = Math.round(Math.min(1, l2s(acc[q3 * 4 + 1] / cn)) * 15), sb = Math.round(Math.min(1, l2s(acc[q3 * 4 + 2] / cn)) * 15);
+      var kk = (sr << 8) | (sg << 4) | sb;
+      key[q3] = kk;
+    }
+    /* greedy meshing of exposed faces */
+    var P = [], NN = [], C = [], UV = [], IX = [];
+    var dims = [nx, ny, nz];
+    function solid(x, y, z) { if (x < 0 || y < 0 || z < 0 || x >= nx || y >= ny || z >= nz) return false; return state[I(x, y, z)] !== 2; }
+    function kAt(x, y, z) { return key[I(x, y, z)]; }
+    var colCache = {};
+    function colOf(kk) { if (colCache[kk]) return colCache[kk]; var r = ((kk >> 8) & 15) / 15, g = ((kk >> 4) & 15) / 15, b = (kk & 15) / 15; var v = [s2l(r * 255), s2l(g * 255), s2l(b * 255)]; colCache[kk] = v; return v; }
+    for (var d = 0; d < 3; d++) {
+      var u1 = (d + 1) % 3, v1 = (d + 2) % 3;
+      var x3 = [0, 0, 0], qd = [0, 0, 0]; qd[d] = 1;
+      var mask = new Int32Array(dims[u1] * dims[v1]);
+      for (var side = 0; side < 2; side++) {
+        for (x3[d] = 0; x3[d] < dims[d]; x3[d]++) {
+          var mi = 0;
+          for (x3[v1] = 0; x3[v1] < dims[v1]; x3[v1]++) for (x3[u1] = 0; x3[u1] < dims[u1]; x3[u1]++) {
+            var here = solid(x3[0], x3[1], x3[2]);
+            var nbx = x3[0] + (side ? qd[0] : -qd[0]), nby = x3[1] + (side ? qd[1] : -qd[1]), nbz = x3[2] + (side ? qd[2] : -qd[2]);
+            var kk2 = -1;
+            if (here && !solid(nbx, nby, nbz)) { kk2 = kAt(x3[0], x3[1], x3[2]); if (kk2 === 0x7fffffff) kk2 = 0; }
+            mask[mi++] = kk2;
+          }
+          mi = 0;
+          for (var jv = 0; jv < dims[v1]; jv++) for (var iu = 0; iu < dims[u1];) {
+            var kc = mask[mi];
+            if (kc < 0) { iu++; mi++; continue; }
+            var wdt = 1; while (iu + wdt < dims[u1] && mask[mi + wdt] === kc) wdt++;
+            var hgt = 1, done = false;
+            for (; jv + hgt < dims[v1]; hgt++) { for (var kq = 0; kq < wdt; kq++) if (mask[mi + kq + hgt * dims[u1]] !== kc) { done = true; break; } if (done) break; }
+            /* emit quad */
+            var base3 = [0, 0, 0]; base3[d] = x3[d] + (side ? 1 : 0); base3[u1] = iu; base3[v1] = jv;
+            var du = [0, 0, 0]; du[u1] = wdt; var dv = [0, 0, 0]; dv[v1] = hgt;
+            var vi = P.length / 3;
+            var cs = [base3, [base3[0] + du[0], base3[1] + du[1], base3[2] + du[2]], [base3[0] + du[0] + dv[0], base3[1] + du[1] + dv[1], base3[2] + du[2] + dv[2]], [base3[0] + dv[0], base3[1] + dv[1], base3[2] + dv[2]]];
+            var uvs = [[0, 0], [wdt, 0], [wdt, hgt], [0, hgt]];
+            var cc = colOf(kc);
+            for (var cv = 0; cv < 4; cv++) {
+              P.push(ox + cs[cv][0] * s, oy + cs[cv][1] * s, oz + cs[cv][2] * s);
+              NN.push(d === 0 ? (side ? 1 : -1) : 0, d === 1 ? (side ? 1 : -1) : 0, d === 2 ? (side ? 1 : -1) : 0);
+              C.push(cc[0], cc[1], cc[2]); UV.push(uvs[cv][0], uvs[cv][1]);
+            }
+            if (side) IX.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3); else IX.push(vi, vi + 2, vi + 1, vi, vi + 3, vi + 2);
+            for (var hh = 0; hh < hgt; hh++) for (var ww = 0; ww < wdt; ww++) mask[mi + ww + hh * dims[u1]] = -1;
+            iu += wdt; mi += wdt;
+          }
+        }
+      }
+    }
+    if (!IX.length) return null;
+    var geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(P, 3));
+    geo.setAttribute('normal', new T.Float32BufferAttribute(NN, 3));
+    geo.setAttribute('color', new T.Float32BufferAttribute(C, 3));
+    geo.setAttribute('uv', new T.Float32BufferAttribute(UV, 2));
+    geo.setIndex(P.length / 3 > 65535 ? new T.Uint32BufferAttribute(IX, 1) : new T.Uint16BufferAttribute(IX, 1));
+    geo.computeBoundingSphere(); geo.computeBoundingBox();
+    return {geo: geo, tris: IX.length / 3};
+  }
+  function sig(root, id) {
+    var T = THREE_(); var objs = collect(root);
+    var bb = new T.Box3(); root.updateMatrixWorld(true);
+    var invR = new T.Matrix4().copy(root.matrixWorld).invert(), cols = [];
+    for (var i = 0; i < objs.length; i++) {
+      var o = objs[i]; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      bb.union(o.geometry.boundingBox.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(invR, o.matrixWorld)));
+      var m = Array.isArray(o.material) ? o.material[0] : o.material; cols.push(m && m.color ? m.color.getHex().toString(16) : '-');
+    }
+    var f = function (x) { return Math.round(x * 200); };
+    return id + ':' + objs.length + ':' + [bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z].map(f).join(',') + ':' + cols.join('');
+  }
+  var cur = {root: null, id: null, frames: 0, voxels: null, hiddenList: null, tries: 0, chk: 0, rebuilds: 0};
+  function heldId_() { try { return typeof selId !== 'undefined' ? selId : null; } catch (_) { return null; } }
+  function heldGroup() { try { return (typeof held !== 'undefined' && held) || (window.__fpLegacy && window.__fpLegacy.held) || null; } catch (_) { return null; } }
+  function restore() {
+    if (cur.voxels) for (var v = 0; v < cur.voxels.length; v++) if (cur.voxels[v].parent) cur.voxels[v].parent.remove(cur.voxels[v]);
+    if (cur.hiddenList) for (var i = 0; i < cur.hiddenList.length; i++) { try { cur.hiddenList[i].layers.mask = cur.hiddenList[i].userData.__ciMask; } catch (_) {} }
+    cur.voxels = null; cur.hiddenList = null;
+  }
+  function apply(root, id) {
+    var key = sig(root, id);
+    var ent = cache[key];
+    if (!ent) { ent = build(root); if (!ent) return false; cache[key] = ent; U.built++; } else U.cached++;
+    var T = THREE_();
+    var objs = collect(root), hl = [], vox = [];
+    for (var i = 0; i < objs.length; i++) { var o = objs[i]; o.userData.__ciMask = o.layers.mask; o.layers.mask = 0; hl.push(o); }
+    for (var pi = 0; pi < ent.parts.length; pi++) {
+      var mesh = new T.Mesh(ent.parts[pi].geo, getMat());
+      mesh.name = 'cubeItem'; mesh.userData.cubeItem = 1; mesh.frustumCulled = false; mesh.layers.mask = ent.mask;
+      nodeOf(root, ent.parts[pi].name).add(mesh); vox.push(mesh);
+    }
+    cur.voxels = vox; cur.hiddenList = hl;
+    U.last = {id: id, name: (typeof NAMES !== 'undefined' && NAMES[id]) || '', tris: ent.tris, res: ent.res, ms: ent.ms, hidden: hl.length, parts: ent.parts.length};
+    return true;
+  }
+  function tick() {
+    try {
+      var h = heldGroup(); if (!h) return;
+      var root = h.children[0] || null;
+      var id = heldId_();
+      if (root !== cur.root || id !== cur.id) {
+        restore();
+        cur.root = root; cur.id = id; cur.frames = 0; cur.tries = 0; cur.chk = 0; cur.rebuilds = 0;
+      }
+      if (!root) return;
+      if (cur.voxels) {
+        /* a model that finishes loading later (for example a gun) shows up unhidden: rebuild, a few times at most */
+        if (++cur.chk % 20 === 0 && cur.rebuilds < 6 && collect(root).length) { restore(); cur.frames = 0; cur.rebuilds++; cur.tries = 0; }
+        return;
+      }
+      if (cur.frames < 0) return;
+      if (root.userData && root.userData.block) { cur.frames = -1; return; }
+      if (!wanted(id)) { cur.frames = -1; return; }
+      cur.frames++;
+      if (cur.frames < 4) return; /* let the grip / pose fixers settle first */
+      if (!apply(root, id)) { cur.frames = (++cur.tries > 40) ? -1 : 0; return; }
+    } catch (e) { U.err = String(e && e.stack || e).slice(0, 300); cur.frames = -1; }
+  }
+  U.tick = tick; U.cache = cache; U.cur = cur; U.build = build;
+  U.rebuild = function () { for (var k in cache) delete cache[k]; restore(); cur.root = null; };
+  (function loop() { tick(); requestAnimationFrame(loop); })();
+})();
 </script>
 </html>
