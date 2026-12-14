@@ -10,7 +10,7 @@ ok(fs.existsSync(v2) && fs.statSync(v2).size > 8e6 && fs.statSync(v2).size < 16e
 for (const f of ['music/main-warm/01_glencraft_theme.ogg', 'music/main-warm/01_glencraft_theme_up.ogg', 'music/menu_theme8c.ogg']) ok(fs.existsSync(path.join(root, f)), f + ' is kept');
 ok(mod.includes("V2_FILE = '01_glencraft_theme_v2.ogg'") && mod.includes('WIN.__noThemeV2') && /\[\?&\]nothemev2/.test(mod) && mod.includes("'glen_nothemev2') === '1'"), 'off switch: window.__noThemeV2, ?nothemev2, localStorage glen_nothemev2');
 ok(mod.includes("const M8 = !!(WIN.__menuTheme8On") && mod.includes("const TU = !!(WIN.__themeUpOn"), 'GLX-MENUTHEME8 and GLX-THEMEUP are opt-in (off by default), code kept');
-/* v1.2.314: GLX-THEMEV3 plays on top of v2 by default; v2 is what plays with ?nothemev3.
+/* v1.2.315: GLX-THEMEV3 plays on top of v2 by default; v2 is what plays with ?nothemev3.
    old: ok(mod.includes("(V2 ? V2_FILE : (TU ? TU_FILE : item.file))"), 'song 1 swaps to v2 by default; other songs unchanged'); */
 ok(mod.includes("(V2 ? (V3 ? V3_FILE : V2_FILE) : (TU ? TU_FILE : item.file))"), 'song 1 swaps to v2 (or v3 on top of it); other songs unchanged');
 ok((() => { try { new Function(mod.slice(mod.indexOf('>') + 1)); return true; } catch (_) { return false; } })(), 'GLX-MAINOST script parses');
@@ -33,7 +33,7 @@ async function run(q) {
   const st = await p.evaluate(() => { const U = window.__mainOst || {}; return {v2: U.themeV2, m8: U.menu8, tu: U.themeUp, song: U.song, err: U.err}; });
   await p.close(); return {errs, music: [...music], st};
 }
-/* v1.2.314: the v2 default is checked with ?nothemev3 now (v3 is the default). old: const d = await run(''); */
+/* v1.2.315: the v2 default is checked with ?nothemev3 now (v3 is the default). old: const d = await run(''); */
 const d = await run('?nothemev3');
 ok(d.st.v2 === 1 && d.st.m8 === 0 && d.st.tu === 0 && d.st.song === 'glencraft_theme', '?nothemev3: v2 on, menu_theme8 and theme-up off, song 1 at launch ' + JSON.stringify(d.st) + ' ' + JSON.stringify(d.errs.slice(0, 3)));
 ok(d.music.includes('music/main-warm/01_glencraft_theme_v2.ogg'), '?nothemev3 loads 01_glencraft_theme_v2.ogg');

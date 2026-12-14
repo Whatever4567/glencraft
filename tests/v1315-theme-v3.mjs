@@ -1,4 +1,4 @@
-// GLX-THEMEV3 (v1.2.314): song 1 plays the deeper-lead master (01_glencraft_theme_v3.ogg) by default; v2 and the original stay and are reachable.
+// GLX-THEMEV3 (v1.2.315): song 1 plays the deeper-lead master (01_glencraft_theme_v3.ogg) by default; v2 and the original stay and are reachable.
 // Static checks always run. Browser checks run when Playwright + Chrome are available (PW_CORE / CHROME env or the box defaults).
 import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import {fileURLToPath} from 'node:url'; import {createRequire} from 'node:module'; import assert from 'node:assert/strict';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -12,8 +12,8 @@ ok(mod.includes("V3_FILE = '01_glencraft_theme_v3.ogg'") && mod.includes('WIN.__
 ok(mod.includes('const V3 = V2 && !('), 'v3 only plays on top of v2 (the v2 off switch still gives the original)');
 ok(mod.includes("(V2 ? (V3 ? V3_FILE : V2_FILE) : (TU ? TU_FILE : item.file))"), 'song 1: v3 by default, v2 when v3 is off, original when v2 is off; other songs unchanged');
 ok((() => { try { new Function(mod.slice(mod.indexOf('>') + 1)); return true; } catch (_) { return false; } })(), 'GLX-MAINOST script parses');
-{ const vj = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).v; const vn = v => v.split('.').map(Number); const ge = (a, b) => { a = vn(a); b = vn(b); for (let i = 0; i < 3; i++) { if (a[i] !== b[i]) return a[i] > b[i]; } return true; }; ok(html.includes("const GAME_VERSION = '" + vj + "'") && /"v": "v1\.2\.314"/.test(html) && ge(vj, '1.2.314'), 'version 1.2.314 or later (matching game.html) with the v1.2.314 patch note kept'); }
-ok(/## v1\.2\.314 Glencraft Theme deeper lead[\s\S]*Frankie Maxwell/.test(fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8')), 'CREDITS.md has the v1.2.314 entry');
+{ const vj = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).v; const vn = v => v.split('.').map(Number); const ge = (a, b) => { a = vn(a); b = vn(b); for (let i = 0; i < 3; i++) { if (a[i] !== b[i]) return a[i] > b[i]; } return true; }; ok(html.includes("const GAME_VERSION = '" + vj + "'") && /"v": "v1\.2\.315"/.test(html) && ge(vj, '1.2.315'), 'version 1.2.315 or later (matching game.html) with the v1.2.315 patch note kept'); }
+ok(/## v1\.2\.315 Glencraft Theme deeper lead[\s\S]*Frankie Maxwell/.test(fs.readFileSync(path.join(root, 'CREDITS.md'), 'utf8')), 'CREDITS.md has the v1.2.315 entry');
 const PW = process.env.PW_CORE || '/usr/local/lib/pnpm/5/.pnpm/playwright-core@1.59.1/node_modules/playwright-core/index.js';
 const CH = process.env.CHROME || '/usr/bin/google-chrome';
 if (!fs.existsSync(PW) || !fs.existsSync(CH)) { console.log('SKIP browser checks (no Playwright/Chrome)'); console.log('PASS', k); process.exit(0); }

@@ -816,6 +816,6 @@ Close-streak softening is code only; no third-party files.
 
 Rain and puddle upgrades are code only; no third-party files.
 
-## v1.2.314 Glencraft Theme deeper lead (GLX-THEMEV3, `music/main-warm/01_glencraft_theme_v3.ogg`)
+## v1.2.315 Glencraft Theme deeper lead (GLX-THEMEV3, `music/main-warm/01_glencraft_theme_v3.ogg`)
 
 Original music by Frankie Maxwell, remastered from his own `music/main-warm/01_glencraft_theme.ogg`. The high lead melody is lowered an octave, rounded and softened, with more warm body under it, then run through the same pro mastering chain as v1.2.312 (dynamic EQ, warmth, reverb, multiband compression and true-peak limiting, done in code with NumPy/SciPy, Spotify Pedalboard and LSP plugins, used as tools; not shipped). No third-party audio.
