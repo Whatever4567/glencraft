@@ -10,7 +10,9 @@ ok(fs.existsSync(v2) && fs.statSync(v2).size > 8e6 && fs.statSync(v2).size < 16e
 for (const f of ['music/main-warm/01_glencraft_theme.ogg', 'music/main-warm/01_glencraft_theme_up.ogg', 'music/menu_theme8c.ogg']) ok(fs.existsSync(path.join(root, f)), f + ' is kept');
 ok(mod.includes("V2_FILE = '01_glencraft_theme_v2.ogg'") && mod.includes('WIN.__noThemeV2') && /\[\?&\]nothemev2/.test(mod) && mod.includes("'glen_nothemev2') === '1'"), 'off switch: window.__noThemeV2, ?nothemev2, localStorage glen_nothemev2');
 ok(mod.includes("const M8 = !!(WIN.__menuTheme8On") && mod.includes("const TU = !!(WIN.__themeUpOn"), 'GLX-MENUTHEME8 and GLX-THEMEUP are opt-in (off by default), code kept');
-ok(mod.includes("(V2 ? V2_FILE : (TU ? TU_FILE : item.file))"), 'song 1 swaps to v2 by default; other songs unchanged');
+/* v1.2.315: GLX-THEMEV3 plays on top of v2 by default; v2 is what plays with ?nothemev3.
+   old: ok(mod.includes("(V2 ? V2_FILE : (TU ? TU_FILE : item.file))"), 'song 1 swaps to v2 by default; other songs unchanged'); */
+ok(mod.includes("(V2 ? (V3 ? V3_FILE : V2_FILE) : (TU ? TU_FILE : item.file))"), 'song 1 swaps to v2 (or v3 on top of it); other songs unchanged');
 ok((() => { try { new Function(mod.slice(mod.indexOf('>') + 1)); return true; } catch (_) { return false; } })(), 'GLX-MAINOST script parses');
 /* v1.2.313 rain release: version moved on from 1.2.312, so check the version is 1.2.312 or later (same version in game.html + version.json) and the v1.2.312 patch note is kept.
    old: ok(html.includes("const GAME_VERSION = '1.2.312'") && /"v": "v1\.2\.312"/.test(html) && JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).v === '1.2.312', 'version 1.2.312 with patch note'); */
@@ -31,11 +33,12 @@ async function run(q) {
   const st = await p.evaluate(() => { const U = window.__mainOst || {}; return {v2: U.themeV2, m8: U.menu8, tu: U.themeUp, song: U.song, err: U.err}; });
   await p.close(); return {errs, music: [...music], st};
 }
-const d = await run('');
-ok(d.st.v2 === 1 && d.st.m8 === 0 && d.st.tu === 0 && d.st.song === 'glencraft_theme', 'default: v2 on, menu_theme8 and theme-up off, song 1 at launch ' + JSON.stringify(d.st) + ' ' + JSON.stringify(d.errs.slice(0, 3)));
-ok(d.music.includes('music/main-warm/01_glencraft_theme_v2.ogg'), 'default loads 01_glencraft_theme_v2.ogg');
-ok(!d.music.some(u => /menu_theme8c\.ogg|01_glencraft_theme_up\.ogg|main-warm\/01_glencraft_theme\.ogg/.test(u)), 'default loads neither menu_theme8c.ogg, 01_glencraft_theme_up.ogg nor the old song 1 file');
-ok(d.errs.length === 0, 'default: zero page errors ' + JSON.stringify(d.errs.slice(0, 3)));
+/* v1.2.315: the v2 default is checked with ?nothemev3 now (v3 is the default). old: const d = await run(''); */
+const d = await run('?nothemev3');
+ok(d.st.v2 === 1 && d.st.m8 === 0 && d.st.tu === 0 && d.st.song === 'glencraft_theme', '?nothemev3: v2 on, menu_theme8 and theme-up off, song 1 at launch ' + JSON.stringify(d.st) + ' ' + JSON.stringify(d.errs.slice(0, 3)));
+ok(d.music.includes('music/main-warm/01_glencraft_theme_v2.ogg'), '?nothemev3 loads 01_glencraft_theme_v2.ogg');
+ok(!d.music.some(u => /menu_theme8c\.ogg|01_glencraft_theme_up\.ogg|main-warm\/01_glencraft_theme\.ogg/.test(u)), '?nothemev3 loads neither menu_theme8c.ogg, 01_glencraft_theme_up.ogg nor the old song 1 file');
+ok(d.errs.length === 0, '?nothemev3: zero page errors ' + JSON.stringify(d.errs.slice(0, 3)));
 const o = await run('?nothemev2');
 ok(o.st.v2 === 0 && o.music.includes('music/main-warm/01_glencraft_theme.ogg') && !o.music.some(u => /theme_v2|menu_theme8c|theme_up/.test(u)), '?nothemev2 plays the untouched 01_glencraft_theme.ogg');
 ok(o.errs.length === 0, '?nothemev2: zero page errors ' + JSON.stringify(o.errs.slice(0, 3)));

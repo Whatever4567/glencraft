@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.314';
+const GAME_VERSION = '1.2.315';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65745,6 +65745,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.315", "d": "2026-12-14", "notes": ["Theme: deeper, warmer lead melody. The lead line in the Glencraft Theme now sits an octave lower with a rounder, softer tone and more warm body underneath, so the whole track feels deeper and richer instead of high and piercing. It is still Frankie's own recording, mastered the same careful way.", "Off: window.__noThemeV3 = 1, ?nothemev3, or localStorage glen_nothemev3 = 1 plays the previous master (v1.2.312). ?nothemev2 still plays the untouched original."]},
 {"v": "v1.2.314", "d": "2026-12-14", "notes": "The kilted Highlander v5.2. He keeps his rich original Glencraft colours, and his face, neck, shoulders, sleeves, shirt and kilt are now built from about three times as many small smooth curves, so the blocky corners are gone. His skin looks warmer and more like a real person, with fine pores, a soft warm glow in the shadows and a light natural shine, his eyes have a wet glassy glint, his hair catches soft strand highlights, and his shirt, kilt and leather show fine woven thread and grain detail. He still wears the soft off-white crew-neck t-shirt under his laced shirt and his rich green tartan sash, and the silver top of his sporran keeps its Celtic knot pattern."},
 {"v": "v1.2.313", "d": "2026-12-13", "notes": "Rain: the closest raindrops no longer flash past as short bright white ticks. Near drops now fade in gently, stay hair-thin and are soft cool storm-grey streaks, and drops seen end-on when you look down fade away. Rain falling on water and wet ground looks richer: silver-blue streaks with soft heads and tails, reflective puddles that mirror the sky with ripples and splash rings, and a softer far mist. Storm sky: the dark-blue blob near the top of the screen was the Storm Bogle cloud creature drawn in flat navy; it now takes the grey of the storm sky around it. Rain now draws on phones again. Off switches: window.__noRainCloseSoft1502, __noRainDcFix1502, __noRainSkyBlobFix1502, __noRainRich1502, __noRainPuddleRich1502, __noRainMistEdgeFix1502."},
 {"v": "v1.2.312", "d": "2026-12-13", "notes": ["The Glencraft Theme is back to Frankie's own recording at launch and as song 1, now with an upgraded pro master made straight from that original file. Nothing is re-played or split apart: the music, mix and length are exactly his. The few sharp, piercing moments in the upper mids are calmed only while they flare, the quieter parts get a little more warm low-end weight, a soft tape-style warmth and a quiet hall add depth, the deep bass sits in the centre so it holds up on phones and TVs, and the loudness now matches the other songs.", "The re-played menu theme and the earlier theme remix no longer play unless you turn them on. Off: window.__noThemeV2 = 1, ?nothemev2, or localStorage glen_nothemev2 = 1 plays the untouched original file."]},
@@ -105956,6 +105957,12 @@ try {
   const V2_FILE = '01_glencraft_theme_v2.ogg';
   const V2 = !(WIN.__noThemeV2 || (typeof location !== 'undefined' && /[?&]nothemev2\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nothemev2') === '1'; } catch (_) { return false; } })());
   U.themeV2 = V2 ? 1 : 0;
+  /* GLX-THEMEV3 (v1.2.315): song 1 plays the deeper-lead master of Frankie's own recording: the high whistle-like lead melody is brought down an octave,
+     rounded and softened with more warm body under it, then mastered the same way as GLX-THEMEV2 (about -14 LUFS, true peak under -1.3 dBTP).
+     Off: window.__noThemeV3 = 1, ?nothemev3, or localStorage glen_nothemev3 = '1' (plays 01_glencraft_theme_v2.ogg again). GLX-THEMEV2's own off switch still plays the untouched original. */
+  const V3_FILE = '01_glencraft_theme_v3.ogg';
+  const V3 = V2 && !(WIN.__noThemeV3 || (typeof location !== 'undefined' && /[?&]nothemev3\b/.test(location.search)) || (function () { try { return localStorage.getItem('glen_nothemev3') === '1'; } catch (_) { return false; } })());
+  U.themeV3 = V3 ? 1 : 0;
   const MAIN = /*MAIN_LIST*/[{"id":"glencraft_theme","file":"01_glencraft_theme.ogg","title":"Glencraft Theme","dur":776},{"id":"highland_mist","file":"02_highland_mist.ogg","title":"Highland Mist","dur":752},{"id":"glen_dawn","file":"03_glen_dawn.ogg","title":"Glen Dawn","dur":729},{"id":"loch_night","file":"04_loch_night.ogg","title":"Loch Night","dur":752},{"id":"heather_air","file":"05_heather_air.ogg","title":"Heather Air","dur":706},{"id":"under_the_glen","file":"06_under_the_glen.ogg","title":"Under the Glen","dur":729},{"id":"old_pine","file":"07_old_pine.ogg","title":"Old Pine","dur":706},{"id":"skye_embers","file":"08_skye_embers.ogg","title":"Skye Embers","dur":729},{"id":"stone_and_peat","file":"09_stone_and_peat.ogg","title":"Stone and Peat","dur":711},{"id":"cairn","file":"10_cairn.ogg","title":"Cairn","dur":729},{"id":"ember_sea","file":"11_ember_sea.ogg","title":"Ember Sea","dur":755}]/*END*/;
   const CAVES = /*CAVE_LIST*/{"cave1": "cave_deep.ogg", "blue": "cave_blue.ogg", "purple": "cave_purple.ogg", "agartha": "cave_agartha.ogg", "hell": "cave_hell.ogg"}/*END*/;
   const GAP_MIN = 180, GAP_MAX = 240;          // silence between songs, seconds
@@ -105983,7 +105990,8 @@ try {
       }
       P.item = item;
       /* old: P.a.src = item.src || (BASE + ((TU && item.file === '01_glencraft_theme.ogg') ? TU_FILE : item.file));   (GLX-MENUTHEME8 launch item may carry its own src; GLX-THEMEUP) */
-      P.a.src = item.src || (BASE + (item.file === '01_glencraft_theme.ogg' ? (V2 ? V2_FILE : (TU ? TU_FILE : item.file)) : item.file));   /* GLX-THEMEV2 (then GLX-MENUTHEME8 / GLX-THEMEUP when opted in) */
+      /* old (v1.2.312): P.a.src = item.src || (BASE + (item.file === '01_glencraft_theme.ogg' ? (V2 ? V2_FILE : (TU ? TU_FILE : item.file)) : item.file));   (GLX-THEMEV2) */
+      P.a.src = item.src || (BASE + (item.file === '01_glencraft_theme.ogg' ? (V2 ? (V3 ? V3_FILE : V2_FILE) : (TU ? TU_FILE : item.file)) : item.file));   /* GLX-THEMEV3 (then GLX-THEMEV2 / GLX-MENUTHEME8 / GLX-THEMEUP) */
       try { P.a.load(); } catch (_) {}
     };
     P.release = () => {
