@@ -226,7 +226,7 @@ try {
       const yaw = await page.evaluate(() => { let best = 0, bd = -1; for (let k = 0; k < 24; k++) { const a = k * 0.2618; let d = 0; for (let r = 2; r <= 70; r += 2) { const x = Math.floor(P.x + Math.sin(a) * -r), z = Math.floor(P.z + Math.cos(a) * -r); let t = 0; try { t = groundTop(x, z); } catch (_) {} if (t > P.y + 1.5 + r * 0.05) break; d = r; } if (d > bd) { bd = d; best = a; } } return [best, bd]; });
       log('FRANKIE yaw', JSON.stringify(yaw));
       await page.evaluate(() => { const cv = renderer.domElement; for (const e of Array.from(document.body.children)) { if (e === cv || e.contains(cv) || e.tagName === 'SCRIPT') continue; e.style.visibility = 'hidden'; } try { if (held) held.visible = false; } catch (_) {} });
-      for (const [nm, dy, pt] of [['storm-wide', 0, 0.06], ['wet-ground', 0.35, -0.42], ['distance-mist', -0.3, 0.0]]) {
+      for (const [nm, dy, pt] of (process.env.DROPS ? [['storm-wide', 0, 0.06], ['drops-close', 0.15, 0.24], ['drops-dark', 0.35, -0.12]] : [['storm-wide', 0, 0.06], ['wet-ground', 0.35, -0.42], ['distance-mist', -0.3, 0.0]])) {   // GLX-RAIN1503: DROPS=1 = drop-focused review shots
         await page.evaluate(([y, p]) => { P.yaw = y; P.pitch = p; }, [yaw[0] + dy, pt]);
         await page.waitForTimeout(2200); await shot('F-' + nm);
         if (nm === (process.env.CARDSHOT || 'storm-wide') && process.env.CARDDIAG) {
