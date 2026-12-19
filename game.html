@@ -123609,7 +123609,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
    Old systems are untouched and nothing is deleted. Off (exact old look): window.__noVis322 = 1,
    ?novis322=1, or localStorage glen_vis322 = 'off'. ===================== */
 (function vis322(WIN) {
-  const U = WIN.__glxVis322 = {on: 0, err: null, mats: 0, shaders: 0, lightFrames: 0, fol: 0};
+  const U = WIN.__glxVis322 = {on: 0, err: null, mats: 0, shaders: 0, lightFrames: 0, fol: 0, ta: false};
   const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && (e.stack || e.message) || e).slice(0, 240); };
   try {
     let off = !!WIN.__noVis322;
@@ -123722,7 +123722,55 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       }
     } catch (e) { ERR('gate', e); }
     hookAll();
-    let tries = 0; const iv = setInterval(() => { hookAll(); if (++tries > 40) clearInterval(iv); }, 1500);
+    /* ---- shared terrain material window.__TA.mat (all solid blocks + FASTLEAF leaves) ---- */
+    const TAU = {fill: FILL, haze: HAZE, hazek: HAZEK};
+    function patchTA() {
+      try {
+        const m = window.__TA && window.__TA.mat;
+        if (!m || m.userData.__vis322ta) return;
+        let vs = m.vertexShader, fs = m.fragmentShader;
+        const tm = /vec4 t = texture\(uArr, vUvL[^;]*;/.exec(fs);
+        const om = /gl_FragColor = vec4\(t\.rgb \* \([^;]*;/.exec(fs);
+        U.taWhy = (vs.indexOf('#include <begin_vertex>') < 0 ? 'bv ' : '') + (tm ? '' : 'tex ') + (om ? '' : 'out ');
+        if (U.taWhy) { U.taFs = fs.slice(0, 900); return; }
+        const TEXL = tm[0], OUTL = om[0];
+        vs = 'varying vec3 vVis322W;\nvarying float vVis322Up;\n' + vs;
+        vs = vs.replace('#include <begin_vertex>', '#include <begin_vertex>\n vVis322W = (modelMatrix * vec4(transformed, 1.0)).xyz;\n vVis322Up = normal.y;');
+        fs = 'varying vec3 vVis322W;\nvarying float vVis322Up;\nuniform vec3 uVis322Fill;\nuniform vec3 uVis322Haze;\nuniform float uVis322HazeK;\n' + fs;
+        const GRADE = [
+          '{',
+          '  vec3 alb = t.rgb;',
+          '  float veg = smoothstep(0.02, 0.10, alb.g - alb.b) * smoothstep(-0.12, 0.04, alb.g - alb.r) * (1.0 - smoothstep(0.45, 0.75, alb.b));',
+          '  float up = smoothstep(0.4, 0.8, vVis322Up);',
+          '  vec2 p = vVis322W.xz;',
+          '  float w1 = sin(p.x * 0.09 + sin(p.z * 0.07) * 1.8);',
+          '  float w2 = sin(p.x * 0.041 - p.z * 0.053 + 1.7);',
+          '  float pt = 0.5 + 0.5 * (w1 * 0.65 + w2 * 0.35);',
+          '  vec3 deep = alb * vec3(0.76, 0.92, 0.66) * 0.88;',
+          '  alb = mix(alb, deep, veg * mix(0.45, 1.0, up));',
+          '  vec3 tint = mix(vec3(0.74, 0.94, 0.64), vec3(1.16, 1.05, 0.72), pt);',
+          '  alb *= mix(vec3(1.0), tint, veg * mix(0.4, 1.0, up) * 0.85);',
+          '  t.rgb = alb;',
+          '}'].join('\n');
+        fs = fs.replace(TEXL, TEXL + '\n' + GRADE);
+        const FILLC = [
+          '{',
+          '  float lit = dot(vDif, vec3(0.3333));',
+          '  float shd = 1.0 - smoothstep(0.12, 0.80, lit);',
+          '  gl_FragColor.rgb += t.rgb * uVis322Fill * shd;',
+          '}'].join('\n');
+        fs = fs.replace(OUTL, OUTL + '\n' + FILLC);
+        const HAZEC = '\n#ifdef USE_FOG\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, uVis322Haze, smoothstep(fogNear * 0.35, fogFar, fogDepth) * uVis322HazeK);\n#endif';
+        if (fs.indexOf('#include <fog_fragment>') >= 0) { fs = fs.replace('#include <fog_fragment>', '#include <fog_fragment>' + HAZEC); U.fogPatched = (U.fogPatched || 0) + 1; }
+        else U.nofogTA = 1;
+        m.vertexShader = vs; m.fragmentShader = fs;
+        m.uniforms.uVis322Fill = FILL; m.uniforms.uVis322Haze = HAZE; m.uniforms.uVis322HazeK = HAZEK;
+        m.userData.__vis322ta = 1; m.needsUpdate = true;
+        U.ta = true;
+      } catch (e) { ERR('ta', e); }
+    }
+    patchTA();
+    let tries = 0; const iv = setInterval(() => { hookAll(); patchTA(); if (++tries > 40) clearInterval(iv); }, 1500);
 
     /* ---- light, golden hour, distance haze ---- */
     const DAY_FILL = [0.78, 0.88, 1.0], DUSK_FILL = [0.95, 0.78, 0.82];
