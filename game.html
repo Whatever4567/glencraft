@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.325';
+const GAME_VERSION = '1.2.326';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -51090,18 +51090,26 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
     finally { world = sv[0]; W = sv[1]; H = sv[2]; D = sv[3]; window.__caveCull = cc; window.__c317mesh = 0; chunkObjs.delete(65); chunkLists.delete(65); if (o) chunkObjs.set(65, o); if (ol) chunkLists.set(65, ol); }
     if (!g) { meshes.set(k, null); return; } blockGroup.remove(g); g.position.set(cx * C - C - piv[0], y0 - piv[1], cz * C - C - piv[2]); root.add(g); meshes.set(k, g); U.meshed++; U.ms = Math.round(performance.now() - t0); (U.mt = U.mt || []).push([U.ms, U.fm]); if (U.mt.length > 400) U.mt.shift(); }
   U.mesh = mesh;
-  setInterval(() => { try { const f = F(), e = E(); if (typeof started === 'undefined' || !started || DIM.cur || !on() || !f || !e) { root.visible = false; return; }
+  let _tpcSkip = 0;
+  function _c324Tick() { try { const f = F(), e = E(); if (typeof started === 'undefined' || !started || DIM.cur || !on() || !f || !e) { root.visible = false; return; }
+      const _tpc = !window.__noTpCavePerf; /* GLX-TPCAVEPERF */
       const w = f.pw(); if (w.y - SEA > 1400 || (window.__c309 && __c309.on)) { root.visible = false; if (meshes.size) dropAll(); band = null; return; } root.visible = true;
       const ax = f.ax, piv = ax === 2 ? [0, 0, 0] : f.piv.slice(), pk = ax + ':' + piv.join();
       if (pk !== fPiv) { dropAll(); fPiv = pk; fAx = ax; band = null; root.position.set(piv[0], piv[1], piv[2]); root.quaternion.copy(QS[ax]); root.updateMatrixWorld(true); }
-      { const vd = (typeof vf === 'function' ? vf() : 96), hh = Math.max(0, P.y - SEA - 30); RN = e.flat ? Math.min(PH ? 7 : 16, Math.max(RN0, Math.ceil(Math.max(vd, (scene.fog && scene.fog.far < 1e5 ? scene.fog.far : 0), (window.__c346 && __c346.R) || 0) / C) + 1)) : RN0; if (e.flat && P.y < SEA - 30) RN = Math.min(RN, PH ? 3 : 5); }   /* v1.1.81: underground only the chunks round you are built */
-      const bY = e.flat ? Math.min(SEA - 12, P.y - 40) : P.y - 40;   /* v1.1.91: the slice drawn always holds your own depth, also just under sea level where caves were left undrawn */ if (band === null || Math.abs(bY + 40 - (band + 40)) > 14) { const nb = Math.floor(bY / SL) * SL; if (band === null) dropAll(); else for (const k of meshes.keys()) stale.add(k); band = nb; }   /* v1.1.38: old chunks stay drawn until rebuilt, no remesh storm */
-      if (U.wv !== world) { U.wv = world; cache.clear(); eV = -1; dropAll(); band = Math.floor(bY / SL) * SL; } if (e.dirty) { e.dirty = 0; eV = -1; }   /* v1.1.38: an edit no longer redraws every chunk at once; the chunk you changed is redrawn first */
+      { const vd = (typeof vf === 'function' ? vf() : 96), hh = Math.max(0, P.y - SEA - 30); RN = e.flat ? Math.min(PH ? 7 : 16, Math.max(RN0, Math.ceil(Math.max(vd, (scene.fog && scene.fog.far < 1e5 ? scene.fog.far : 0), (window.__c346 && __c346.R) || 0) / C) + 1)) : RN0; if (e.flat && P.y < SEA - 30) { RN = Math.min(RN, PH ? 3 : 5); if (_tpc) RN = Math.min(RN, PH ? Math.min(3, Math.max(2, Math.ceil(vd / C))) : Math.min(4, Math.max(3, Math.ceil(vd / C)))); } }   /* v1.1.81 + GLX-TPCAVEPERF */
+      const bY = e.flat ? Math.min(SEA - 12, P.y - 40) : P.y - 40; const _bTol = (_tpc && e.flat && P.y < 0) ? 22 : 14;   /* v1.1.91 + GLX-TPCAVEPERF */ if (band === null || Math.abs(bY + 40 - (band + 40)) > _bTol) { const nb = Math.floor(bY / SL) * SL; if (band === null) dropAll(); else for (const k of meshes.keys()) stale.add(k); band = nb; }   /* v1.1.38 */
+      if (U.wv !== world) { U.wv = world; cache.clear(); eV = -1; dropAll(); band = Math.floor(bY / SL) * SL; } if (e.dirty) { e.dirty = 0; eV = -1; }   /* v1.1.38 */
       const pcx = Math.floor(P.x / C), pcz = Math.floor(P.z / C);
       for (const k of [...meshes.keys()]) { const [cx, cz] = k.split(',').map(Number); if (Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > RN + 1) { let _k1403 = false; try { _k1403 = !!(window.__cave1403 && !window.__noCave1403 && window.__cave1403.c324Keep && window.__cave1403.c324Keep.has(k)); } catch (_e) {} if (!_k1403) drop(k); } } /* v1403-c324-keep */
-      const Z0s = (typeof __XZ !== 'undefined' && __XZ) ? __XZ : 0, upS = e.flat && P.y >= 12; if (U.opW !== world) { U.opW = world; U.op.clear(); } const OPEN = (cx, cz) => { const k = cx + ',' + cz; let o = U.op.get(k); if (o === undefined) { o = false; for (let x = cx * C; x < cx * C + C && !o; x++) for (let z = cz * C; z < cz * C + C; z++) { const b = world[idx(x, 0, z)]; if (!b || b === T.WATER || b === T.LAVA) { o = true; break; } } U.op.set(k, o); } return o; }, SKIP = (cx, cz) => upS && Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > 1 && cx * C >= 0 && (cx + 1) * C <= W && cz * C >= Z0s && (cz + 1) * C <= D && !OPEN(cx, cz); U.skipUp = upS; const want = []; for (let cx = pcx - RN; cx <= pcx + RN; cx++) for (let cz = pcz - RN; cz <= pcz + RN; cz++) { const k = cx + ',' + cz; if (SKIP(cx, cz)) continue; if (!meshes.has(k) || U.dirty.has(k) || stale.has(k)) want.push([Math.hypot(cx - pcx, cz - pcz) - (U.dirty.has(k) ? 99 : 0) + (stale.has(k) && meshes.get(k) ? 0.5 : 0), cx, cz, k]); } try { const _K1403 = window.__cave1403 && !window.__noCave1403 && window.__cave1403.c324Keep; if (_K1403 && _K1403.size) { for (const k of _K1403) { if (SKIP.apply(null, k.split(',').map(Number))) continue; if (!meshes.has(k) || U.dirty.has(k) || stale.has(k)) { const p = k.split(','), cx = +p[0], cz = +p[1]; want.push([Math.hypot(cx - pcx, cz - pcz) - (U.dirty.has(k) ? 99 : 0), cx, cz, k]); } } } } catch (_e) {} /* v1403-c324-want */
-      want.sort((a, b) => a[0] - b[0]); const mk = pcx + ',' + pcz, near = want.filter(q => q[0] < 1.5).length; U.hold = (!meshes.has(mk) && !SKIP(pcx, pcz)) || near > 0;   /* v1.1.36: the ground under you is built first and fast, and you wait for it */
-      const t1 = performance.now(), bud = U.hold ? (PH ? 10 : 14) : e.flat ? (PH ? 6 : 8) : (PH ? 5 : 8); for (let i = 0; i < want.length && performance.now() - t1 < bud; i++) { const q = want[i]; if (!ready(ax, piv, q[1], q[2], band, t1, bud)) break; if (i > 0 && !(U.hold && q[0] < 1.5) && performance.now() - t1 + (U.ema || 4) > bud) { U.defer = (U.defer || 0) + 1; break; } U.dirty.delete(q[3]); stale.delete(q[3]); mesh(ax, piv, q[1], q[2], band); U.ema = U.ema ? U.ema * 0.8 + U.ms * 0.2 : U.ms; } U.n = meshes.size; U.band = band; U.mk = meshes.has(mk); U.tk = Math.round(performance.now() - t1); } catch (e) { ERR('loop', e); } }, PH ? 120 : 70);
+      const Z0s = (typeof __XZ !== 'undefined' && __XZ) ? __XZ : 0, upS = e.flat && P.y >= 12; if (U.opW !== world) { U.opW = world; U.op.clear(); } const OPEN = (cx, cz) => { const k = cx + ',' + cz; let o = U.op.get(k); if (o === undefined) { o = false; for (let x = cx * C; x < cx * C + C && !o; x++) for (let z = cz * C; z < cz * C + C; z++) { const b = world[idx(x, 0, z)]; if (!b || b === T.WATER || b === T.LAVA) { o = true; break; } } U.op.set(k, o); } return o; }, SKIP = (cx, cz) => upS && Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > 1 && cx * C >= 0 && (cx + 1) * C <= W && cz * C >= Z0s && (cz + 1) * C <= D && !OPEN(cx, cz); U.skipUp = upS;
+      const _lx = _tpc ? -Math.sin(P.yaw || 0) : 0, _lz = _tpc ? -Math.cos(P.yaw || 0) : 0; /* GLX-TPCAVEPERF */
+      const want = []; for (let cx = pcx - RN; cx <= pcx + RN; cx++) for (let cz = pcz - RN; cz <= pcz + RN; cz++) { const k = cx + ',' + cz; if (SKIP(cx, cz)) continue; if (!meshes.has(k) || U.dirty.has(k) || stale.has(k)) { const _d = Math.hypot(cx - pcx, cz - pcz); const _face = (_tpc && _d > 1) ? 0.85 * Math.max(0, ((cx - pcx) * _lx + (cz - pcz) * _lz) / _d) : 0; want.push([_d - _face - (U.dirty.has(k) ? 99 : 0) + (stale.has(k) && meshes.get(k) ? 0.5 : 0), cx, cz, k]); } } try { const _K1403 = window.__cave1403 && !window.__noCave1403 && window.__cave1403.c324Keep; if (_K1403 && _K1403.size) { for (const k of _K1403) { if (SKIP.apply(null, k.split(',').map(Number))) continue; if (!meshes.has(k) || U.dirty.has(k) || stale.has(k)) { const p = k.split(','), cx = +p[0], cz = +p[1]; want.push([Math.hypot(cx - pcx, cz - pcz) - (U.dirty.has(k) ? 99 : 0), cx, cz, k]); } } } } catch (_e) {} /* v1403-c324-want */
+      want.sort((a, b) => a[0] - b[0]); const mk = pcx + ',' + pcz, near = want.filter(q => q[0] < 1.5).length; U.hold = _tpc ? (!meshes.has(mk) && !SKIP(pcx, pcz)) : ((!meshes.has(mk) && !SKIP(pcx, pcz)) || near > 0);   /* v1.1.36 + GLX-TPCAVEPERF */
+      const t1 = performance.now(), _tpBurst = _tpc && window.__tpCavePerf && window.__tpCavePerf.burstUntil > t1;
+      const bud = _tpBurst ? (PH ? 16 : 22) : (_tpc && e.flat && P.y < 0) ? (U.hold ? (PH ? 14 : 18) : (PH ? 8 : 11)) : (U.hold ? (PH ? 10 : 14) : e.flat ? (PH ? 6 : 8) : (PH ? 5 : 8));
+      for (let i = 0; i < want.length && performance.now() - t1 < bud; i++) { const q = want[i]; if (!ready(ax, piv, q[1], q[2], band, t1, bud)) break; if (i > 0 && !(U.hold && q[0] < 1.5) && performance.now() - t1 + (U.ema || 4) > bud) { U.defer = (U.defer || 0) + 1; break; } U.dirty.delete(q[3]); stale.delete(q[3]); mesh(ax, piv, q[1], q[2], band); U.ema = U.ema ? U.ema * 0.8 + U.ms * 0.2 : U.ms; } U.n = meshes.size; U.band = band; U.mk = meshes.has(mk); U.tk = Math.round(performance.now() - t1); } catch (e) { ERR('loop', e); } }
+  U.tickNow = _c324Tick; /* GLX-TPCAVEPERF */
+  setInterval(() => { if (window.__noTpCavePerf && (++_tpcSkip & 1)) return; _c324Tick(); }, PH ? 55 : 40);
   setTimeout(() => { try { const up = updatePlayer; updatePlayer = function (dt) { try { const e = E(); if (U.hold && root.visible && !flying && e) { const w = F().pw(); const al = e.alt(w.x, w.y, w.z); if (al < 60 && al > -60 && P.vy < 0 && (U.hf || 0) < 90) { P.vy = 0; U.held = (U.held || 0) + 1; U.hf = (U.hf || 0) + 1; } } else U.hf = 0; } catch (_) {} return up.apply(this, arguments); }; } catch (e) { ERR('hold', e); } }, 3200);
   // blocks you dig or place out on the planet: redraw that chunk
   try { const s0 = setB; setB = function (x, y, z, v) { const r = s0.apply(this, arguments); try { if (y >= 0 && y <= 1) { try { const ck = Math.floor(x / C) + ',' + Math.floor(z / C); U.op.delete(ck); U.dirty.add(ck); } catch (_) {} const t = '|' + Math.floor(x / C) + ',' + Math.floor(z / C) + ','; for (const kk of [...cache.keys()]) if (kk.includes(t)) cache.delete(kk); } } catch (_) {} try { const f = F(); if (f && on() && meshes.size) { const mx = ((Math.floor(x) % C) + C) % C, mz = ((Math.floor(z) % C) + C) % C; for (const [ax, az] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if ((ax === 0 || (ax > 0 ? mx === C - 1 : mx === 0)) && (az === 0 || (az > 0 ? mz === C - 1 : mz === 0))) U.dirty.add(Math.floor((Math.floor(x) + ax) / C) + ',' + Math.floor((Math.floor(z) + az) / C)); } } catch (_) {} return r; }; } catch (e) { ERR('setB', e); }
@@ -63573,7 +63581,12 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
   const near = (x, y, z) => { if (!AG && !agOk()) return false; const b = AG; if (y > b[4] + 24 || y < b[1] - 24) { /* spiral cave */ } else if (x > b[0] - 24 && x < b[3] + 24 && z > b[2] - 24 && z < b[5] + 24) return true;
     return false; };
   // ---- spiral stairs ----
-  const G = 192; function stair(x, y, z) { const cx = F(x / G), cz = F(z / G), sx = cx * G + 40 + F(h3(cx, 5, cz) * 112), sz = cz * G + 40 + F(h3(cz, 6, cx) * 112), dx = x + 0.5 - sx, dz = z + 0.5 - sz, r = Math.hypot(dx, dz);
+  const G = 192;
+  let _stX = 1e9, _stZ = 1e9, _stR = 99, _stDx = 0, _stDz = 0; /* GLX-TPCAVEPERF */
+  function stair(x, y, z) {
+    let dx, dz, r;
+    if (!window.__noTpCavePerf && x === _stX && z === _stZ) { dx = _stDx; dz = _stDz; r = _stR; }
+    else { const cx = F(x / G), cz = F(z / G), sx = cx * G + 40 + F(h3(cx, 5, cz) * 112), sz = cz * G + 40 + F(h3(cz, 6, cx) * 112); dx = x + 0.5 - sx; dz = z + 0.5 - sz; r = Math.hypot(dx, dz); _stX = x; _stZ = z; _stDx = dx; _stDz = dz; _stR = r; }
     if (r >= 7.5 || y < -228) return undefined; if (r < 2) return bl().WB;
     if (r >= 6.5) return y > -4 || y < -228 ? undefined : (h3(x, y, z) < 0.2 ? undefined : bl().WB);   // ruined wall
     const th = (Math.atan2(dz, dx) + Math.PI) / (2 * Math.PI), P = 6, t = ((-y - th * P) % P + P) % P; return t < 1 ? bl().WB : 0; }
@@ -63633,10 +63646,14 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
       return (!b0 || b0 === T.WATER) && (!b1 || b1 === T.WATER || b1 === T.AIR);
     } catch (_) { return false; }
   }
+  let _luX = 1e9, _luZ = 1e9, _luFl = 0, _luCe = 0, _luMo = false, _luPil = false; /* GLX-TPCAVEPERF */
   function lush(x, y, z) {
-    const b = bl(), fl = -46 + 5 * n2(x, z, 1) + 2 * n2(x * 3, z * 3, 2);
-    const openUp = mapOpen(x, z) || openShaft(x, y, z);
-    const ce = openUp ? 1 : (-2 - 3 * n2(z, x, 3));
+    const b = bl();
+    let fl, ceBase, mo, pil;
+    if (!window.__noTpCavePerf && x === _luX && z === _luZ) { fl = _luFl; ceBase = _luCe; mo = _luMo; pil = _luPil; }
+    else { fl = -46 + 5 * n2(x, z, 1) + 2 * n2(x * 3, z * 3, 2); mo = mapOpen(x, z); ceBase = -2 - 3 * n2(z, x, 3); pil = !!massPillar(x, 0, z, 17, 20); _luX = x; _luZ = z; _luFl = fl; _luCe = ceBase; _luMo = mo; _luPil = pil; }
+    const openUp = mo || openShaft(x, y, z);
+    const ce = openUp ? 1 : ceBase;
     if (y >= ce || y < -50) return openUp || openShaft(x, y, z) ? 0 : b.ST;
     if (y < fl) {
       if (openShaft(x, y, z)) return 0;
@@ -63644,7 +63661,7 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
       if (P) { const d = Math.hypot(x + 0.5 - P[0], z + 0.5 - P[1]); if (d < P[2] && y >= fl - 2) return b.W; }
       return y > fl - 1 ? (h3(x, 3, z) < 0.45 ? b.MO : b.GR) : y > fl - 4 ? b.DI : b.ST;
     }
-    if (massPillar(x, y, z, 17, 20)) return h3(x, 16, z) < 0.35 ? b.MO : b.ST;
+    if ((!window.__noTpCavePerf ? pil : massPillar(x, y, z, 17, 20))) return h3(x, 16, z) < 0.35 ? b.MO : b.ST;
     const air = openCave(x, y, z, 0.28, 0.14);
     if (!air) return h3(x, 18, z) < 0.2 ? b.MO : b.ST;
     if (y > fl && y < fl + 2) {
@@ -63657,29 +63674,37 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
     if (h3(x, 20, z) < 0.012 && y > fl + 3) return T.LEAVES || b.MO;
     return 0;
   }
+  let _dkX = 1e9, _dkZ = 1e9, _dkFl = 0, _dkCe = 0, _dkV0 = 0, _dkPil = false; /* GLX-TPCAVEPERF */
   function dark(x, y, z) {
-    const b = bl(), fl = -106 + 3 * n2(x, z, 21) + 2 * Math.abs(n2(x * 2, z * 2, 22)), ce = -54 - 5 * (0.5 + 0.5 * n2(z * 1.3, x * 1.3, 23));
-    const vein = Math.abs(n2(x * 0.45, z * 0.45, 29) + 0.35 * n2(x * 0.9, y * 0.4, 30)) < 0.07;
+    const b = bl();
+    let fl, ce, v0, pil;
+    if (!window.__noTpCavePerf && x === _dkX && z === _dkZ) { fl = _dkFl; ce = _dkCe; v0 = _dkV0; pil = _dkPil; }
+    else { fl = -106 + 3 * n2(x, z, 21) + 2 * Math.abs(n2(x * 2, z * 2, 22)); ce = -54 - 5 * (0.5 + 0.5 * n2(z * 1.3, x * 1.3, 23)); v0 = n2(x * 0.45, z * 0.45, 29); pil = !!massPillar(x, 0, z, 28, 24); _dkX = x; _dkZ = z; _dkFl = fl; _dkCe = ce; _dkV0 = v0; _dkPil = pil; }
+    const vein = Math.abs(v0 + 0.35 * n2(x * 0.9, y * 0.4, 30)) < 0.07;
     if (y >= ce || y < -110) return (vein || (y >= ce && y < ce + 2 && h3(x, 24, z) < 0.08)) ? b.CC : b.DS;
     if (y < fl) return openShaft(x, y, z) ? 0 : (vein ? b.CC : (h3(x, 25, z) < 0.25 ? b.TILE : b.DS));
     if (vein && h3(x, y, z) < 0.7) return b.CC;
     const s = h3(x, 26, z); if (s < 0.08 && y > ce - 2 - F(s * 220)) return (s < 0.035 ? b.GD : b.CC);
-    if (massPillar(x, y, z, 28, 24)) return vein ? b.CC : b.DS;
+    if ((!window.__noTpCavePerf ? pil : massPillar(x, y, z, 28, 24))) return vein ? b.CC : b.DS;
     if (openCave(x, y, z, 0.30, 0.10)) return 0;
     return vein ? b.CC : b.DS;
   }
+  let _mgX = 1e9, _mgZ = 1e9, _mgFl = 0, _mgCe = 0, _mgRiv = false, _mgPil = false; /* GLX-TPCAVEPERF */
   function magma(x, y, z) {
-    const b = bl(), fl = -156 + 4 * n2(x, z, 51), ce = -114 - 6 * (0.5 + 0.5 * n2(z * 0.8, x * 0.8, 52));
+    const b = bl();
+    let fl, ce, _rivC, _pilC;
+    if (!window.__noTpCavePerf && x === _mgX && z === _mgZ) { fl = _mgFl; ce = _mgCe; _rivC = _mgRiv; _pilC = _mgPil; }
+    else { fl = -156 + 4 * n2(x, z, 51); ce = -114 - 6 * (0.5 + 0.5 * n2(z * 0.8, x * 0.8, 52)); _rivC = Math.abs(n2(x * 0.07, z * 0.07, 62)) < 0.08; _pilC = !!massPillar(x, 0, z, 60, 26); _mgX = x; _mgZ = z; _mgFl = fl; _mgCe = ce; _mgRiv = _rivC; _mgPil = _pilC; }
     if (y >= ce || y < -160) return y >= ce ? (h3(x, 53, z) < 0.06 ? b.MAG : b.BS) : b.BS;
     const P = basin(x, z, 61);
     if (P) { const d = Math.hypot(x + 0.5 - P[0], z + 0.5 - P[1]), top = F(fl); if (d < P[2] + 1.4) { if (y > top) return 0; if (d < P[2] && y >= top - 2) return b.L; return b.BS; } }
-    const river = Math.abs(n2(x * 0.07, z * 0.07, 62)) < 0.08;
+    const river = !window.__noTpCavePerf ? _rivC : (Math.abs(n2(x * 0.07, z * 0.07, 62)) < 0.08);
     if (river && y <= fl + 1 && y >= fl - 2) return y >= fl - 1 ? b.L : b.MAG;
     if (y < fl) return openShaft(x, y, z) ? 0 : (h3(x, 54, z) < 0.14 ? b.MAG : b.BS);
     const hx = F(x / 5), hz = F(z / 5), hc = h3(hx, 56, hz);
     if (n2(x * 0.3, z * 0.3, 57) > 0.2 && hc < 0.55 && Math.hypot((x - hx * 5) - 2, (z - hz * 5) - 2) < 2.2 && y < fl + 4 + hc * 28) return b.BAS;
     if (h3(x, 58, z) < 0.012 && y > ce - 3 - F(h3(z, 59, x) * 10)) return b.HR;
-    if (massPillar(x, y, z, 60, 26)) return b.BS;
+    if ((!window.__noTpCavePerf ? _pilC : massPillar(x, y, z, 60, 26))) return b.BS;
     if (openCave(x, y, z, 0.24, 0.10)) {
       const gx = F(x / 18), gz = F(z / 18), deck = h3(gx, 70, gz);
       if (deck < 0.22 && y === fl + 3 + F(deck * 6)) return b.MP || T.PLANKS || T.LOG || b.BS;
@@ -63690,8 +63715,12 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
     }
     return b.BS;
   }
+  let _mlX = 1e9, _mlZ = 1e9, _mlFl = 0, _mlCe = 0, _mlPil = false; /* GLX-TPCAVEPERF */
   function molten(x, y, z) {
-    const b = bl(), fl = -206 + 4 * n2(x, z, 81), ce = -164 - 5 * (0.5 + 0.5 * n2(z * 0.7, x * 0.7, 82));
+    const b = bl();
+    let fl, ce, _pilC;
+    if (!window.__noTpCavePerf && x === _mlX && z === _mlZ) { fl = _mlFl; ce = _mlCe; _pilC = _mlPil; }
+    else { fl = -206 + 4 * n2(x, z, 81); ce = -164 - 5 * (0.5 + 0.5 * n2(z * 0.7, x * 0.7, 82)); _pilC = !!massPillar(x, 0, z, 89, 22); _mlX = x; _mlZ = z; _mlFl = fl; _mlCe = ce; _mlPil = _pilC; }
     if (y >= ce || y < -210) return (h3(x, 83, z) < 0.12 ? b.CV : b.GEO);
     if (y < fl) return openShaft(x, y, z) ? 0 : (h3(x, 84, z) < 0.2 ? b.CV : (h3(x, 85, z) < 0.5 ? b.GEO : b.OB));
     const sx = F(x / 12), sz = F(z / 12), sh = h3(sx, 86, sz);
@@ -63700,7 +63729,7 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
       const h = 4 + F(sh * 14); if (d < 1.6 && y < fl + h) return b.SP || b.CV;
       if (d < 2.6 && y === fl + h) return b.SP || b.CV;
     }
-    if (massPillar(x, y, z, 89, 22)) return b.GEO;
+    if ((!window.__noTpCavePerf ? _pilC : massPillar(x, y, z, 89, 22))) return b.GEO;
     if (openCave(x, y, z, 0.26, 0.10)) return 0;
     return h3(x >> 1, y >> 1, z >> 1) < 0.45 ? b.GEO : b.OB;
   }
@@ -65745,6 +65774,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.326", "d": "2026-12-19", "notes": ["Faster reload after teleporting: jumping to a new area clears far-away chunks right away and loads the ground right around you first in quick bursts instead of one chunk at a time.", "Smoother deep open caves: deep cave chunks generate faster, load ahead of where you look, stop re-meshing every time you move up or down, hide the unseen surface world while deep underground, and stop duplicate cave scanners from fighting each other. Off switch: ?noTpCavePerf=1"]},
 {"v": "v1.2.325", "d": "2026-12-19", "notes": ["Highland light and living ground: by day the sun is a touch warmer and the sky fill a touch cooler, strongest at dawn and dusk, so lit faces look warm and shaded faces look cool instead of flat. Grass and stone ground gets soft natural patches of mossy green, dry gold and moor tones with fine grain. No extra drawing cost. Off switch: ?novis322=1"]},
 {"v": "v1.2.323", "d": "2026-12-19", "notes": ["The Soundtrack setting with its choices (Glencraft, Calm, Classic, Happy Hardcore) is gone from Settings. The game now always plays the Glencraft soundtrack: the Glencraft Theme first, then the other main songs made to match its warm Highland vibe. Music volume stays where it was.", "Off: window.__noUnifiedMusic = 1, ?nounifiedmusic, or localStorage glen_nounifiedmusic = 1 brings back the old Soundtrack setting and its choices."]},
 {"v": "v1.2.320", "d": "2026-12-15", "notes": ["The Highlander now stands like a proper lad when you stop: weight on one leg, a soft knee, shoulders dropped, arms hanging loose and slow, easy breathing. It only plays when you are stood still in third person and drops away the second you move, aim, swing or use something. Off switch: ?noHlIdle=1"]},
@@ -110388,6 +110418,7 @@ try {
         if (!under && wasUnder) recullBeyond();
         wasUnder = under;
         if (!under) { keep.clear(); c324Keep.clear(); U.keep = 0; U.ag = 0; U.c324 = 0; return; }
+        if (!WIN.__noTpCavePerf && typeof P !== "undefined" && P.y < -4 && !inAgWorks()) { keep.clear(); c324Keep.clear(); U.keep = 0; U.ag = 0; U.c324 = 0; return; } /* GLX-TPCAVEPERF */
         collectAhead();
         if (now - (U._dirtyAt || 0) > 400) { dirtyCulledInRing(); U._dirtyAt = now; }
         /* Stop the 1.2.43 streamer unloading keep-set meshes just past the ring. */
@@ -110412,6 +110443,8 @@ try {
             if (er) er.visible = true;
           } catch (_) {}
           U.pump++;
+        } else if (!WIN.__noTpCavePerf && WIN.__cv1417 && typeof WIN.__cv1417.owns === 'function' && WIN.__cv1417.owns()) {
+          /* GLX-TPCAVEPERF: CV1417 owns cave meshing here */
         } else {
           spent = meshAhead(6);
           const left = Math.max(6, 12 - spent);
@@ -110705,6 +110738,7 @@ try {
       if (typeof DIM !== 'undefined' && DIM.cur) return false;
       if (typeof W !== 'number' || W < 100) return false;
       const c = C();
+      if (!WIN.__noTpCavePerf && typeof P !== "undefined" && P.y < -4) return false; /* GLX-TPCAVEPERF */
       if (c.inAgWorks && c.inAgWorks()) return false;
       if (c.isUnder && c.isUnder()) { U.why = '1403'; return true; }
       if (rockOver()) { U.why = 'rock'; return true; }
@@ -110729,7 +110763,7 @@ try {
     } catch (e) { ERR('rock', e); return false; }
   }
   function vf() { let n = 8; try { if (typeof SET !== 'undefined' && typeof SET.rdist === 'number') n = SET.rdist; } catch (_) {} return Math.max(3, Math.min(16, n)) * 16; }
-  function caveR() { const v = vf(); return Math.min(320, Math.max(144, v * 1.6, v + 64)); }
+  function caveR() { const v = vf(); if (!WIN.__noTpCavePerf) { const isPh = (typeof touchMode !== "undefined" && touchMode) || /Android|iPhone|iPad/i.test(navigator.userAgent); return isPh ? Math.min(112, Math.max(72, v * 1.25)) : Math.min(192, Math.max(112, v * 1.35)); } return Math.min(320, Math.max(144, v * 1.6, v + 64)); } /* GLX-TPCAVEPERF */
   const ready = (cx, cz) => { try { const c = C(); return !c.colsReady || !!c.colsReady(cx, cz); } catch (_) { return true; } };
   const complete = (cx, cz) => { try { const c = C(); return !c.colsComplete || !!c.colsComplete(cx, cz); } catch (_) { return true; } };
   const ncx = () => Math.ceil(W / ch()), ncz = () => Math.ceil(D / ch());
@@ -110795,7 +110829,8 @@ try {
       const jit = ((pass * 0.618) % 1);
       let hz = 999, sky = 0, n = 0;
       /* front cone: dense, every tick (this also drives the far plane) */
-      const NY = 40;
+      const _isPh17 = !WIN.__noTpCavePerf && ((typeof touchMode !== "undefined" && touchMode) || /Android|iPhone|iPad/i.test(navigator.userAgent));
+      const NY = _isPh17 ? 24 : 40; /* GLX-TPCAVEPERF */
       for (let i = 0; i < NY; i++) {
         const a = ly + (((i + jit) / NY) * 2 - 1) * fovH;
         for (let j = 0; j < PIT.length; j++) {
@@ -110910,7 +110945,8 @@ try {
       wasAct = true; U.ticks++;
       U.Rc = caveR();
       try { streamT = now; } catch (_) {}
-      if (now - lastRay >= 90) { lastRay = now; rays(now); }
+      const _rayGap = WIN.__noTpCavePerf ? 90 : (((typeof touchMode !== "undefined" && touchMode) || /Android|iPhone|iPad/i.test(navigator.userAgent)) ? 150 : 110);
+      if (now - lastRay >= _rayGap) { lastRay = now; rays(now); } /* GLX-TPCAVEPERF */
       /* slow meshers (phones): one heavy chunk per 100 ms so frames stay smooth while the cavern fills in */
       if (!(U.lastBuild > 12 && now - lastMesh < 100)) { lastMesh = now; meshSome(U.queue > 6 ? 10 : 7); }
       if (now - lastUnl > 600) { lastUnl = now; unloadFar(now); }
@@ -128377,5 +128413,248 @@ uniform float uMdlNAO, uMdlNCav;
   U.rebuild = function () { for (var k in cache) delete cache[k]; restore(); cur.root = null; };
   (function loop() { tick(); requestAnimationFrame(loop); })();
 })();
+</script>
+<script id="glx-tpcaveperf">
+/* ===================== GLX-TPCAVEPERF (v1.2.326): Fast teleport reload + smooth deep open caves =====================
+   1) Teleport reload: auto-detects any teleport (map pin, pause menu, builds, spawn, Agartha, TARDIS, or >48-block jump),
+      immediately drops far-away old chunks, kickstarts the player chunk so you never land in a void, and opens a short
+      time-budgeted burst window that relaxes GLX-PHONECAP's 1-chunk/frame cap until the local ring is built.
+   2) Deep open caves: hides the occluded surface world (blockGroup) while deep underground (y < -52) and hides surface
+      sky/clouds/rain/leaf motes when under solid rock cover below y -18, restoring everything immediately on ascent.
+   Zero textures touched. Zero old code deleted.
+   Off switch: ?noTpCavePerf=1, window.__noTpCavePerf = 1, or localStorage glen_notpcaveperf = "1". */
+(function glxTpCavePerf(WIN) {
+  if (!WIN) return;
+  try {
+    const qs = new URLSearchParams(WIN.location.search || "");
+    if (qs.get("noTpCavePerf") === "1" || qs.get("notpcaveperf") === "1" || (qs.has("noTpCavePerf") && qs.get("noTpCavePerf") !== "0")) {
+      WIN.__noTpCavePerf = 1;
+    }
+  } catch (_) {}
+  try { if (localStorage.getItem("glen_notpcaveperf") === "1") WIN.__noTpCavePerf = 1; } catch (_) {}
+
+  const U = WIN.__tpCavePerf = {
+    on: WIN.__noTpCavePerf ? 0 : 1, err: null, bursts: 0, evicted: 0, burstFrames: 0,
+    burstUntil: 0, lastBurstMs: 0, lastReason: "", deepOccluded: 0, skyOccluded: 0
+  };
+  if (WIN.__noTpCavePerf) return;
+
+  const ERR = (w, e) => { if (!U.err) U.err = w + ": " + String(e && e.stack || e).slice(0, 240); };
+  const isPhone = () => {
+    try { if (typeof touchMode !== "undefined" && touchMode && !(typeof HIGH !== "undefined" && HIGH)) return true; } catch (_) {}
+    try { return /Android|iPhone|iPad/i.test(navigator.userAgent); } catch (_) { return false; }
+  };
+  const chSize = () => (typeof CH === "number" && CH > 0) ? CH : 26;
+  const curRadius = () => {
+    try { if (typeof streamRadius === "function") return Math.max(2, streamRadius()); } catch (_) {}
+    return (typeof STREAM_R === "number" && STREAM_R > 0) ? STREAM_R : 4;
+  };
+
+  function inRangeMissing() {
+    try {
+      if (typeof chunkObjs === "undefined" || !chunkObjs || typeof P === "undefined" || typeof W !== "number") return { inner: 0, total: 0 };
+      const ch = chSize(), R = curRadius();
+      const ncx = Math.ceil(W / ch), ncz = Math.ceil(D / ch);
+      const pcx = P.x / ch - 0.5, pcz = P.z / ch - 0.5;
+      const x0 = Math.max(0, Math.floor(pcx - R)), x1 = Math.min(ncx - 1, Math.ceil(pcx + R));
+      const z0 = Math.max(0, Math.floor(pcz - R)), z1 = Math.min(ncz - 1, Math.ceil(pcz + R));
+      let inner = 0, total = 0;
+      for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) {
+        const dd = Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz));
+        if (dd > R) continue;
+        const id = cx * 64 + cz;
+        if (!chunkObjs.has(id) || (typeof dirtyCh !== "undefined" && dirtyCh.has(id))) { total++; if (dd <= 1.6) inner++; }
+      }
+      return { inner, total };
+    } catch (e) { ERR("miss", e); return { inner: 0, total: 0 }; }
+  }
+
+  function evictFarNow() {
+    let n = 0;
+    try {
+      if (typeof chunkObjs === "undefined" || !chunkObjs || typeof P === "undefined") return 0;
+      const ch = chSize(), R = curRadius();
+      const pcx = P.x / ch - 0.5, pcz = P.z / ch - 0.5;
+      for (const id of [...chunkObjs.keys()]) {
+        const cx = Math.floor(id / 64), cz = id % 64;
+        if (Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > R + 1.8) {
+          const g = chunkObjs.get(id);
+          if (g) {
+            try { if (typeof blockGroup !== "undefined") blockGroup.remove(g); } catch (_) {}
+            try { g.children.forEach(c => { if (c.isInstancedMesh) c.dispose(); else if (c.geometry) c.geometry.dispose(); }); } catch (_) {}
+          }
+          chunkObjs.delete(id);
+          try { chunkLists.delete(id); } catch (_) {}
+          try { dirtyCh.add(id); } catch (_) {}
+          n++;
+        }
+      }
+      if (n) { U.evicted += n; try { if (typeof rebuild === "function") rebuild._unloaded = true; } catch (_) {} }
+    } catch (e) { ERR("evict", e); }
+    return n;
+  }
+
+  function markLocalDirty() {
+    try {
+      if (typeof dirtyCh === "undefined" || typeof P === "undefined" || typeof W !== "number") return;
+      const ch = chSize(), R = Math.ceil(curRadius());
+      const pcx = Math.floor(P.x / ch), pcz = Math.floor(P.z / ch);
+      const ncx = Math.ceil(W / ch), ncz = Math.ceil(D / ch);
+      for (let cx = Math.max(0, pcx - R); cx <= Math.min(ncx - 1, pcx + R); cx++) {
+        for (let cz = Math.max(0, pcz - R); cz <= Math.min(ncz - 1, pcz + R); cz++) {
+          const id = cx * 64 + cz;
+          if (typeof chunkObjs === "undefined" || !chunkObjs.has(id)) dirtyCh.add(id);
+        }
+      }
+    } catch (e) { ERR("mark", e); }
+  }
+
+  function triggerTpBurst(reason) {
+    if (WIN.__noTpCavePerf) return;
+    try {
+      if (typeof started === "undefined" || !started) return;
+      const now = performance.now();
+      U.bursts++; U.lastReason = reason || "tp"; U._burstStart = now; U.burstUntil = now + 3200;
+      evictFarNow();
+      markLocalDirty();
+      if (typeof P !== "undefined" && P.y >= -6 && typeof rebuild === "function") {
+        const prevCap = WIN.__noPhoneCap; WIN.__noPhoneCap = true;
+        try { rebuild._sg = null; rebuild(isPhone() ? 20 : 28); }
+        finally { WIN.__noPhoneCap = prevCap; }
+      }
+      if (typeof P !== "undefined" && P.y < 0 && WIN.__c324 && typeof WIN.__c324.tickNow === "function") {
+        try { WIN.__c324.tickNow(); } catch (_) {}
+      }
+    } catch (e) { ERR("burst", e); }
+  }
+  U.triggerTpBurst = triggerTpBurst;
+
+  function wrapRebuild() {
+    try {
+      if (typeof rebuild !== "function" || rebuild.__tpCavePerf) return;
+      const rb0 = rebuild;
+      const wrapped = new Proxy(rb0, {
+        apply(target, thisArg, args) {
+          if (WIN.__noTpCavePerf || typeof started === "undefined" || !started) return target.apply(thisArg, args);
+          const now = performance.now();
+          if (U.burstUntil > now && args[0]) {
+            const miss = inRangeMissing();
+            if (miss.total === 0) {
+              U.burstUntil = 0;
+              if (U._burstStart) { U.lastBurstMs = Math.round(now - U._burstStart); U._burstStart = 0; }
+              return target.apply(thisArg, args);
+            }
+            const ph = isPhone();
+            const bud = miss.inner > 0 ? (ph ? 16 : 24) : (ph ? 10 : 18);
+            const prevCap = WIN.__noPhoneCap; WIN.__noPhoneCap = true; U.burstFrames++;
+            try { return target.call(thisArg, Math.max(args[0], bud)); }
+            finally { WIN.__noPhoneCap = prevCap; }
+          }
+          return target.apply(thisArg, args);
+        }
+      });
+      wrapped.__tpCavePerf = 1; rebuild = wrapped; try { WIN.rebuild = wrapped; } catch (_) {}
+    } catch (e) { ERR("wrapRb", e); }
+  }
+
+  function wrapSafeTeleport() {
+    try {
+      if (typeof safeTeleport !== "function" || safeTeleport.__tpCavePerf) return;
+      const st0 = safeTeleport;
+      safeTeleport = function (x, y, z) {
+        if (WIN.__noTpCavePerf) return st0.apply(this, arguments);
+        const r = st0.apply(this, arguments);
+        try { if (typeof dirtyAll !== "undefined" && dirtyAll) dirtyAll = false; triggerTpBurst("safeTeleport"); } catch (e) { ERR("safeTp", e); }
+        return r;
+      };
+      safeTeleport.__tpCavePerf = 1; try { WIN.safeTeleport = safeTeleport; } catch (_) {}
+    } catch (e) { ERR("wrapSt", e); }
+  }
+
+  function wrapMapTp() {
+    try {
+      if (!WIN.__mapTp || typeof WIN.__mapTp.teleport !== "function" || WIN.__mapTp.teleport.__tpCavePerf) return;
+      const mt0 = WIN.__mapTp.teleport;
+      WIN.__mapTp.teleport = function () {
+        const r = mt0.apply(this, arguments);
+        if (r && !WIN.__noTpCavePerf) triggerTpBurst("mapTp");
+        return r;
+      };
+      WIN.__mapTp.teleport.__tpCavePerf = 1;
+    } catch (e) { ERR("wrapMap", e); }
+  }
+
+  let savedBlockVis = null, hiddenSurface = [];
+  function hasSolidRoofAbove(px, pz) {
+    try {
+      if (typeof world === "undefined" || !world || typeof W !== "number" || typeof H !== "number" || typeof D !== "number") return false;
+      const x = Math.floor(px), z = Math.floor(pz);
+      if (x < 0 || z < 0 || x >= W || z >= D) return false;
+      let solidN = 0; const base = x * H * D + z;
+      for (let y = 0; y < Math.min(H, 48); y++) { const b = world[base + y * D]; if (b && b !== T.WATER && b !== T.LAVA) { if (++solidN >= 4) return true; } }
+      return false;
+    } catch (_) { return false; }
+  }
+  function restoreSurfaceOcclusion() {
+    if (savedBlockVis !== null) { try { if (typeof blockGroup !== "undefined" && blockGroup) blockGroup.visible = savedBlockVis; } catch (_) {} savedBlockVis = null; }
+    if (hiddenSurface.length) { for (const o of hiddenSurface) { try { if (o) o.visible = true; } catch (_) {} } hiddenSurface.length = 0; }
+    U.deepOccluded = 0; U.skyOccluded = 0;
+  }
+  function updateDeepOcclusion() {
+    try {
+      if (WIN.__noTpCavePerf || typeof started === "undefined" || !started || (typeof DIM !== "undefined" && DIM.cur) || typeof P === "undefined") { restoreSurfaceOcclusion(); return; }
+      const deepLayer = P.y < -52;
+      if (deepLayer) {
+        if (typeof blockGroup !== "undefined" && blockGroup && blockGroup.visible) { savedBlockVis = true; blockGroup.visible = false; }
+        U.deepOccluded = 1;
+      } else if (savedBlockVis !== null) {
+        try { if (typeof blockGroup !== "undefined" && blockGroup) blockGroup.visible = savedBlockVis; } catch (_) {}
+        savedBlockVis = null; U.deepOccluded = 0;
+      }
+      const hideSky = deepLayer || (P.y < -18 && hasSolidRoofAbove(P.x, P.z));
+      if (hideSky) {
+        if (!U.skyOccluded) {
+          const cands = [], push = o => { if (o && o.isObject3D && o.visible && cands.indexOf(o) < 0) cands.push(o); };
+          try { push(typeof skyDome !== "undefined" && skyDome); } catch (_) {}
+          try { push(typeof stars !== "undefined" && stars); } catch (_) {}
+          try { push(typeof sunDisc !== "undefined" && sunDisc); } catch (_) {}
+          try { push(typeof moonDisc !== "undefined" && moonDisc); } catch (_) {}
+          try { push(typeof moonHalo !== "undefined" && moonHalo); } catch (_) {}
+          try { push(typeof scenery !== "undefined" && scenery); } catch (_) {}
+          try { if (WIN.__sky1312 && WIN.__sky1312.plateMesh) push(WIN.__sky1312.plateMesh); } catch (_) {}
+          try { if (WIN.__nsky && WIN.__nsky.dome) push(WIN.__nsky.dome); } catch (_) {}
+          try { if (typeof clouds !== "undefined" && clouds) { if (Array.isArray(clouds)) clouds.forEach(push); else push(clouds); } } catch (_) {}
+          try { if (WIN.__rain1500 && WIN.__rain1500.group) push(WIN.__rain1500.group); } catch (_) {}
+          try { if (WIN.__leaf1462 && WIN.__leaf1462.group) push(WIN.__leaf1462.group); } catch (_) {}
+          for (const o of cands) { o.visible = false; hiddenSurface.push(o); }
+          U.skyOccluded = hiddenSurface.length || 1;
+        }
+      } else if (U.skyOccluded) {
+        for (const o of hiddenSurface) { try { if (o) o.visible = true; } catch (_) {} }
+        hiddenSurface.length = 0; U.skyOccluded = 0;
+      }
+    } catch (e) { ERR("occ", e); }
+  }
+
+  let lx = null, ly = null, lz = null;
+  function tick() {
+    try {
+      if (WIN.__noTpCavePerf) { restoreSurfaceOcclusion(); U.on = 0; return; }
+      wrapRebuild(); wrapSafeTeleport(); wrapMapTp();
+      if (typeof started === "undefined" || !started || typeof P === "undefined") { lx = ly = lz = null; return; }
+      if (lx !== null) {
+        const dx = P.x - lx, dy = P.y - ly, dz = P.z - lz;
+        if (Math.hypot(dx, dz) > 48 || Math.abs(dy) > 36) triggerTpBurst("jump");
+      }
+      lx = P.x; ly = P.y; lz = P.z;
+      if (U.burstUntil > performance.now() && typeof rebuild === "function" && typeof dirtyCh !== "undefined" && dirtyCh.size) {
+        rebuild(isPhone() ? 16 : 22);
+      }
+      updateDeepOcclusion();
+    } catch (e) { ERR("tick", e); }
+  }
+  wrapRebuild(); wrapSafeTeleport(); wrapMapTp();
+  setInterval(tick, 120);
+})(typeof window !== "undefined" ? window : this);
 </script>
 </html>
