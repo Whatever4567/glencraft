@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.320';
+const GAME_VERSION = '1.2.324';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -21715,7 +21715,7 @@ rebuild = function (budget) {
      ONE chunk per call (rebuild runs every frame from the render hook). While the loading cover is up the loader's own big budget stays.
      The 14 ms floor is desktop only. Edits (no budget) still build everything. Off: window.__noPhoneCap = 1. */
   let phoneOne = false;
-  { let ph = false, cov = false; try { ph = typeof touchMode !== 'undefined' && touchMode && !(typeof HIGH !== 'undefined' && HIGH) && !window.__noPhoneCap; const l = document.getElementById('scr-loading'); cov = !!(l && l.classList.contains('on')); } catch (_) {}
+  { let ph = false, cov = false; try { ph = typeof touchMode !== 'undefined' && touchMode && (!(typeof HIGH !== 'undefined' && HIGH) || !!(window.__perfPass323 && __perfPass323.on)) && !window.__noPhoneCap;   /* v1.2.323 perf pass: 4K UHD on phones keeps the cap */ const l = document.getElementById('scr-loading'); cov = !!(l && l.classList.contains('on')); } catch (_) {}
     if (started && budget && !cov) { if (ph) { if (budget > 4) budget = 4; phoneOne = true; } else if (budget < 14 && ids.length && dist(ids[0]) <= 2.3) budget = 14; } }
   const tB = performance.now();
   const loading = !started;
@@ -51270,7 +51270,7 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
   window.__noDynRes = true;   // the old timer based resizer is off
   let want = 0, acc = 0, n = 0, slow = 0, last = performance.now(), lastCh = 0;
   (function tick() { requestAnimationFrame(tick); const t = performance.now(), dt = t - last; last = t;
-    if (!PHONE || typeof started === 'undefined' || !started || paused || dt > 400) return; acc += dt; n++; if (dt > 50) slow++;
+    if (!PHONE || (window.__perfPass323 && __perfPass323.on && __perfPass323.touch) || typeof started === 'undefined' || !started || paused || dt > 400) return; acc += dt; n++; if (dt > 50) slow++;   /* v1.2.323 perf pass: governor owns resolution */
     if (acc < 2000) return; const avg = acc / n, pr = renderer.getPixelRatio(), sl = slow; acc = 0; n = 0; slow = 0; if (t - lastCh < 8000) return;
     let np = pr; if (avg > 38 || sl > 6) np = Math.max(PRMIN, pr * 0.85); else if (avg < 20 && sl === 0) np = Math.min(PRMAX, pr * 1.06);
     if (Math.abs(np - pr) > 0.03) { want = np; lastCh = t; } })();
@@ -65745,6 +65745,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.324", "d": "2026-12-19", "notes": ["Smoother play on phones and in the browser: the phone screen resolution is now handled by one helper instead of two that kept resizing it, phones start at a lighter resolution (up to 1.25x) instead of up to 2x, and 4K UHD on phones keeps the gentle one-chunk-at-a-time land building while you walk, so fewer stutters.", "The TARDIS terrain check no longer scans the whole world on every single frame while you are outside it, which frees up time for each frame. Looks are unchanged.", "Off switch: ?noPerfPass=1 (GLX-PERFPASS323)"]},
 {"v": "v1.2.320", "d": "2026-12-15", "notes": ["The Highlander now stands like a proper lad when you stop: weight on one leg, a soft knee, shoulders dropped, arms hanging loose and slow, easy breathing. It only plays when you are stood still in third person and drops away the second you move, aim, swing or use something. Off switch: ?noHlIdle=1"]},
 {"v": "v1.2.319", "d": "2026-12-14", "notes": ["Held tools and weapons now use the new chunky cube art style: every pickaxe, axe, shovel, hoe, sword, shield, gun and the rest in your hand is rebuilt from loads of small bevelled cubes (about twice as fine as a classic 16-pixel item), coloured from the game’s own item colours. Grip, swing, aim and place moves are unchanged, and held blocks keep the game’s own block textures. Off switch: ?noCubeItems=1"]},
 {"v": "v1.2.318", "d": "2026-12-14", "notes": ["Theme: the Glencraft Theme keeps its deeper, warmer piano-like lead melody, now with a little more clarity and definition so it reads clearly on phones and TVs, a wider, more cinematic sense of space around the lead, a touch more deep bass weight, and bigger, clearer lifts going into the big sections. It is still Frankie's own recording.", "Off: window.__noThemeV4 = 1, ?nothemev4, or localStorage glen_nothemev4 = 1 plays the previous deeper-lead master (v1.2.315). ?nothemev3 plays the v1.2.312 master, and ?nothemev2 still plays the untouched original."]},
@@ -128130,5 +128131,63 @@ uniform float uMdlNAO, uMdlNCav;
   U.rebuild = function () { for (var k in cache) delete cache[k]; restore(); cur.root = null; };
   (function loop() { tick(); requestAnimationFrame(loop); })();
 })();
+</script>
+<script>
+/* v1.2.323 GLX-PERFPASS323: browser + phone smoothness pass.
+   1. Phones/touch: the phone resolution scaler (__c336) stands down so it no longer fights the frame-rate
+      governor (__perf1286) and the lite display cap, which kept resizing the canvas.
+   2. Phones/touch: pixel ratio starts and stays at or below 1.25 (the lite display cap) instead of up to 2x.
+   3. Phones/touch on 4K UHD: keeps the phone chunk-build cap (4 ms, one chunk per rebuild) while walking.
+   4. All devices: the time-box terrain-clip scan walked the whole scene on every drawn frame. While the clip is
+      off it now runs every 20th frame (new chunks still get patched within a fraction of a second); while the
+      clip is on it runs every frame as before. Same picture.
+   Off: ?noPerfPass=1 or window.__noPerfPass = 1 (everything behaves exactly as 1.2.320). */
+(function perfPass323(WIN) {
+  var OFF = false;
+  try { OFF = !!WIN.__noPerfPass || /[?&]noPerfPass(=1|=true)?(&|$)/.test(location.search || ''); } catch (_) {}
+  var U = WIN.__perfPass323 = {on: OFF ? 0 : 1, err: null, travSkip: 0, travRun: 0, prFixes: 0};
+  if (OFF) return;
+  var ERR = function (w, e) { if (!U.err) U.err = w + ' ' + String(e && e.stack || e).slice(0, 200); };
+  var touch = false;
+  try { touch = (typeof touchMode !== 'undefined' && !!touchMode) || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || ''); } catch (_) {}
+  U.touch = touch ? 1 : 0;
+  var CAP = 1.25;
+  function getPR() { try { return renderer.getPixelRatio(); } catch (_) { return 1; } }
+  function setPR(v) { try { renderer.setPixelRatio(v); if (typeof resize === 'function') resize(); } catch (e) { ERR('pr', e); } }
+  function tune() {
+    try {
+      if (!touch) return;
+      var G = WIN.__perf1286;
+      if (G) { if (G.prMax == null || G.prMax > CAP) G.prMax = CAP; if (G.prMin != null && G.prMin > G.prMax) G.prMin = G.prMax; }
+      var L = WIN.__lagHub1469 && WIN.__lagHub1469.liteDisp;
+      if (L && L.prCap != null && L.prCap < CAP) CAP = L.prCap;
+      if (getPR() > CAP + 0.01) { setPR(CAP); U.prFixes++; }
+      U.pr = +getPR().toFixed(2);
+    } catch (e) { ERR('res', e); }
+  }
+  tune();
+  setInterval(tune, 1000);
+  U.tune = tune;
+
+  try {
+    if (typeof scene !== 'undefined' && scene && !scene.traverse.__perfPass323) {
+      var tr0 = scene.traverse, n = 0;
+      var wrapped = function (cb) {
+        try {
+          var s = ''; try { s = Function.prototype.toString.call(cb); } catch (_) {}
+          if (s.indexOf('t1264clip') >= 0) {
+            var TB = WIN.__tbox1264, hide = !!(TB && TB.terrHid);
+            n++;
+            if (!hide && (n % 20) !== 1) { U.travSkip++; return; }
+            U.travRun++;
+          }
+        } catch (e) { ERR('tr', e); }
+        return tr0.call(this, cb);
+      };
+      wrapped.__perfPass323 = 1;
+      scene.traverse = wrapped;
+    }
+  } catch (e) { ERR('wraptr', e); }
+})(window);
 </script>
 </html>
