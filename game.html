@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.320';
+const GAME_VERSION = '1.2.323';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65745,6 +65745,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.323", "d": "2026-12-19", "notes": ["The Soundtrack setting with its choices (Glencraft, Calm, Classic, Happy Hardcore) is gone from Settings. The game now always plays the Glencraft soundtrack: the Glencraft Theme first, then the other main songs made to match its warm Highland vibe. Music volume stays where it was.", "Off: window.__noUnifiedMusic = 1, ?nounifiedmusic, or localStorage glen_nounifiedmusic = 1 brings back the old Soundtrack setting and its choices."]},
 {"v": "v1.2.320", "d": "2026-12-15", "notes": ["The Highlander now stands like a proper lad when you stop: weight on one leg, a soft knee, shoulders dropped, arms hanging loose and slow, easy breathing. It only plays when you are stood still in third person and drops away the second you move, aim, swing or use something. Off switch: ?noHlIdle=1"]},
 {"v": "v1.2.319", "d": "2026-12-14", "notes": ["Held tools and weapons now use the new chunky cube art style: every pickaxe, axe, shovel, hoe, sword, shield, gun and the rest in your hand is rebuilt from loads of small bevelled cubes (about twice as fine as a classic 16-pixel item), coloured from the game’s own item colours. Grip, swing, aim and place moves are unchanged, and held blocks keep the game’s own block textures. Off switch: ?noCubeItems=1"]},
 {"v": "v1.2.318", "d": "2026-12-14", "notes": ["Theme: the Glencraft Theme keeps its deeper, warmer piano-like lead melody, now with a little more clarity and definition so it reads clearly on phones and TVs, a wider, more cinematic sense of space around the lead, a touch more deep bass weight, and bigger, clearer lifts going into the big sections. It is still Frankie's own recording.", "Off: window.__noThemeV4 = 1, ?nothemev4, or localStorage glen_nothemev4 = 1 plays the previous deeper-lead master (v1.2.315). ?nothemev3 plays the v1.2.312 master, and ?nothemev2 still plays the untouched original."]},
@@ -77213,8 +77214,27 @@ try {
   // A short Glencraft-flavoured hook in D mixolydian (from the old highland melody shape)
   const HC_HOOK = [293.66, 329.63, 369.99, 440.00, 392.00, 369.99, 329.63, 293.66];
 
+  /* GLX-UNIFIEDMUSIC (v1.2.323): one soundtrack for everyone. The Soundtrack row (Glencraft / Calm / Classic / Happy Hardcore) is hidden and
+     the main Glencraft soundtrack always plays: song 1 is the Glencraft Theme (v4 master of Frankie's own recording), then the other ten
+     main songs that were remastered toward it, with the cave / Agartha / Nether pieces in their zones. The saved choice is not changed.
+     Off: window.__noUnifiedMusic = 1, ?nounifiedmusic, or localStorage glen_nounifiedmusic = '1' brings back the Soundtrack row and the old modes. */
+  const UNIFIED_OFF = (function () { try { return !!(window.__noUnifiedMusic || /[?&]nounifiedmusic\b/.test(location.search) || localStorage.getItem('glen_nounifiedmusic') === '1'); } catch (_) { return false; } })();
+  window.__unifiedMusic = {on: UNIFIED_OFF ? 0 : 1};
+  function hideOstRow() {
+    try {
+      if (UNIFIED_OFF) return;
+      const seg = document.getElementById('ostSeg');
+      const row = seg && (seg.closest('.set') || seg.parentNode);
+      if (row) { row.hidden = true; row.style.display = 'none'; row.setAttribute('data-unified-hidden', '1'); }
+    } catch (_) {}
+  }
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hideOstRow);
+    else hideOstRow();
+  }
   function soundtrack() {
     try {
+      if (!UNIFIED_OFF && !window.__mainOstOff) return 'main';  // GLX-UNIFIEDMUSIC
       const v = SET && SET.soundtrack;
       if (v === 'main' && !window.__mainOstOff) return 'main';  // GLX-MAINOST
       if (v === 'album') return 'main'; // Clean Edition: album pack removed; use main-warm
