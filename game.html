@@ -123597,17 +123597,19 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-vis322">
-/* ===================== GLX-VIS322 (v1.2.322, Visualz): Highland light and living ground.
-   1) Light: by day the sun goes a touch warmer (gold) and the sky fill a touch cooler (blue), so lit faces
-      read warm and shaded faces read cool instead of flat grey. Strongest low sun at dawn and dusk (golden hour).
-   2) Ground: the block terrain gets soft world-space colour patches (mossy green hollows, dry gold rises,
-      hints of purple-brown moor) plus fine grain, mostly on upward faces, so big grass and stone areas stop
-      looking like one flat sheet. Done inside the existing terrain shader: no new meshes, no new draw calls,
-      no extra textures, no render passes.
+/* ===================== GLX-VIS322 (v1.2.322, Visualz): Highland light, living ground, lit foliage, golden-hour air.
+   1) Shadow fill: shadowed terrain, tree leaves and grass tufts get a soft sky bounce added inside their own shaders
+      (cool sky blue by day, indigo-violet at dusk), so shadow sides and dark canopies stop going near black.
+      Leaves and tufts also get lifted, slightly richer greens.
+   2) Ground: pale yellow-green grass is deepened to a natural meadow green, with clearly visible world-space patches
+      (lush moss green, meadow emerald, warm dry moorland gold), fine grain and a little extra face contrast.
+   3) Golden hour and air: at dawn and dusk the sun goes golden-amber, the sky fill turns violet-blue, and the far
+      distance haze leans warm gold; by day the distance haze leans soft sky blue.
+   All inside existing shaders and lights: no new meshes, draw calls, textures or render passes.
    Old systems are untouched and nothing is deleted. Off (exact old look): window.__noVis322 = 1,
    ?novis322=1, or localStorage glen_vis322 = 'off'. ===================== */
 (function vis322(WIN) {
-  const U = WIN.__glxVis322 = {on: 0, err: null, mats: 0, shaders: 0, lightFrames: 0};
+  const U = WIN.__glxVis322 = {on: 0, err: null, mats: 0, shaders: 0, lightFrames: 0, fol: 0};
   const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && (e.stack || e.message) || e).slice(0, 240); };
   try {
     let off = !!WIN.__noVis322;
@@ -123617,73 +123619,130 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     if (typeof THREE === 'undefined' || typeof BLOCK_MATS === 'undefined') { U.err = 'missing THREE/BLOCK_MATS'; return; }
     U.on = 1;
 
-    /* ---- 2) ground patches in the terrain shader ---- */
+    const FILL = {value: new THREE.Vector3(0, 0, 0)};
     const V_DECL = 'varying vec3 vVis322W;\nvarying vec3 vVis322N;\n';
-    const F_DECL = 'varying vec3 vVis322W;\nvarying vec3 vVis322N;\n' +
+    const F_DECL = 'varying vec3 vVis322W;\nvarying vec3 vVis322N;\nuniform vec3 uVis322Fill;\n' +
       'float vis322H(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n' +
       'float vis322N(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);' +
       ' return mix(mix(vis322H(i), vis322H(i + vec2(1.0, 0.0)), f.x), mix(vis322H(i + vec2(0.0, 1.0)), vis322H(i + vec2(1.0, 1.0)), f.x), f.y); }\n';
-    const F_BODY = [
+    /* ground: deepen pale grass, Highland patches, grain, face contrast */
+    const F_GROUND = [
       '{',
       '  float up = smoothstep(0.35, 0.8, vVis322N.y);',
+      '  vec3 dc = diffuseColor.rgb;',
+      '  float veg = smoothstep(0.02, 0.10, dc.g - dc.b) * smoothstep(-0.10, 0.04, dc.g - dc.r) * (1.0 - smoothstep(0.45, 0.75, dc.b));',
       '  vec2 q = vVis322W.xz;',
       '  float big = vis322N(q * 0.035 + 3.1) * 0.65 + vis322N(q * 0.09 + 11.7) * 0.35;',
       '  float mid = vis322N(q * 0.21 + 27.3);',
       '  float grain = vis322N(q * 1.7 + 5.9);',
-      '  vec3 mossy = vec3(0.80, 0.93, 0.74);',
-      '  vec3 dryg  = vec3(1.10, 1.03, 0.76);',
-      '  vec3 moor  = vec3(0.98, 0.86, 0.90);',
-      '  vec3 tint = mix(mossy, dryg, smoothstep(0.28, 0.74, big));',
-      '  tint = mix(tint, moor, smoothstep(0.58, 0.86, mid) * 0.6);',
-      '  tint *= 0.93 + 0.14 * grain;',
-      '  float k = mix(0.30, 1.0, up);',
-      '  diffuseColor.rgb *= mix(vec3(1.0), tint, k * 0.9);',
+      '  vec3 deep = dc * vec3(0.80, 0.90, 0.66);',
+      '  float dl0 = dot(deep, vec3(0.3, 0.59, 0.11)); deep = mix(vec3(dl0), deep, 1.22);',
+      '  dc = mix(dc, deep, veg * mix(0.45, 1.0, up));',
+      '  vec3 mossy = vec3(0.66, 0.88, 0.60);',
+      '  vec3 dryg  = vec3(1.20, 1.06, 0.66);',
+      '  vec3 moor  = vec3(0.86, 0.98, 0.70);',
+      '  vec3 tint = mix(mossy, dryg, smoothstep(0.30, 0.72, big));',
+      '  tint = mix(tint, moor, smoothstep(0.55, 0.85, mid) * 0.5);',
+      '  tint = mix(vec3(1.0), tint, mix(0.35, 1.0, veg));',
+      '  tint *= 0.90 + 0.20 * grain;',
+      '  float k = mix(0.35, 1.0, up);',
+      '  dc *= mix(vec3(1.0), tint, k);',
+      '  float side = 1.0 - smoothstep(0.2, 0.7, abs(vVis322N.y));',
+      '  dc *= 1.0 - 0.06 * side;',
+      '  diffuseColor.rgb = dc;',
       '}'].join('\n');
-    function patchShader(sh) {
+    /* leaves and tufts: lift dark texels, richer green */
+    const F_FOL = [
+      '{',
+      '  vec3 dc = diffuseColor.rgb;',
+      '  dc = pow(max(dc, vec3(0.0)), vec3(0.80));',
+      '  float l0 = dot(dc, vec3(0.3, 0.59, 0.11));',
+      '  dc = mix(vec3(l0), dc, 1.15);',
+      '  dc *= vec3(0.94, 1.04, 0.88);',
+      '  diffuseColor.rgb = dc;',
+      '}'].join('\n');
+    const OUT_FILL = [
+      '{',
+      '  float vl = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));',
+      '  float shd = 1.0 - smoothstep(0.0, 0.42, vl);',
+      '  gl_FragColor.rgb += uVis322Fill * shd * (vec3(0.25) + 0.75 * sqrt(max(diffuseColor.rgb, vec3(0.0))));',
+      '}'].join('\n');
+    function patchShader(sh, fol) {
       try {
         if (sh.vertexShader.indexOf('vVis322W') >= 0) return;
         let v = sh.vertexShader, f = sh.fragmentShader;
-        if (v.indexOf('#include <begin_vertex>') < 0 || v.indexOf('#include <beginnormal_vertex>') < 0 || f.indexOf('#include <map_fragment>') < 0) return;
+        if (v.indexOf('#include <begin_vertex>') < 0 || v.indexOf('#include <beginnormal_vertex>') < 0 || f.indexOf('#include <map_fragment>') < 0 || f.indexOf('#include <output_fragment>') < 0) return;
         v = V_DECL + v;
         v = v.replace('#include <begin_vertex>', '#include <begin_vertex>\n { vec4 vis322P = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n vis322P = instanceMatrix * vis322P;\n#endif\n vVis322W = (modelMatrix * vis322P).xyz; }\n vVis322N = vec3(0.0, 1.0, 0.0);');
         v = v.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n { vec3 vis322N = objectNormal;\n#ifdef USE_INSTANCING\n vis322N = mat3(instanceMatrix) * vis322N;\n#endif\n vVis322N = normalize(mat3(modelMatrix) * vis322N); }');
         f = F_DECL + f;
-        f = f.replace('#include <map_fragment>', '#include <map_fragment>\n' + F_BODY);
-        sh.vertexShader = v; sh.fragmentShader = f; U.shaders++;
+        f = f.replace('#include <map_fragment>', '#include <map_fragment>\n' + (fol ? F_FOL : F_GROUND));
+        f = f.replace('#include <output_fragment>', '#include <output_fragment>\n' + OUT_FILL);
+        sh.vertexShader = v; sh.fragmentShader = f;
+        sh.uniforms.uVis322Fill = FILL;
+        U.shaders++;
       } catch (e) { ERR('shader', e); }
     }
     const done = new Set();
-    function hook(m) {
+    function hook(m, fol) {
       if (!m || done.has(m) || m.transparent || !(m.isMeshPhongMaterial || m.isMeshLambertMaterial)) return;
       done.add(m);
       const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
-      m.onBeforeCompile = function (sh, r) { if (typeof prev === 'function') prev.call(this, sh, r); patchShader(sh); };
-      m.customProgramCacheKey = function () { let k = ''; try { k = prevKey ? String(prevKey.call(this)) : ''; } catch (_) {} return k + '|vis322'; };
+      m.onBeforeCompile = function (sh, r) { if (typeof prev === 'function') prev.call(this, sh, r); patchShader(sh, fol); };
+      m.customProgramCacheKey = function () { let k = ''; try { k = prevKey ? String(prevKey.call(this)) : ''; } catch (_) {} return k + (fol ? '|vis322f' : '|vis322'); };
       m.needsUpdate = true; U.mats++;
     }
-    function hookAll() { try { for (const k in BLOCK_MATS) { const m = BLOCK_MATS[k]; if (Array.isArray(m)) m.forEach(hook); else hook(m); } } catch (e) { ERR('hook', e); } }
+    function hookAll() {
+      try {
+        const leafMats = new Set();
+        if (typeof LEAFY !== 'undefined') for (const k in BLOCK_MATS) { if (LEAFY[k]) [].concat(BLOCK_MATS[k] || []).forEach(m => m && leafMats.add(m)); }
+        for (const k in BLOCK_MATS) { const m = BLOCK_MATS[k]; [].concat(m || []).forEach(mm => hook(mm, leafMats.has(mm))); }
+        if (typeof PLANT_MATS !== 'undefined') for (const k in PLANT_MATS) { hook(PLANT_MATS[k], true); }
+        U.fol = leafMats.size;
+      } catch (e) { ERR('hook', e); }
+    }
     hookAll();
     let tries = 0; const iv = setInterval(() => { hookAll(); if (++tries > 40) clearInterval(iv); }, 1500);
 
-    /* ---- 1) warm sun, cool sky fill ---- */
+    /* ---- light, golden hour, distance haze ---- */
+    const DAY_FILL = [0.07, 0.11, 0.19], DUSK_FILL = [0.11, 0.09, 0.22];
+    const DAY_HAZE = new THREE.Color(0.62, 0.76, 0.95), DUSK_HAZE = new THREE.Color(1.0, 0.70, 0.42);
     if (typeof updateSky === 'function') {
       const base = updateSky;
       updateSky = function (dt) {
         const r = base.apply(this, arguments);
         try {
-          if (typeof DIM !== 'undefined' && DIM && DIM.cur) return r;
+          if (typeof DIM !== 'undefined' && DIM && DIM.cur) { FILL.value.set(0, 0, 0); return r; }
           const dl = typeof daylight === 'number' ? daylight : 1;
           const cave = typeof caveL === 'number' ? caveL : 0;
           const wd = (typeof weather !== 'undefined' && weather && weather.dark) || 0;
-          const k = dl * (1 - cave) * (1 - wd * 0.7);
-          if (k > 0.01 && typeof sunL !== 'undefined' && typeof hemi !== 'undefined') {
-            const p = typeof dayClock === 'number' && typeof CYCLE === 'number' ? dayClock / CYCLE : 0.25;
-            const sy = Math.sin(p * Math.PI * 2);
-            const low = Math.max(0, 1 - Math.abs(sy - 0.05) * 3.0);   // golden hour near the horizon
-            const warm = (0.10 + 0.16 * low) * k;
-            if (sy > -0.05) { sunL.color.g *= 1 - 0.35 * warm; sunL.color.b *= 1 - 1.0 * warm; }
-            hemi.color.r *= 1 - 0.10 * k; hemi.color.g *= 1 - 0.03 * k; hemi.color.b = Math.min(1, hemi.color.b * (1 + 0.06 * k));
-            U.lightFrames++;
+          const p = typeof dayClock === 'number' && typeof CYCLE === 'number' ? dayClock / CYCLE : 0.25;
+          const sy = Math.sin(p * Math.PI * 2);
+          const low = Math.max(0, 1 - Math.abs(sy - 0.05) * 3.0);
+          const clear = (1 - cave) * (1 - wd * 0.7);
+          const k = dl * clear;
+          const twi = Math.max(0, 1 - Math.abs(sy + 0.05) * 4.0) * clear;   // twilight just after sunset / before sunrise
+          /* shadow fill colour */
+          const fk = Math.min(1, dl * 1.3 + twi * 0.6) * clear;
+          for (let i = 0; i < 3; i++) FILL.value.setComponent(i, (DAY_FILL[i] + (DUSK_FILL[i] - DAY_FILL[i]) * low) * fk);
+          if (typeof sunL !== 'undefined' && typeof hemi !== 'undefined') {
+            if (k > 0.01) {
+              if (sy > -0.05) {
+                const warm = (0.12 + 0.30 * low) * k;
+                sunL.color.r = Math.min(1, sunL.color.r * (1 + 0.05 * low));
+                sunL.color.g *= 1 - 0.45 * warm; sunL.color.b *= 1 - 1.0 * warm;
+              }
+              hemi.color.r *= 1 - (0.12 + 0.10 * low) * k; hemi.color.g *= 1 - 0.03 * k; hemi.color.b = Math.min(1, hemi.color.b * (1 + 0.08 * k));
+              hemi.intensity *= 1 + 0.10 * k;
+              U.lightFrames++;
+            }
+          }
+          /* distance haze */
+          if (typeof scene !== 'undefined' && scene && scene.fog && scene.fog.color) {
+            const day = Math.max(0, dl - low) * clear;
+            if (day > 0.01) scene.fog.color.lerp(DAY_HAZE, 0.22 * day);
+            const gh = low * Math.max(dl, 0.25) * clear;
+            if (gh > 0.01) scene.fog.color.lerp(DUSK_HAZE, 0.38 * gh);
           }
         } catch (e) { ERR('light', e); }
         return r;
