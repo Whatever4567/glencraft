@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.320';
+const GAME_VERSION = '1.2.322';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65745,6 +65745,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.322", "d": "2026-12-19", "notes": ["Highland light and living ground: by day the sun is a touch warmer and the sky fill a touch cooler, strongest at dawn and dusk, so lit faces look warm and shaded faces look cool instead of flat. Grass and stone ground gets soft natural patches of mossy green, dry gold and moor tones with fine grain. No extra drawing cost. Off switch: ?novis322=1"]},
 {"v": "v1.2.320", "d": "2026-12-15", "notes": ["The Highlander now stands like a proper lad when you stop: weight on one leg, a soft knee, shoulders dropped, arms hanging loose and slow, easy breathing. It only plays when you are stood still in third person and drops away the second you move, aim, swing or use something. Off switch: ?noHlIdle=1"]},
 {"v": "v1.2.319", "d": "2026-12-14", "notes": ["Held tools and weapons now use the new chunky cube art style: every pickaxe, axe, shovel, hoe, sword, shield, gun and the rest in your hand is rebuilt from loads of small bevelled cubes (about twice as fine as a classic 16-pixel item), coloured from the game’s own item colours. Grip, swing, aim and place moves are unchanged, and held blocks keep the game’s own block textures. Off switch: ?noCubeItems=1"]},
 {"v": "v1.2.318", "d": "2026-12-14", "notes": ["Theme: the Glencraft Theme keeps its deeper, warmer piano-like lead melody, now with a little more clarity and definition so it reads clearly on phones and TVs, a wider, more cinematic sense of space around the lead, a touch more deep bass weight, and bigger, clearer lifts going into the big sections. It is still Frankie's own recording.", "Off: window.__noThemeV4 = 1, ?nothemev4, or localStorage glen_nothemev4 = 1 plays the previous deeper-lead master (v1.2.315). ?nothemev3 plays the v1.2.312 master, and ?nothemev2 still plays the untouched original."]},
@@ -123593,6 +123594,102 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   }
   function tick() { rafOn = 0; const m = M7(); if (!(m && m.open)) { sync(); return; } sync(); if (U.marker) { rafOn = 1; requestAnimationFrame(tick); } }
   setInterval(() => { try { build(); if (!rafOn) sync(); } catch (e) { ERR('int', e); } }, 200);
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-vis322">
+/* ===================== GLX-VIS322 (v1.2.322, Visualz): Highland light and living ground.
+   1) Light: by day the sun goes a touch warmer (gold) and the sky fill a touch cooler (blue), so lit faces
+      read warm and shaded faces read cool instead of flat grey. Strongest low sun at dawn and dusk (golden hour).
+   2) Ground: the block terrain gets soft world-space colour patches (mossy green hollows, dry gold rises,
+      hints of purple-brown moor) plus fine grain, mostly on upward faces, so big grass and stone areas stop
+      looking like one flat sheet. Done inside the existing terrain shader: no new meshes, no new draw calls,
+      no extra textures, no render passes.
+   Old systems are untouched and nothing is deleted. Off (exact old look): window.__noVis322 = 1,
+   ?novis322=1, or localStorage glen_vis322 = 'off'. ===================== */
+(function vis322(WIN) {
+  const U = WIN.__glxVis322 = {on: 0, err: null, mats: 0, shaders: 0, lightFrames: 0};
+  const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && (e.stack || e.message) || e).slice(0, 240); };
+  try {
+    let off = !!WIN.__noVis322;
+    try { if (/[?&]novis322(=1)?\b/.test(location.search)) off = true; } catch (_) {}
+    try { if (localStorage.getItem('glen_vis322') === 'off') off = true; } catch (_) {}
+    if (off) { U.off = 1; return; }
+    if (typeof THREE === 'undefined' || typeof BLOCK_MATS === 'undefined') { U.err = 'missing THREE/BLOCK_MATS'; return; }
+    U.on = 1;
+
+    /* ---- 2) ground patches in the terrain shader ---- */
+    const V_DECL = 'varying vec3 vVis322W;\nvarying vec3 vVis322N;\n';
+    const F_DECL = 'varying vec3 vVis322W;\nvarying vec3 vVis322N;\n' +
+      'float vis322H(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n' +
+      'float vis322N(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);' +
+      ' return mix(mix(vis322H(i), vis322H(i + vec2(1.0, 0.0)), f.x), mix(vis322H(i + vec2(0.0, 1.0)), vis322H(i + vec2(1.0, 1.0)), f.x), f.y); }\n';
+    const F_BODY = [
+      '{',
+      '  float up = smoothstep(0.35, 0.8, vVis322N.y);',
+      '  vec2 q = vVis322W.xz;',
+      '  float big = vis322N(q * 0.035 + 3.1) * 0.65 + vis322N(q * 0.09 + 11.7) * 0.35;',
+      '  float mid = vis322N(q * 0.21 + 27.3);',
+      '  float grain = vis322N(q * 1.7 + 5.9);',
+      '  vec3 mossy = vec3(0.80, 0.93, 0.74);',
+      '  vec3 dryg  = vec3(1.10, 1.03, 0.76);',
+      '  vec3 moor  = vec3(0.98, 0.86, 0.90);',
+      '  vec3 tint = mix(mossy, dryg, smoothstep(0.28, 0.74, big));',
+      '  tint = mix(tint, moor, smoothstep(0.58, 0.86, mid) * 0.6);',
+      '  tint *= 0.93 + 0.14 * grain;',
+      '  float k = mix(0.30, 1.0, up);',
+      '  diffuseColor.rgb *= mix(vec3(1.0), tint, k * 0.9);',
+      '}'].join('\n');
+    function patchShader(sh) {
+      try {
+        if (sh.vertexShader.indexOf('vVis322W') >= 0) return;
+        let v = sh.vertexShader, f = sh.fragmentShader;
+        if (v.indexOf('#include <begin_vertex>') < 0 || v.indexOf('#include <beginnormal_vertex>') < 0 || f.indexOf('#include <map_fragment>') < 0) return;
+        v = V_DECL + v;
+        v = v.replace('#include <begin_vertex>', '#include <begin_vertex>\n { vec4 vis322P = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n vis322P = instanceMatrix * vis322P;\n#endif\n vVis322W = (modelMatrix * vis322P).xyz; }\n vVis322N = vec3(0.0, 1.0, 0.0);');
+        v = v.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n { vec3 vis322N = objectNormal;\n#ifdef USE_INSTANCING\n vis322N = mat3(instanceMatrix) * vis322N;\n#endif\n vVis322N = normalize(mat3(modelMatrix) * vis322N); }');
+        f = F_DECL + f;
+        f = f.replace('#include <map_fragment>', '#include <map_fragment>\n' + F_BODY);
+        sh.vertexShader = v; sh.fragmentShader = f; U.shaders++;
+      } catch (e) { ERR('shader', e); }
+    }
+    const done = new Set();
+    function hook(m) {
+      if (!m || done.has(m) || m.transparent || !(m.isMeshPhongMaterial || m.isMeshLambertMaterial)) return;
+      done.add(m);
+      const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
+      m.onBeforeCompile = function (sh, r) { if (typeof prev === 'function') prev.call(this, sh, r); patchShader(sh); };
+      m.customProgramCacheKey = function () { let k = ''; try { k = prevKey ? String(prevKey.call(this)) : ''; } catch (_) {} return k + '|vis322'; };
+      m.needsUpdate = true; U.mats++;
+    }
+    function hookAll() { try { for (const k in BLOCK_MATS) { const m = BLOCK_MATS[k]; if (Array.isArray(m)) m.forEach(hook); else hook(m); } } catch (e) { ERR('hook', e); } }
+    hookAll();
+    let tries = 0; const iv = setInterval(() => { hookAll(); if (++tries > 40) clearInterval(iv); }, 1500);
+
+    /* ---- 1) warm sun, cool sky fill ---- */
+    if (typeof updateSky === 'function') {
+      const base = updateSky;
+      updateSky = function (dt) {
+        const r = base.apply(this, arguments);
+        try {
+          if (typeof DIM !== 'undefined' && DIM && DIM.cur) return r;
+          const dl = typeof daylight === 'number' ? daylight : 1;
+          const cave = typeof caveL === 'number' ? caveL : 0;
+          const wd = (typeof weather !== 'undefined' && weather && weather.dark) || 0;
+          const k = dl * (1 - cave) * (1 - wd * 0.7);
+          if (k > 0.01 && typeof sunL !== 'undefined' && typeof hemi !== 'undefined') {
+            const p = typeof dayClock === 'number' && typeof CYCLE === 'number' ? dayClock / CYCLE : 0.25;
+            const sy = Math.sin(p * Math.PI * 2);
+            const low = Math.max(0, 1 - Math.abs(sy - 0.05) * 3.0);   // golden hour near the horizon
+            const warm = (0.10 + 0.16 * low) * k;
+            if (sy > -0.05) { sunL.color.g *= 1 - 0.35 * warm; sunL.color.b *= 1 - 1.0 * warm; }
+            hemi.color.r *= 1 - 0.10 * k; hemi.color.g *= 1 - 0.03 * k; hemi.color.b = Math.min(1, hemi.color.b * (1 + 0.06 * k));
+            U.lightFrames++;
+          }
+        } catch (e) { ERR('light', e); }
+        return r;
+      };
+    }
+  } catch (e) { ERR('init', e); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </body>
