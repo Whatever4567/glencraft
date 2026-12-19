@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.320';
+const GAME_VERSION = '1.2.321';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -28286,6 +28286,8 @@ var GFX = SET.gfx || (PERF ? 'fast' : 'fancy');
       const y = Math.max(top, P.y - 6) + (fresh ? Math.random() * 24 : 16 + Math.random() * 8); if (top > P.y + 26) continue; dx[i] = x; dz[i] = z; dy[i] = y; dtop[i] = top; return; } dy[i] = -999; }
   let wasOn = false, fr = 0; window.__rainInfo = () => ({on: rain.visible, count: rain.count, first: [dx[0], dy[0], dz[0]]});
   const uw = updateWeather; updateWeather = function (dt) { const r = uw.apply(this, arguments);
+    /* GLX-RAINPERF321: GLX-C164 hides this old world-space rain and its splashes every frame, yet they were still moved on the CPU and re-uploaded to the GPU each frame. Skip that hidden work while C164 is running. Off: ?noRainPerf=1 / window.__noRainPerf */
+    if (!(window.__noRainPerf || /[?&]noRainPerf=1(?:&|$)/.test(location.search)) && window.__c164 && !window.__c164.err && window.__rain1440 && window.__rain1440.meshes) { rain.visible = false; splash.visible = false; rain.count = 0; wasOn = false; return r; }
     try { const w = WEATHER[weather.type], on = !!w.drops && !DIM.cur && !window.__snowing; rain.visible = on;
       if (!on) { wasOn = false; rain.count = 0; splash.visible = false; return r; }
       const now = performance.now(); if (now - topsT > 500) { tops.clear(); topsT = now; }
@@ -40946,7 +40948,8 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
       const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, spd = (w.speed || 20);
       for (const s of sheets) { s.o.visible = vis > 0.02; if (!s.o.visible) continue; s.o.position.set(cx, cy + 6, cz); s.m.opacity = s.op * vis; s.t.offset.y += dt * spd / 26 * s.ry * 0.9; s.t.offset.x -= dt * 0.05; }
       lines.visible = on; spl.visible = on;
-      if (on) { const now = performance.now(); if (now - topsT > 500) { tops.clear(); topsT = now; } if (!was) { for (let i = 0; i < NL; i++) drop(i, true); was = true; }
+      if (on && !(window.__noRainPerf || /[?&]noRainPerf=1(?:&|$)/.test(location.search)) && window.__rain1440 && window.__rain1440.meshes) { lines.visible = false; spl.visible = false; was = false; }   /* GLX-RAINPERF321: GLX-RAIN1440 hides these C164 line drops and splashes every frame, so skip moving and uploading them while 1440 runs. Off: ?noRainPerf=1 / window.__noRainPerf */
+      else if (on) { const now = performance.now(); if (now - topsT > 500) { tops.clear(); topsT = now; } if (!was) { for (let i = 0; i < NL; i++) drop(i, true); was = true; }
         const n = Math.round(NL * inten), len = weather.type === 'light' ? 0.55 : 0.9; fr++;
         for (let i = 0; i < n; i++) { let y = dy[i] - spd * dt; dx[i] += WX * spd * dt * 0.25; dz[i] += WZ * spd * dt * 0.25;
           if ((i & 3) === (fr & 3)) dt0[i] = topAt(Math.floor(dx[i]), Math.floor(dz[i]));
@@ -65745,6 +65748,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.321", "d": "2026-12-19", "notes": ["Rain runs lighter: two older hidden rain layers were still being moved and sent to the graphics chip every frame, and that unseen work is now skipped, so the rain looks exactly the same (GLX-RAINPERF321, off: ?noRainPerf=1)"]},
 {"v": "v1.2.320", "d": "2026-12-15", "notes": ["The Highlander now stands like a proper lad when you stop: weight on one leg, a soft knee, shoulders dropped, arms hanging loose and slow, easy breathing. It only plays when you are stood still in third person and drops away the second you move, aim, swing or use something. Off switch: ?noHlIdle=1"]},
 {"v": "v1.2.319", "d": "2026-12-14", "notes": ["Held tools and weapons now use the new chunky cube art style: every pickaxe, axe, shovel, hoe, sword, shield, gun and the rest in your hand is rebuilt from loads of small bevelled cubes (about twice as fine as a classic 16-pixel item), coloured from the game’s own item colours. Grip, swing, aim and place moves are unchanged, and held blocks keep the game’s own block textures. Off switch: ?noCubeItems=1"]},
 {"v": "v1.2.318", "d": "2026-12-14", "notes": ["Theme: the Glencraft Theme keeps its deeper, warmer piano-like lead melody, now with a little more clarity and definition so it reads clearly on phones and TVs, a wider, more cinematic sense of space around the lead, a touch more deep bass weight, and bigger, clearer lifts going into the big sections. It is still Frankie's own recording.", "Off: window.__noThemeV4 = 1, ?nothemev4, or localStorage glen_nothemev4 = 1 plays the previous deeper-lead master (v1.2.315). ?nothemev3 plays the v1.2.312 master, and ?nothemev2 still plays the untouched original."]},
@@ -123594,6 +123598,10 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   function tick() { rafOn = 0; const m = M7(); if (!(m && m.open)) { sync(); return; } sync(); if (U.marker) { rafOn = 1; requestAnimationFrame(tick); } }
   setInterval(() => { try { build(); if (!rafOn) sync(); } catch (e) { ERR('int', e); } }, 200);
 })(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-rainperf321">
+/* GLX-RAINPERF321 (v1.2.321): rain runs lighter on phones. Two older rain layers (the C70 world-space drops and the C164 line drops) are hidden by the newer rain but were still moved and uploaded every frame. That hidden work is now skipped. The rain looks exactly the same. Off: ?noRainPerf=1 or window.__noRainPerf = 1. */
+(function () { try { if (/[?&]noRainPerf=1(?:&|$)/.test(location.search)) window.__noRainPerf = 1; } catch (_) {} })();
 </script>
 </body>
 
