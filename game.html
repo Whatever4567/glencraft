@@ -123619,9 +123619,9 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     if (typeof THREE === 'undefined' || typeof BLOCK_MATS === 'undefined') { U.err = 'missing THREE/BLOCK_MATS'; return; }
     U.on = 1;
 
-    const FILL = {value: new THREE.Vector3(0, 0, 0)};
+    const FILL = {value: new THREE.Vector3(0, 0, 0)}, HAZE = {value: new THREE.Vector3(0.7, 0.8, 0.95)}, HAZEK = {value: 0}, GATE = {value: 1};
     const V_DECL = 'varying vec3 vVis322W;\nvarying vec3 vVis322N;\n';
-    const F_DECL = 'varying vec3 vVis322W;\nvarying vec3 vVis322N;\nuniform vec3 uVis322Fill;\n' +
+    const F_DECL = 'varying vec3 vVis322W;\nvarying vec3 vVis322N;\nuniform vec3 uVis322Fill;\nuniform vec3 uVis322Haze;\nuniform float uVis322Gate;\nuniform float uVis322HazeK;\n' +
       'float vis322H(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n' +
       'float vis322N(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);' +
       ' return mix(mix(vis322H(i), vis322H(i + vec2(1.0, 0.0)), f.x), mix(vis322H(i + vec2(0.0, 1.0)), vis322H(i + vec2(1.0, 1.0)), f.x), f.y); }\n';
@@ -123635,9 +123635,9 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       '  float big = vis322N(q * 0.035 + 3.1) * 0.65 + vis322N(q * 0.09 + 11.7) * 0.35;',
       '  float mid = vis322N(q * 0.21 + 27.3);',
       '  float grain = vis322N(q * 1.7 + 5.9);',
-      '  vec3 deep = dc * vec3(0.66, 0.84, 0.50);',
+      '  vec3 deep = dc * vec3(0.86, 0.92, 0.72) * 0.90;',
       '  float dl0 = dot(deep, vec3(0.3, 0.59, 0.11)); deep = mix(vec3(dl0), deep, 1.22);',
-      '  dc = mix(dc, deep, veg * mix(0.45, 1.0, up));',
+      '  dc = mix(dc, deep, veg * mix(0.45, 1.0, up) * uVis322Gate);',
       '  vec3 mossy = vec3(0.66, 0.88, 0.60);',
       '  vec3 dryg  = vec3(1.20, 1.06, 0.66);',
       '  vec3 moor  = vec3(0.86, 0.98, 0.70);',
@@ -123646,16 +123646,16 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       '  tint = mix(vec3(1.0), tint, mix(0.35, 1.0, veg));',
       '  tint *= 0.90 + 0.20 * grain;',
       '  float k = mix(0.35, 1.0, up);',
-      '  dc *= mix(vec3(1.0), tint, k);',
+      '  dc *= mix(vec3(1.0), tint, k * uVis322Gate);',
       '  float side = 1.0 - smoothstep(0.2, 0.7, abs(vVis322N.y));',
-      '  dc *= 1.0 - 0.06 * side;',
+      '  dc *= 1.0 - 0.06 * side * uVis322Gate;',
       '  diffuseColor.rgb = dc;',
       '}'].join('\n');
     /* leaves and tufts: lift dark texels, richer green */
     const F_FOL = [
       '{',
       '  vec3 dc = diffuseColor.rgb;',
-      '  dc = pow(max(dc, vec3(0.0)), vec3(0.62));',
+      '  dc = mix(dc, pow(max(dc, vec3(0.0)), vec3(0.78)), uVis322Gate);',
       '  float l0 = dot(dc, vec3(0.3, 0.59, 0.11));',
       '  dc = mix(vec3(l0), dc, 1.15);',
       '  dc *= vec3(0.94, 1.04, 0.88);',
@@ -123664,9 +123664,13 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     const OUT_FILL = [
       '{',
       '  float vl = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));',
-      '  float shd = 1.0 - smoothstep(0.0, 0.55, vl);',
-      '  gl_FragColor.rgb += uVis322Fill * shd * (vec3(0.25) + 0.75 * sqrt(max(diffuseColor.rgb, vec3(0.0))));',
+      '  float shd = 1.0 - smoothstep(0.0, 0.45, vl);',
+      '  gl_FragColor.rgb += diffuseColor.rgb * uVis322Fill * shd * uVis322Gate;',
       '}'].join('\n');
+    const FOG_BODY = ['#ifdef USE_FOG', '#ifdef FOG_EXP2', '  float fogFactor = 1.0 - exp( - fogDensity * fogDensity * fogDepth * fogDepth );', '#else', '  float fogFactor = smoothstep( fogNear, fogFar, fogDepth );', '#endif',
+      '  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );',
+      '  gl_FragColor.rgb = mix( gl_FragColor.rgb, uVis322Haze, fogFactor * uVis322Gate * uVis322HazeK );',
+      '#endif'].join('\n');
     function patchShader(sh, fol) {
       try {
         if (sh.vertexShader.indexOf('vVis322W') >= 0) return;
@@ -123678,8 +123682,10 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
         f = F_DECL + f;
         f = f.replace('#include <map_fragment>', '#include <map_fragment>\n' + (fol ? F_FOL : F_GROUND));
         f = f.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'gl_FragColor = vec4( outgoingLight, diffuseColor.a );\n' + OUT_FILL);
+        if (f.indexOf('#include <fog_fragment>') >= 0) f = f.replace('#include <fog_fragment>', FOG_BODY); else U.nofog = (U.nofog || 0) + 1;
+
         sh.vertexShader = v; sh.fragmentShader = f;
-        sh.uniforms.uVis322Fill = FILL;
+        sh.uniforms.uVis322Fill = FILL; sh.uniforms.uVis322Haze = HAZE; sh.uniforms.uVis322HazeK = HAZEK; sh.uniforms.uVis322Gate = GATE;
         U.shaders++;
       } catch (e) { ERR('shader', e); }
     }
@@ -123701,11 +123707,21 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
         U.fol = leafMats.size;
       } catch (e) { ERR('hook', e); }
     }
+    try {
+      if (typeof renderer !== 'undefined' && renderer && renderer.render && !renderer.__vis322) {
+        const rd0 = renderer.render; renderer.__vis322 = 1;
+        renderer.render = function (sc, cam) {
+          const g0 = GATE.value;
+          try { GATE.value = (typeof camera !== 'undefined' && cam !== camera) ? 0 : 1; } catch (_) {}
+          try { return rd0.apply(this, arguments); } finally { GATE.value = g0; }
+        };
+      }
+    } catch (e) { ERR('gate', e); }
     hookAll();
     let tries = 0; const iv = setInterval(() => { hookAll(); if (++tries > 40) clearInterval(iv); }, 1500);
 
     /* ---- light, golden hour, distance haze ---- */
-    const DAY_FILL = [0.16, 0.24, 0.40], DUSK_FILL = [0.22, 0.18, 0.42];
+    const DAY_FILL = [0.78, 0.88, 1.0], DUSK_FILL = [0.95, 0.78, 0.82];
     const DAY_HAZE = new THREE.Color(0.62, 0.76, 0.95), DUSK_HAZE = new THREE.Color(1.0, 0.70, 0.42);
     if (typeof updateSky === 'function') {
       const base = updateSky;
@@ -123724,7 +123740,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
           const twi = Math.max(0, 1 - Math.abs(sy + 0.05) * 4.0) * clear;   // twilight just after sunset / before sunrise
           /* shadow fill colour */
           const fk = Math.min(1, dl * 1.3 + twi * 0.6) * clear;
-          for (let i = 0; i < 3; i++) FILL.value.setComponent(i, (DAY_FILL[i] + (DUSK_FILL[i] - DAY_FILL[i]) * low) * fk);
+          for (let i = 0; i < 3; i++) FILL.value.setComponent(i, (DAY_FILL[i] + (DUSK_FILL[i] - DAY_FILL[i]) * low) * fk * 0.55);
           if (typeof sunL !== 'undefined' && typeof hemi !== 'undefined') {
             if (k > 0.01) {
               if (sy > -0.05) {
@@ -123744,6 +123760,9 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
             const gh = low * Math.max(dl, 0.25) * clear;
             if (gh > 0.01) scene.fog.color.lerp(DUSK_HAZE, 0.60 * gh);
           }
+          const hz = Math.max(0, dl - low) * clear;
+          const hg = low * Math.max(dl, 0.25) * clear;
+          if (hg > hz) { HAZE.value.set(1.0, 0.72, 0.42); HAZEK.value = 0.45 * hg; } else { HAZE.value.set(0.66, 0.80, 0.98); HAZEK.value = 0.30 * hz; }
         } catch (e) { ERR('light', e); }
         return r;
       };
