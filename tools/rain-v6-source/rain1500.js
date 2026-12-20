@@ -121,7 +121,25 @@
       };
     }
   } catch (e) { ERR(e); }
-  U.testBolt = (dist) => { const a = Math.random() * 6.283, d = dist == null ? 25 : dist; boltInfo = {x: P.x + Math.cos(a) * d, y: P.y, z: P.z + Math.sin(a) * d, d, t0: now(), kind: 'test', seq: ++boltSeq}; fireLightning(d, 1 - Math.min(0.7, d / 120)); };
+  U.testBolt = (dist) => {
+    const d = dist == null ? 25 : dist;
+    let bx, bz;
+    if (U.atmo1505 && typeof camera !== 'undefined' && camera) {
+      const fd = new THREE.Vector3(); camera.getWorldDirection(fd);
+      const hl = Math.hypot(fd.x, fd.z) || 1;
+      const fx = fd.x / hl, fz = fd.z / hl;
+      const ang = -0.04; // centered in open sky corridor for dramatic framing
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const dx = fx * ca - fz * sa, dz = fx * sa + fz * ca;
+      const bd = Math.max(58, Math.min(95, d * 2.8));
+      bx = P.x + dx * bd; bz = P.z + dz * bd;
+    } else {
+      const a = Math.random() * 6.283;
+      bx = P.x + Math.cos(a) * d; bz = P.z + Math.sin(a) * d;
+    }
+    boltInfo = {x: bx, y: P.y, z: bz, d, t0: now(), kind: 'test', seq: ++boltSeq};
+    fireLightning(d, 1 - Math.min(0.7, d / 120));
+  };
 
   let squall = 0;
 
@@ -147,7 +165,27 @@
     let PUDR = FIX && !WIN.__noRainPuddleRich1502, MEF = FIX && !WIN.__noRainMistEdgeFix1502;
     try { if (typeof localStorage !== 'undefined') { if (localStorage.getItem('glen_rainpuddlerich1502') === 'off') PUDR = false; if (localStorage.getItem('glen_rainmistedge1502') === 'off') MEF = false; } } catch (_) {}
     U.puddleRich1502 = PUDR ? 1 : 0; U.mistEdge1502 = MEF ? 1 : 0;
-    const N_SHEET = TRIM ? (TIER === 'low' ? 2 : TIER === 'mid' ? 3 : 7) : N_SHEET_OLD;
+    // GLX-RAIN1504 (Rain Ultra): full cinematic storm overhaul — volumetric wind-swept rain sheets & directional
+    // light-catching multi-layer streaks, peripheral camera lens droplets, 3D upward ground/puddle splash crowns,
+    // low rain spray, enhanced wet reflective terrain sheen, and dramatic storm clouds & lightning.
+    // Off: window.__noRainUltra = 1, ?noRainUltra=1, or localStorage glen_rainultra = 'off'
+    let ULTRA = FIX && !WIN.__noRainUltra;
+    try {
+      if (typeof location !== 'undefined' && /[?&]noRainUltra=1\b/i.test(location.search || '')) ULTRA = false;
+      if (typeof localStorage !== 'undefined' && localStorage.getItem('glen_rainultra') === 'off') ULTRA = false;
+    } catch (_) {}
+    U.ultra1504 = ULTRA ? 1 : 0;
+    // GLX-ATMO1505: 3D forked lightning + cloud sheet-lightning bloom, Scottish Highland valley mist & horizon light break,
+    // true wet-surface Fresnel + directional lightning specular sheen, and gravity-sliding edge-only lens droplets.
+    // Off: window.__noAtmo1505 = 1, ?noAtmo1505=1, or localStorage glen_atmo1505 = 'off'
+    let ATMO = ULTRA && !WIN.__noAtmo1505;
+    try {
+      if (typeof location !== 'undefined' && /[?&]noAtmo1505=1\b/i.test(location.search || '')) ATMO = false;
+      if (typeof localStorage !== 'undefined' && localStorage.getItem('glen_atmo1505') === 'off') ATMO = false;
+    } catch (_) {}
+    U.atmo1505 = ATMO ? 1 : 0;
+    const N_SHEET = ULTRA ? (TIER === 'low' ? 3 : TIER === 'mid' ? 4 : 9) : (TRIM ? (TIER === 'low' ? 2 : TIER === 'mid' ? 3 : 7) : N_SHEET_OLD);
+    const N_CROWN = TIER === 'low' ? 14 : TIER === 'mid' ? 22 : 56;   // GLX-RAIN1504b: leaner crowns on phones
     const N_RING = TRIM ? (TIER === 'low' ? (PUDR ? 18 : 14) : TIER === 'mid' ? (PUDR ? 40 : 24) : 72) : N_RING_OLD;   // GLX-RAIN1502f: rich rings live ~1 s, so a few more slots (tiny quads)
     const N_MIST = TRIM ? (TIER === 'low' ? 3 : TIER === 'mid' ? 4 : 10) : N_MIST_OLD;
     const N_DRIP = TRIM ? (TIER === 'low' ? 8 : TIER === 'mid' ? 12 : 40) : N_DRIP_OLD;
@@ -270,9 +308,14 @@
     try { if (typeof localStorage !== 'undefined' && localStorage.getItem('glen_raindrops1503') === 'off') DR3 = false; } catch (_) {}
     U.drops1503 = DR3 ? 1 : 0;
     let fineT = 0;
+    let c70List = null;
     function fixFine(dt) {
       if (!FINE) return;
       try { const c = WIN.__c164; if (c && c.sheets) { for (const s of c.sheets) s.m.opacity *= 0.1; U.fine.sheets = 1; } } catch (_) {}
+      if (ULTRA) { try {   // GLX-RAIN1504b: the old c70 world-space rain quads can sit inside a Group (not only top-level scene.children) and may be re-shown by their own updater; find them anywhere and keep them hidden
+        if (!c70List || fineT <= 0) { const f = []; scene.traverse(o => { if (o && o.isInstancedMesh && o.renderOrder === 5 && o.material && o.material.isMeshBasicMaterial && o.material.color && o.material.color.getHex() === 0xb4c4d6) f.push(o); }); if (f.length) c70List = f; }
+        if (c70List) { for (const o of c70List) { o.visible = false; o.material.visible = false; o.material.opacity = 0; } U.fine.c70 = c70List.length; }
+      } catch (_) {} }
       try { fineU.uInvH.value = 1 / Math.max(1, renderer.domElement.height || 390); } catch (_) {}
       if ((fineT -= dt) > 0) return;
       fineT = 1;
@@ -382,6 +425,55 @@
               ' col = min(col, vec3(0.80, 0.84, 0.90));\n' +
               ' a *= mix(1.0, 0.55, vSky);   // against the sky drops are low-contrast, against ground they catch the light\n' +
               ' gl_FragColor = vec4(col, min(a, 0.42));\n}';
+            if (ULTRA) {   // GLX-RAIN1504: crisp, organic wind-swept rain streaks with silver sky/lightning glints
+              m.vertexShader =
+                'attribute vec3 aPos; attribute vec3 aVar; uniform vec2 uWind; uniform float uR; uniform float uCamMove; uniform float uInvH; uniform float uTime;\n' +
+                'varying vec2 vUv; varying float vA; varying float vH; varying float vD; varying float vNear;\n' +
+                'float h1(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\n' +
+                'void main() {\n float cp = position.z; vec3 base = aPos;\n' +
+                ' float hh = h1(aPos + cp * 7.13); float h2 = h1(aPos.zxy * 1.37 + cp * 3.11 + 5.0); float h3 = h1(aPos.yzx * 0.83 + cp * 11.7 + 2.0); float h4 = h1(aPos.yxz * 1.91 + cp * 5.7 + 9.0); vH = h2;\n' +
+                ' if (cp > 0.5) base += vec3(h4 - 0.5, (h1(aPos.zxy * 1.13 + cp * 4.3 + 1.7) - 0.5) * 2.8, h1(aPos.yzx * 1.49 + cp * 6.1 + 3.3) - 0.5) * (2.2 + 0.62 * cp);\n' +
+                ' float jr = (hh - 0.5) * 0.14; vec2 bw = uWind; float wl = length(bw);\n' +
+                ' if (wl < 1.8) bw = normalize(bw + vec2(0.85, 0.35)) * mix(wl, 2.0, 0.75);\n' +
+                ' vec2 wd = vec2(bw.x * cos(jr) - bw.y * sin(jr), bw.x * sin(jr) + bw.y * cos(jr));\n' +
+                ' wd *= 1.12 + 0.28 * sin(dot(base.xz, vec2(0.09, 0.06)) + uTime * 0.55);   // sweeping gust waves\n' +
+                ' float sp = aVar.x * (0.86 + 0.40 * h3);\n' +
+                ' vec3 vel = vec3(wd.x, -sp, wd.y); vec3 ax = normalize(vel);\n' +
+                ' float L = length(vel) * 0.036 * aVar.y * (0.58 + 0.72 * h2) * 1.42 * (1.0 + uCamMove * 0.50);   // GLX-RAIN1504b: longer wind-swept streaks\n' +
+                ' vec3 mid = base - ax * (L * position.y); vec3 vd = mid - cameraPosition; float d = length(vd);\n' +
+                ' vec3 side = normalize(cross(ax, -vd / max(d, 1e-3)));\n' +
+                ' float nearL = 1.0 - smoothstep(1.6, 4.0, d); float farL = smoothstep(8.5, 19.0, d);\n' +
+                ' float px = mix(mix(0.95, 1.55, nearL), 0.78, farL) * (0.82 + 0.36 * hh);\n' +
+                ' float w = d * 2.0 / projectionMatrix[1][1] * uInvH * px;\n' +
+                ' vec3 wp = mid + side * position.x * w;\n' +
+                ' float fade = (1.0 - smoothstep(uR * 0.58, uR * 1.05, d)) * smoothstep(1.1, 2.4, d);\n' +
+                ' float eo = abs(dot(ax, vd / max(d, 1e-3)));\n' +
+                ' float few = nearL > 0.01 && h3 > 0.58 ? 0.0 : 1.0;\n' +
+                ' float cov = mix(1.0, clamp(7.5 / d, 0.36, 1.0), farL);\n' +
+                ' float soft = mix(1.0, 0.52, nearL);\n' +
+                ' vD = d; vNear = nearL;\n' +
+                ' vA = fade * few * cov * soft * (1.0 - 0.88 * smoothstep(0.72, 0.95, eo)) * mix(0.62, 1.10, hh) * mix(0.78, 1.25, h2);\n' +
+                ' vUv = vec2(position.x * 0.5 + 0.5, position.y);\n' +
+                ' gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);\n}';
+              m.fragmentShader =
+                'uniform vec3 uCol; uniform vec3 uFogCol; uniform float uK; uniform float uLight; uniform float uTime; uniform float uFlash; uniform float uR;\n' +
+                'varying vec2 vUv; varying float vA; varying float vH; varying float vD; varying float vNear;\n' +
+                'void main() {\n float x = vUv.x * 2.0 - 1.0; float y = vUv.y;\n' +
+                ' float ex = exp(-x * x * mix(5.5, 3.2, vNear));\n' +
+                ' float ey = smoothstep(0.0, 0.06, y) * pow(1.0 - smoothstep(0.12, 1.0, y), 1.55);\n' +
+                ' float tip = exp(-pow((y - 0.055) / 0.05, 2.0));\n' +
+                ' float glint = (0.76 + 0.24 * sin(uTime * (6.5 + 11.0 * vH) + vH * 41.0));\n' +
+                ' float a = vA * ex * ey * (0.95 + 0.62 * tip) * glint * (1.0 + 1.20 * uFlash); if (a < 0.005) discard;\n' +
+                ' float rim = smoothstep(-0.30, 0.50, x);\n' +
+                ' vec3 sky = mix(uFogCol * 0.95, max(uCol, uFogCol) * 1.22 + vec3(0.08, 0.10, 0.15), 0.65);\n' +
+                ' vec3 silver = vec3(0.84, 0.90, 0.98) * (0.88 + 0.25 * uLight);\n' +
+                ' vec3 col = mix(sky * 0.86, mix(sky, silver, 0.80), rim);\n' +
+                ' col += vec3(0.24, 0.28, 0.34) * tip * (0.70 + 0.80 * vH);\n' +
+                ' col = mix(col, uFogCol * 1.12, smoothstep(10.0, uR, vD) * 0.44);\n' +
+                ' col += vec3(0.72, 0.82, 1.0) * uFlash * (0.80 + 0.60 * tip);\n' +
+                ' col = min(col, vec3(0.98, 0.99, 1.0));\n' +
+                ' gl_FragColor = vec4(col, min(a * (1.02 + 0.24 * uK), 0.72));\n}';
+            }
             try { m.uniforms.uTime = uni.uTime; m.uniforms.uFlash = cUni.uFlash; } catch (_) { m.uniforms.uTime = {value: 0}; m.uniforms.uFlash = {value: 0}; }
             try { m.uniforms.uFogCol = uni.uFogCol; } catch (_) { m.uniforms.uFogCol = {value: new THREE.Color(0.6, 0.63, 0.68)}; }
             if (!m.uniforms.uR) m.uniforms.uR = {value: 24};
@@ -395,7 +487,7 @@
         if (cl && cl.material && !U.fine.close && cl.material.vertexShader) {
           const m = cl.material;
           m.vertexShader = m.vertexShader.replace('position.x * 0.028 * aVar.y', 'position.x * 0.0075 * aVar.y');
-          if (SOFT2) m.vertexShader = m.vertexShader.replace('position.x * 0.0075 * aVar.y', 'position.x * 0.0045 * aVar.y').replace(' vA = aVar.z;', ' vA = aVar.z * smoothstep(1.0, 3.5, distance(cameraPosition, mid));');   // GLX-RAIN1502: thinner, fade by the lens
+          if (SOFT2) m.vertexShader = m.vertexShader.replace('position.x * 0.0075 * aVar.y', ULTRA ? 'position.x * 0.0036 * aVar.y' : 'position.x * 0.0045 * aVar.y').replace(' vA = aVar.z;', ' vA = aVar.z * smoothstep(1.0, 3.5, distance(cameraPosition, mid));');   // GLX-RAIN1502: thinner, fade by the lens
           m.fragmentShader = 'uniform vec3 uCol; uniform float uK; uniform float uLight; varying vec2 vUv; varying float vA;\n' +
             'void main() {\n float x = vUv.x * 2.0 - 1.0; float ex = exp(-x * x * 3.0); float ey = pow(sin(3.14159 * clamp(vUv.y, 0.0, 1.0)), 0.8);\n' +
             ' float a = vA * uK * ex * ey * 1.3; if (a < 0.006) discard;\n' +
@@ -429,10 +521,15 @@
               ' float t = texture2D(uMap, fract(vec2(vUv.x * 30.0 + uWind.x * 0.02 + vUv.y * 2.4, vUv.y * 7.0 + uTime * 1.6 + vUv.x * 0.5))).a;\n' +
               ' float t2 = texture2D(uMap, fract(vec2(vUv.x * 9.0 + 0.37 + vUv.y * 1.1, vUv.y * 3.0 + uTime * 0.9))).a;\n' +
               ' float cur = smoothstep(0.30, 0.80, texture2D(uMap, fract(vec2(vUv.x * 4.0 + uTime * 0.012 + vUv.y * 0.35, 0.37))).a);\n' +
-              ' float a = uK * fade * (0.022 + 0.05 * t + 0.035 * t2) * (0.45 + 1.15 * cur); a = min(a, 0.15); if (a < 0.004) discard;\n' +
-              ' vec3 c = (uFogCol * 1.02 + vec3(0.02)) * (0.8 + 0.2 * uLight);\n' +
-              ' c = mix(c, vec3(0.62, 0.70, 0.82) * (0.8 + 0.2 * uLight), 0.30 * cur) + vec3(0.40, 0.46, 0.60) * uFlash * 0.4;\n' +
-              ' gl_FragColor = vec4(c, a);\n}';
+              (ULTRA
+                ? ' float a = uK * fade * (0.045 + 0.115 * t + 0.080 * t2) * (0.55 + 1.35 * cur) * (1.0 + 0.55 * uFlash); a = min(a, 0.34); if (a < 0.004) discard;\n' +
+                  ' vec3 c = (uFogCol * 1.08 + vec3(0.03, 0.04, 0.06)) * (0.82 + 0.22 * uLight);\n' +
+                  ' c = mix(c, vec3(0.72, 0.80, 0.92) * (0.84 + 0.20 * uLight), 0.45 * cur) + vec3(0.60, 0.70, 0.92) * uFlash * 0.75;\n' +
+                  ' gl_FragColor = vec4(c, a);\n}'
+                : ' float a = uK * fade * (0.022 + 0.05 * t + 0.035 * t2) * (0.45 + 1.15 * cur); a = min(a, 0.15); if (a < 0.004) discard;\n' +
+                  ' vec3 c = (uFogCol * 1.02 + vec3(0.02)) * (0.8 + 0.2 * uLight);\n' +
+                  ' c = mix(c, vec3(0.62, 0.70, 0.82) * (0.8 + 0.2 * uLight), 0.30 * cur) + vec3(0.40, 0.46, 0.60) * uFlash * 0.4;\n' +
+                  ' gl_FragColor = vec4(c, a);\n}');
             try { m.uniforms.uFlash = cUni.uFlash; } catch (_) { m.uniforms.uFlash = {value: 0}; }
           }
           m.needsUpdate = true; U.fine.far = 1;
@@ -478,6 +575,10 @@
               const ch = ovScene.children;
               let any = false; for (let i = 0; i < ch.length; i++) if (ch[i].visible) { any = true; break; }
               if (any) { const ac = renderer.autoClear; renderer.autoClear = false; try { prevR.call(renderer, ovScene, cam); U.ov.draws++; } finally { renderer.autoClear = ac; } }
+              if (ULTRA && lensScene && lensMesh && lensMesh.visible) {
+                const ac = renderer.autoClear; renderer.autoClear = false;
+                try { prevR.call(renderer, lensScene, lensCam); U.lensDraws = (U.lensDraws || 0) + 1; } finally { renderer.autoClear = ac; }
+              }
             }
           } catch (e) { ERR(e); }
           return r;
@@ -495,7 +596,7 @@
       ovT = 1;
       try { const r0 = R0(); if (r0 && r0.meshes) { ovTrack(r0.meshes.drops, '1440.drops'); } } catch (_) {}
       try { const r8 = WIN.__rain1480; if (r8 && r8.meshes) for (const k in r8.meshes) ovTrack(r8.meshes[k], '1480.' + k); } catch (_) {}
-      for (const m of [sheetMesh, ringMesh, poolMesh, poolB, mistMesh, dripMesh]) ovTrack(m);
+      for (const m of [sheetMesh, ringMesh, crownMesh, poolMesh, poolB, mistMesh, dripMesh]) ovTrack(m);
       // GLX-RAIN1502: GLX-C79c's phone draw-cull hides every small top-level mesh whose ORIGIN is past the fog (76 blocks on phones). The rain meshes keep
       // their origin at 0,0,0 and place drops in the shader, so on phones the near streaks, rings, sheets and mist were culled every frame (0 draws).
       // Mark them as huge (__dcR 1e9) so the cull skips them. Off: window.__noRainDcFix1502
@@ -504,7 +605,7 @@
         try { const r0 = R0(); if (r0 && r0.meshes) for (const k in r0.meshes) dcFix(r0.meshes[k]); } catch (_) {}
         try { const r8 = WIN.__rain1480; if (r8 && r8.meshes) for (const k in r8.meshes) dcFix(r8.meshes[k]); } catch (_) {}
         try { const r9 = WIN.__rain1490; if (r9 && r9.meshes) for (const k in r9.meshes) dcFix(r9.meshes[k]); } catch (_) {}
-        for (const m of [cloudMesh, sheetMesh, ringMesh, poolMesh, poolB, mistMesh, dripMesh]) dcFix(m);
+        for (const m of [cloudMesh, sheetMesh, ringMesh, crownMesh, poolMesh, poolB, mistMesh, dripMesh, boltMesh]) dcFix(m);
         U.dcFix1502 = 1;
       }
     }
@@ -573,17 +674,17 @@
     let cloudMesh = null;
     const cUni = {
       uOff1: {value: new THREE.Vector2()}, uOff2: {value: new THREE.Vector2()}, uSunOff: {value: new THREE.Vector2(0.01, 0.004)},
-      uFlash: {value: 0}, uFlashDir: {value: new THREE.Vector3(0, 1, 0)}, uCov: {value: 0.5}, uDay: {value: 1}
+      uFlash: {value: 0}, uFlashDir: {value: new THREE.Vector3(0, 1, 0)}, uBoltDir: {value: new THREE.Vector3(0, 0.5, 0.86)}, uBoltGlow: {value: 0}, uCov: {value: 0.5}, uDay: {value: 1}
     };
     function buildClouds() {
       if (cloudMesh || !ON.cloud) return;
-      const two = TRIM ? TIER === 'full' : TIER !== 'low';   // trim: one cloud layer on phones / mid
+      const two = ULTRA ? TIER !== 'low' : (TRIM ? TIER === 'full' : TIER !== 'low');   // ULTRA: two dramatic cloud layers on mid & full
       const mat = new THREE.ShaderMaterial({
         uniforms: Object.assign({uTex: uni.uTex, uK: uni.uK, uFogCol: uni.uFogCol}, cUni),
         transparent: true, depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, fog: false, side: THREE.BackSide,
         vertexShader: 'varying vec3 vDir;\nvoid main(){ vDir = position; vec4 wp = vec4(cameraPosition + position * 60.0, 1.0); gl_Position = projectionMatrix * viewMatrix * wp;\n' + FAR_VS + '}',
         fragmentShader:
-          'uniform sampler2D uTex; uniform float uK, uFlash, uCov, uDay; uniform vec2 uOff1, uOff2, uSunOff; uniform vec3 uFlashDir, uFogCol; varying vec3 vDir;\n' +
+          'uniform sampler2D uTex; uniform float uK, uFlash, uBoltGlow, uCov, uDay; uniform vec2 uOff1, uOff2, uSunOff; uniform vec3 uFlashDir, uBoltDir, uFogCol; varying vec3 vDir;\n' +
           'void main(){\n vec3 d = normalize(vDir); if (d.y < 0.005) discard;\n' +
           ' float hz = smoothstep(0.0, 0.22, d.y);\n' +
           ' vec2 p1 = d.xz / (d.y + 0.06) * 0.16 + uOff1;\n' +
@@ -591,8 +692,16 @@
           ' float ns = texture2D(uTex, p1 + uSunOff).r;\n' +
           ' float den1 = smoothstep(uCov - 0.22, uCov + 0.2, n1);\n' +
           ' float shade = clamp(0.5 + (ns - n1) * 2.2, 0.0, 1.0);\n' +
-          ' vec3 dark = uFogCol * 0.32, lit = uFogCol * 1.22 + vec3(0.03);\n' +
-          ' vec3 c1 = mix(lit, dark, clamp(den1 * 0.85 + (1.0 - shade) * 0.35, 0.0, 1.0));\n' +
+          (ATMO
+            ? ' vec3 dark = mix(uFogCol * 0.17, vec3(0.075, 0.105, 0.175), 0.52), lit = uFogCol * 1.28 + vec3(0.08, 0.11, 0.17);\n' +
+              ' vec3 c1 = mix(lit, dark, clamp(den1 * 0.94 + (1.0 - shade) * 0.52, 0.0, 1.0));\n' +
+              ' float hBreak = exp(-pow((d.y - 0.065) / 0.065, 2.0)) * (1.0 - den1 * 0.52);\n' +
+              ' c1 += vec3(0.18, 0.24, 0.34) * hBreak * (0.45 + 0.55 * uDay);\n'
+            : ULTRA
+            ? ' vec3 dark = uFogCol * 0.22 * vec3(0.84, 0.90, 1.06), lit = uFogCol * 1.32 + vec3(0.05, 0.06, 0.09);\n' +
+              ' vec3 c1 = mix(lit, dark, clamp(den1 * 0.92 + (1.0 - shade) * 0.48, 0.0, 1.0));\n'
+            : ' vec3 dark = uFogCol * 0.32, lit = uFogCol * 1.22 + vec3(0.03);\n' +
+              ' vec3 c1 = mix(lit, dark, clamp(den1 * 0.85 + (1.0 - shade) * 0.35, 0.0, 1.0));\n') +
           (two ?
           ' vec2 p2 = d.xz / (d.y + 0.03) * 0.07 + uOff2;\n' +
           ' float n2 = texture2D(uTex, p2).r;\n' +
@@ -602,7 +711,15 @@
           ' vec3 c = mix(c2, c1, den1);\n' +
           ' float a = max(den1, den2 * 0.85);\n' +
           ' float fl = uFlash * pow(max(dot(d, uFlashDir), 0.0), 5.0);\n' +
-          ' c += vec3(0.78, 0.83, 1.0) * (fl * (0.35 + den1 * 1.25) + uFlash * 0.12 * den1);\n' +
+          (ATMO
+            ? ' float bDot = max(dot(d, normalize(uBoltDir)), 0.0);\n' +
+              ' float bCore = pow(bDot, 14.0);\n' +
+              ' float bWide = pow(bDot, 3.0) * (0.35 + 1.45 * den1 * (1.28 - 0.62 * den1));\n' +
+              ' c += vec3(0.82, 0.90, 1.0) * (fl * (0.55 + den1 * 1.4) + uBoltGlow * (bCore * 1.55 + bWide * 0.95));\n' +
+              ' c += vec3(0.50, 0.58, 0.98) * uBoltGlow * (bWide * 0.48 + 0.14 * den1);\n'
+            : ULTRA
+            ? ' c += vec3(0.82, 0.88, 1.0) * (fl * (0.65 + den1 * 1.85) + uFlash * 0.28 * den1);\n'
+            : ' c += vec3(0.78, 0.83, 1.0) * (fl * (0.35 + den1 * 1.25) + uFlash * 0.12 * den1);\n') +
           ' c = mix(uFogCol, c, hz);\n' +
           ' a *= uK * (0.35 + 0.65 * hz) * 0.92;\n' +
           ' if (a < 0.01) discard;\n gl_FragColor = vec4(c, a);\n}'
@@ -629,7 +746,7 @@
         transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.DoubleSide,
         vertexShader:
           'attribute vec4 aA; attribute vec4 aB; uniform vec2 uWind; varying vec2 vUv; varying float vD; varying float vA; varying float vPh; varying float vW; varying vec3 vWP;\n' +
-          'void main(){ vUv = uv; vec3 r = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]) + vec3(1e-4, 0.0, 0.0));\n' +
+          'void main(){ vUv = position.xy + 0.5; vec3 r = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]) + vec3(1e-4, 0.0, 0.0));\n' +
           ' float h = position.y + 0.5; vec3 wp = vec3(aA.x, aB.x, aA.y) + r * position.x * aA.z + vec3(0.0, h * aB.y, 0.0);\n' +
           ' wp.xz -= uWind * h * aB.y * 0.045;\n' +
           ' vD = distance(wp.xz, cameraPosition.xz); vA = aB.z; vPh = aA.w; vW = aA.z; vWP = wp;\n' +
@@ -664,6 +781,28 @@
       });
       // GLX-RAIN1502f: cool silver glint in the curtain streaks + slightly higher alpha cap (off: __noRainRich1502; FIX shader only)
       if (RICH && FIX) { mat.fragmentShader = mat.fragmentShader.replace('vec3 c = (uFogCol * 0.96 + vec3(0.03)) * (0.85 + 0.15 * uLight);', 'vec3 c = (uFogCol * 0.96 + vec3(0.03)) * (0.85 + 0.15 * uLight) + vec3(0.05, 0.075, 0.115) * s;').replace('min(a, 0.09)', 'min(a, 0.12)'); }
+      if (ULTRA) {   // GLX-RAIN1504: volumetric wind-slanted rain curtains with silver sky-glint and lightning illumination
+        mat.uniforms.uFlash = cUni.uFlash;
+        if (ATMO) { mat.uniforms.uWind = uni.uWind; mat.uniforms.uBoltGlow = cUni.uBoltGlow; }
+        mat.fragmentShader =
+          'uniform sampler2D uTex; uniform sampler2D uStreak; uniform float uTime, uK, uLight, uFlash' + (ATMO ? ', uBoltGlow; uniform vec2 uWind; ' : '; ') + FOG_GLSL +
+          'varying vec2 vUv; varying float vA, vPh, vW, vD;\n' +
+          'void main(){\n float n1 = texture2D(uTex, vec2(vUv.x * 1.4 + vPh, vUv.y * 0.55 + uTime * 0.055)).r;\n' +
+          ' float n2 = texture2D(uTex, vec2(vUv.x * 3.1 - vPh * 1.7, vUv.y * 1.1 + uTime * 0.11)).g;\n' +
+          ' float ex = pow(sin(vUv.x * 3.14159), 1.65) * smoothstep(0.05, 0.28, vUv.x) * smoothstep(0.95, 0.72, vUv.x) * smoothstep(0.14, 0.72, n1 * 0.72 + n2 * 0.28 + 0.14);\n' +
+          ' float ey = smoothstep(0.05, 0.30, vUv.y) * smoothstep(0.95, 0.42, vUv.y);\n' +
+          (ATMO ? ' float wMag = clamp(length(uWind) * 0.22, 0.55, 2.2); float slant = vUv.y * (0.95 + 0.72 * wMag);\n' : ' float slant = vUv.y * 1.55;\n') +
+          ' float s1 = texture2D(uStreak, vec2(vUv.x * vW * 0.11 + slant + vPh, vUv.y * 2.4 + uTime * 2.25)).r;\n' +
+          ' float s2 = texture2D(uStreak, vec2(vUv.x * vW * 0.23 + slant * 1.2 + vPh * 2.3, vUv.y * 3.6 + uTime * 3.1)).r;\n' +
+          ' float s = clamp(s1 * 0.65 + s2 * 0.55, 0.0, 1.0);\n' +
+          ' float nearF = smoothstep(24.0, 46.0, vD); float fogF = smoothstep(uFogNear, uFogFar * 1.45, vD);\n' +
+          ' float a = uK * vA * ex * ey * (0.28 + 0.72 * s) * nearF * (1.0 - fogF * 0.52) * (0.42 + 0.36 * uFlash);\n' +
+          ' if (a < 0.006) discard;\n' +
+          ' vec3 baseC = (uFogCol * 1.04 + vec3(0.04, 0.05, 0.08)) * (0.82 + 0.20 * uLight);\n' +
+          ' vec3 silver = vec3(0.76, 0.84, 0.96) * (0.85 + 0.20 * uLight);\n' +
+          (ATMO ? ' vec3 c = mix(baseC, silver, s * 0.58) + vec3(0.64, 0.76, 1.0) * max(uFlash, uBoltGlow) * (0.50 + 0.60 * s);\n' : ' vec3 c = mix(baseC, silver, s * 0.52) + vec3(0.58, 0.68, 0.92) * uFlash * (0.45 + 0.55 * s);\n') +
+          ' gl_FragColor = vec4(c, min(a, 0.36));\n}';
+      }
       sheetMesh = new THREE.Mesh(geo, mat);
       sheetMesh.frustumCulled = false; sheetMesh.renderOrder = 6; sheetMesh.visible = false; sheetMesh.name = 'rain1500-sheets';
       scene.add(sheetMesh);
@@ -760,6 +899,7 @@
       B[i * 4] = size; B[i * 4 + 1] = strength; B[i * 4 + 2] = dur; B[i * 4 + 3] = 0;
       rgA.needsUpdate = true; rgB.needsUpdate = true;
       U.rings++;
+      if (ULTRA && crownMesh) addCrown(x, y, z, size, strength, tNow);
     }
     let pudNear = [], pudT = 0, pudAcc = 0, gndAcc = 0;
     function pudSurfY(p) {   // GLX-RAIN1502f: same surface height poolb uses
@@ -801,7 +941,7 @@
         }
       } else pudAcc = 0;
       // faint splash rings on open wet ground, mostly in view
-      gndAcc += dt * (PUDR ? 9 : 14) * rate;
+      gndAcc += dt * (ULTRA ? (TIER === 'full' ? 20 : (ATMO ? 9 : 13)) : (PUDR ? 9 : 14)) * rate;   // GLX-ATMO1505: leaner splash spawns on mid/low
       let tries = 0;
       if (gndAcc >= 1) camera.getWorldDirection(fwd);
       while (gndAcc >= 1 && tries < (HALF ? 3 : 6)) {
@@ -820,6 +960,205 @@
       if (gndAcc > 4) gndAcc = 4;
     }
     let lastRingT = -9;
+
+    // ---------- 3a-ultra. GLX-RAIN1504 3D upward splash crowns & beads on wet ground/puddles ----------
+    let crownMesh = null, crA = null, crB = null, crownI = 0, lastCrownT = -9;
+    function buildCrowns() {
+      if (crownMesh || !ULTRA || !ON.ring) return;
+      const base = new THREE.PlaneGeometry(1, 1);
+      const geo = new THREE.InstancedBufferGeometry();
+      geo.index = base.index; geo.attributes.position = base.attributes.position; geo.attributes.uv = base.attributes.uv;
+      crA = new THREE.InstancedBufferAttribute(new Float32Array(N_CROWN * 4), 4); crA.setUsage(THREE.DynamicDrawUsage);
+      crB = new THREE.InstancedBufferAttribute(new Float32Array(N_CROWN * 4), 4); crB.setUsage(THREE.DynamicDrawUsage);
+      for (let i = 0; i < N_CROWN; i++) { crA.array[i * 4 + 3] = -999; crB.array[i * 4 + 2] = 0.36; }
+      geo.setAttribute('aPosT', crA); geo.setAttribute('aPar', crB); geo.instanceCount = N_CROWN;
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { uTime: uni.uTime, uFogCol: uni.uFogCol, uFogNear: uni.uFogNear, uFogFar: uni.uFogFar, uFlash: cUni.uFlash, uLight: uni.uLight },
+        transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.DoubleSide,
+        vertexShader:
+          'attribute vec4 aPosT; attribute vec4 aPar; uniform float uTime; varying vec2 vUv; varying float vAge, vS, vSeed, vD;\n' +
+          'void main(){\n float age = (uTime - aPosT.w) / max(0.05, aPar.z); vAge = age; vS = aPar.y; vSeed = aPar.w; vUv = uv;\n' +
+          ' if (age < 0.0 || age > 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }\n' +
+          ' vec3 toCam = cameraPosition - aPosT.xyz; toCam.y = 0.0; float dl = length(toCam); vD = dl;\n' +
+          ' vec3 fwd = dl > 1e-3 ? toCam / dl : vec3(0.0, 0.0, 1.0);\n' +
+          ' vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), fwd));\n' +
+          ' float w = aPar.x * (0.65 + 0.55 * age); float h = aPar.x * 0.78;\n' +
+          ' vec3 wp = aPosT.xyz + right * (position.x * w) + vec3(0.0, (position.y + 0.5) * h, 0.0);\n' +
+          ' gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);\n}',
+        fragmentShader:
+          'uniform vec3 uFogCol; uniform float uFogNear, uFogFar, uFlash, uLight; varying vec2 vUv; varying float vAge, vS, vSeed, vD;\n' +
+          'void main(){\n if (vAge < 0.0 || vAge > 1.0) discard;\n' +
+          ' vec2 p = vec2(vUv.x * 2.0 - 1.0, vUv.y);\n' +
+          ' float beads = 0.0;\n' +
+          ' for (int i = 0; i < 6; i++) {\n' +
+          '   float fi = float(i); float sd = fract(sin(fi * 37.2 + vSeed * 91.7) * 43758.5);\n' +
+          '   float dir = (fi - 2.5) * 0.34 + (sd - 0.5) * 0.14;\n' +
+          '   float vx = dir * (0.85 + 0.35 * sd); float vy = 1.65 + 0.55 * fract(sd * 7.3);\n' +
+          '   vec2 bp = vec2(vx * vAge, max(0.0, vy * vAge - 1.85 * vAge * vAge));\n' +
+          '   float d = length((p - bp) * vec2(1.0, 1.25));\n' +
+          '   beads += smoothstep(0.11, 0.025, d);\n' +
+          ' }\n' +
+          ' float mist = exp(-p.x * p.x * 4.5 - pow(p.y - 0.18 * vAge, 2.0) * 18.0) * 0.42 * (1.0 - vAge);\n' +
+          ' float env = sin(vAge * 3.14159) * (1.0 - smoothstep(0.75, 1.0, vAge));\n' +
+          ' float fg = 1.0 - smoothstep(uFogNear * 0.45, uFogFar * 0.4, vD);\n' +
+          ' float edgeF = smoothstep(0.04, 0.18, vUv.x) * smoothstep(0.96, 0.82, vUv.x) * smoothstep(0.02, 0.14, vUv.y) * smoothstep(0.96, 0.76, vUv.y);\n' +
+          ' float a = clamp((beads * 0.85 + mist) * env * vS * fg * edgeF, 0.0, 0.88);\n' +
+          ' if (a < 0.015) discard;\n' +
+          ' vec3 col = mix(uFogCol * 1.15 + vec3(0.08, 0.10, 0.14), vec3(0.90, 0.95, 1.0), clamp(beads * 0.75, 0.0, 1.0)) * (0.82 + 0.22 * uLight);\n' +
+          ' col += vec3(0.55, 0.65, 0.85) * uFlash * 0.7;\n' +
+          ' gl_FragColor = vec4(min(col, vec3(0.98, 0.99, 1.0)), a);\n}'
+      });
+      crownMesh = new THREE.Mesh(geo, mat);
+      crownMesh.frustumCulled = false; crownMesh.renderOrder = 9.2; crownMesh.visible = false; crownMesh.name = 'rain1504-crowns';
+      scene.add(crownMesh);
+    }
+    function addCrown(x, y, z, size, strength, tNow) {
+      if (!crownMesh) return;
+      const i = crownI; crownI = (crownI + 1) % N_CROWN;
+      const A = crA.array, B = crB.array;
+      A[i * 4] = x; A[i * 4 + 1] = y + 0.01; A[i * 4 + 2] = z; A[i * 4 + 3] = uni.uTime.value;
+      B[i * 4] = Math.min(0.55, Math.max(0.26, size * 0.52));
+      B[i * 4 + 1] = Math.min(1, strength * 1.15);
+      B[i * 4 + 2] = 0.28 + Math.random() * 0.16;
+      B[i * 4 + 3] = Math.random();
+      crA.needsUpdate = true; crB.needsUpdate = true;
+      lastCrownT = tNow;
+      U.crowns = (U.crowns || 0) + 1;
+    }
+
+    // ---------- 3a-lens. GLX-RAIN1504 peripheral camera lens raindrops (screen-space glass droplets & running trails) ----------
+    let lensScene = null, lensCam = null, lensMesh = null, lensK = 0;
+    const lensU = {
+      uTime: uni.uTime, uLensK: {value: 0}, uAspect: {value: 1.77}, uFlash: cUni.uFlash,
+      uFogCol: uni.uFogCol, uLight: uni.uLight, uRes: {value: new THREE.Vector2(1280, 720)}
+    };
+    function buildLens() {
+      if (lensMesh || !ULTRA) return;
+      lensScene = new THREE.Scene(); lensScene.name = 'rain1504-lens-scene';
+      lensCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      const geo = new THREE.PlaneGeometry(2, 2);
+      const mat = new THREE.ShaderMaterial({
+        uniforms: lensU, transparent: true, depthWrite: false, depthTest: false, fog: false,
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader:
+          'uniform float uTime, uLensK, uAspect, uFlash, uLight; uniform vec3 uFogCol; uniform vec2 uRes;\n' +
+          'float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n' +
+          '// GLX-RAIN1504b: 1 sparse layer of tiny sliding beads with thin trickle trails (grid ~3x finer than before)\n' +
+          'vec3 runLayer(vec2 uv, float t, vec2 grid, float seed) {\n' +
+          '  vec2 st = uv * grid; float col = floor(st.x);\n' +
+          '  float shift = h21(vec2(col, seed)) * 6.283;\n' +
+          '  st.y += t * 0.19 + shift;\n' +
+          '  vec2 id = floor(st); vec2 f = fract(st) - 0.5;\n' +
+          '  float n = h21(id + seed * 17.3); float n2 = h21(id * 1.9 + seed * 7.1);\n' +
+          '  float actv = step(0.42, n);\n' +
+          '  float x = (n - 0.5) * 0.5 + sin(uv.y * 30.0 + shift) * 0.03;\n' +
+          (ATMO
+            ? '  float wt = fract(t * (0.14 + 0.08 * n2) + n);\n' +
+              '  float grav = wt * wt * (0.70 + 0.30 * sin(wt * 12.566));\n' +
+              '  float y = 0.42 - grav * 0.84;\n'
+            : '  float wt = fract(t * 0.19 + n);\n' +
+              '  float y = -sin(wt * 6.283 + sin(wt * 6.283) * 0.45) * 0.36;\n') +
+          '  float aspectCell = grid.y / grid.x;\n' +
+          '  vec2 dp = vec2(f.x - x, (f.y - y) / aspectCell);\n' +
+          '  float rDrop = 0.085 + 0.045 * n2;\n' +
+          '  vec2 dpShape = vec2(dp.x, dp.y * (dp.y > 0.0 ? 0.80 : 1.05));\n' +
+          '  float drop = smoothstep(rDrop, rDrop * 0.62, length(dpShape)) * actv;\n' +
+          '  vec2 tp = vec2(f.x - x, (f.y - t * 0.19) / aspectCell);\n' +
+          '  tp.y = (fract(tp.y * 3.8) - 0.5) / 3.8;\n' +
+          '  float rTrail = 0.026 + 0.012 * n2;\n' +
+          '  float above = smoothstep(-0.02, 0.08, f.y - y) * smoothstep(0.46, 0.10, f.y - y);\n' +
+          '  float trail = smoothstep(rTrail, rTrail * 0.45, length(tp)) * above * actv;\n' +
+          '  float m = max(drop, trail * 0.7);\n' +
+          '  vec2 nrm = (drop >= trail * 0.7) ? (dpShape / max(rDrop, 0.01)) : (tp / max(rTrail, 0.01));\n' +
+          '  return vec3(nrm, m);\n' +
+          '}\n' +
+          '// GLX-RAIN1504b: 1 fine micro-bead layer of clinging droplets\n' +
+          'vec3 beadLayer(vec2 uv, float t, float scale, float seed, float thresh) {\n' +
+          '  vec2 st = uv * vec2(scale * uAspect, scale);\n' +
+          '  vec2 id = floor(st); vec2 f = fract(st) - 0.5;\n' +
+          '  float n = h21(id + seed * 31.7); float n2 = h21(id * 2.31 + seed * 11.1); float n3 = h21(id.yx * 1.7 + seed * 5.3);\n' +
+          '  float actv = step(thresh, n);\n' +
+          '  vec2 pos = (vec2(n2, n3) - 0.5) * 0.44;\n' +
+          '  float life = fract(t * 0.065 + n * 7.3);\n' +
+          '  float fade = smoothstep(0.0, 0.12, life) * smoothstep(1.0, 0.72, life);\n' +
+          '  float rad = (0.10 + 0.07 * n3) * (0.6 + 0.4 * fade);\n' +
+          '  vec2 d = f - pos;\n' +
+          '  float m = smoothstep(rad, rad * 0.6, length(d)) * actv * (0.35 + 0.65 * fade);\n' +
+          '  return vec3(d / max(rad, 0.01), m);\n' +
+          '}\n' +
+          'void main(){\n' +
+          '  if (uLensK < 0.01) discard;\n' +
+          '  // screen uv from gl_FragCoord (robust: does not depend on the uv attribute)\n' +
+          '  vec2 suv = gl_FragCoord.xy / max(uRes, vec2(1.0));\n' +
+          '  float edgeDist = min(min(suv.x, 1.0 - suv.x), min(suv.y, 1.0 - suv.y));\n' +
+          (TIER === 'full' ? '  float edgeMask = 1.0 - smoothstep(0.11, 0.21, edgeDist);   // outer ~20% border only; centre ~60% fully clear\n' : '  float edgeMask = 1.0 - smoothstep(0.08, 0.17, edgeDist);   // phone: tight outer ~17% border, ~66%+ early discard\n') +
+          '  if (edgeMask < 0.01) discard;\n' +
+          '  vec2 auv = vec2(suv.x * uAspect, suv.y);\n' +
+          '  vec3 r1 = runLayer(auv, uTime * 0.85, vec2(13.0, 6.5), 1.0);\n' +
+          '  vec3 b1 = beadLayer(suv, uTime, 30.0, 2.0, 0.40);\n' +
+          '  float mR = r1.z; float mB = b1.z * 0.9;\n' +
+          '  float m = max(mR, mB) * edgeMask * uLensK;\n' +
+          '  if (m < 0.03) discard;\n' +
+          '  vec2 nrm = (mR >= mB) ? r1.xy : b1.xy;\n' +
+          '  float nr = clamp(length(nrm), 0.0, 1.0);\n' +
+          '  vec2 nd = nr > 1e-3 ? nrm / nr : vec2(0.0, 1.0);\n' +
+          '  float rim = smoothstep(0.62, 1.0, nr);\n' +
+          '  float darkTop = rim * smoothstep(-0.2, 0.8, nd.y);\n' +
+          '  float pin = smoothstep(0.30, 0.05, length(nrm - vec2(-0.34, 0.36)));\n' +
+          '  float caustic = pow(max(dot(nd, vec2(0.2, -0.98)), 0.0), 4.0) * smoothstep(0.35, 0.95, nr);\n' +
+          '  vec3 glass = mix(uFogCol * 0.8, vec3(0.74, 0.84, 0.96), 0.55) * (0.85 + 0.2 * uLight);\n' +
+          '  vec3 col = mix(glass, vec3(0.08, 0.11, 0.16), darkTop * 0.55);\n' +
+          '  col = mix(col, vec3(0.86, 0.92, 1.0), caustic * 0.6);\n' +
+          '  col += vec3(1.0) * pin * 0.95;\n' +
+          '  col += vec3(0.8, 0.88, 1.0) * uFlash * (0.4 + pin);\n' +
+          '  float a = clamp(m * (0.20 + 0.30 * rim + 0.22 * darkTop + 0.55 * pin + 0.18 * caustic), 0.0, 0.30);\n' +
+          '  gl_FragColor = vec4(min(col, vec3(1.0)), a);\n}'
+      });
+      lensMesh = new THREE.Mesh(geo, mat);
+      lensMesh.frustumCulled = false; lensMesh.visible = false; lensMesh.name = 'rain1504-lens';
+      lensScene.add(lensMesh);
+    }
+    function stepLens(dt, rainK, dim, dk) {
+      if (!ULTRA) return;
+      if (!lensMesh && rainK > 0.06) buildLens();
+      if (!lensMesh) return;
+      const target = (!dim && dk < 0.35 && !WS.sheltered && rainK > 0.04) ? clamp01((rainK - 0.04) * 1.35) : 0;
+      lensK += (target - lensK) * Math.min(1, dt * (target > lensK ? 2.2 : 0.45));
+      if (lensK < 0.005) lensK = 0;
+      lensU.uLensK.value = lensK;
+      try {
+        const el = renderer && renderer.domElement;
+        if (el && el.height > 0) { lensU.uAspect.value = el.width / el.height; lensU.uRes.value.set(el.width, el.height); }
+      } catch (_) {}
+      lensMesh.visible = lensK > 0.01;
+    }
+
+    // ---------- 3a-wet. GLX-RAIN1504 enhanced wet reflective terrain sheen ----------
+    let wetPatched = false;
+    function patchWetUltra() {
+      if (!ULTRA || wetPatched) return;
+      try {
+        const tm = WIN.__TA && WIN.__TA.mat;
+        if (!tm || !tm.isShaderMaterial || !tm.fragmentShader || tm.fragmentShader.indexOf('uRainUltra') >= 0) return;
+        tm.uniforms.uRainUltra = {value: 1};
+        tm.uniforms.uRainFlash = cUni.uFlash;
+        tm.uniforms.uBoltDir = cUni.uBoltDir;
+        tm.uniforms.uBoltGlow = cUni.uBoltGlow;
+        let fs = tm.fragmentShader;
+        fs = fs.replace('uniform float uRainWet;', 'uniform float uRainWet; uniform float uRainUltra; uniform float uRainFlash; uniform vec3 uBoltDir; uniform float uBoltGlow;');
+        fs = fs.replace('t.rgb = mix(t.rgb, sat * (1.0 - 0.18 * rw), rw);', ATMO ? 't.rgb = mix(t.rgb, sat * (1.0 - 0.36 * rw), rw);' : 't.rgb = mix(t.rgb, sat * (1.0 - mix(0.18, 0.30, uRainUltra) * rw), rw);');
+        fs = fs.replace(
+          'gl_FragColor.rgb += uRainSunC * spec;',
+          ATMO
+            ? 'gl_FragColor.rgb += uRainSunC * spec;\n      { float wetF = pow(1.0 - max(dot(rwN, V), 0.0), 3.3) * rw; vec3 wetSky = mix(uRainSky, uRainSkyTop, 0.35) * (0.45 + 0.55 * uRainDay) + vec3(0.58, 0.72, 0.98) * max(uRainFlash, uBoltGlow) * 1.15; gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.84 + wetSky * 0.76, clamp(wetF * 0.58 + pud * 0.22, 0.0, 0.76)); if (uBoltGlow > 0.01) { vec3 bH = normalize(uBoltDir + V); float bSpec = pow(max(dot(rwN, bH), 0.0), 26.0) * uBoltGlow * rw; gl_FragColor.rgb += vec3(0.76, 0.88, 1.0) * (bSpec * 0.95 + wetF * uBoltGlow * 0.42); } }'
+            : 'gl_FragColor.rgb += uRainSunC * spec;\n      if (uRainUltra > 0.5) { float wetF = pow(1.0 - max(dot(rwN, V), 0.0), 3.0) * rw; vec3 wetSky = mix(uRainSky, uRainSkyTop, 0.35) * (0.45 + 0.55 * uRainDay) + vec3(0.55, 0.68, 0.95) * uRainFlash * 0.85; gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.86 + wetSky * 0.72, clamp(wetF * 0.55 + pud * 0.18, 0.0, 0.72)); }'
+        );
+        tm.fragmentShader = fs;
+        tm.needsUpdate = true;
+        wetPatched = true;
+        U.wetUltra = 1;
+      } catch (e) { ERR(e); }
+    }
 
 
     // ---------- 3b. reflective pools (v6b fix): a sky-mirror decal on each near puddle, readable from a distance ----------
@@ -905,14 +1244,14 @@
       pbK = new THREE.BufferAttribute(new Float32Array(PB_MAX * 6 * 3), 3); pbK.setUsage(THREE.DynamicDrawUsage);   // (cornerX, cornerZ, strength)
       g.setAttribute('position', pbPos); g.setAttribute('aC', pbK); g.setDrawRange(0, 0);
       const mat = new THREE.ShaderMaterial({
-        uniforms: {uTex: uni.uTex, uTime: uni.uTime, uFogCol: uni.uFogCol, uFlash: cUni.uFlash},
+        uniforms: {uTex: uni.uTex, uTime: uni.uTime, uFogCol: uni.uFogCol, uFlash: cUni.uFlash, uBoltDir: cUni.uBoltDir, uBoltGlow: cUni.uBoltGlow},
         transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.DoubleSide,
         polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
         vertexShader:
           'attribute vec3 aC; varying vec2 vC; varying vec3 vWP; varying float vK;\n' +
           'void main(){ vC = aC.xy; vK = aC.z; vWP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
         fragmentShader: PUDR ?
-          'uniform sampler2D uTex; uniform float uTime, uFlash; uniform vec3 uFogCol; varying vec2 vC; varying vec3 vWP; varying float vK;\n' +
+          'uniform sampler2D uTex; uniform float uTime, uFlash, uBoltGlow; uniform vec3 uFogCol, uBoltDir; varying vec2 vC; varying vec3 vWP; varying float vK;\n' +
           // GLX-RAIN1502f: analytical Fresnel sky reflection (cool silver-blue), drop-ripple normal perturbation, deep glossy wet base, organic feathered border
           'float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n' +
           'vec3 rip(vec2 p, float sc, float sd){ vec2 q = p * sc; vec2 id = floor(q); vec2 f = fract(q) - 0.5; float h = h21(id + sd); float h2 = h21(id * 1.7 + sd + 9.1);\n' +
@@ -933,9 +1272,18 @@
           ' vec3 skyC = mix(uFogCol * 0.55 + vec3(0.03, 0.04, 0.06), uFogCol * 1.0 + vec3(0.10, 0.13, 0.18), hor * hor) * (0.62 + 0.85 * cl);\n' +
           ' skyC = mix(skyC, vec3(dot(skyC, vec3(0.333))) * vec3(0.86, 0.97, 1.12), 0.55) + vec3(0.45, 0.50, 0.62) * uFlash;\n' +
           ' vec3 deep = vec3(0.016, 0.021, 0.028) + uFogCol * 0.045;\n' +
-          ' vec3 c = mix(deep, skyC, F) + vec3(0.55, 0.62, 0.72) * (r1.z + r2.z) * 0.57 * (0.4 + 0.6 * F);\n' +
-          ' c *= mix(0.60, 1.0, smoothstep(0.0, 0.5, m));\n' +
-          ' c = min(c, vec3(0.80, 0.86, 0.94));\n' +
+          (ATMO
+            ? ' vec3 bH = normalize(normalize(uBoltDir) + V); float bSp = pow(max(dot(N, bH), 0.0), 32.0) * uBoltGlow;\n' +
+              ' vec3 c = mix(deep * 0.85, skyC * 1.24 + vec3(0.05, 0.07, 0.12), clamp(F * 1.18, 0.0, 1.0)) + vec3(0.76, 0.85, 0.96) * (r1.z + r2.z) * 0.86 * (0.45 + 0.55 * F) + vec3(0.62, 0.74, 1.0) * (max(uFlash, uBoltGlow) * (0.50 + 0.55 * F) + bSp * 1.25);\n' +
+              ' c *= mix(0.60, 1.0, smoothstep(0.0, 0.45, m));\n' +
+              ' c = min(c, vec3(0.96, 0.98, 1.0));\n'
+            : ULTRA
+            ? ' vec3 c = mix(deep, skyC * 1.18 + vec3(0.04, 0.06, 0.10), clamp(F * 1.15, 0.0, 1.0)) + vec3(0.72, 0.80, 0.92) * (r1.z + r2.z) * 0.82 * (0.45 + 0.55 * F) + vec3(0.55, 0.66, 0.92) * uFlash * (0.45 + 0.55 * F);\n' +
+              ' c *= mix(0.62, 1.0, smoothstep(0.0, 0.45, m));\n' +
+              ' c = min(c, vec3(0.94, 0.97, 1.0));\n'
+            : ' vec3 c = mix(deep, skyC, F) + vec3(0.55, 0.62, 0.72) * (r1.z + r2.z) * 0.57 * (0.4 + 0.6 * F);\n' +
+              ' c *= mix(0.60, 1.0, smoothstep(0.0, 0.5, m));\n' +
+              ' c = min(c, vec3(0.80, 0.86, 0.94));\n') +
           ' float nearF = smoothstep(1.2, 3.0, length(cameraPosition - vWP));\n' +
           ' gl_FragColor = vec4(c, m * clamp(0.55 + 0.45 * vK, 0.0, 1.0) * mix(0.86, 0.95, F) * mix(0.35, 1.0, nearF));\n}'
           :
@@ -1001,22 +1349,36 @@
       msB = new THREE.InstancedBufferAttribute(new Float32Array(N_MIST * 4), 4); msB.setUsage(THREE.DynamicDrawUsage);
       geo.setAttribute('aA', msA); geo.setAttribute('aB', msB); geo.instanceCount = N_MIST;
       const mat = new THREE.ShaderMaterial({
-        uniforms: {uTex: uni.uTex, uMK: {value: 0}, uTime: uni.uTime, uFogCol: uni.uFogCol, uFogNear: uni.uFogNear, uFogFar: uni.uFogFar},
+        uniforms: {uTex: uni.uTex, uMK: {value: 0}, uTime: uni.uTime, uFogCol: uni.uFogCol, uFogNear: uni.uFogNear, uFogFar: uni.uFogFar, uFlash: cUni.uFlash, uBoltGlow: cUni.uBoltGlow},
         transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.DoubleSide,
         vertexShader:
           'attribute vec4 aA; attribute vec4 aB; varying vec2 vUv; varying float vD; varying float vA; varying float vPh;\n' +
-          'void main(){ vUv = uv; vec3 r = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]) + vec3(1e-4, 0.0, 0.0));\n' +
+          'void main(){ vUv = position.xy + 0.5; vec3 r = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]) + vec3(1e-4, 0.0, 0.0));\n' +
           ' vec3 wp = aA.xyz + r * position.x * aA.w + vec3(0.0, (position.y + 0.5) * aB.x, 0.0);\n' +
           ' vD = distance(wp, cameraPosition); vA = aB.z; vPh = aB.y;\n' +
           ' gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0); }',
         fragmentShader:
-          'uniform sampler2D uTex; uniform float uMK, uTime; ' + FOG_GLSL + 'varying vec2 vUv; varying float vD; varying float vA; varying float vPh;\n' +
-          'void main(){ float n = texture2D(uTex, vec2(vUv.x * 0.6 + vPh + uTime * 0.006, vUv.y * 0.32 + vPh * 0.7)).r;\n' +
-          ' float n2 = texture2D(uTex, vec2(vUv.x * 1.7 - uTime * 0.01, vUv.y * 0.9 + vPh)).g;\n' +
-          ' float shape = pow(sin(vUv.x * 3.14159), 1.4) * smoothstep(0.0, 0.4, vUv.y) * smoothstep(1.0, 0.45, vUv.y);\n' +
-          (MEF ? ' shape *= smoothstep(0.0, 0.10, vUv.x) * smoothstep(1.0, 0.90, vUv.x) * smoothstep(0.0, 0.18, vUv.y) * smoothstep(1.0, 0.82, vUv.y);   // GLX-RAIN1502f: hard-edge guard\n' : '') +
-          ' float a = smoothstep(0.32, 0.85, n * 0.75 + n2 * 0.35) * shape * vA * uMK * ' + (FIX && !WIN.__noRainMistFar1501 ? 'smoothstep(16.0, 34.0, vD) * 0.75;\n' : 'smoothstep(4.0, 16.0, vD);\n') +   // GLX-RAIN1501d: mist banks only read in the distance (off: __noRainMistFar1501)
-          ' if (a < 0.008) discard; gl_FragColor = vec4(uFogCol * 1.07 + vec3(0.02), min(a, 0.55)); }'
+          (ATMO
+            ? 'uniform sampler2D uTex; uniform float uMK, uTime, uFlash, uBoltGlow; ' + FOG_GLSL + 'varying vec2 vUv; varying float vD; varying float vA; varying float vPh;\n' +
+              'void main(){ float n = texture2D(uTex, vec2(vUv.x * 0.65 + vPh + uTime * 0.007, vUv.y * 0.36 + vPh * 0.7)).r;\n' +
+              ' float n2 = texture2D(uTex, vec2(vUv.x * 1.9 - uTime * 0.012, vUv.y * 0.95 + vPh)).g;\n' +
+              ' vec2 q = (vUv - 0.5) * 2.0; float rad = 1.0 - smoothstep(0.42, 0.96, length(q));\n' +
+              ' float vGrad = smoothstep(0.0, 0.24, vUv.y) * smoothstep(1.0, 0.32, vUv.y);\n' +
+              ' float shape = pow(sin(vUv.x * 3.14159), 1.65) * vGrad * rad;\n' +
+              ' shape *= smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x) * smoothstep(0.0, 0.18, vUv.y) * smoothstep(1.0, 0.78, vUv.y);\n' +
+              ' float distF = smoothstep(18.0, 38.0, vD) * (1.0 - smoothstep(uFogFar * 0.75, uFogFar * 1.35, vD) * 0.35);\n' +
+              ' float a = smoothstep(0.30, 0.84, n * 0.72 + n2 * 0.38) * shape * vA * uMK * distF * 0.68;\n' +
+              ' if (a < 0.008) discard;\n' +
+              ' vec3 col = mix(uFogCol * 0.96, uFogCol * 1.16 + vec3(0.05, 0.07, 0.11), vUv.y * 0.65 + n2 * 0.35);\n' +
+              ' col += vec3(0.45, 0.58, 0.86) * max(uFlash, uBoltGlow) * 0.42;\n' +
+              ' gl_FragColor = vec4(col, min(a, 0.46)); }'
+            : 'uniform sampler2D uTex; uniform float uMK, uTime; ' + FOG_GLSL + 'varying vec2 vUv; varying float vD; varying float vA; varying float vPh;\n' +
+              'void main(){ float n = texture2D(uTex, vec2(vUv.x * 0.6 + vPh + uTime * 0.006, vUv.y * 0.32 + vPh * 0.7)).r;\n' +
+              ' float n2 = texture2D(uTex, vec2(vUv.x * 1.7 - uTime * 0.01, vUv.y * 0.9 + vPh)).g;\n' +
+              ' float shape = pow(sin(vUv.x * 3.14159), 1.4) * smoothstep(0.0, 0.4, vUv.y) * smoothstep(1.0, 0.45, vUv.y);\n' +
+              (MEF ? ' shape *= smoothstep(0.0, 0.10, vUv.x) * smoothstep(1.0, 0.90, vUv.x) * smoothstep(0.0, 0.18, vUv.y) * smoothstep(1.0, 0.82, vUv.y);   // GLX-RAIN1502f: hard-edge guard\n' : '') +
+              ' float a = smoothstep(0.32, 0.85, n * 0.75 + n2 * 0.35) * shape * vA * uMK * ' + (FIX && !WIN.__noRainMistFar1501 ? 'smoothstep(16.0, 34.0, vD) * 0.75;\n' : 'smoothstep(4.0, 16.0, vD);\n') +
+              ' if (a < 0.008) discard; gl_FragColor = vec4(uFogCol * 1.07 + vec3(0.02), min(a, 0.55)); }')
       });
       mistMesh = new THREE.Mesh(geo, mat);
       mistMesh.frustumCulled = false; mistMesh.renderOrder = 4; mistMesh.visible = false; mistMesh.name = 'rain1500-mist';
@@ -1254,9 +1616,186 @@
     const PULSES = [[0, 1], [0.075, 0.45], [0.16, 0.85], [0.3, 0.35], [0.46, 0.6]];
     let pulseI = 99, lastSeq = 0;
     const flashDir = new THREE.Vector3(0, 1, 0), FLASH_COL = new THREE.Color(0xdfe8ff);
+    // ---------- 9a. GLX-ATMO1505 procedural 3D forked lightning bolt (zero per-frame allocations) ----------
+    const BOLT_MAX = TIER === 'low' ? 42 : TIER === 'mid' ? 68 : 96;
+    let boltMesh = null, boltPosA = null, boltOthA = null, boltSideA = null, boltAge = 99, boltAlpha = 0, boltGlow = 0;
+    const boltU = { uAlpha: {value: 0} };
+    const boltDirV = new THREE.Vector3(0, 0.5, 0.86);
+    const ATMO_SKY_TOP = new THREE.Color(0x1b2435), ATMO_SKY_HOR = new THREE.Color(0x5b6e84), ATMO_FOG_COL = new THREE.Color(0x445365);
+    function buildBolt3D() {
+      if (boltMesh || !ATMO || !ON.bolt) return;
+      const geo = new THREE.BufferGeometry();
+      boltPosA = new THREE.BufferAttribute(new Float32Array(BOLT_MAX * 4 * 3), 3); boltPosA.setUsage(THREE.DynamicDrawUsage);
+      boltOthA = new THREE.BufferAttribute(new Float32Array(BOLT_MAX * 4 * 3), 3); boltOthA.setUsage(THREE.DynamicDrawUsage);
+      boltSideA = new THREE.BufferAttribute(new Float32Array(BOLT_MAX * 4 * 3), 3); boltSideA.setUsage(THREE.DynamicDrawUsage);
+      const idx = new Uint16Array(BOLT_MAX * 6);
+      for (let i = 0; i < BOLT_MAX; i++) {
+        const v = i * 4, o = i * 6;
+        idx[o] = v; idx[o + 1] = v + 1; idx[o + 2] = v + 2;
+        idx[o + 3] = v + 2; idx[o + 4] = v + 1; idx[o + 5] = v + 3;
+      }
+      geo.setAttribute('position', boltPosA);
+      geo.setAttribute('aOther', boltOthA);
+      geo.setAttribute('aSide', boltSideA);
+      geo.setIndex(new THREE.BufferAttribute(idx, 1));
+      geo.setDrawRange(0, 0);
+      const mat = new THREE.ShaderMaterial({
+        uniforms: boltU,
+        transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+        vertexShader:
+          'attribute vec3 aOther; attribute vec3 aSide; varying float vX; varying float vInt;\n' +
+          'void main(){\n' +
+          '  vec3 dir = aOther;\n' +
+          '  vec3 vd = normalize(cameraPosition - position);\n' +
+          '  vec3 side = cross(vd, dir); float sd = length(side);\n' +
+          '  side = sd > 1e-4 ? (side / sd) : vec3(1.0, 0.0, 0.0);\n' +
+          '  vec3 wp = position + side * (aSide.x * aSide.y);\n' +
+          '  vX = aSide.x; vInt = aSide.z;\n' +
+          '  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);\n' +
+          '}',
+        fragmentShader:
+          'uniform float uAlpha; varying float vX; varying float vInt;\n' +
+          'void main(){\n' +
+          '  float r = abs(vX);\n' +
+          '  float core = exp(-r * r * 26.0);\n' +
+          '  float mid = exp(-r * r * 6.0);\n' +
+          '  float halo = exp(-r * r * 2.0);\n' +
+          '  vec3 c = vec3(0.96, 0.99, 1.0) * core * 1.55 + vec3(0.46, 0.70, 1.0) * mid * 0.95 + vec3(0.34, 0.24, 0.72) * halo * 0.55;\n' +
+          '  float a = (core + mid * 0.65 + halo * 0.35) * vInt * uAlpha;\n' +
+          '  if (a < 0.008) discard;\n' +
+          '  gl_FragColor = vec4(c * vInt * uAlpha, clamp(a, 0.0, 1.0));\n' +
+          '}'
+      });
+      boltMesh = new THREE.Mesh(geo, mat);
+      boltMesh.frustumCulled = false; boltMesh.renderOrder = 8.2; boltMesh.visible = false; boltMesh.name = 'atmo1505-bolt3d';
+      boltMesh.userData.__dcK = 0; boltMesh.userData.__dcR = 1e9;
+      scene.add(boltMesh);
+      U.bolt3D = 1;
+    }
+    function writeBoltSeg(sIdx, x0, y0, z0, x1, y1, z1, w0, w1, inten) {
+      if (sIdx >= BOLT_MAX) return sIdx;
+      const P3 = boltPosA.array, O3 = boltOthA.array, S3 = boltSideA.array;
+      const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, dl = Math.hypot(dx, dy, dz) || 1;
+      const ux = dx / dl, uy = dy / dl, uz = dz / dl;
+      const base = sIdx * 12;
+      // v0: start left (-1), v1: start right (+1), v2: end left (-1), v3: end right (+1) -> clean untwisted quad
+      P3[base] = x0; P3[base + 1] = y0; P3[base + 2] = z0; O3[base] = ux; O3[base + 1] = uy; O3[base + 2] = uz; S3[base] = -1; S3[base + 1] = w0; S3[base + 2] = inten;
+      P3[base + 3] = x0; P3[base + 4] = y0; P3[base + 5] = z0; O3[base + 3] = ux; O3[base + 4] = uy; O3[base + 5] = uz; S3[base + 3] = 1; S3[base + 4] = w0; S3[base + 5] = inten;
+      P3[base + 6] = x1; P3[base + 7] = y1; P3[base + 8] = z1; O3[base + 6] = ux; O3[base + 7] = uy; O3[base + 8] = uz; S3[base + 6] = -1; S3[base + 7] = w1; S3[base + 8] = inten;
+      P3[base + 9] = x1; P3[base + 10] = y1; P3[base + 11] = z1; O3[base + 9] = ux; O3[base + 10] = uy; O3[base + 11] = uz; S3[base + 9] = 1; S3[base + 10] = w1; S3[base + 11] = inten;
+      return sIdx + 1;
+    }
+    function spawnBolt3D(bi) {
+      if (!ATMO || !ON.bolt) return;
+      if (!boltMesh) buildBolt3D();
+      if (!boltMesh) return;
+      let bx = bi.x, bz = bi.z;
+      try {
+        camera.getWorldDirection(fwd);
+        const hl = Math.hypot(fwd.x, fwd.z) || 1;
+        const fx = fwd.x / hl, fz = fwd.z / hl;
+        const rx = bx - P.x, rz = bz - P.z, hd = Math.hypot(rx, rz) || 1;
+        const dotF = (rx * fx + rz * fz) / hd;
+        if (dotF < 0.45 || hd < 38 || hd > 125) {
+          const ang = (bi.kind === 'test' ? -0.04 : (Math.random() - 0.5) * 0.72);
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          const dx = fx * ca - fz * sa, dz = fx * sa + fz * ca;
+          const nd = 64 + Math.random() * 26;
+          bx = P.x + dx * nd; bz = P.z + dz * nd;
+          bi.x = bx; bi.z = bz;
+        }
+      } catch (_) {}
+      const dxC = bx - P.x, dzC = bz - P.z, hdC = Math.hypot(dxC, dzC) || 1;
+      const px = -dzC / hdC, pz = dxC / hdC;
+      const topY = P.y + 52 + Math.random() * 10;
+      const botY = P.y - 4 + Math.random() * 8;
+      const mainN = TIER === 'low' ? 14 : 18;
+      let sIdx = 0;
+      let cx = bx + (Math.random() - 0.5) * 6, cy = topY, cz = bz + (Math.random() - 0.5) * 6;
+      const forks = [];
+      for (let i = 1; i <= mainN && sIdx < BOLT_MAX; i++) {
+        const t = i / mainN;
+        const jit = (1 - Math.abs(t - 0.45)) * 7.5;
+        const lat = (Math.random() - 0.5) * jit;
+        const dep = (Math.random() - 0.5) * jit * 0.45;
+        const nx = bx + px * lat + (dxC / hdC) * dep + (Math.random() - 0.5) * 1.4;
+        const ny = topY + (botY - topY) * t;
+        const nz = bz + pz * lat + (dzC / hdC) * dep + (Math.random() - 0.5) * 1.4;
+        const w0 = 1.65 * (1 - (i - 1) / mainN * 0.52);
+        const w1 = 1.65 * (1 - t * 0.52);
+        sIdx = writeBoltSeg(sIdx, cx, cy, cz, nx, ny, nz, w0, w1, 1.0);
+        if (i >= 3 && i <= mainN - 4 && (i === 4 || i === 7 || i === 10 || i === 13 || Math.random() < 0.28) && forks.length < (TIER === 'low' ? 3 : 5)) {
+          forks.push({x: nx, y: ny, z: nz, dir: (forks.length % 2 === 0 ? 1 : -1) * (0.75 + Math.random() * 0.65), segs: 5 + ((Math.random() * 4) | 0), w: w1 * 0.72, inten: 0.72});
+        }
+        cx = nx; cy = ny; cz = nz;
+      }
+      for (let f = 0; f < forks.length && sIdx < BOLT_MAX; f++) {
+        const fk = forks[f];
+        let fx0 = fk.x, fy0 = fk.y, fz0 = fk.z;
+        for (let j = 1; j <= fk.segs && sIdx < BOLT_MAX; j++) {
+          const ft = j / fk.segs;
+          const stepLat = fk.dir * (2.6 + Math.random() * 2.2) + (Math.random() - 0.5) * 2.4;
+          const fx1 = fx0 + px * stepLat + (Math.random() - 0.5) * 1.6;
+          const fy1 = fy0 - (2.8 + Math.random() * 2.4);
+          const fz1 = fz0 + pz * stepLat + (Math.random() - 0.5) * 1.6;
+          const w0 = fk.w * (1 - (j - 1) / fk.segs * 0.72);
+          const w1 = fk.w * (1 - ft * 0.78);
+          sIdx = writeBoltSeg(sIdx, fx0, fy0, fz0, fx1, fy1, fz1, w0, w1, fk.inten * (1 - ft * 0.35));
+          if (j === 2 && TIER !== 'low' && sIdx + 3 < BOLT_MAX) {
+            let tx = fx1, ty = fy1, tz = fz1;
+            const tDir = -fk.dir * 0.85;
+            for (let k = 1; k <= 3 && sIdx < BOLT_MAX; k++) {
+              const tx1 = tx + px * tDir * (1.8 + Math.random() * 1.6);
+              const ty1 = ty - (2.1 + Math.random() * 1.5);
+              const tz1 = tz + pz * tDir * (1.8 + Math.random() * 1.6);
+              sIdx = writeBoltSeg(sIdx, tx, ty, tz, tx1, ty1, tz1, w1 * 0.65, w1 * 0.25, 0.48 * (1 - k * 0.2));
+              tx = tx1; ty = ty1; tz = tz1;
+            }
+          }
+          fx0 = fx1; fy0 = fy1; fz0 = fz1;
+        }
+      }
+      boltPosA.needsUpdate = true; boltOthA.needsUpdate = true; boltSideA.needsUpdate = true;
+      boltMesh.geometry.setDrawRange(0, sIdx * 6);
+      boltAge = 0; boltAlpha = 1.0; boltGlow = 1.0;
+      boltDirV.set(bx - P.x, 38, bz - P.z).normalize();
+      cUni.uBoltDir.value.copy(boltDirV);
+      cUni.uBoltGlow.value = 1.0;
+      boltU.uAlpha.value = 1.0;
+      boltMesh.visible = true;
+      U.boltSegs = sIdx;
+    }
     function stepBolt(dt, tNow, k) {
       if (!ON.bolt) return;
-      if (boltInfo && boltInfo.seq !== lastSeq) { lastSeq = boltInfo.seq; pulseI = 0; }
+      if (boltInfo && boltInfo.seq !== lastSeq) {
+        lastSeq = boltInfo.seq; pulseI = 0;
+        if (ATMO && boltInfo.kind !== 'sheet') spawnBolt3D(boltInfo);
+        else if (ATMO && boltInfo.kind === 'sheet') {
+          boltDirV.set(boltInfo.x - P.x, 36, boltInfo.z - P.z).normalize();
+          cUni.uBoltDir.value.copy(boltDirV);
+          boltGlow = Math.max(boltGlow, 0.65);
+        }
+      }
+      if (ATMO && boltMesh) {
+        if (boltAge < 0.44) {
+          boltAge += dt;
+          let env = 0;
+          if (boltAge < 0.09) env = 1.0;
+          else if (boltAge < 0.14) env = 0.38;
+          else if (boltAge < 0.24) env = 0.94;
+          else env = Math.max(0, 1.0 - (boltAge - 0.24) / 0.20) * 0.85;
+          boltAlpha = env;
+          boltU.uAlpha.value = boltAlpha;
+          boltMesh.visible = boltAlpha > 0.01;
+          boltGlow = Math.max(boltGlow * Math.exp(-5.5 * dt), env * 0.95);
+        } else {
+          boltAlpha = 0;
+          if (boltMesh.visible) boltMesh.visible = false;
+          boltGlow *= Math.exp(-6.5 * dt);
+          if (boltGlow < 0.004) boltGlow = 0;
+        }
+        cUni.uBoltGlow.value = boltGlow;
+      }
       if (boltInfo && pulseI < PULSES.length) {
         const el = tNow - boltInfo.t0, sheet = boltInfo.kind === 'sheet';
         while (pulseI < PULSES.length && el >= PULSES[pulseI][0]) {
@@ -1288,14 +1827,27 @@
       scene.onBeforeRender = function (r, s, c) {
         try { if (ob) ob.apply(this, arguments); } catch (_) {}
         try {
+          if (ATMO && precipK > 0.02 && !inDim() && !isSnow()) {
+            const ak = Math.min(1, precipK * 0.82);
+            try {
+              if (typeof skyUniforms !== 'undefined' && skyUniforms) {
+                if (skyUniforms.top && skyUniforms.top.value) skyUniforms.top.value.lerp(ATMO_SKY_TOP, ak * 0.58);
+                if (skyUniforms.hor && skyUniforms.hor.value) skyUniforms.hor.value.lerp(ATMO_SKY_HOR, ak * 0.45);
+              }
+              if (scene.fog && scene.fog.color && flashLight < 0.15) {
+                scene.fog.color.lerp(ATMO_FOG_COL, ak * 0.36);
+                if (scene.background && scene.background.isColor) scene.background.copy(scene.fog.color);
+              }
+            } catch (_) {}
+          }
           if (scene.fog) { uni.uFogCol.value.copy(scene.fog.color); uni.uFogNear.value = scene.fog.near; uni.uFogFar.value = scene.fog.far; }
           if (flashLight > 0.01 && !flashDone && typeof sunL !== 'undefined' && sunL) {
             flashDone = true;
             const cave = clamp01(typeof caveL === 'number' ? caveL : caveDeep());
             sunL.color.lerp(FLASH_COL, Math.min(1, flashLight));
-            sunL.intensity += flashLight * 1.7 * (1 - cave);
+            sunL.intensity += flashLight * (ULTRA ? 2.45 : 1.7) * (1 - cave);
             sunL.position.set(P.x + flashDir.x * 50, P.y + Math.max(20, flashDir.y * 50), P.z + flashDir.z * 50);
-            if (typeof hemi !== 'undefined' && hemi) hemi.intensity += flashLight * 0.35 * (1 - cave);
+            if (typeof hemi !== 'undefined' && hemi) hemi.intensity += flashLight * (ULTRA ? 0.58 : 0.35) * (1 - cave);
           }
         } catch (e) { ERR(e); }
       };
@@ -1353,7 +1905,7 @@
             const day = typeof daylight === 'number' ? daylight : 1;
             const dawn = (day > 0.15 && day < 0.75) ? 0.35 : 0;
             afterK += ((raining ? 1 : 0) - afterK) * Math.min(1, fdt / 20);
-            const mk = Math.min(1, Math.max(precipK * 0.9, wet * 0.75, dawn * (0.3 + 0.7 * wet), afterK * 0.6)) * (1 - clamp01(dk)) * (dim ? 0 : 1) * (WS.type === "sandstorm" ? 0 : 1);
+            const mk = Math.min(1, Math.max(precipK * (ULTRA ? 1.0 : 0.9), wet * 0.75, dawn * (0.3 + 0.7 * wet), afterK * 0.6)) * (1 - clamp01(dk)) * (dim ? 0 : 1) * (WS.type === "sandstorm" ? 0 : 1);
             if (!mistMesh && mk > 0.02) buildMist();
             mistDt += fdt;
             if (!HALF || (halfF & 1) === 0) { stepMist(Math.min(mistDt, 0.2), mk); mistDt = 0; }
@@ -1367,6 +1919,13 @@
           }
           if (skDet && dripMesh && dripMesh.visible) dripMesh.visible = false;
           try { rUni.uSky.value.copy(uni.uFogCol.value).multiplyScalar(1.7).addScalar(0.1); } catch (_) {}
+        }
+        if (ULTRA) {
+          const skDetU = WIN.__skRainDetail === true;
+          if (!crownMesh && rainK > 0.02 && ON.ring && !skDetU) buildCrowns();
+          if (crownMesh) crownMesh.visible = !skDetU && !snow && !dim && (rainK > 0.02 || (tNow - lastCrownT) < 0.5);
+          patchWetUltra();
+          stepLens(fdt, snow ? 0 : rainK, dim, dk);
         }
         fixDome(fdt);
         fixFine(fdt);
@@ -1386,7 +1945,7 @@
       on: U.on, k: U.k, fine: U.fine ? (U.fine.on + '' + U.fine.drops + U.fine.close + U.fine.far + U.fine.sheets) : '', tier: U.tier, cloud: U.cloud, sheets: U.sheets, rings: U.rings, mist: U.mist, drips: U.drips,
       bolts: U.bolts, sheet: U.sheet, rainbow: U.rainbow, dry: U.dry, vis: U.vis, hooks: U.hooks, err: U.err, off: U.off || 0,
       wind: [Math.round(windV.x * 10) / 10, Math.round(windV.z * 10) / 10], squall: Math.round(squall * 100) / 100,
-      fix: U.fix, dome: U.dome || 0, ov: U.ov ? {on: U.ov.on, moved: U.ov.moved.join(','), draws: U.ov.draws, main: U.ov.mainN} : null, drops1501: U.drops1501, state: WS
+      fix: U.fix, ultra1504: U.ultra1504, atmo1505: U.atmo1505, bolt3D: U.bolt3D || 0, boltSegs: U.boltSegs || 0, boltActive: boltAlpha > 0.01 ? 1 : 0, wetUltra: U.wetUltra || 0, crowns: U.crowns || 0, lensDraws: U.lensDraws || 0, lensK: Math.round(lensK * 100) / 100, dome: U.dome || 0, ov: U.ov ? {on: U.ov.on, moved: U.ov.moved.join(','), draws: U.ov.draws, main: U.ov.mainN} : null, drops1501: U.drops1501, state: WS
     });
   } catch (e) { ERR(e); }
 })(window);
