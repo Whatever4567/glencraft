@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.331';
+const GAME_VERSION = '1.2.332';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65793,6 +65793,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.332", "d": "2026-12-21", "notes": ["Fixed first-person pickaxe, sword, and tool grips so your sleeved arm and hand hold the handle cleanly in view","Bare hands now show both connected sleeved hands naturally at the bottom corners when the empty hotbar slot is selected","Fixed first-person swimming arms so both connected sleeved arms stroke smoothly in water (bare-handed or holding a tool)","Third-person tool and sword hold now extends your arm out in front with the item seated cleanly in your palm"]},
 {"v": "v1.2.331", "d": "2026-12-21", "notes": ["Connected first-person arms and hands: full sleeved arms now grip picks, swords, tools, and blocks cleanly in first person, matching your third-person hold.","Empty bare-hands hotbar slot: added a dedicated empty slot to the hotbar so you can switch straight to bare hands any time.","Smooth swimming in first and third person: removed the separated blocky swim arms so your real sleeved arms stroke smoothly whether bare-handed or holding a tool, synced with your third-person swim pose."]},
 {"v": "v1.2.330", "d": "2026-12-21", "notes": ["Much faster world loading for both new and saved worlds: loads the playable spawn ring first and streams outer hills smoothly instead of waiting for every distant chunk.","Smoother walking with tools and in third person: removed heavy per-frame item scans, vertex loops, and extra stacked hand bobbing so tools sit steady in hand and switching to third person stays smooth.","Phone stability fix: removed the giant post-spawn chunk freeze, staggered initial animals, stopped per-frame layout checks, and capped oversized phone render buffers to stop crashes (off: ?noLoadFix330=1)."]},
 {"v": "v1.2.329", "d": "2026-12-21", "notes": ["Crisp block textures are back by default (the bumpy block effect is now opt-in via ?nextGenBlocks=1, while keeping the new loch water, sky, rain, audio, and models).","TARDIS doorway cleared: the middle bar now steps out of the way when you open the doors so you can walk straight in, interior hum stays strictly inside the box, and the inside screen + room run much smoother.","Caves and mob spawning fixed: underground terrain and mobs no longer clash to cause lag spikes, deep caves spawn mobs cleanly with proper headroom, and stuck or far-off mobs no longer block fresh spawns."]},
@@ -134470,6 +134471,632 @@ uniform float uMdlNAO, uMdlNCav;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);
   else install();
   setTimeout(install, 600);
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-fp-arms-332">
+/* GLX-FP-ARMS-332 (v1.2.332): clean 1P sleeved arms & tool grips, dual bare hands, smooth 1P swim arms, and 3P extended-arm grip parity.
+   Purely additive (zero deleted lines). Off-switch: ?noFpArms332=1 or window.__noFpArms332 = true. */
+(function glxFpArms332(W) {
+  'use strict';
+  var qs = ''; try { qs = String(location.search || ''); } catch (_) {}
+  var offQ = qs.indexOf('noFpArms332=1') >= 0;
+  if (offQ) W.__noFpArms332 = true;
+  var isOff = function () { return offQ || !!W.__noFpArms332; };
+
+  if (!isOff()) {
+    W.__noFpArms = true;
+    W.__noCubeItems = true;
+  }
+
+  var U = W.__fpArms332 = {
+    ver: '1.2.332',
+    on: isOff() ? 0 : 1,
+    off: isOff() ? 1 : 0,
+    frames1p: 0,
+    frames3p: 0,
+    swimFrames: 0,
+    bareFrames: 0,
+    tpSeats: 0,
+    c51Hid: 0,
+    hooked: { render: 0, sync: 0, wrap: 0, rig: 0, hotbar: 0 },
+    err: null
+  };
+  var ERR = function (where, e) {
+    if (!U.err) U.err = where + ': ' + String((e && e.message) || e).slice(0, 180);
+  };
+
+  function T3() { return (typeof THREE !== 'undefined' && THREE) || W.THREE || null; }
+  function getSelId() { try { return typeof selId !== 'undefined' ? (+selId || 0) : (+W.selId || 0); } catch (_) { return 0; } }
+  function getCamMode() { try { return typeof camMode !== 'undefined' ? (camMode | 0) : (W.camMode | 0); } catch (_) { return 0; } }
+  function isStarted() { try { return typeof started !== 'undefined' ? !!started : !!W.started; } catch (_) { return false; } }
+  function isDead() { try { return typeof dead !== 'undefined' ? !!dead : !!W.dead; } catch (_) { return false; } }
+  function isAds() {
+    try {
+      if (W.__c340 && +W.__c340.k > 0.45) return true;
+      if (W.__c288 && W.__c288.aiming) return true;
+      if (W.__c145 && (W.__c145.force || W.__c145.hold)) return true;
+      if (W.__vm && +W.__vm.k > 0.75) return true;
+    } catch (_) {}
+    return false;
+  }
+  function getHand() { try { return typeof hand !== 'undefined' ? hand : (W.hand || null); } catch (_) { return null; } }
+  function getHeld() { try { return typeof held !== 'undefined' ? held : (W.held || null); } catch (_) { return null; } }
+  function getCamera() { try { return typeof camera !== 'undefined' ? camera : (W.camera || null); } catch (_) { return null; } }
+  function getScene() { try { return typeof scene !== 'undefined' ? scene : (W.scene || null); } catch (_) { return null; } }
+  function getRenderer() { try { return typeof renderer !== 'undefined' ? renderer : (W.renderer || null); } catch (_) { return null; } }
+  function getWM() { try { return typeof worldModel !== 'undefined' ? worldModel : (W.worldModel || null); } catch (_) { return null; } }
+  function getHeld3p() { try { return typeof heldMesh3p !== 'undefined' ? heldMesh3p : null; } catch (_) { return null; } }
+
+  function classifyId(id) {
+    id = +id || 0;
+    if (!id) return 'empty';
+    var it = (typeof IT !== 'undefined' && IT) || W.IT || {};
+    var tl = (typeof TOOL !== 'undefined' && TOOL) || W.TOOL || {};
+    var gn = (typeof GUN !== 'undefined' && GUN) || W.GUN || {};
+    if (id === 212 || id === it.PISTOL) return 'pistol';
+    if (id === 213 || id === it.MUSKET) return 'musket';
+    if (gn && gn[id]) return id === 212 ? 'pistol' : 'musket';
+    if (id === 67 || id === 257 || id === it.TORCH) return 'torch';
+    if (id === 39 || id === 48 || id === 201 || id === it.BUCKET || id === it.WATERB || id === it.LAVAB) return 'bucket';
+    var td = tl && tl[id];
+    if (td && td[0]) return td[0];
+    if (id === 40 || id === 41 || id === 92 || id === 96 || id === 124 || id === 264 || id === it.WPICK || id === it.SPICK || id === it.IPICK || id === it.GPICK || id === it.DPICK) return 'pick';
+    if (id === 44 || id === 45 || id === 93 || id === 97 || id === 125 || id === it.WAXE || id === it.SAXE || id === it.IAXE || id === it.GAXE || id === it.DAXE) return 'axe';
+    if (id === 42 || id === 43 || id === 94 || id === 98 || id === 126 || id === 217 || id === 266 || id === it.WSWORD || id === it.SSWORD || id === it.ISWORD || id === it.GSWORD || id === it.DSWORD || id === it.SILVERSWORD) return 'sword';
+    return 'block';
+  }
+
+  function isSwimmingNow() {
+    try {
+      if (typeof swimming !== 'undefined' && swimming) return true;
+      if (W.swimDeep) return true;
+      var sa = W.__fpSwimAni;
+      if (sa && !sa.off && typeof sa.swimW === 'number' && sa.swimW > 0.12) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  // Scratch math (allocated once, zero per-frame allocations)
+  var scratchReady = false;
+  var vDirC, vDirW, vLoc, vDown, vPosC, vHp, vPn, vPw, vCen;
+  var mInv, m3Inv, qHq, qCam, qRig, qLocal, eTmp, bTmp;
+  function ensureScratch() {
+    if (scratchReady) return true;
+    var T = T3(); if (!T) return false;
+    vDirC = new T.Vector3(); vDirW = new T.Vector3(); vLoc = new T.Vector3();
+    vDown = new T.Vector3(0, -1, 0);
+    vPosC = new T.Vector3();
+    vHp = new T.Vector3(); vPn = new T.Vector3(); vPw = new T.Vector3(); vCen = new T.Vector3();
+    mInv = new T.Matrix4(); m3Inv = new T.Matrix3();
+    qHq = new T.Quaternion(); qCam = new T.Quaternion(); qRig = new T.Quaternion(); qLocal = new T.Quaternion();
+    eTmp = new T.Euler(0, 0, 0, 'YXZ');
+    bTmp = new T.Box3();
+    scratchReady = true;
+    return true;
+  }
+
+  // Balanced FPS framing for pickaxe/axe/shovel/hoe (natural lower-right grip, head fully in view)
+  var TOOL_FRAME = { dx: 0.02, dy: -0.26, dz: -0.18, fov: 0.88, s: 0.95, armS: 0.96 };
+  var BLOCK_FRAME = { dx: -0.16, dy: -0.02, dz: 0.02, fov: 0.76, s: 0.92, armS: 1.06 };
+  var TOOL_KEYS = ['pick', 'p761', 'p760', 'axe', 'shovel', 'hoe'];
+  function patchToolFrames() {
+    var HF = W.__heldFrame1251;
+    if (!HF || !HF.FRAME) return;
+    if (HF.FRAME.block && (HF.FRAME.block.dx !== BLOCK_FRAME.dx || HF.FRAME.block.armS !== BLOCK_FRAME.armS)) {
+      HF.FRAME.block.dx = BLOCK_FRAME.dx; HF.FRAME.block.dy = BLOCK_FRAME.dy; HF.FRAME.block.dz = BLOCK_FRAME.dz;
+      HF.FRAME.block.fov = BLOCK_FRAME.fov; HF.FRAME.block.s = BLOCK_FRAME.s; HF.FRAME.block.armS = BLOCK_FRAME.armS;
+    }
+    for (var i = 0; i < TOOL_KEYS.length; i++) {
+      var k = TOOL_KEYS[i];
+      var F = HF.FRAME[k];
+      if (!F) continue;
+      if (F.dz !== TOOL_FRAME.dz || F.dy !== TOOL_FRAME.dy || F.dx !== TOOL_FRAME.dx) {
+        F.dx = TOOL_FRAME.dx;
+        F.dy = TOOL_FRAME.dy;
+        F.dz = TOOL_FRAME.dz;
+        F.fov = TOOL_FRAME.fov;
+        F.s = TOOL_FRAME.s;
+        F.armS = TOOL_FRAME.armS;
+      }
+    }
+  }
+
+  // Cached c51 legacy disconnected swim-arm group (no per-frame traverse)
+  var c51Cached = null, c51ScanN = 0;
+  function suppressC51(cam) {
+    if (!cam) return;
+    if (!c51Cached || c51Cached.parent !== cam) {
+      if ((c51ScanN++ % 20) === 0) {
+        c51Cached = null;
+        for (var i = 0; i < cam.children.length; i++) {
+          var c = cam.children[i];
+          if (c && c.type === 'Group' && c.children && c.children.length === 2 &&
+              c.children[0] && c.children[0].children && c.children[0].children.length >= 2 &&
+              c.children[1] && c.children[1].children && c.children[1].children.length >= 2 &&
+              c.children[0].children[0] && c.children[0].children[0].geometry &&
+              c.children[0].children[0].geometry.type === 'BoxGeometry') {
+            c51Cached = c;
+            break;
+          }
+        }
+      }
+    }
+    if (c51Cached && c51Cached.visible) {
+      c51Cached.visible = false;
+      U.c51Hid++;
+    }
+    if (W.__swimHide) W.__swimHide = false;
+    var hd = getHand();
+    if (hd && getCamMode() === 0 && !W.__lobbyGta) hd.visible = true;
+  }
+
+  // CRITICAL: Restore held AND all direct child Groups (arm1373 sets held.children[i].visible = false when selId === 0!)
+  // Also restore any real meshes whose layers.mask was zeroed by glx-cube-items.
+  var lastCheckedChild = null, lastCheckedMaskCount = -1;
+  function ensureHeldVisible(h) {
+    if (!h) return;
+    h.visible = true;
+    var ch = h.children;
+    if (!ch || !ch.length) return;
+    var needTraverse = (ch[0] !== lastCheckedChild);
+    for (var i = 0; i < ch.length; i++) {
+      if (ch[i] && !ch[i].visible) {
+        ch[i].visible = true;
+        needTraverse = true;
+      }
+    }
+    // Also check if glx-cube-items added cubeItem or zeroed masks on a later frame
+    if (W.__cubeItems && W.__cubeItems.on && W.__cubeItems.cur && W.__cubeItems.cur.voxels) {
+      needTraverse = true;
+    }
+    if (needTraverse || (U.frames1p % 15 === 0)) {
+      lastCheckedChild = ch[0];
+      var restored = 0;
+      h.traverse(function (o) {
+        if (o.name === 'cubeItem' || (o.userData && o.userData.cubeItem)) {
+          o.visible = false;
+          return;
+        }
+        if (!o.visible) o.visible = true;
+        if (o.isMesh && o.layers && o.layers.mask === 0) {
+          o.layers.mask = (o.userData && o.userData.__ciMask) ? o.userData.__ciMask : 1;
+          restored++;
+        }
+      });
+      lastCheckedMaskCount = restored;
+    }
+  }
+
+  // Aim Forearm1280 cleanly toward the bottom-left / bottom-right corner in camera space (never across the lens!)
+  function aimSleeveClean(fa, h, cam, side, dx, dy, dz, sc) {
+    if (!fa || !h || !cam || !ensureScratch()) return;
+    h.updateWorldMatrix(true, false);
+    cam.updateWorldMatrix(true, false);
+    vDirC.set(side * dx, dy, dz).normalize();
+    vDirW.copy(vDirC).transformDirection(cam.matrixWorld);
+    mInv.copy(h.matrixWorld).invert();
+    vLoc.copy(vDirW).transformDirection(mInv);
+    if (vLoc.lengthSq() < 1e-8) return;
+    vLoc.normalize();
+    fa.quaternion.setFromUnitVectors(vDown, vLoc);
+    fa.position.set(0, -0.064, 0.004);
+    var s = sc || 0.86;
+    fa.scale.set(s, s, s);
+    fa.visible = true;
+  }
+
+  // Hide legacy boxy/cylinder __fpa tubes & bare Forearm1279 so only connected linen Forearm1280 + sculpted hand render
+  function setLegacyTubes(arm, visible) {
+    var p = arm && arm.userData && arm.userData.p;
+    if (!p) return;
+    if (p.up) p.up.visible = visible;
+    if (p.el) p.el.visible = visible;
+    if (p.fo) p.fo.visible = visible;
+    if (p.cuff) p.cuff.visible = visible;
+    if (p.h && p.h.userData && p.h.userData.forearm1279) {
+      p.h.userData.forearm1279.visible = false;
+    }
+  }
+
+  // Place a hand group p.h in CAMERA space (both position and rotation converted cleanly into rig local space)
+  function placeHandInCam(arm, rig, cam, cx, cy, cz, rx, ry, rz) {
+    var p = arm && arm.userData && arm.userData.p;
+    if (!p || !p.h || !rig || !cam || !ensureScratch()) return;
+    cam.updateWorldMatrix(true, false);
+    rig.updateWorldMatrix(true, false);
+    vPosC.set(cx, cy, cz).applyMatrix4(cam.matrixWorld);
+    mInv.copy(rig.matrixWorld).invert();
+    vPosC.applyMatrix4(mInv);
+    p.h.position.copy(vPosC);
+
+    cam.getWorldQuaternion(qCam);
+    rig.getWorldQuaternion(qRig);
+    eTmp.set(rx, ry, rz, 'YXZ');
+    qLocal.setFromEuler(eTmp);
+    p.h.quaternion.copy(qRig).invert().multiply(qCam).multiply(qLocal);
+    p.h.updateWorldMatrix(true, false);
+  }
+
+  // Keep handsFp1285's per-mesh onBeforeRender from hiding the left sculpted hand when bare-handed or swimming
+  function wrapHands1285BeforeRender() {
+    var H = W.__handsFp1285;
+    if (!H || !H.sides) return;
+    var wrappedAny = false;
+    for (var si = 0; si < 2; si++) {
+      var side = si === 0 ? 'R' : 'L';
+      var st = H.sides[side];
+      if (!st || !Array.isArray(st.meshes)) continue;
+      for (var i = 0; i < st.meshes.length; i++) {
+        var m = st.meshes[i];
+        if (!m || !m.onBeforeRender || m.onBeforeRender.__fpArms332) continue;
+        (function (mesh, state, sideName) {
+          var orig = mesh.onBeforeRender;
+          var wrapped = function () {
+            var r = orig.apply(this, arguments);
+            if (!isOff() && getCamMode() === 0 && isStarted()) {
+              var bare = getSelId() === 0;
+              var swim = isSwimmingNow();
+              if (sideName === 'L' && (bare || swim) && state.wrap) {
+                state.wrap.visible = true;
+              }
+            }
+            return r;
+          };
+          wrapped.__fpArms332 = 1;
+          mesh.onBeforeRender = wrapped;
+        })(m, st, side);
+        wrappedAny = true;
+      }
+    }
+    if (wrappedAny) U.hooked.wrap = 1;
+  }
+
+  // Post-sculpt1280 sleeve enforcement: runs AFTER sculpt1280's R.updateMatrixWorld so Forearm1280 is NEVER hidden
+  // on pickaxe/sword and NEVER aimed across the lens!
+  var WRAPPED_RIG = typeof WeakSet === 'function' ? new WeakSet() : null;
+  function enforceSleevesPost(rig) {
+    if (isOff() || !isStarted() || isDead() || getCamMode() !== 0) return;
+    var cam = getCamera();
+    if (!cam || !rig || !rig.userData) return;
+    var id = getSelId();
+    var kind = classifyId(id);
+    var gun = (kind === 'pistol' || kind === 'musket');
+    if (gun && isAds()) return;
+    var swim = isSwimmingNow();
+    var bare = (id === 0);
+
+    var armR = rig.userData.R;
+    var armL = rig.userData.L;
+    var pR = armR && armR.userData && armR.userData.p;
+    var pL = armL && armL.userData && armL.userData.p;
+    var faR = pR && pR.h && pR.h.userData ? pR.h.userData.forearm1280 : null;
+    var faL = pL && pL.h && pL.h.userData ? pL.h.userData.forearm1280 : null;
+
+    if (swim && !gun) {
+      var sa2 = W.__fpSwimAni;
+      var ph2 = (sa2 && !sa2.off && typeof sa2.phase === 'number') ? sa2.phase : ((tSec * 0.72) % 1);
+      var mv2 = (sa2 && !sa2.off && typeof sa2.moveW === 'number') ? sa2.moveW : 0.85;
+      var rch2 = ph2 < 0.35 ? ph2 / 0.35 : ph2 < 0.75 ? 1 - (ph2 - 0.35) / 0.40 : 0;
+      var swp2 = ph2 < 0.35 ? 0 : ph2 < 0.75 ? (ph2 - 0.35) / 0.40 : 1 - (ph2 - 0.75) / 0.25;
+      var amp2 = 0.45 + 0.55 * mv2;
+      var lx2 = -(0.22 + swp2 * 0.10 * amp2);
+      var ly2 = -0.04 + rch2 * 0.05 * amp2 - swp2 * 0.02 * amp2;
+      var lz2 = -0.42 - rch2 * 0.06 * amp2 + swp2 * 0.03 * amp2;
+      if (armL) {
+        armL.visible = true;
+        placeHandInCam(armL, rig, cam, lx2, ly2, lz2, -0.48 - rch2 * 0.14 * amp2, 0.22 + swp2 * 0.18 * amp2, -0.14);
+      }
+      if (bare && armR) {
+        armR.visible = true;
+        placeHandInCam(armR, rig, cam, -lx2, ly2, lz2, -0.48 - rch2 * 0.14 * amp2, -(0.22 + swp2 * 0.18 * amp2), 0.14);
+      }
+    }
+    var needFaR = bare || swim || (kind !== 'pick' && kind !== 'sword' && kind !== 'axe' && kind !== 'shovel' && kind !== 'hoe');
+    if (armR && armR.visible) {
+      setLegacyTubes(armR, false);
+      if (faR && pR && pR.h) {
+        if (needFaR) {
+          if (bare || swim) aimSleeveClean(faR, pR.h, cam, 1, 0.30, -0.92, 0.28, 0.82);
+          else aimSleeveClean(faR, pR.h, cam, 1, 0.24, -0.94, 0.28, 0.84);
+          faR.updateMatrixWorld(true);
+        } else {
+          faR.visible = false;
+        }
+      }
+    }
+    if (armL && armL.visible && (bare || swim)) {
+      setLegacyTubes(armL, false);
+      if (faL && pL && pL.h) {
+        aimSleeveClean(faL, pL.h, cam, -1, 0.34, -0.92, 0.28, 0.82);
+        faL.updateMatrixWorld(true);
+      }
+    }
+  }
+
+  function wrapRigMatrixWorld() {
+    var rig = W.__fpa && typeof W.__fpa.rig === 'function' ? W.__fpa.rig() : null;
+    if (!rig || !rig.userData || !rig.userData.sculpt1280) return;
+    if (WRAPPED_RIG && WRAPPED_RIG.has(rig)) return;
+    if (rig.updateMatrixWorld && rig.updateMatrixWorld.__fpArms332) return;
+    var prev = rig.updateMatrixWorld;
+    var fn = function (force) {
+      var r = prev.call(this, force);
+      try { enforceSleevesPost(this); } catch (e) { ERR('postSleeve', e); }
+      return r;
+    };
+    fn.__fpArms332 = 1;
+    rig.updateMatrixWorld = fn;
+    if (WRAPPED_RIG) WRAPPED_RIG.add(rig);
+    U.hooked.rig = 1;
+  }
+
+  var tSec = 0, lastNow = 0;
+  function step1p() {
+    if (isOff() || !isStarted() || isDead() || getCamMode() !== 0) return;
+    var cam = getCamera();
+    var rig = W.__fpa && typeof W.__fpa.rig === 'function' ? W.__fpa.rig() : null;
+    var H = W.__handsFp1285;
+    if (!cam || !rig || !rig.userData) return;
+
+    U.on = 1;
+    U.frames1p++;
+    patchToolFrames();
+    wrapHands1285BeforeRender();
+    wrapRigMatrixWorld();
+
+    var now = performance.now();
+    var dt = lastNow ? Math.min(0.1, (now - lastNow) / 1000) : 0.016;
+    lastNow = now;
+    tSec += dt;
+
+    var id = getSelId();
+    var kind = classifyId(id);
+    var swim = isSwimmingNow();
+    var bare = (id === 0);
+    var gun = (kind === 'pistol' || kind === 'musket');
+
+    var armR = rig.userData.R;
+    var armL = rig.userData.L;
+    var pR = armR && armR.userData && armR.userData.p;
+    var pL = armL && armL.userData && armL.userData.p;
+    var sR = H && H.sides ? H.sides.R : null;
+    var sL = H && H.sides ? H.sides.L : null;
+    var faR = pR && pR.h && pR.h.userData ? pR.h.userData.forearm1280 : null;
+    var faL = pL && pL.h && pL.h.userData ? pL.h.userData.forearm1280 : null;
+
+    var idleBob = Math.sin(tSec * 2.1) * 0.005;
+
+    // 1) SWIMMING IN 1P (bare-handed OR holding a tool/sword/block)
+    if (swim && !gun) {
+      U.swimFrames++;
+      suppressC51(cam);
+      rig.visible = true;
+      if (armR) { armR.visible = true; setLegacyTubes(armR, false); }
+      if (armL) { armL.visible = true; setLegacyTubes(armL, false); }
+      if (sR && sR.wrap) sR.wrap.visible = true;
+      if (sL && sL.wrap) sL.wrap.visible = true;
+
+      var sa = W.__fpSwimAni;
+      var ph = (sa && !sa.off && typeof sa.phase === 'number') ? sa.phase : ((tSec * 0.72) % 1);
+      var mv = (sa && !sa.off && typeof sa.moveW === 'number') ? sa.moveW : 0.85;
+      var reach = ph < 0.35 ? ph / 0.35 : ph < 0.75 ? 1 - (ph - 0.35) / 0.40 : 0;
+      var sweep = ph < 0.35 ? 0 : ph < 0.75 ? (ph - 0.35) / 0.40 : 1 - (ph - 0.75) / 0.25;
+      var amp = 0.45 + 0.55 * mv;
+
+      // Left arm: clean lower-left breaststroke sweep
+      var lx = -(0.22 + sweep * 0.10 * amp);
+      var ly = -0.01 + reach * 0.05 * amp - sweep * 0.02 * amp;
+      var lz = -0.42 - reach * 0.06 * amp + sweep * 0.03 * amp;
+      placeHandInCam(armL, rig, cam, lx, ly, lz, -0.55 - reach * 0.15 * amp, 0.22 + sweep * 0.20 * amp, -0.16);
+      if (faL && pL && pL.h) aimSleeveClean(faL, pL.h, cam, -1, 0.34, -0.92, 0.28, 0.82);
+
+      if (bare) {
+        // Bare-handed: symmetric right arm breaststroke on lower-right
+        placeHandInCam(armR, rig, cam, -lx, ly, lz, -0.55 - reach * 0.15 * amp, -(0.22 + sweep * 0.20 * amp), 0.16);
+        if (faR && pR && pR.h) aimSleeveClean(faR, pR.h, cam, 1, 0.34, -0.92, 0.28, 0.82);
+      } else {
+        // Holding tool/sword/block while swimming: keep hand & held visible & steady on lower-right
+        var hd = getHand();
+        var h = getHeld();
+        if (hd) hd.visible = true;
+        ensureHeldVisible(h);
+        if (faR && pR && pR.h) {
+          if (kind === 'pick' || kind === 'sword' || kind === 'axe' || kind === 'shovel' || kind === 'hoe') faR.visible = false;
+          else aimSleeveClean(faR, pR.h, cam, 1, 0.26, -0.94, 0.28, 0.86);
+        }
+      }
+      return;
+    }
+
+    // 2) BARE HANDS ON LAND IN 1P: both connected sleeved hands symmetrically at bottom-left and bottom-right
+    if (bare) {
+      U.bareFrames++;
+      rig.visible = true;
+      if (armR) { armR.visible = true; setLegacyTubes(armR, false); }
+      if (armL) { armL.visible = true; setLegacyTubes(armL, false); }
+      if (sR && sR.wrap) sR.wrap.visible = true;
+      if (sL && sL.wrap) sL.wrap.visible = true;
+
+      placeHandInCam(armR, rig, cam,  0.26, -0.08 + idleBob,       -0.44, -0.42, -0.20,  0.14);
+      placeHandInCam(armL, rig, cam, -0.26, -0.08 - idleBob * 0.7, -0.44, -0.42,  0.20, -0.14);
+      if (faR && pR && pR.h) aimSleeveClean(faR, pR.h, cam, 1, 0.34, -0.92, 0.28, 0.82);
+      if (faL && pL && pL.h) aimSleeveClean(faL, pL.h, cam, -1, 0.34, -0.92, 0.28, 0.82);
+      return;
+    }
+
+    // 3) TOOLS / SWORDS / BLOCKS ON LAND IN 1P (non-gun): keep held item 100% visible + clean connected sleeve
+    if (!gun) {
+      var hd2 = getHand();
+      var h2 = getHeld();
+      if (hd2) hd2.visible = true;
+      ensureHeldVisible(h2);
+      if (kind === 'block' && h2 && hd2) {
+        // Keep held block seated visibly in the cupped palm inside the lower-right frame
+        hd2.position.x = Math.min(hd2.position.x, 0.28);
+        h2.position.set(-0.04, 0.03, -0.02);
+        h2.updateMatrixWorld(true);
+      }
+      if (armR) {
+        armR.visible = true;
+        setLegacyTubes(armR, false);
+      }
+      if (sR && sR.wrap) sR.wrap.visible = true;
+      if (faR && pR && pR.h) {
+        if (kind === 'pick' || kind === 'sword' || kind === 'axe' || kind === 'shovel' || kind === 'hoe') faR.visible = false;
+        else aimSleeveClean(faR, pR.h, cam, 1, 0.24, -0.94, 0.28, 0.84);
+      }
+    }
+  }
+
+  // 4) 3P EXTENDED ARM HOLD & PALM-SIDE GRIP PARITY (runs AFTER updateHeld3p and glx-model-prop-accuracy)
+  var TP_PALM = { pick: 0.036, axe: 0.036, sword: 0.032, torch: 0.030, bucket: 0.040, block: 0.048, shovel: 0.034, hoe: 0.034 };
+  var handR3Cache = null, wmCache = null;
+  function findHandR3(wm) {
+    if (wmCache === wm && handR3Cache) return handR3Cache;
+    wmCache = wm; handR3Cache = null;
+    var near = wm.userData && wm.userData.pilot && wm.userData.pilot.near;
+    var root = near && near.root;
+    if (root) root.traverse(function (o) { if (!handR3Cache && (o.name === 'hand.R' || o.name === 'handR')) handR3Cache = o; });
+    if (!handR3Cache) wm.traverse(function (o) { if (!handR3Cache && (o.name === 'hand.R' || o.name === 'handR')) handR3Cache = o; });
+    return handR3Cache;
+  }
+
+  function apply3pParity(modelArg) {
+    if (isOff() || !getCamMode() || !ensureScratch()) return;
+    var wm = getWM();
+    if (!wm || (modelArg && modelArg !== wm)) return;
+    U.frames3p++;
+
+    var ah = W.__aniHold3p;
+    if (ah && ah.cfg) {
+      if (ah.cfg.tool) { ah.cfg.tool.arm = -1.16; ah.cfg.tool.el = -0.38; ah.cfg.tool.bob = 0.0; }
+      if (ah.cfg.block) { ah.cfg.block.arm = -1.20; ah.cfg.block.el = -0.42; ah.cfg.block.bob = 0.0; }
+      if (ah.cfg.light) { ah.cfg.light.arm = -1.26; ah.cfg.light.el = -0.34; ah.cfg.light.bob = 0.0; }
+    }
+
+    var id = getSelId();
+    var kind = classifyId(id);
+    if (!id || kind === 'pistol' || kind === 'musket') return;
+
+    var hm = getHeld3p();
+    if (!hm || !hm.parent || !hm.visible) return;
+    var hr = findHandR3(wm);
+    if (!hr) return;
+
+    hr.updateWorldMatrix(true, false);
+    hm.updateWorldMatrix(true, true);
+    hr.getWorldPosition(vHp);
+    hr.getWorldQuaternion(qHq);
+    vPn.set(0, 0, 1).applyQuaternion(qHq).normalize();
+    bTmp.setFromObject(hm);
+    if (bTmp.isEmpty()) return;
+    bTmp.getCenter(vCen);
+    var distPalm = vCen.sub(vHp).dot(vPn);
+    var want = TP_PALM[kind] != null ? TP_PALM[kind] : 0.034;
+    if (distPalm < want - 0.004) {
+      var push = Math.min(0.10, want - distPalm);
+      vPw.copy(vPn).multiplyScalar(push);
+      var pp = hm.parent;
+      pp.updateWorldMatrix(true, false);
+      m3Inv.setFromMatrix4(pp.matrixWorld).invert();
+      vPw.applyMatrix3(m3Inv);
+      hm.position.add(vPw);
+      hm.updateMatrixWorld(true);
+      U.tpSeats++;
+    }
+  }
+
+  // Ensure clicking/tapping the empty hotbar slot always sets Bare hands cleanly
+  function hookEmptySlot() {
+    if (isOff()) return;
+    try {
+      var hb = document.getElementById('hotbar');
+      if (hb && !hb.__fpArms332Empty) {
+        hb.__fpArms332Empty = 1;
+        hb.addEventListener('click', function (e) {
+          var el = e.target && e.target.closest ? e.target.closest('[data-testid="hotbar-slot-empty-hand"]') : null;
+          if (!el || isOff()) return;
+          try { selId = 0; } catch (_) { W.selId = 0; }
+          try { if (typeof renderHotbar === 'function') renderHotbar(); } catch (_) {}
+          try { if (typeof setHeld === 'function') setHeld(0); } catch (_) {}
+          try { if (typeof showItemName === 'function') showItemName(0); } catch (_) {}
+        }, true);
+        U.hooked.hotbar = 1;
+      }
+      if (typeof showItemName === 'function' && !showItemName.__fpArms332) {
+        var origSN = showItemName;
+        var wrapSN = function () {
+          if (!isOff() && getSelId() === 0) {
+            try {
+              var el = document.getElementById('itemName');
+              if (el) {
+                el.textContent = 'Bare hands';
+                el.classList.add('on');
+                if (typeof nameT !== 'undefined') clearTimeout(nameT);
+                nameT = setTimeout(function () { el.classList.remove('on'); }, 1400);
+                return;
+              }
+            } catch (_) {}
+          }
+          return origSN.apply(this, arguments);
+        };
+        wrapSN.__fpArms332 = 1;
+        showItemName = wrapSN;
+        W.showItemName = wrapSN;
+      }
+    } catch (e) { ERR('hotbar', e); }
+  }
+
+  function install() {
+    if (isOff()) { U.on = 0; U.off = 1; return; }
+    W.__noFpArms = true;
+    W.__noCubeItems = true;
+    hookEmptySlot();
+    patchToolFrames();
+    wrapHands1285BeforeRender();
+    wrapRigMatrixWorld();
+
+    try {
+      var P1 = W.__pilot1235;
+      if (P1 && typeof P1.sync === 'function' && !P1.sync.__fpArms332) {
+        var origSync = P1.sync;
+        var wrapSync = function (model) {
+          var r = origSync.apply(this, arguments);
+          try { apply3pParity(model); } catch (e) { ERR('sync3p', e); }
+          return r;
+        };
+        for (var k in origSync) if (!(k in wrapSync)) try { wrapSync[k] = origSync[k]; } catch (_) {}
+        wrapSync.__fpArms332 = 1;
+        P1.sync = wrapSync;
+        U.hooked.sync = 1;
+      }
+    } catch (e) { ERR('hookSync', e); }
+
+    try {
+      var rd = getRenderer();
+      if (rd && typeof rd.render === 'function' && !rd.render.__fpArms332) {
+        var origRender = rd.render;
+        var wrapRender = function (sc, cam) {
+          if (sc === getScene() && cam === getCamera()) {
+            try { step1p(); } catch (e) { ERR('1p', e); }
+            try { if (getCamMode() !== 0) apply3pParity(null); } catch (e) { ERR('3p', e); }
+          }
+          return origRender.apply(this, arguments);
+        };
+        wrapRender.__fpArms332 = 1;
+        rd.render = wrapRender;
+        U.hooked.render = 1;
+      }
+    } catch (e) { ERR('hookRender', e); }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);
+  else install();
+  var pollN = 0;
+  var iv = setInterval(function () {
+    install();
+    if (++pollN > 120 || (U.hooked.render && U.hooked.sync && U.hooked.wrap && U.hooked.rig)) clearInterval(iv);
+  }, 400);
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </html>
