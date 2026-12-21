@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.330';
+const GAME_VERSION = '1.2.331';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65793,6 +65793,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.331", "d": "2026-12-21", "notes": ["Connected first-person arms and hands: full sleeved arms now grip picks, swords, tools, and blocks cleanly in first person, matching your third-person hold.","Empty bare-hands hotbar slot: added a dedicated empty slot to the hotbar so you can switch straight to bare hands any time.","Smooth swimming in first and third person: removed the separated blocky swim arms so your real sleeved arms stroke smoothly whether bare-handed or holding a tool, synced with your third-person swim pose."]},
 {"v": "v1.2.330", "d": "2026-12-21", "notes": ["Much faster world loading for both new and saved worlds: loads the playable spawn ring first and streams outer hills smoothly instead of waiting for every distant chunk.","Smoother walking with tools and in third person: removed heavy per-frame item scans, vertex loops, and extra stacked hand bobbing so tools sit steady in hand and switching to third person stays smooth.","Phone stability fix: removed the giant post-spawn chunk freeze, staggered initial animals, stopped per-frame layout checks, and capped oversized phone render buffers to stop crashes (off: ?noLoadFix330=1)."]},
 {"v": "v1.2.329", "d": "2026-12-21", "notes": ["Crisp block textures are back by default (the bumpy block effect is now opt-in via ?nextGenBlocks=1, while keeping the new loch water, sky, rain, audio, and models).","TARDIS doorway cleared: the middle bar now steps out of the way when you open the doors so you can walk straight in, interior hum stays strictly inside the box, and the inside screen + room run much smoother.","Caves and mob spawning fixed: underground terrain and mobs no longer clash to cause lag spikes, deep caves spawn mobs cleanly with proper headroom, and stuck or far-off mobs no longer block fresh spawns."]},
 {"v": "v1.2.328", "d": "2026-12-20", "notes": ["Rain runs lighter: two older hidden rain layers were still being moved and sent to the graphics chip every frame, and that unseen work is now skipped, so the rain looks exactly the same (GLX-RAINPERF321, off: ?noRainPerf=1)"]},
@@ -133242,6 +133243,1233 @@ uniform float uMdlNAO, uMdlNCav;
     if (++pollN > 100000) clearInterval(iv);
   }, 400);
   U.tick = installHooks;
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-fp-arms-grips">
+/* GLX-FP-ARMS-GRIPS (v1.2.331, Modelz): additive 1P connected sleeved arms + grip sockets, 3P palm-side grip, bare-hands slot.
+   - 1P: one connected low-poly arm per side (linen upper sleeve + linen forearm sleeve + rolled linen cuff + skin wrist + skin hand)
+     runs from the bottom corner of the view into the fist, so the arm is never cut off or missing. Same mesh + materials in swim mode;
+     the separate boxy 1P swim-stroke arms are hidden while this module is on (kept, not deleted).
+   - 1P grip sockets: every held kind is seated by its handle point inside the fist, measured once per held mesh and cached.
+   - 3P: heldMesh3p on hand.R / weapon_grip_slot0 is seated on the palm side (+Z in hand.R local space).
+   - Bare hands: a clean empty hotbar slot button so bare hands can be picked any time (old hotbar untouched).
+   Zero per-frame allocations, zero per-frame scene.traverse, 4 arm draw calls max (+1 bare fist in 3P when bare).
+   Off-switch: ?noFpArms=1 or window.__noFpArms = true. Telemetry: window.__fpArms. */
+(function fpArmsGrips(W) {
+  'use strict';
+  var T = W.THREE; if (!T) return;
+  var qs = ''; try { qs = String(location.search || ''); } catch (_) {}
+  var offQ = false; try { offQ = /[?&]noFpArms=(1|true|yes)?(&|#|$)/i.test(qs); } catch (_) {}
+  if (offQ) W.__noFpArms = true;
+  var U = W.__fpArms = { ver: 'fparms-1', on: 0, off: offQ ? 1 : 0, built: 0, err: null, frames1p: 0, frames3p: 0, swimFrames: 0,
+    swimOldHidden: 0, oldHidden: 0, gripKind: null, gripSeats: 0, tpSeats: 0, bare: 0, bareSlot: 0, drawArms: 0, calls: 0 };
+  var ERR = function (w, e) { if (!U.err) U.err = w + ': ' + String((e && e.stack) || e).slice(0, 220); };
+  var isOff = function () { return !!W.__noFpArms; };
+  var g = function (n) { try { return (0, eval)('typeof ' + n + ' !== "undefined" ? ' + n + ' : undefined'); } catch (_) { return undefined; } };
+  var numId = function (v) { if (v == null) return 0; if (typeof v === 'number') return v; var n = parseInt(String(v), 10); return isFinite(n) ? n : 0; };
+
+  var KIND = {};
+  function kindOf(id) {
+    id = numId(id); if (!id) return 'empty';
+    if (KIND[id]) return KIND[id];
+    var k = null;
+    try {
+      if ([44, 45, 93, 97, 125].indexOf(id) >= 0) k = 'axe';
+      else if ([92, 96, 124, 43].indexOf(id) >= 0) k = 'pick';
+      else if (id === 67) k = 'torch';
+      else if (id === 48 || id === 49 || id === 50) k = 'bucket';
+      else if (id === 212) k = 'pistol';
+      else if (id === 213) k = 'musket';
+      else if ([94, 95, 126, 46].indexOf(id) >= 0) k = 'sword';
+      if (!k && g('GUN') && g('GUN')[id]) k = 'musket';
+    } catch (_) {}
+    if (!k) { try { var Tt = g('T'); var isBlk = false; for (var kk in Tt) if (Tt[kk] === id) { isBlk = true; break; } k = isBlk ? 'block' : 'tool'; } catch (_) { k = 'tool'; } }
+    KIND[id] = k; return k;
+  }
+
+  var skinM, linenM;
+  function fabricTex() {
+    var c = document.createElement('canvas'); c.width = c.height = 64; var x = c.getContext('2d');
+    x.fillStyle = '#ebe4d5'; x.fillRect(0, 0, 64, 64);
+    for (var i = 0; i < 64; i += 3) { x.fillStyle = 'rgba(130,110,85,.10)'; x.fillRect(0, i, 64, 1); x.fillRect(i, 0, 1, 64); }
+    var t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(2, 3); return t;
+  }
+  var parts = [];
+  var _q = new T.Quaternion(), _e = new T.Euler(), _p = new T.Vector3(), _s = new T.Vector3(), _m = new T.Matrix4();
+  function rot(geo, q) { return geo.applyMatrix4(_m.makeRotationFromQuaternion(q)); }
+  function add(geo, px, py, pz, rx, ry, rz) {
+    geo = geo.index ? geo.toNonIndexed() : geo;
+    _e.set(rx || 0, ry || 0, rz || 0); _q.setFromEuler(_e); _p.set(px, py, pz); _s.set(1, 1, 1);
+    _m.compose(_p, _q, _s); geo.applyMatrix4(_m); parts.push(geo);
+  }
+  function merge() { for (var k = 0; k < parts.length; k++) if (parts[k].index) parts[k] = parts[k].toNonIndexed();
+    var n = 0, i; for (i = 0; i < parts.length; i++) n += parts[i].attributes.position.count;
+    var pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), o = 0;
+    for (i = 0; i < parts.length; i++) {
+      var gg = parts[i], P = gg.attributes.position, N = gg.attributes.normal, UV = gg.attributes.uv;
+      pos.set(P.array.subarray(0, P.count * 3), o * 3); if (N) nor.set(N.array.subarray(0, N.count * 3), o * 3);
+      if (UV) uv.set(UV.array.subarray(0, UV.count * 2), o * 2);
+      o += P.count; gg.dispose();
+    }
+    parts = [];
+    var out = new T.BufferGeometry();
+    out.setAttribute('position', new T.BufferAttribute(pos, 3)); out.setAttribute('normal', new T.BufferAttribute(nor, 3)); out.setAttribute('uv', new T.BufferAttribute(uv, 2));
+    return out;
+  }
+  // arm local space: fist centre at origin; the arm runs back along +Z toward the bottom corner of the view.
+  var ARM_DIR = new T.Vector3(0, 0, 1);
+  function limb(r0, r1, len, start) {
+    var c = new T.CylinderGeometry(r1, r0, len, 10, 1, false); c.translate(0, len / 2, 0);
+    rot(c, new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), ARM_DIR));
+    c.translate(0, 0, start); return c;
+  }
+  function buildSleeveGeo() {
+    parts = [];
+    parts.push(limb(0.05, 0.07, 0.7, 0.16));
+    var cuff = new T.CylinderGeometry(0.066, 0.064, 0.075, 12, 1, false); rot(cuff, new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), ARM_DIR)); cuff.translate(0, 0, 0.15); parts.push(cuff.index ? cuff.toNonIndexed() : cuff);
+    var lip = new T.TorusGeometry(0.064, 0.013, 6, 14); lip.translate(0, 0, 0.115); parts.push(lip.index ? lip.toNonIndexed() : lip);
+    return merge();
+  }
+  function buildHandGeo(fist) {
+    parts = [];
+    parts.push(limb(0.034, 0.041, 0.1, 0.03));
+    var i, x;
+    if (fist) {
+      add(new T.BoxGeometry(0.088, 0.074, 0.062), 0, 0, 0.026);
+      for (i = 0; i < 4; i++) {
+        x = -0.033 + i * 0.022;
+        add(new T.CylinderGeometry(0.0105, 0.011, 0.05, 6, 1), x, 0.037, -0.004, Math.PI / 2);
+        add(new T.CylinderGeometry(0.010, 0.0105, 0.046, 6, 1), x, 0.004, -0.036, 0);
+        add(new T.CylinderGeometry(0.0095, 0.010, 0.036, 6, 1), x, -0.027, -0.014, Math.PI / 2);
+        add(new T.SphereGeometry(0.0115, 6, 5), x, 0.035, -0.03);
+      }
+      add(new T.CylinderGeometry(0.012, 0.0135, 0.06, 6, 1), 0.03, 0.03, -0.012, 0.2, 0, -1.25);
+    } else {
+      add(new T.BoxGeometry(0.086, 0.03, 0.09), 0, 0, 0.0);
+      for (i = 0; i < 4; i++) {
+        x = -0.032 + i * 0.0215; var L = 0.062 - Math.abs(i - 1.2) * 0.007;
+        add(new T.CylinderGeometry(0.0095, 0.0105, L, 6, 1), x, -0.006, -0.045 - L / 2, Math.PI / 2 - 0.25);
+        add(new T.SphereGeometry(0.0102, 6, 5), x, -0.006 - Math.sin(0.25) * L, -0.045 - Math.cos(0.25) * L);
+      }
+      add(new T.CylinderGeometry(0.011, 0.013, 0.05, 6, 1), 0.05, -0.004, -0.03, Math.PI / 2 - 0.3, -0.6, 0);
+    }
+    return merge();
+  }
+
+  var rig = null, armR = null, armL = null, fist3p = null, sleeveGeo, fistGeo, openGeo;
+  function mkArm(side) {
+    var a = new T.Group(); a.name = 'fpArmsGrips' + (side > 0 ? 'R' : 'L');
+    var sl = new T.Mesh(sleeveGeo, linenM); var hd = new T.Mesh(fistGeo, skinM);
+    sl.frustumCulled = hd.frustumCulled = false; sl.castShadow = hd.castShadow = false; sl.renderOrder = hd.renderOrder = 3;
+    a.add(sl); a.add(hd); a.userData.side = side; a.userData.fist = true; a.userData.hd = hd;
+    return a;
+  }
+  function build() {
+    var cam = g('camera'); if (!cam) return false;
+    skinM = new T.MeshLambertMaterial({ color: 0xd9a77f });
+    linenM = new T.MeshLambertMaterial({ color: 0xffffff, map: fabricTex() });
+    sleeveGeo = buildSleeveGeo(); fistGeo = buildHandGeo(true); openGeo = buildHandGeo(false);
+    rig = new T.Group(); rig.name = 'fpArmsGripsRig';
+    armR = mkArm(1); armL = mkArm(-1); rig.add(armR); rig.add(armL); cam.add(rig);
+    U.built = 1; return true;
+  }
+
+  var locked = [];
+  function lockHide(o) {
+    if (!o || o.userData.__fpArmsLock) return;
+    o.userData.__fpArmsLock = 1; var v = o.visible;
+    try { Object.defineProperty(o, 'visible', { configurable: true, get: function () { return isOff() ? v : false; }, set: function (x) { v = x; } }); locked.push(o); } catch (_) {}
+  }
+  function unlockAll() { for (var i = 0; i < locked.length; i++) { var o = locked[i]; try { var d = Object.getOwnPropertyDescriptor(o, 'visible'); var v = d && d.get ? d.get.call(o) : false; delete o.visible; o.visible = v; o.userData.__fpArmsLock = 0; } catch (_) {} } locked = []; }
+  var swimGrp = null, scanN = 0;
+  function isBox(o) { return o && o.isMesh && o.geometry && o.geometry.type === 'BoxGeometry'; }
+  function findOld() {
+    var cam = g('camera'); if (!cam) return;
+    try { var R = W.__fpa && W.__fpa.rig && W.__fpa.rig(); if (R) lockHide(R); } catch (_) {}
+    try {
+      var H1285 = W.__handsFp1285;
+      if (H1285) {
+        if (H1285.R) lockHide(H1285.R);
+        if (H1285.L) lockHide(H1285.L);
+        if (H1285.sides) {
+          ['R', 'L'].forEach(function (k) {
+            var s = H1285.sides[k];
+            if (!s) return;
+            if (s.root) lockHide(s.root);
+            if (s.wrap) lockHide(s.wrap);
+            if (s.mesh) lockHide(s.mesh);
+            if (s.fa1280) lockHide(s.fa1280);
+            if (s.fa1279) lockHide(s.fa1279);
+          });
+        }
+      }
+    } catch (_) {}
+    var ch = cam.children;
+    for (var i = 0; i < ch.length; i++) {
+      var c = ch[i]; if (c === rig) continue;
+      if (c.name === 'fpTpHandR' || c.name === 'fpTpHandL' || (c.userData && c.userData.fpTpHand1285)) lockHide(c);
+      if (!swimGrp && c.isGroup && c.children.length === 2 && c.children[0].isGroup && c.children[1].isGroup &&
+          c.children[0].children.length === 2 && isBox(c.children[0].children[0]) && isBox(c.children[0].children[1]) &&
+          c.children[1].children.length === 2 && isBox(c.children[1].children[0])) swimGrp = c;
+    }
+    if (swimGrp) lockHide(swimGrp);
+    var hd = g('hand');
+    if (hd) hd.traverse(function (o) { if (o === hd) return; var u = o.userData || {}; if (o.name === 'fpTpHandR' || o.name === 'fpTpHandL' || u.fpTpHand1285 || u.fpForearm1279 || u.fpForearm1280) lockHide(o); });
+    U.oldHidden = locked.length;
+  }
+
+  var _b = new T.Box3(), _v = new T.Vector3(), _v2 = new T.Vector3();
+  var _mn = new T.Vector3(), _mx = new T.Vector3(), _inv = new T.Matrix4(), _c = new T.Vector3();
+  function measure1p(h, kind) {
+    var c = h.userData.__fpArmsSeat; var key = h.children.length + ':' + kind;
+    if (c && c.key === key) return c;
+    h.updateMatrixWorld(true);
+    _inv.copy(h.matrixWorld).invert();
+    _b.makeEmpty();
+    for (var i = 0; i < h.children.length; i++) _b.expandByObject(h.children[i]);
+    var seat = { key: key, x: 0, y: 0, z: 0, ok: 0 };
+    if (!_b.isEmpty() && isFinite(_b.min.x)) {
+      _mn.copy(_b.min).applyMatrix4(_inv); _mx.copy(_b.max).applyMatrix4(_inv);
+      var minY = Math.min(_mn.y, _mx.y), maxY = Math.max(_mn.y, _mx.y);
+      seat.x = (_mn.x + _mx.x) / 2; seat.z = (_mn.z + _mx.z) / 2; seat.ok = 1;
+      var f = 0.25;
+      if (kind === 'block') f = 0.25;
+      else if (kind === 'pick') f = 0.30;
+      else if (kind === 'axe') f = 0.28;
+      else if (kind === 'sword') f = 0.10;
+      else if (kind === 'torch') f = 0.30;
+      else if (kind === 'bucket') f = 0.55;
+      else if (kind === 'pistol') { f = 0.30; seat.z = Math.max(_mn.z, _mx.z) - 0.03; }
+      else if (kind === 'musket') { f = 0.35; seat.z = Math.max(_mn.z, _mx.z) - 0.10; }
+      seat.y = minY + (maxY - minY) * f;
+    }
+    h.userData.__fpArmsSeat = seat; U.gripSeats++; return seat;
+  }
+
+  var REST_R = new T.Vector3(0.40, -0.30, -0.62), REST_L = new T.Vector3(-0.40, -0.31, -0.62);
+  var BASE_DIR = new T.Vector3(0, 0, 1), _dir = new T.Vector3();
+  var tSec = 0, lastNow = 0;
+  function aim(a, target, side, bob) {
+    a.position.copy(target); a.position.y += bob;
+    _dir.set(side * 0.55, -0.55, 0.63).normalize();
+    a.quaternion.setFromUnitVectors(BASE_DIR, _dir);
+  }
+  function setFist(a, fist) { if (a.userData.fist === !!fist) return; a.userData.fist = !!fist; a.userData.hd.geometry = fist ? fistGeo : openGeo; }
+  function isSwim() {
+    try {
+      var sa = W.__fpSwimAni;
+      if (sa && !sa.off && typeof sa.swimW === 'number' && sa.swimW > 0.12) return true;
+      var P = g('P');
+      if (P && (P.inWater || P.swimming)) return true;
+      return !!W.__swimHide || !!g('inWater');
+    } catch (_) { return false; }
+  }
+
+  function step1p() {
+    var cam = g('camera'), cm = g('camMode'), st = g('started');
+    if (isOff() && !rig) { U.off = 1; return; } if (!rig && !build()) return;
+    var on = !isOff() && cm === 0 && !!st;
+    if (!on) { if (rig) rig.visible = false; if (locked.length && isOff()) unlockAll(); if (cm !== 0) U.on = 0; else if (isOff()) U.on = 0; return; }
+    if (!locked.length || (scanN++ % 30) === 0) findOld();
+    rig.visible = true; U.on = 1; U.frames1p++;
+    var now = performance.now(); var dt = lastNow ? Math.min(0.1, (now - lastNow) / 1000) : 0.016; lastNow = now; tSec += dt;
+    var bobAmt = g('bobAmt') || 0, wp = g('walkPhase') || 0;
+    var bob = -Math.abs(Math.sin(wp)) * 0.012 * bobAmt + Math.sin(tSec * 1.6) * 0.003;
+    var id = numId(g('selId')); var kind = kindOf(id); var swim = isSwim();
+    if (swim) { U.swimFrames++; if (swimGrp) U.swimOldHidden = 1; }
+    var h = g('held');
+    var hasItem = !!id && !!h && h.children.length > 0;
+    U.gripKind = swim ? (hasItem ? 'swim_' + kind : 'swim') : (hasItem ? kind : 'empty');
+    if (swim) {
+      var sa = W.__fpSwimAni;
+      var cc = (sa && !sa.off && typeof sa.phase === 'number') ? sa.phase : (((tSec * 0.75) % 1 + 1) % 1);
+      var mv = (sa && !sa.off && typeof sa.moveW === 'number') ? sa.moveW : 1;
+      var amp = 0.42 + 0.58 * mv;
+      var reach = cc < 0.35 ? cc / 0.35 : cc < 0.75 ? 1 - (cc - 0.35) / 0.4 : 0;
+      var sweep = cc < 0.35 ? 0 : cc < 0.75 ? (cc - 0.35) / 0.4 : 1 - (cc - 0.75) / 0.25;
+      if (!hasItem) {
+        _v2.set(0.17 + sweep * 0.21 * amp, -0.23 + reach * 0.06 * amp - sweep * 0.03 * amp, -0.50 - reach * 0.20 * amp + sweep * 0.08 * amp);
+        aim(armR, _v2, 1, 0);
+        _v2.set(-(0.17 + sweep * 0.21 * amp), -0.23 + reach * 0.06 * amp - sweep * 0.03 * amp, -0.50 - reach * 0.20 * amp + sweep * 0.08 * amp);
+        aim(armL, _v2, -1, 0);
+        armR.visible = armL.visible = true; setFist(armR, false); setFist(armL, false);
+      } else {
+        var seatS = measure1p(h, kind);
+        if (seatS.ok) { _v.set(seatS.x, seatS.y, seatS.z); h.localToWorld(_v); cam.worldToLocal(_v); } else _v.copy(REST_R);
+        _v.x = Math.max(0.16, Math.min(0.62, _v.x));
+        _v.y = Math.max(-0.46, Math.min(-0.12, _v.y)) + Math.sin(cc * Math.PI * 2) * 0.018 * amp;
+        _v.z = Math.max(-0.95, Math.min(-0.42, _v.z)) - Math.cos(cc * Math.PI * 2) * 0.015 * amp;
+        setFist(armR, kind !== 'block');
+        aim(armR, _v, 1, 0);
+        _v2.set(-(0.19 + sweep * 0.22 * amp), -0.24 + reach * 0.06 * amp - sweep * 0.03 * amp, -0.51 - reach * 0.21 * amp + sweep * 0.08 * amp);
+        aim(armL, _v2, -1, 0);
+        armR.visible = armL.visible = true; setFist(armL, false);
+      }
+      U.drawArms = 4; return;
+    }
+    if (hasItem) {
+      var hd0 = g('hand'); if (hd0) hd0.visible = true;
+      h.visible = true;
+      var seat = measure1p(h, kind);
+      if (seat.ok) { _v.set(seat.x, seat.y, seat.z); h.localToWorld(_v); cam.worldToLocal(_v); } else _v.copy(REST_R);
+      _v.x = Math.max(0.16, Math.min(0.62, _v.x)); _v.y = Math.max(-0.46, Math.min(-0.12, _v.y)); _v.z = Math.max(-0.95, Math.min(-0.42, _v.z));
+      setFist(armR, kind !== 'block');
+      aim(armR, _v, 1, bob * 0.3);
+    } else { aim(armR, REST_R, 1, bob); setFist(armR, false); }
+    armR.visible = true;
+    var showL = !hasItem || kind === 'block' || kind === 'musket' || kind === 'bucket';
+    if (showL) {
+      setFist(armL, !!hasItem);
+      if (hasItem && kind === 'block') { _v2.copy(armR.position); _v2.x -= 0.2; _v2.y -= 0.04; aim(armL, _v2, -1, 0); }
+      else if (hasItem) { _v2.copy(armR.position); _v2.x -= 0.13; _v2.z -= 0.16; _v2.y += 0.02; aim(armL, _v2, -1, 0); }
+      else aim(armL, REST_L, -1, bob);
+      armL.visible = true;
+    } else armL.visible = false;
+    U.drawArms = 2 + (armL.visible ? 2 : 0);
+  }
+
+  var handR3 = null, wmSeen = null;
+  function findHandR(wm) {
+    if (wmSeen === wm && handR3) return handR3;
+    handR3 = null; wmSeen = wm;
+    var near = wm.userData && wm.userData.pilot && wm.userData.pilot.near; var root = near && near.root;
+    if (root) root.traverse(function (o) { if (!handR3 && (o.name === 'hand.R' || o.name === 'handR')) handR3 = o; });
+    if (!handR3) wm.traverse(function (o) { if (!handR3 && (o.name === 'hand.R' || o.name === 'handR')) handR3 = o; });
+    return handR3;
+  }
+  var TP_PALM = { pick: 0.035, axe: 0.035, sword: 0.03, torch: 0.03, bucket: 0.04, block: 0.05, pistol: 0.03, musket: 0.03, tool: 0.03 };
+  var _hp = new T.Vector3(), _hq = new T.Quaternion(), _pn = new T.Vector3(), _pw = new T.Vector3(), _m3 = new T.Matrix3();
+  function step3p() {
+    if (isOff() || !g('camMode')) return;
+    var wm = g('worldModel'); if (!wm) return;
+    var hm = g('heldMesh3p');
+    U.frames3p++;
+    var id = numId(g('selId'));
+    if (!hm || !hm.parent) { bare3p(wm, !id); return; }
+    bare3p(wm, false);
+    var hr = findHandR(wm); if (!hr) return;
+    var cache = hm.userData;
+    if (cache.__fpArms3pDone && cache.__fpArms3pId === id) return;
+    hr.updateWorldMatrix(true, false); hm.updateWorldMatrix(true, true);
+    hr.getWorldPosition(_hp); hr.getWorldQuaternion(_hq);
+    _pn.set(0, 0, 1).applyQuaternion(_hq).normalize();
+    _b.setFromObject(hm); if (_b.isEmpty()) return;
+    _b.getCenter(_c); var s = _c.sub(_hp).dot(_pn);
+    var kind = kindOf(id); var want = TP_PALM[kind] != null ? TP_PALM[kind] : 0.03;
+    if (s < want - 0.004) {
+      var push = Math.min(0.12, want - s);
+      _pw.copy(_pn).multiplyScalar(push);
+      var pp = hm.parent; pp.updateWorldMatrix(true, false);
+      _m3.setFromMatrix4(pp.matrixWorld).invert();
+      _pw.applyMatrix3(_m3); hm.position.add(_pw); U.tpSeats++;
+    }
+    cache.__fpArms3pId = id; cache.__fpArms3pDone = 1;
+  }
+  function bare3p(wm, bare) {
+    if (!bare || isOff()) { if (fist3p) fist3p.visible = false; return; }
+    var hr = findHandR(wm); if (!hr) return;
+    if (!fist3p) { if (!fistGeo && !build()) return; fist3p = new T.Mesh(fistGeo, skinM); fist3p.name = 'fpArmsBare3p'; fist3p.scale.setScalar(0.9); fist3p.frustumCulled = false; }
+    if (fist3p.parent !== hr) hr.add(fist3p);
+    fist3p.visible = true;
+  }
+
+  var bareOn = false, btn = null;
+  function setBare(on) {
+    try {
+      bareOn = on; U.bare = on ? 1 : 0;
+      if (on) { (0, eval)('selId = 0'); try { (0, eval)('setHeld(0)'); } catch (_) {} }
+      if (btn) btn.classList.toggle('sel', on);
+    } catch (e) { ERR('bare', e); }
+  }
+  W.__fpArmsBare = setBare;
+  function ensureBtn() {
+    var hb = document.getElementById('hotbar'); if (!hb) return;
+    if (hb.querySelector('[data-testid="hotbar-slot-empty-hand"]')) {
+      if (btn && btn.parentNode) btn.parentNode.removeChild(btn);
+      U.bareSlot = 1;
+      return;
+    }
+    if (!btn) {
+      btn = document.createElement('div'); btn.id = 'fpArmsBareSlot'; btn.className = 'slot'; btn.title = 'Bare hands';
+      btn.setAttribute('data-testid', 'hotbar-slot-bare-hands');
+      btn.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;background:rgba(20,14,8,.45)';
+      btn.innerHTML = '<svg viewBox="0 0 32 32" width="70%" height="70%"><path d="M11 27V15.5c0-1.2 1.8-1.2 1.8 0v-6c0-1.3 1.9-1.3 1.9 0v5.5-7c0-1.3 1.9-1.3 1.9 0v7-5.5c0-1.3 1.9-1.3 1.9 0v6.2c.6-1.4 2.4-1 2.2.6l-.6 6.2c-.3 3-2 4.5-4.8 4.5z" fill="#d9a77f" stroke="#7a5236" stroke-width="1"/><path d="M9.5 27h12.5v3H9.5z" fill="#ebe4d5"/></svg>';
+      btn.addEventListener('pointerdown', function (e) { e.stopPropagation(); e.preventDefault(); setBare(true); });
+    }
+    if (isOff()) { if (btn.parentNode) btn.parentNode.removeChild(btn); return; }
+    if (btn.parentNode !== hb || hb.lastChild !== btn) hb.appendChild(btn);
+    U.bareSlot = 1;
+    if (bareOn) { try { if (numId(g('selId')) !== 0) (0, eval)('selId = 0'); } catch (_) {} btn.classList.add('sel'); }
+  }
+  function hookHotbar() {
+    try {
+      var rh = g('renderHotbar');
+      if (typeof rh === 'function' && !rh.__fpArms) {
+        var w = function () { if (bareOn && numId(g('selId')) !== 0) { bareOn = false; U.bare = 0; if (btn) btn.classList.remove('sel'); } if (bareOn && !isOff()) { try { (0, eval)('selId = 0'); } catch (_) {} } var r = rh.apply(this, arguments); try { ensureBtn(); } catch (e) { ERR('btn', e); } return r; };
+        w.__fpArms = 1; try { (0, eval)('renderHotbar = w'); } catch (_) { W.renderHotbar = w; }
+      }
+      var hb = document.getElementById('hotbar');
+      if (hb && !hb.__fpArmsTap) { hb.__fpArmsTap = 1; hb.addEventListener('pointerdown', function (e) { if (e.target !== btn && !(btn && btn.contains(e.target))) { bareOn = false; U.bare = 0; if (btn) btn.classList.remove('sel'); } }, true); }
+      document.addEventListener('keydown', function (e) { if (/^Digit[1-9]$/.test(e.code)) { bareOn = false; U.bare = 0; if (btn) btn.classList.remove('sel'); } }, true);
+    } catch (e) { ERR('hook', e); }
+  }
+
+  function frame() {
+    try { step1p(); } catch (e) { ERR('1p', e); }
+    try { step3p(); } catch (e) { ERR('3p', e); }
+    try { if (!btn || !btn.parentNode || bareOn) ensureBtn(); } catch (_) {}
+  }
+  function install() {
+    var rd = g('renderer'); if (!rd || !g('camera') || !g('scene')) { setTimeout(install, 400); return; }
+    var rr = rd.render;
+    rd.render = function (sc, cam) { if (sc === g('scene') && cam === g('camera')) { frame(); U.calls = rd.info.render.calls; } return rr.apply(this, arguments); };
+    hookHotbar();
+    U.off = isOff() ? 1 : 0;
+  }
+  W.__fpArmsInfo = function () { return { swimGrp: !!swimGrp, swimGrpVis: swimGrp ? swimGrp.visible : null, locked: locked.length, armR: armR && armR.visible, armL: armL && armL.visible, selId: g('selId'), heldId: g('heldId'), bareOn: bareOn, camMode: g('camMode') }; };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install); else install();
+})(window);
+</script>
+<script id="glx-fp-swim-ani">
+/* GLX-FP-SWIM-ANI (v1.2.331, Animations): unified 1P & 3P arm poses, bare-hand support, and connected-rig swimming.
+   - Eliminates legacy disconnected 1P box swim arms (c51) and drives the exact connected __fpa + __handsFp1285
+     sleeved arm & sculpted hand rig in 1P swimming (zero separated textures, zero wrist gap).
+   - Supports empty bare-hand hotbar slots cleanly across idle, walk, sprint, swim, and punch/swing.
+   - Unifies 1P & 3P swimming on one shared C2 stroke clock: symmetric breaststroke when bare-handed,
+     free-arm stroke + stabilized paddle with aligned held item when carrying a tool/weapon/block.
+   - Extends 3P tool/weapon/block arm hold forward to match 1P (no hip-hanging, zero double walk-bob),
+     while preserving gun poses and palm-side socket alignment.
+   - Purely additive, zero per-frame allocations, zero per-frame scene.traverse.
+   - Off-switch: ?noFpSwimAni=1 or window.__noFpSwimAni = 1. Diagnostics: window.__fpSwimAni. */
+(function fpSwimAni(W) {
+  'use strict';
+  let offQ = false;
+  try { offQ = /[?&]noFpSwimAni=1(?:&|$)/.test(location.search || ''); } catch (_) {}
+  if (offQ) W.__noFpSwimAni = 1;
+  const isOff = () => offQ || !!W.__noFpSwimAni;
+
+  const U = W.__fpSwimAni = {
+    ver: 'fpswim-1',
+    on: 0,
+    err: null,
+    swimW: 0,
+    moveW: 0,
+    phase: 0,
+    bare: 0,
+    c51Hid: 0,
+    frames1p: 0,
+    frames3p: 0,
+    hold3pFrames: 0,
+    armRx: 0,
+    elRx: 0,
+    hooked: { up: 0, uh: 0, sync: 0, sent: 0 }
+  };
+  const ERR = (w, e) => { if (!U.err) U.err = w + ': ' + String((e && e.stack) || e).substring(0, 220); };
+
+  const TAU = Math.PI * 2;
+  const PI = Math.PI;
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const smoothstep = t => {
+    const x = clamp(t, 0, 1);
+    return x * x * x * (x * (x * 6 - 15) + 10);
+  };
+
+  // Pre-allocated scratch math objects (zero per-frame allocations)
+  const LU = 0.38, LF = 0.36;
+  const vS = new THREE.Vector3();
+  const vT = new THREE.Vector3();
+  const vD = new THREE.Vector3();
+  const vDir = new THREE.Vector3();
+  const vPole = new THREE.Vector3();
+  const vPerp = new THREE.Vector3();
+  const vE = new THREE.Vector3();
+  const vFdir = new THREE.Vector3();
+  const vUp = new THREE.Vector3(0, 1, 0);
+  const vX = new THREE.Vector3();
+  const vY = new THREE.Vector3();
+  const vZ = new THREE.Vector3();
+  const vTmp = new THREE.Vector3();
+  const vHandR = new THREE.Vector3();
+  const vHandL = new THREE.Vector3();
+  const qAim = new THREE.Quaternion();
+  const qHand = new THREE.Quaternion();
+  const qRoll = new THREE.Quaternion();
+  const mRot = new THREE.Matrix4();
+  const strokeOut = new Float64Array(5); // [reach, sweep, tuck, kick, breath]
+
+  // Shared animation state
+  const ST = {
+    lastT: 0,
+    swimW: 0,
+    moveW: 0,
+    phase: 0,
+    bare: 0,
+    wasSwim1p: false,
+    wasSwim3p: false,
+    prevX: 0,
+    prevZ: 0,
+    hasPrev: false,
+    velHoriz: 0,
+    fpG: null,
+    fpGChecked: false,
+    sent: null,
+    holdCfgSaved: null,
+    holdCfgApplied: false,
+    swimTilt: 0
+  };
+
+  // 3P extended arm hold configs matching 1P (bob: 0 prevents double walk-bob)
+  const HOLD3P_EXT = {
+    tool:  { arm: -1.08, el: -0.42, sw: 0.16, swRun: 0.10, bob: 0.0, pitch: 0.40, curl: 1.55 },
+    block: { arm: -1.16, el: -0.46, sw: 0.08, swRun: 0.05, bob: 0.0, pitch: -0.10, curl: 1.05 },
+    light: { arm: -1.26, el: -0.34, sw: 0.18, swRun: 0.10, bob: 0.0, pitch: -0.12, curl: 1.20 }
+  };
+
+  function getCamMode() {
+    try { return typeof camMode !== 'undefined' ? camMode : 0; } catch (_) { return 0; }
+  }
+  function isDead() {
+    try { return typeof dead !== 'undefined' && !!dead; } catch (_) { return false; }
+  }
+  function isStarted() {
+    try { return typeof started === 'undefined' ? true : !!started; } catch (_) { return true; }
+  }
+  function getSelId() {
+    try {
+      if (typeof selId !== 'undefined') return selId;
+      if (W.selId !== undefined) return W.selId;
+    } catch (_) {}
+    return 0;
+  }
+  function isGunHeld() {
+    try {
+      const id = getSelId();
+      return !!(id && typeof GUN !== 'undefined' && GUN[id]);
+    } catch (_) { return false; }
+  }
+  function isReloading() {
+    try { return !!(W.__fpa && W.__fpa.rel); } catch (_) { return false; }
+  }
+  function isBareHand() {
+    try {
+      const id = getSelId();
+      if (id == null || id === 0 || id === '' || id === 'none' || id === 'bare' || id === 'hand') return true;
+      if (typeof cnt === 'function' && cnt(id) <= 0) return true;
+      if (getCamMode() === 0 && typeof held !== 'undefined' && held && held.children.length === 0) return true;
+      if (getCamMode() !== 0 && (typeof heldMesh3p === 'undefined' || !heldMesh3p)) return true;
+    } catch (_) {}
+    return false;
+  }
+  function inWaterNow() {
+    try {
+      if (isDead()) return false;
+      if (W.swimDeep) return true;
+      if (typeof swimming !== 'undefined' && swimming) {
+        if (typeof P !== 'undefined' && P && !P.onGround) return true;
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+  function isMovingNow() {
+    try {
+      if (typeof keys !== 'undefined' && keys && (keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD)) return true;
+      if (W.__swimFast) return true;
+      if (typeof touchMove !== 'undefined' && touchMove && (Math.abs(touchMove.x || 0) + Math.abs(touchMove.y || 0)) > 0.1) return true;
+      if (typeof tjx !== 'undefined' && (Math.abs(tjx) + Math.abs(tjy)) > 0.1) return true;
+      if (ST.velHoriz > 0.35) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  // Smooth periodic C2 breaststroke curves over cycle c in [0, 1)
+  function sampleStroke(c) {
+    const x = ((c % 1) + 1) % 1;
+    let reach, sweep, tuck, kick, breath;
+    if (x < 0.32) {
+      const t = smoothstep(x / 0.32);
+      reach = t;
+      sweep = 0;
+      tuck = 1 - t;
+      kick = 0;
+      breath = 0.08 * (1 - t);
+    } else if (x < 0.68) {
+      const t = smoothstep((x - 0.32) / 0.36);
+      reach = 1 - t;
+      sweep = Math.sin(t * PI);
+      tuck = t * 0.5;
+      kick = 0.25 * t;
+      breath = Math.sin(t * PI);
+    } else {
+      const t = smoothstep((x - 0.68) / 0.32);
+      reach = 0;
+      sweep = 0;
+      tuck = 0.5 + 0.5 * Math.sin(t * PI * 0.5);
+      kick = Math.sin(t * PI);
+      breath = 0.2 * (1 - t);
+    }
+    strokeOut[0] = reach;
+    strokeOut[1] = sweep;
+    strokeOut[2] = tuck;
+    strokeOut[3] = kick;
+    strokeOut[4] = breath;
+    return strokeOut;
+  }
+
+  // Locate c51 legacy disconnected swim-arm group once (no per-frame traverse)
+  function findC51Group() {
+    if (ST.fpG && ST.fpG.parent) return ST.fpG;
+    if (ST.fpGChecked) return null;
+    try {
+      if (typeof camera === 'undefined' || !camera || !camera.children) return null;
+      for (let i = 0; i < camera.children.length; i++) {
+        const c = camera.children[i];
+        if (c && c.isGroup && c.children && c.children.length === 2) {
+          const a0 = c.children[0], a1 = c.children[1];
+          if (a0 && a1 && a0.userData && a1.userData &&
+              ((a0.userData.s === -1 && a1.userData.s === 1) || (a0.userData.s === 1 && a1.userData.s === -1))) {
+            ST.fpG = c;
+            ST.fpGChecked = true;
+            return c;
+          }
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function suppressC51() {
+    const g = findC51Group();
+    if (g) {
+      if (g.visible) {
+        g.visible = false;
+        U.c51Hid++;
+      }
+      try {
+        const ra = g.children[1];
+        if (typeof held !== 'undefined' && held && ra && held.parent === ra && g.userData && g.userData.home) {
+          const h0 = g.userData.home;
+          if (h0.p) h0.p.add(held);
+          held.position.copy(h0.pos);
+          held.rotation.copy(h0.rot);
+          held.scale.copy(h0.sc);
+        }
+      } catch (_) {}
+    }
+    if (W.__swimHide) W.__swimHide = false;
+    try {
+      if (typeof hand !== 'undefined' && hand && getCamMode() === 0 && !W.__lobbyGta) {
+        hand.visible = true;
+      }
+    } catch (_) {}
+  }
+
+  // Sync 3P extended arm hold config on W.__aniHold3p (restored when off)
+  function syncHold3pConfig() {
+    const ah = W.__aniHold3p;
+    if (!ah || !ah.cfg) return;
+    if (isOff()) {
+      if (ST.holdCfgApplied && ST.holdCfgSaved) {
+        for (const k in ST.holdCfgSaved) {
+          if (ah.cfg[k]) Object.assign(ah.cfg[k], ST.holdCfgSaved[k]);
+        }
+        ST.holdCfgApplied = false;
+      }
+      return;
+    }
+    if (!ST.holdCfgSaved) {
+      ST.holdCfgSaved = {};
+      for (const k in HOLD3P_EXT) {
+        if (ah.cfg[k]) ST.holdCfgSaved[k] = Object.assign({}, ah.cfg[k]);
+      }
+    }
+    if (!ST.holdCfgApplied) {
+      for (const k in HOLD3P_EXT) {
+        if (ah.cfg[k]) Object.assign(ah.cfg[k], HOLD3P_EXT[k]);
+      }
+      ST.holdCfgApplied = true;
+    }
+  }
+
+  // Step shared swim & movement clock once per frame
+  function stepClock() {
+    const now = performance.now() / 1000;
+    const dt = ST.lastT > 0 ? clamp(now - ST.lastT, 0, 0.1) : 0.016;
+    ST.lastT = now;
+
+    try {
+      if (typeof P !== 'undefined' && P) {
+        if (ST.hasPrev && dt > 1e-4) {
+          const dx = P.x - ST.prevX, dz = P.z - ST.prevZ;
+          const v = Math.hypot(dx, dz) / dt;
+          ST.velHoriz += (v - ST.velHoriz) * clamp(dt * 8, 0, 1);
+        }
+        ST.prevX = P.x;
+        ST.prevZ = P.z;
+        ST.hasPrev = true;
+      }
+    } catch (_) {}
+
+    const water = inWaterNow();
+    const mv = water && isMovingNow();
+    const kW = 1 - Math.exp(-dt * 6.5);
+    const kM = 1 - Math.exp(-dt * 4.5);
+    ST.swimW += ((water ? 1 : 0) - ST.swimW) * kW;
+    if (ST.swimW < 0.001 && !water) ST.swimW = 0;
+    ST.moveW += ((mv ? 1 : 0) - ST.moveW) * kM;
+    if (ST.moveW < 0.001 && !mv) ST.moveW = 0;
+
+    let fast = false;
+    try { fast = !!(W.__swimFast || (typeof sprinting !== 'undefined' && sprinting)); } catch (_) {}
+    const rate = water ? (0.46 + (fast ? 0.62 : 0.44) * ST.moveW) : 0.35;
+    ST.phase = (ST.phase + dt * rate) % 1;
+    ST.bare = isBareHand() ? 1 : 0;
+
+    U.swimW = +ST.swimW.toFixed(3);
+    U.moveW = +ST.moveW.toFixed(3);
+    U.phase = +ST.phase.toFixed(3);
+    U.bare = ST.bare;
+  }
+
+  // Zero-allocation 2-bone IK onto existing __fpa connected arm (up, el, fo, cuff, h)
+  function aimLimbZero(mesh, from, to) {
+    mesh.position.copy(from);
+    vTmp.subVectors(to, from);
+    const len = vTmp.length() || 1;
+    vTmp.divideScalar(len);
+    qAim.setFromUnitVectors(vUp, vTmp);
+    mesh.quaternion.copy(qAim);
+  }
+
+  function solveArm1p(arm, sx, sy, sz, tx, ty, tz, side, palmRoll, fingerCurl, blendK) {
+    const p = arm && arm.userData && arm.userData.p;
+    if (!p || !p.up || !p.el || !p.fo || !p.cuff || !p.h) return;
+
+    vS.set(sx, sy, sz);
+    vT.set(tx, ty, tz);
+
+    // Blend smoothly from current hand position on water entry/exit
+    if (blendK < 0.995) {
+      vT.lerpVectors(p.h.position, vT, blendK);
+    }
+
+    vD.subVectors(vT, vS);
+    let L = vD.length();
+    const maxL = LU + LF - 0.004;
+    if (L < 0.06) L = 0.06;
+    if (L > maxL) {
+      vS.copy(vT).addScaledVector(vD, -maxL / L);
+      vD.multiplyScalar(maxL / L);
+      L = maxL;
+    }
+    vDir.copy(vD).divideScalar(L);
+
+    const ca = clamp((LU * LU + L * L - LF * LF) / (2 * LU * L), -1, 1);
+    const sa = Math.sqrt(Math.max(0, 1 - ca * ca));
+
+    // Natural low-outward elbow pole
+    vPole.set(side * 0.78, -0.92, 0.28);
+    const dot = vPole.dot(vDir);
+    vPerp.copy(vPole).addScaledVector(vDir, -dot);
+    if (vPerp.lengthSq() < 1e-6) vPerp.set(side, -1, 0);
+    vPerp.normalize();
+
+    vE.copy(vS).addScaledVector(vDir, LU * ca).addScaledVector(vPerp, LU * sa);
+
+    aimLimbZero(p.up, vS, vE);
+    p.el.position.copy(vE);
+    aimLimbZero(p.fo, vE, vT);
+
+    vFdir.subVectors(vT, vE);
+    const fLen = vFdir.length() || 1;
+    vFdir.divideScalar(fLen);
+
+    p.cuff.position.copy(vE).addScaledVector(vFdir, LF * 0.05);
+    p.cuff.quaternion.copy(p.fo.quaternion);
+
+    // Orient connected hand group (Forearm1280 sleeve + sculpted hand wrap) flush with forearm axis
+    p.h.position.copy(vT);
+    vY.copy(vFdir);
+    vZ.set(side * 0.25, -0.92, 0.28);
+    vZ.addScaledVector(vY, -vZ.dot(vY));
+    if (vZ.lengthSq() < 1e-6) vZ.set(0, -1, 0);
+    vZ.normalize();
+    vX.crossVectors(vY, vZ).normalize();
+    vZ.crossVectors(vX, vY).normalize();
+    mRot.makeBasis(vX, vY, vZ);
+    qHand.setFromRotationMatrix(mRot);
+    if (palmRoll) {
+      qRoll.setFromAxisAngle(vUp, palmRoll * side);
+      qHand.multiply(qRoll);
+    }
+    p.h.quaternion.copy(qHand);
+
+    // Relaxed swimming fingers when bare-handed, firm grip when holding an item
+    const fg = p.h.userData && p.h.userData.f;
+    if (fg) {
+      for (let i = 0; i < fg.length; i++) {
+        const pair = fg[i];
+        if (pair && pair[0]) pair[0].rotation.x = fingerCurl;
+        if (pair && pair[1]) pair[1].rotation.x = fingerCurl * 0.72;
+      }
+    }
+
+    // Keep connected linen sleeve Forearm1280 visible & hide bare Forearm1279 so there is zero gap
+    const hUd = p.h.userData;
+    if (hUd) {
+      if (hUd.forearm1280) hUd.forearm1280.visible = true;
+      if (hUd.forearm1279) hUd.forearm1279.visible = false;
+    }
+  }
+
+  // Ensure connected 1P rig works cleanly for bare hand & swimming
+  function apply1pPose() {
+    if (W.__fpArms && W.__fpArms.on) { U.frames1p++; return; }
+    if (isOff() || !isStarted() || getCamMode() !== 0) return;
+    U.on = 1;
+    U.frames1p++;
+
+    const rig = W.__fpa && typeof W.__fpa.rig === 'function' ? W.__fpa.rig() : null;
+    if (!rig || !rig.userData) return;
+    const armR = rig.userData.R;
+    const armL = rig.userData.L;
+    const H = W.__handsFp1285;
+    const sR = H && H.sides ? H.sides.R : null;
+    const sL = H && H.sides ? H.sides.L : null;
+
+    // Out of water: restore left arm visibility if we just exited water, and keep bare right hand visible
+    if (ST.swimW <= 0.005) {
+      if (ST.wasSwim1p) {
+        ST.wasSwim1p = false;
+        const twoHanded = !!(W.__fpa && W.__fpa.two) || isReloading();
+        if (!twoHanded) {
+          if (armL) armL.visible = false;
+          if (sL && sL.wrap) sL.wrap.visible = false;
+        }
+      }
+      // Bare-hand empty slot on land: guarantee right connected arm & hand remain visible
+      if (ST.bare && !isDead()) {
+        rig.visible = true;
+        if (armR) armR.visible = true;
+        if (sR && sR.wrap) sR.wrap.visible = true;
+      }
+      return;
+    }
+
+    // In water: drive BOTH connected sleeved arms with unified breaststroke / treading motion
+    ST.wasSwim1p = true;
+    suppressC51();
+
+    rig.visible = true;
+    if (armR) armR.visible = true;
+    if (armL) armL.visible = true;
+    if (sR && sR.wrap) sR.wrap.visible = true;
+    if (sL && sL.wrap) sL.wrap.visible = true;
+
+    const k = ST.swimW;
+    const mv = ST.moveW;
+    const st = sampleStroke(ST.phase);
+    const reach = st[0], sweep = st[1], tuck = st[2];
+    const treadS = Math.sin(ST.phase * TAU);
+    const treadC = Math.cos(ST.phase * TAU);
+
+    // Left (free) arm: full smooth breaststroke when moving, gentle sculling when treading
+    const lxMove = -(0.15 + sweep * 0.27 - tuck * 0.03);
+    const lyMove = -0.25 + reach * 0.07 - sweep * 0.05 - tuck * 0.07;
+    const lzMove = -0.36 - reach * 0.24 + sweep * 0.06 + tuck * 0.04;
+
+    const lxTread = -(0.23 + treadS * 0.06);
+    const lyTread = -0.28 + treadC * 0.03;
+    const lzTread = -0.45 - treadC * 0.04;
+
+    const lx = lxTread + (lxMove - lxTread) * mv;
+    const ly = lyTread + (lyMove - lyTread) * mv;
+    const lz = lzTread + (lzMove - lzTread) * mv;
+    const rollL = 0.22 + sweep * 0.55 * mv + treadS * 0.18 * (1 - mv);
+
+    if (armL) {
+      solveArm1p(armL, -0.22, -0.34, 0.04, lx, ly, lz, -1, rollL, 0.22, k);
+    }
+
+    const gun = isGunHeld();
+    if (ST.bare) {
+      // Bare-handed: right arm mirrors left arm symmetrically
+      const rx = -lx;
+      const ry = ly;
+      const rz = lz;
+      const rollR = rollL;
+      if (armR) {
+        solveArm1p(armR, 0.22, -0.34, 0.04, rx, ry, rz, 1, rollR, 0.22, k);
+      }
+    } else if (!gun) {
+      // Holding tool/weapon/block: right arm paddles & stabilizes smoothly with item aligned forward
+      const amp = 0.42;
+      const rxMove = 0.28 + sweep * 0.11 * amp;
+      const ryMove = -0.27 + reach * 0.045 * amp - sweep * 0.03 * amp;
+      const rzMove = -0.44 - reach * 0.11 * amp + sweep * 0.04 * amp;
+
+      const rxTread = 0.30 + treadS * 0.025;
+      const ryTread = -0.28 + treadC * 0.018;
+      const rzTread = -0.46 - treadC * 0.02;
+
+      const rx = rxTread + (rxMove - rxTread) * mv;
+      const ry = ryTread + (ryMove - ryTread) * mv;
+      const rz = rzTread + (rzMove - rzTread) * mv;
+
+      if (armR) {
+        solveArm1p(armR, 0.22, -0.34, 0.04, rx, ry, rz, 1, 0.12 + sweep * 0.18 * mv, 1.05, k);
+      }
+
+      // Align hand group (parent of held item) smoothly with right swim wrist so tool stays cleanly gripped
+      try {
+        if (typeof hand !== 'undefined' && hand) {
+          vHandR.set(rx + 0.05, ry - 0.04, rz - 0.04);
+          hand.position.lerp(vHandR, k);
+          hand.rotation.x += (-0.18 + reach * 0.14 * mv - hand.rotation.x) * k * 0.65;
+          hand.rotation.y += (0.14 - sweep * 0.12 * mv - hand.rotation.y) * k * 0.65;
+          hand.rotation.z += (-0.08 - sweep * 0.14 * mv - hand.rotation.z) * k * 0.65;
+        }
+      } catch (_) {}
+    }
+
+    // Keep connected hand wraps locked to updated wrist matrices
+    if (armL && armL.userData.p && armL.userData.p.h) armL.userData.p.h.updateMatrixWorld(true);
+    if (armR && armR.userData.p && armR.userData.p.h) armR.userData.p.h.updateMatrixWorld(true);
+  }
+
+  // 3P unified swimming & extended arm pose helper
+  function isWorld(m) {
+    try { return typeof worldModel !== 'undefined' && m === worldModel; } catch (_) { return false; }
+  }
+
+  function apply3pSwimControls(model) {
+    const u = model && model.userData;
+    if (!u || !u.arms || !u.legs) return;
+    const k = ST.swimW;
+    const mv = ST.moveW;
+    const st = sampleStroke(ST.phase);
+    const reach = st[0], sweep = st[1], tuck = st[2], kick = st[3], breath = st[4];
+    const treadS = Math.sin(ST.phase * TAU);
+    const gun = isGunHeld();
+    const hasItem = !ST.bare;
+
+    // Horizontal forward swim pitch on torso/model when swimming forward, upright-tilted when treading
+    let pitchIn = 0;
+    try { pitchIn = typeof P !== 'undefined' && P ? P.pitch || 0 : 0; } catch (_) {}
+    const targetTilt = -(0.38 + 0.92 * mv + clamp(pitchIn, -0.5, 0.5) * 0.45 * mv) * k;
+    ST.swimTilt += (targetTilt - ST.swimTilt) * 0.25;
+    model.rotation.order = 'YXZ';
+    model.rotation.x = ST.swimTilt;
+
+    // Left arm (index 0): always full smooth breaststroke / treading scull
+    const aL = u.arms[0];
+    if (aL && !aL.userData.pilotTarget) {
+      const txL = -1.55 - reach * 1.15 * mv + sweep * 0.55 * mv + tuck * 0.35 * mv + treadS * 0.22 * (1 - mv);
+      const tzL = -(0.18 + sweep * 0.88 * mv + tuck * 0.12 * mv + (0.28 + treadS * 0.18) * (1 - mv));
+      const elL = -(0.18 + sweep * 0.45 * mv + tuck * 1.15 * mv + 0.35 * (1 - mv));
+      aL.rotation.x += (txL - aL.rotation.x) * k;
+      aL.rotation.y *= (1 - k);
+      aL.rotation.z += (tzL - aL.rotation.z) * k;
+      const el = aL.userData && aL.userData.el;
+      if (el) {
+        el.rotation.x += (elL - el.rotation.x) * k;
+        el.rotation.y *= (1 - k);
+        el.rotation.z *= (1 - k);
+      }
+    }
+
+    // Right arm (index 1): symmetric when bare-handed, stabilized forward paddle when holding an item
+    const aR = u.arms[1];
+    if (aR && !aR.userData.pilotTarget && !gun) {
+      let txR, tzR, elR;
+      if (!hasItem) {
+        txR = -1.55 - reach * 1.15 * mv + sweep * 0.55 * mv + tuck * 0.35 * mv - treadS * 0.22 * (1 - mv);
+        tzR = 0.18 + sweep * 0.88 * mv + tuck * 0.12 * mv + (0.28 - treadS * 0.18) * (1 - mv);
+        elR = -(0.18 + sweep * 0.45 * mv + tuck * 1.15 * mv + 0.35 * (1 - mv));
+      } else {
+        // Stabilized forward carry & gentle paddle keeping tool cleanly aligned
+        txR = -1.28 - reach * 0.42 * mv + sweep * 0.22 * mv + treadS * 0.10 * (1 - mv);
+        tzR = 0.14 + sweep * 0.32 * mv + 0.12 * (1 - mv);
+        elR = -(0.38 + sweep * 0.22 * mv + tuck * 0.28 * mv + 0.20 * (1 - mv));
+      }
+      aR.rotation.x += (txR - aR.rotation.x) * k;
+      aR.rotation.y *= (1 - k);
+      aR.rotation.z += (tzR - aR.rotation.z) * k;
+      const el = aR.userData && aR.userData.el;
+      if (el) {
+        el.rotation.x += (elR - el.rotation.x) * k;
+        el.rotation.y *= (1 - k);
+        el.rotation.z *= (1 - k);
+      }
+      U.armRx = +aR.rotation.x.toFixed(3);
+      U.elRx = el ? +el.rotation.x.toFixed(3) : 0;
+    }
+
+    // Synchronized leg kick (frog/flutter kick matched to stroke cadence, kilt-safe hip abduction)
+    for (let i = 0; i < 2; i++) {
+      const sg = i ? 1 : -1;
+      const leg = u.legs[i];
+      if (!leg) continue;
+      const flutter = Math.sin(ST.phase * TAU * 2 + i * PI) * 0.24 * (1 - 0.5 * mv);
+      const lx = (-0.34 * tuck + 0.16 * kick) * mv + flutter;
+      const lz = sg * (0.04 + 0.18 * kick * mv);
+      const knX = (0.15 + 1.15 * tuck * mv + 0.32 * kick * mv + Math.max(0, -flutter) * 0.6);
+      leg.rotation.x += (lx - leg.rotation.x) * k;
+      leg.rotation.z += (lz - leg.rotation.z) * k;
+      const kn = leg.userData && leg.userData.kn;
+      if (kn) kn.rotation.x += (knX - kn.rotation.x) * k;
+    }
+
+    if (u.torso) {
+      u.torso.rotation.x *= (1 - k);
+      u.torso.rotation.y *= (1 - k);
+    }
+    if (u.head) {
+      const hx = -(0.35 + 0.42 * mv + 0.22 * breath * mv);
+      u.head.rotation.x += (hx - u.head.rotation.x) * k;
+    }
+  }
+
+  // Sentinel mesh on camera so 1P swimming pose runs after glx-model-prop-accuracy & glx-ani-x100
+  function attachSentinel() {
+    if (ST.sent && ST.sent.parent) {
+      ST.sent.visible = !isOff();
+      return;
+    }
+    try {
+      if (typeof camera === 'undefined' || !camera || typeof THREE === 'undefined') return;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
+      const mat = new THREE.PointsMaterial({ size: 0.001, transparent: true, opacity: 0, depthWrite: false, depthTest: false });
+      const s = new THREE.Points(geo, mat);
+      s.name = 'glxFpSwimSentinel';
+      s.frustumCulled = false;
+      s.renderOrder = 999;
+      s.userData.armSwitchKeep = 1;
+      s.onBeforeRender = function () {
+        if (isOff()) return;
+        try { apply1pPose(); } catch (e) { ERR('sent', e); }
+      };
+      camera.add(s);
+      ST.sent = s;
+      U.hooked.sent = 1;
+    } catch (e) { ERR('attachSent', e); }
+  }
+
+  function installHooks() {
+    syncHold3pConfig();
+
+    // 1) Wrap updatePlayer (runs after c51) to advance shared clock and suppress legacy disconnected swim arms
+    try {
+      const fn = typeof updatePlayer === 'function' ? updatePlayer : W.updatePlayer;
+      if (typeof fn === 'function' && !fn.__fpSwimAni) {
+        const w = function () {
+          const r = fn.apply(this, arguments);
+          try {
+            syncHold3pConfig();
+            if (!isOff()) {
+              stepClock();
+              if (ST.swimW > 0.005 || inWaterNow()) suppressC51();
+            } else {
+              U.on = 0;
+            }
+          } catch (e) { ERR('up', e); }
+          return r;
+        };
+        for (const k in fn) if (!(k in w)) try { w[k] = fn[k]; } catch (_) {}
+        w.__fpSwimAni = 1;
+        W.updatePlayer = w;
+        try { updatePlayer = w; } catch (_) {}
+        U.hooked.up = 1;
+      }
+    } catch (e) { ERR('hookUp', e); }
+
+    // 2) Wrap updateHand (after glx-model-prop-accuracy) for 1P connected swim & bare-hand support
+    try {
+      const fn = typeof updateHand === 'function' ? updateHand : W.updateHand;
+      if (typeof fn === 'function' && !fn.__fpSwimAni) {
+        const w = function () {
+          const r = fn.apply(this, arguments);
+          try { if (!isOff()) apply1pPose(); } catch (e) { ERR('uh', e); }
+          return r;
+        };
+        for (const k in fn) if (!(k in w)) try { w[k] = fn[k]; } catch (_) {}
+        w.__fpSwimAni = 1;
+        W.updateHand = w;
+        try { updateHand = w; } catch (_) {}
+        U.hooked.uh = 1;
+      }
+    } catch (e) { ERR('hookUh', e); }
+
+    // 3) Wrap __pilot1235.sync (outermost, after glx-model-prop-accuracy) for 3P extended hold & unified 3P swimming
+    try {
+      const P1 = W.__pilot1235;
+      if (P1 && typeof P1.sync === 'function' && !P1.sync.__fpSwimAni) {
+        const orig = P1.sync;
+        const w = function (model) {
+          if (isOff() || !isWorld(model) || !model || !model.userData || !model.userData.pilot) {
+            return orig.apply(this, arguments);
+          }
+          U.on = 1;
+          U.frames3p++;
+          const in3p = getCamMode() !== 0;
+
+          if (in3p && ST.swimW > 0.005) {
+            ST.wasSwim3p = true;
+            const prevSwim = W.__noAniSwim;
+            const prevHold = W.__noHoldAnim3p;
+            W.__noAniSwim = 1;
+            W.__noHoldAnim3p = 1;
+            try {
+              apply3pSwimControls(model);
+              return orig.apply(this, arguments);
+            } catch (e) {
+              ERR('sync3pSwim', e);
+              return orig.apply(this, arguments);
+            } finally {
+              W.__noAniSwim = prevSwim;
+              W.__noHoldAnim3p = prevHold;
+            }
+          }
+
+          // Exiting water in 3P: cleanly restore upright posture
+          if (ST.wasSwim3p) {
+            ST.wasSwim3p = false;
+            ST.swimTilt = 0;
+            model.rotation.x = 0;
+          }
+
+          // On land in 3P: glx-ani-hold3p drives extended 1P-matching arm pose via HOLD3P_EXT;
+          // add subtle inward carry on right shoulder when holding a non-gun item
+          const r = orig.apply(this, arguments);
+          try {
+            if (in3p && !ST.bare && !isGunHeld()) {
+              const aR = model.userData.arms && model.userData.arms[1];
+              if (aR && !aR.userData.pilotTarget) {
+                U.hold3pFrames++;
+                U.armRx = +aR.rotation.x.toFixed(3);
+                const el = aR.userData.el;
+                U.elRx = el ? +el.rotation.x.toFixed(3) : 0;
+              }
+            }
+          } catch (e) { ERR('sync3pHold', e); }
+          return r;
+        };
+        for (const k in orig) if (!(k in w)) try { w[k] = orig[k]; } catch (_) {}
+        w.__fpSwimAni = 1;
+        P1.sync = w;
+        U.hooked.sync = 1;
+      }
+    } catch (e) { ERR('hookSync', e); }
+
+    attachSentinel();
+  }
+
+  installHooks();
+  let pollN = 0;
+  const iv = setInterval(() => {
+    installHooks();
+    if (++pollN > 120) clearInterval(iv);
+  }, 400);
+  U.tick = installHooks;
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-empty-hotbar-slot">
+/* GLX-EMPTY-HOTBAR-SLOT (v1.2.331): additive native empty bare-hands slot in hotbar.
+   Lets the player switch to bare hands cleanly without auto-snapping back to an item.
+   Off-switch: ?noEmptySlot=1 or window.__noEmptySlot = true. */
+(function glxEmptyHotbarSlot(W) {
+  'use strict';
+  var qs = ''; try { qs = String(location.search || ''); } catch (_) {}
+  var isOff = function () { return !!W.__noEmptySlot || qs.indexOf('noEmptySlot=1') >= 0; };
+  var U = W.__emptyHotbarSlot = { on: isOff() ? 0 : 1, ver: '1.2.331', emptySlotAdded: 0, hooked: 0, err: null };
+  var styleAdded = false;
+  function ensureStyle() {
+    if (styleAdded || typeof document === 'undefined') return;
+    styleAdded = true;
+    var st = document.createElement('style');
+    st.id = 'glx-empty-hotbar-slot-css';
+    st.textContent = '#hotbar .slot-empty{background:rgba(18,22,28,0.48)!important;border-style:dashed!important;opacity:0.92;display:flex;align-items:center;justify-content:center;color:rgba(240,235,220,0.75);font-size:11px;font-weight:700;letter-spacing:0.02em;}#hotbar .slot-empty.sel{opacity:1;border-style:solid!important;color:#fff;}';
+    document.head.appendChild(st);
+  }
+  function getSelId() {
+    try { return typeof selId !== 'undefined' ? (selId | 0) : (W.selId | 0); } catch (_) { return 0; }
+  }
+  function install() {
+    try {
+      ensureStyle();
+      if (typeof visibleItems === 'function' && !visibleItems.__glxEmptySlot) {
+        var origVI = visibleItems;
+        var wrapVI = function () {
+          var list = origVI.apply(this, arguments);
+          if (isOff() || !Array.isArray(list)) return list;
+          if (!list.includes(0)) {
+            var out = list.slice();
+            out.push(0);
+            U.emptySlotAdded = 1;
+            return out;
+          }
+          return list;
+        };
+        wrapVI.__glxEmptySlot = 1;
+        visibleItems = wrapVI;
+        W.visibleItems = wrapVI;
+      }
+      if (typeof showItemName === 'function' && !showItemName.__glxEmptySlot) {
+        var origSN = showItemName;
+        var wrapSN = function () {
+          if (!isOff() && getSelId() === 0) {
+            try {
+              var el = document.getElementById('itemName');
+              if (el) {
+                el.textContent = 'Empty Hand';
+                el.classList.add('on');
+                if (typeof nameT !== 'undefined') clearTimeout(nameT);
+                nameT = setTimeout(function () { el.classList.remove('on'); }, 1400);
+                return;
+              }
+            } catch (_) {}
+          }
+          return origSN.apply(this, arguments);
+        };
+        wrapSN.__glxEmptySlot = 1;
+        showItemName = wrapSN;
+        W.showItemName = wrapSN;
+      }
+      if (typeof renderHotbar === 'function' && !renderHotbar.__glxEmptySlot) {
+        var origRH = renderHotbar;
+        var wrapRH = function () {
+          if (isOff()) return origRH.apply(this, arguments);
+          try { if (typeof NAMES !== 'undefined' && !NAMES[0]) NAMES[0] = 'Empty Hand'; } catch (_) {}
+          var r = origRH.apply(this, arguments);
+          try {
+            var hb = document.getElementById('hotbar');
+            if (hb) {
+              var el0 = hb.querySelector('[data-testid="hotbar-slot-empty-hand"]');
+              if (el0) {
+                if (!el0.classList.contains('slot-empty')) {
+                  el0.classList.add('slot-empty');
+                  el0.style.backgroundImage = 'none';
+                  el0.setAttribute('aria-label', 'Empty Hand');
+                  el0.title = 'Empty Hand';
+                }
+                var b = el0.querySelector('b');
+                if (b && b.textContent !== '') b.textContent = '';
+              }
+            }
+          } catch (_) {}
+          return r;
+        };
+        wrapRH.__glxEmptySlot = 1;
+        renderHotbar = wrapRH;
+        W.renderHotbar = wrapRH;
+        U.hooked = 1;
+      }
+    } catch (e) { U.err = String((e && e.message) || e); }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);
+  else install();
+  setTimeout(install, 600);
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </html>
