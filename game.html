@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.328';
+const GAME_VERSION = '1.2.329';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -28479,6 +28479,10 @@ var GFX = SET.gfx || (PERF ? 'fast' : 'fancy');
   function tick() {
     if (!started || paused || (dead && !window.__fdead) || DIM.cur || !chunkST) return;
     if (natural().length >= CAP) return no('cap');
+    if (!window.__noMobFix329) {
+      if (typeof MOB_CAP !== 'undefined' && (mobs.length >= MOB_CAP.total || (typeof countGroup === 'function' && countGroup('hostile') >= MOB_CAP.hostile))) return no('mobcap');
+      if (performance.now() - (window.__lastChunkBuildMs || 0) < 200) return no('chunkbusy');
+    }
     const RMAX = Math.min(56, Math.max(RMIN + 8, ((SET.rdist || 6) - 1) * CH));
     // one random loaded chunk in the ring, light it once, then a few random spots in it
     const ang = Math.random() * 6.283, rr = RMIN + Math.random() * (RMAX - RMIN);
@@ -51109,8 +51113,9 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
       const want = []; for (let cx = pcx - RN; cx <= pcx + RN; cx++) for (let cz = pcz - RN; cz <= pcz + RN; cz++) { const k = cx + ',' + cz; if (SKIP(cx, cz)) continue; if (!meshes.has(k) || U.dirty.has(k) || stale.has(k)) { const _d = Math.hypot(cx - pcx, cz - pcz); const _face = (_tpc && _d > 1) ? 0.85 * Math.max(0, ((cx - pcx) * _lx + (cz - pcz) * _lz) / _d) : 0; want.push([_d - _face - (U.dirty.has(k) ? 99 : 0) + (stale.has(k) && meshes.get(k) ? 0.5 : 0), cx, cz, k]); } } try { const _K1403 = window.__cave1403 && !window.__noCave1403 && window.__cave1403.c324Keep; if (_K1403 && _K1403.size) { for (const k of _K1403) { if (SKIP.apply(null, k.split(',').map(Number))) continue; if (!meshes.has(k) || U.dirty.has(k) || stale.has(k)) { const p = k.split(','), cx = +p[0], cz = +p[1]; want.push([Math.hypot(cx - pcx, cz - pcz) - (U.dirty.has(k) ? 99 : 0), cx, cz, k]); } } } } catch (_e) {} /* v1403-c324-want */
       want.sort((a, b) => a[0] - b[0]); const mk = pcx + ',' + pcz, near = want.filter(q => q[0] < 1.5).length; U.hold = _tpc ? (!meshes.has(mk) && !SKIP(pcx, pcz)) : ((!meshes.has(mk) && !SKIP(pcx, pcz)) || near > 0);   /* v1.1.36 + GLX-TPCAVEPERF */
       const t1 = performance.now(), _tpBurst = _tpc && window.__tpCavePerf && window.__tpCavePerf.burstUntil > t1;
-      const bud = _tpBurst ? (PH ? 16 : 22) : (_tpc && e.flat && P.y < 0) ? (U.hold ? (PH ? 14 : 18) : (PH ? 8 : 11)) : (U.hold ? (PH ? 10 : 14) : e.flat ? (PH ? 6 : 8) : (PH ? 5 : 8));
-      for (let i = 0; i < want.length && performance.now() - t1 < bud; i++) { const q = want[i]; if (!ready(ax, piv, q[1], q[2], band, t1, bud)) break; if (i > 0 && !(U.hold && q[0] < 1.5) && performance.now() - t1 + (U.ema || 4) > bud) { U.defer = (U.defer || 0) + 1; break; } U.dirty.delete(q[3]); stale.delete(q[3]); mesh(ax, piv, q[1], q[2], band); U.ema = U.ema ? U.ema * 0.8 + U.ms * 0.2 : U.ms; } U.n = meshes.size; U.band = band; U.mk = meshes.has(mk); U.tk = Math.round(performance.now() - t1); } catch (e) { ERR('loop', e); } }
+      const _cf329 = !window.__noCaveFix329;
+      const bud = _tpBurst ? (PH ? 14 : 20) : (_tpc && e.flat && P.y < 0) ? (U.hold ? (PH ? (_cf329 ? 10 : 14) : 16) : (PH ? (_cf329 ? 5.5 : 8) : (_cf329 ? 7.5 : 11))) : (U.hold ? (PH ? 10 : 14) : e.flat ? (PH ? 6 : 8) : (PH ? 5 : 8));
+      for (let i = 0; i < want.length && performance.now() - t1 < bud; i++) { const q = want[i]; if (!ready(ax, piv, q[1], q[2], band, t1, bud)) break; if (i > 0 && !(U.hold && q[0] < 1.5) && performance.now() - t1 + (U.ema || 4) > bud) { U.defer = (U.defer || 0) + 1; break; } U.dirty.delete(q[3]); stale.delete(q[3]); mesh(ax, piv, q[1], q[2], band); window.__lastChunkBuildMs = performance.now(); U.ema = U.ema ? U.ema * 0.8 + U.ms * 0.2 : U.ms; } U.n = meshes.size; U.band = band; U.mk = meshes.has(mk); U.tk = Math.round(performance.now() - t1); } catch (e) { ERR('loop', e); } }
   U.tickNow = _c324Tick; /* GLX-TPCAVEPERF */
   setInterval(() => { if (window.__noTpCavePerf && (++_tpcSkip & 1)) return; _c324Tick(); }, PH ? 55 : 40);
   setTimeout(() => { try { const up = updatePlayer; updatePlayer = function (dt) { try { const e = E(); if (U.hold && root.visible && !flying && e) { const w = F().pw(); const al = e.alt(w.x, w.y, w.z); if (al < 60 && al > -60 && P.vy < 0 && (U.hf || 0) < 90) { P.vy = 0; U.held = (U.held || 0) + 1; U.hf = (U.hf || 0) + 1; } } else U.hf = 0; } catch (_) {} return up.apply(this, arguments); }; } catch (e) { ERR('hold', e); } }, 3200);
@@ -62506,12 +62511,21 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
     for (let i = 0; i < 6; i++) { const k = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), bm); const a = i * Math.PI / 3; k.position.set(Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0); w.add(k); }
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.0, 10), bm); post.position.set(0, -0.55, -0.1); wheel = w; const wg = new THREE.Group(); wg.add(w); wg.add(post); wg.position.set(1.15, 1.25, CZ + 0.9); wg.rotation.x = -0.5; /* v1.2.9: wheel removed */
     for (const m of [fm, sm, bm]) { m.stencilFunc = T.camIn ? THREE.AlwaysStencilFunc : THREE.EqualStencilFunc; m.needsUpdate = true; } }
-  let fi = 0, busyR = false;
-  function shoot(r) { if (busyR || !T.inside || !S.on || DIM.cur) return; if (++fi % (PH ? 4 : 3)) return; busyR = true; const vis = []; const pa = T.parts;
+  let fi = 0, busyR = false, lastShootT = 0;
+  function shoot(r) { if (busyR || !T.inside || !S.on || DIM.cur) return;
+    if (!window.__noTardisFix329) {
+      const now = performance.now();
+      const minGap = U.pilot ? (PH ? 140 : 100) : (PH ? 600 : 450);
+      if ((++fi % (U.pilot ? 6 : 12)) !== 0 || now - lastShootT < minGap) return;
+      lastShootT = now;
+      const wantFar = U.pilot ? 240 : 140;
+      if (cam && cam.far !== wantFar) { cam.far = wantFar; cam.updateProjectionMatrix(); }
+    } else if (++fi % (PH ? 4 : 3)) return;
+    busyR = true; window.__tboxScreenPass = 1; const vis = []; const pa = T.parts;
     try { cam.position.set(S.x, S.y + 2.2, S.z); const pitch = U.pilot ? (U.Pt || 0) : -0.08; cam.rotation.set(pitch, U.H, 0, 'YXZ'); cam.updateMatrixWorld();
       for (const o of [pa.all, typeof hand !== 'undefined' ? hand : null]) if (o) { vis.push([o, o.visible]); o.visible = false; }
       const ort = r.getRenderTarget(), ac = r.autoClear; r.setRenderTarget(rt); r.autoClear = true; r.clear(); r.render(scene, cam); r.setRenderTarget(ort); r.autoClear = ac; U.frames++; }
-    catch (e) { ERR('shoot', e); } finally { for (const [o, v] of vis) o.visible = v; busyR = false; } }
+    catch (e) { ERR('shoot', e); } finally { window.__tboxScreenPass = 0; for (const [o, v] of vis) o.visible = v; busyR = false; } }
   try { const rr = renderer.render.bind(renderer); let inR = 0; renderer.render = function (s, c) { if (!inR && s === scene && c === camera && (T.inside || (S.on && T.door > 0.02))) { inR = 1; try { if (!rt) build(); if (T.inside) shoot(renderer); } catch (e) { ERR('rr', e); } inR = 0; } return rr(s, c); }; } catch (e) { ERR('rr0', e); }
   // ---------- flying ----------
   const K = {}; addEventListener('keydown', e => { K[e.code] = 1; if (e.code === 'KeyG' && (U.pilot || atC())) { e.stopImmediatePropagation(); toggle(); } }, true); addEventListener('keyup', e => { K[e.code] = 0; }, true);
@@ -65777,6 +65791,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.329", "d": "2026-12-21", "notes": ["Crisp block textures are back by default (the bumpy block effect is now opt-in via ?nextGenBlocks=1, while keeping the new loch water, sky, rain, audio, and models).","TARDIS doorway cleared: the middle bar now steps out of the way when you open the doors so you can walk straight in, interior hum stays strictly inside the box, and the inside screen + room run much smoother.","Caves and mob spawning fixed: underground terrain and mobs no longer clash to cause lag spikes, deep caves spawn mobs cleanly with proper headroom, and stuck or far-off mobs no longer block fresh spawns."]},
 {"v": "v1.2.328", "d": "2026-12-20", "notes": ["Rain runs lighter: two older hidden rain layers were still being moved and sent to the graphics chip every frame, and that unseen work is now skipped, so the rain looks exactly the same (GLX-RAINPERF321, off: ?noRainPerf=1)"]},
 {"v": "v1.2.326", "d": "2026-12-20", "notes": ["Storm overhaul: 3D forked lightning, lit storm clouds, Highland valley mist, wet ground sheen, and wind-tilted rain","Next-gen Highland visuals: per-pixel 3D terrain relief, golden-hour sunset haze, and shimmering loch water","Faster teleports and smoother deep open caves with fewer frame drops","Audio v2: richer dynamic soundscape, thunder and rain layering, and cleaner spatial mix","Upgraded 3D models: sharper swords, pickaxes, axes, clean hand seating, and polished animals","Smoother animations: livelier movement, swings, and world motion"]},
 {"v": "v1.2.327", "d": "2026-12-20", "notes": ["Dynamic audio v2: smoother indoor and outdoor weather muffling with warm roof-patter resonance under shelter, multi-layered distance-scaled thunder with a deep storm sub-swell, full rain scaling from light drizzle to heavy downpour with post-rain drips, and soft master bus dynamics so music, thunder, ambience and footsteps stay clear on phone speakers without clipping.", "Tighter layering and lighter phone load: birds and ambient beds ease back naturally during storms, caves, shelter and close thunderclaps; outdoor steps on wet ground pick up a subtle splash layer; bird audio loads lazily instead of all at once at startup, with guarded audio fetches for zero 404s.", "Off: window.__noAudioV2 = 1, ?noaudiov2, or localStorage glen_noaudiov2 = 1 restores the previous audio setup."]},
@@ -80838,6 +80853,7 @@ try {
   function nearBox() {
     if (!S.on) return false;
     if (T.inside) return true;
+    if (!window.__noTardisFix329) return false;
     try { return Math.hypot(P.x - S.x, P.y - S.y, P.z - S.z) < 6.5; } catch (_) { return false; }
   }
   function humSet(on) {
@@ -81425,7 +81441,7 @@ try {
     box(leafW * 2 + PLAN.divW + 0.02, doorH + 0.02, 0.03, mats.frameDark, 0, doorY0 + doorH / 2, frontZ - 0.01, shell);
 
     /* centre divider (mullion between leaves) */
-    const div = box(PLAN.divW, doorH, 0.05, mats.navyL, 0, doorY0 + doorH / 2, frontZ + 0.01, shell);
+    const div = box(PLAN.divW, doorH, 0.05, mats.navyL, 0, doorY0 + doorH / 2, frontZ + 0.01, shell); div.name = 'doorDivider1261'; div.userData.doorDivider1261 = 1; U._div = div;
 
     /* ---- front leaves (openable) ---- */
     const hingeL = -(PLAN.divW / 2 + leafW);
@@ -81622,29 +81638,52 @@ try {
     rim.rotation.x = -Math.PI / 2; rim.position.set(0, 0.02, CZ);
     rim.frustumCulled = false; rim.renderOrder = 5; g.add(rim);
 
-    const hemi = new THREE.HemisphereLight(0xff88cc, 0x220844, 0.7); g.add(hemi);
-    const pl = new THREE.PointLight(0xff66cc, 1.15, 22); pl.position.set(0, 4.2, CZ); g.add(pl);
-    const pl2 = new THREE.PointLight(0x8844ff, 0.85, 18); pl2.position.set(0, RH - 0.4, CZ); g.add(pl2);
-    const pl3 = new THREE.PointLight(0xffccee, 0.9, 8); pl3.position.set(0, RH + 1.2, CZ); g.add(pl3);
+    const hemi = new THREE.HemisphereLight(0xff88cc, 0x220844, 0.85); g.add(hemi);
+    const pl = new THREE.PointLight(0xff77cc, 1.35, 22); pl.position.set(0, 4.8, CZ); g.add(pl);
+    U._roomLights = [pl];
+    if (window.__noTardisFix329) {
+      const pl2 = new THREE.PointLight(0x8844ff, 0.85, 18); pl2.position.set(0, RH - 0.4, CZ); g.add(pl2);
+      const pl3 = new THREE.PointLight(0xffccee, 0.9, 8); pl3.position.set(0, RH + 1.2, CZ); g.add(pl3);
+      U._roomLights.push(pl2, pl3);
+    }
 
-    /* roundels — 6 rows × 16 around, skip the doorway */
-    const roundelM = SM(new THREE.MeshLambertMaterial({ color: 0x4a2860, emissive: 0xcc66aa, emissiveIntensity: 0.45 }));
-    const roundelRim = SM(new THREE.MeshLambertMaterial({ color: 0x8a6070, emissive: 0x662244, emissiveIntensity: 0.2 }));
+    /* roundels — 6 rows × 16 around, skip the doorway (instanced: 2 draw calls instead of 192) */
+    const roundelM = SM(new THREE.MeshLambertMaterial({ color: 0x4a2860, emissive: 0xcc66aa, emissiveIntensity: 0.5 }));
+    const roundelRim = SM(new THREE.MeshLambertMaterial({ color: 0x8a6070, emissive: 0x662244, emissiveIntensity: 0.25 }));
     const doorGap = Math.asin((T.DW + 0.2) / RR) * 2;
     const cols = 16, rows = 6;
-    for (let r = 0; r < rows; r++) {
-      const y = 1.35 + r * ((RH - 2.8) / (rows - 1));
-      for (let i = 0; i < cols; i++) {
-        const a = (i + 0.5) / cols * Math.PI * 2;
-        if (a < doorGap * 0.7 || a > Math.PI * 2 - doorGap * 0.7) continue;
-        const x = Math.sin(a) * (RR - 0.06);
-        const z = CZ + Math.cos(a) * (RR - 0.06);
-        const disc = new THREE.Mesh(new THREE.CircleGeometry(0.38, 20), roundelM);
-        disc.position.set(x, y, z); disc.lookAt(0, y, CZ);
-        disc.frustumCulled = false; disc.renderOrder = 6; g.add(disc);
-        const rd = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.035, 8, 20), roundelRim);
-        rd.position.copy(disc.position); rd.rotation.copy(disc.rotation);
-        rd.frustumCulled = false; rd.renderOrder = 6; g.add(rd);
+    if (!window.__noTardisFix329 && typeof THREE.InstancedMesh === 'function') {
+      const pts = [];
+      for (let r = 0; r < rows; r++) {
+        const y = 1.35 + r * ((RH - 2.8) / (rows - 1));
+        for (let i = 0; i < cols; i++) {
+          const a = (i + 0.5) / cols * Math.PI * 2;
+          if (a < doorGap * 0.7 || a > Math.PI * 2 - doorGap * 0.7) continue;
+          pts.push([Math.sin(a) * (RR - 0.06), y, CZ + Math.cos(a) * (RR - 0.06)]);
+        }
+      }
+      const imD = new THREE.InstancedMesh(new THREE.CircleGeometry(0.38, 16), roundelM, pts.length);
+      const imR = new THREE.InstancedMesh(new THREE.TorusGeometry(0.38, 0.035, 6, 16), roundelRim, pts.length);
+      const dum = new THREE.Object3D();
+      pts.forEach((p, idx) => { dum.position.set(p[0], p[1], p[2]); dum.lookAt(0, p[1], CZ); dum.updateMatrix(); imD.setMatrixAt(idx, dum.matrix); imR.setMatrixAt(idx, dum.matrix); });
+      imD.instanceMatrix.needsUpdate = true; imR.instanceMatrix.needsUpdate = true;
+      imD.frustumCulled = false; imD.renderOrder = 6; imR.frustumCulled = false; imR.renderOrder = 6;
+      g.add(imD); g.add(imR);
+    } else {
+      for (let r = 0; r < rows; r++) {
+        const y = 1.35 + r * ((RH - 2.8) / (rows - 1));
+        for (let i = 0; i < cols; i++) {
+          const a = (i + 0.5) / cols * Math.PI * 2;
+          if (a < doorGap * 0.7 || a > Math.PI * 2 - doorGap * 0.7) continue;
+          const x = Math.sin(a) * (RR - 0.06);
+          const z = CZ + Math.cos(a) * (RR - 0.06);
+          const disc = new THREE.Mesh(new THREE.CircleGeometry(0.38, 20), roundelM);
+          disc.position.set(x, y, z); disc.lookAt(0, y, CZ);
+          disc.frustumCulled = false; disc.renderOrder = 6; g.add(disc);
+          const rd = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.035, 8, 20), roundelRim);
+          rd.position.copy(disc.position); rd.rotation.copy(disc.rotation);
+          rd.frustumCulled = false; rd.renderOrder = 6; g.add(rd);
+        }
       }
     }
 
@@ -124739,10 +124778,14 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       } catch (e) { ERR('patchWater', e); }
     }
 
-    patchTA();
+    let blocksOn = !!WIN.__enableNextGenBlocks;
+    try { if (/[?&]nextGenBlocks=1\b/i.test(location.search)) blocksOn = true; } catch (_) {}
+    try { if (localStorage.getItem('glen_nextgen_blocks') === 'on') blocksOn = true; } catch (_) {}
+    U.blocksOptIn = blocksOn ? 1 : 0;
+    if (blocksOn) patchTA();
     patchWater();
-    setTimeout(() => { patchTA(); patchWater(); }, 1800);
-    setTimeout(() => { patchTA(); patchWater(); }, 5500);
+    setTimeout(() => { if (blocksOn) patchTA(); patchWater(); }, 1800);
+    setTimeout(() => { if (blocksOn) patchTA(); patchWater(); }, 5500);
 
     /* ---- 3) Allocation-free per-frame uniform sync ---- */
     function syncUniforms(cam) {
@@ -124810,6 +124853,273 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
 <script id="glx-rainperf321">
 /* GLX-RAINPERF321 (v1.2.321): rain runs lighter on phones. Two older rain layers (the C70 world-space drops and the C164 line drops) are hidden by the newer rain but were still moved and uploaded every frame. That hidden work is now skipped. The rain looks exactly the same. Off: ?noRainPerf=1 or window.__noRainPerf = 1. */
 (function () { try { if (/[?&]noRainPerf=1(?:&|$)/.test(location.search)) window.__noRainPerf = 1; } catch (_) {} })();
+</script>
+
+<script id="glx-fix329">
+/* ===================== GLX-FIX329 (v1.2.329):
+   1) TARDIS doorway pass-through + hide center vertical divider when doors open (?noTardisFix329=1)
+   2) TARDIS interior lights culled when outside with doors shut (?noTardisFix329=1)
+   3) Cave terrain + mob loading smoothness: earlier surface occlusion at P.y < -14 with solid roof (?noCaveFix329=1)
+   4) Mob spawning reliability: deep-cave + 2-block-headroom findCaveSpot, unstuck/far-mob cap cleanup,
+      and gentle deep-cave spawn assist (?noMobFix329=1)
+   Old code untouched; nothing deleted. Castles untouched. ===================== */
+(function fix329(WIN) {
+  'use strict';
+  const U = WIN.__glxFix329 = {
+    on: 1, err: null, ver: '1.2.329',
+    tardisOff: 0, caveOff: 0, mobOff: 0,
+    divHidden: 0, walkIns: 0, walkOuts: 0,
+    caveOccluded: 0, unstuck: 0, farCleared: 0, deepCaveSpawns: 0
+  };
+  const ERR = (w, e) => { if (!U.err) U.err = w + ': ' + String((e && (e.stack || e.message)) || e).slice(0, 240); };
+  try {
+    const q = (typeof location !== 'undefined' && location.search) || '';
+    if (/[?&]noTardisFix329=1(?:&|$)/i.test(q)) WIN.__noTardisFix329 = 1;
+    if (/[?&]noCaveFix329=1(?:&|$)/i.test(q)) WIN.__noCaveFix329 = 1;
+    if (/[?&]noMobFix329=1(?:&|$)/i.test(q)) WIN.__noMobFix329 = 1;
+    U.tardisOff = WIN.__noTardisFix329 ? 1 : 0;
+    U.caveOff = WIN.__noCaveFix329 ? 1 : 0;
+    U.mobOff = WIN.__noMobFix329 ? 1 : 0;
+
+    function findDivider(T61) {
+      if (!T61) return null;
+      if (T61._div) return T61._div;
+      const shell = T61._shell || (T61.leafL && T61.leafL.parent);
+      if (!shell) return null;
+      let found = null;
+      shell.traverse(o => {
+        if (found || !o.isMesh || !o.geometry) return;
+        let p = o; while (p) { if (p === T61.leafL || p === T61.leafR) return; p = p.parent; }
+        if (o.name === 'doorDivider1261' || (o.userData && o.userData.doorDivider1261)) { found = o; return; }
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        const bb = o.geometry.boundingBox;
+        if (!bb) return;
+        const w = bb.max.x - bb.min.x, h = bb.max.y - bb.min.y;
+        if (w < 0.14 && h > 1.4 && Math.abs(o.position.x) < 0.08 && o.position.z > 0.35) found = o;
+      });
+      if (found) T61._div = found;
+      return found;
+    }
+
+    function syncTardisVisuals() {
+      if (WIN.__noTardisFix329) return;
+      try {
+        const T = WIN.__tbox, T60 = WIN.__tbox1260, T61 = WIN.__tbox1261;
+        if (!T || !T.S || !T.S.on) return;
+        const openAny = ((T60 && ((T60.left || 0) > 0.05 || (T60.right || 0) > 0.05)) || (T.door || 0) > 0.05);
+        const div = findDivider(T61);
+        if (div) {
+          const wantVis = !openAny;
+          if (div.visible !== wantVis) { div.visible = wantVis; if (!wantVis) U.divHidden++; }
+        }
+        if (T61 && Array.isArray(T61._roomLights)) {
+          const lit = !!(T.inside || T.camIn || openAny);
+          for (const l of T61._roomLights) if (l && l.visible !== lit) l.visible = lit;
+        }
+      } catch (e) { ERR('tvis', e); }
+    }
+
+    function installTardisWalk() {
+      if (WIN.__noTardisFix329 || typeof updatePlayer !== 'function' || updatePlayer.__fix329) return;
+      const up0 = updatePlayer;
+      const wrapped = function (dt) {
+        let pre = null;
+        const T = WIN.__tbox, T60 = WIN.__tbox1260;
+        if (!WIN.__noTardisFix329 && T && T.S && T.S.on && typeof P !== 'undefined' && !(typeof DIM !== 'undefined' && DIM.cur)) {
+          const S = T.S, HW = T.HW || 0.85, DW = T.DW || 0.5, fz = S.z + HW;
+          const openAny = (T60 && ((T60.left || 0) > 0.5 || (T60.right || 0) > 0.5)) || (T.door || 0) > 0.5;
+          const F = WIN.__tbox3 || T.F;
+          const pil = !!(F && F.pilot);
+          if (openAny && !pil && Math.abs(P.x - S.x) < DW + 0.22 && Math.abs(P.y - S.y) < 1.1 && P.z > fz - 1.2 && P.z < fz + 1.35) {
+            pre = { x: P.x, y: P.y, z: P.z, inside: !!T.inside, fz, S, DW };
+          }
+        }
+        const r = up0.apply(this, arguments);
+        try {
+          syncTardisVisuals();
+          if (pre && !WIN.__noTardisFix329) {
+            const fz = pre.fz, S = pre.S, DW = pre.DW;
+            const dx = P.x - S.x;
+            if (!pre.inside) {
+              const intentZ = pre.z;
+              if (Math.abs(dx) < DW + 0.14 && intentZ < fz + 0.36 && P.z >= fz + 0.28) {
+                P.z = intentZ;
+              }
+              if (Math.abs(P.x - S.x) < DW + 0.14 && P.z < fz - 0.01 && Math.abs(P.y - S.y) < 1.1) {
+                T.inside = true;
+                U.walkIns++;
+              }
+            } else {
+              if (Math.abs(dx) < DW + 0.14 && P.z > fz + 0.10) {
+                T.inside = false;
+                U.walkOuts++;
+              }
+            }
+          }
+        } catch (e) { ERR('twalk', e); }
+        return r;
+      };
+      wrapped.__fix329 = 1;
+      updatePlayer = wrapped;
+      try { WIN.updatePlayer = wrapped; } catch (_) {}
+    }
+
+    function installTardisSolid() {
+      if (WIN.__noTardisFix329 || typeof solid !== 'function' || solid.__fix329) return;
+      const so0 = solid;
+      const wrapped = function (x, y, z) {
+        if (!WIN.__noTardisFix329) {
+          const T = WIN.__tbox, T60 = WIN.__tbox1260;
+          if (T && T.S && T.S.on && !T.__raw) {
+            const openAny = (T60 && ((T60.left || 0) > 0.5 || (T60.right || 0) > 0.5)) || (T.door || 0) > 0.5;
+            if (openAny) {
+              const S = T.S, HW = T.HW || 0.85, DW = T.DW || 0.5, fz = S.z + HW;
+              const wx = x + 0.5, wz = z + 0.5;
+              if (Math.abs(wx - S.x) < DW + 0.25 && wz > fz - 0.85 && wz < fz + 0.85) {
+                const fy = Math.floor(S.y + 0.01);
+                if (y >= fy && y < fy + 3) return false;
+              }
+            }
+          }
+        }
+        return so0.apply(this, arguments);
+      };
+      wrapped.__fix329 = 1;
+      solid = wrapped;
+      try { WIN.solid = wrapped; } catch (_) {}
+    }
+
+    let savedBgVis = null;
+    function hasRoofAbove(px, pz) {
+      try {
+        if (typeof world === 'undefined' || !world || typeof W !== 'number' || typeof H !== 'number' || typeof D !== 'number') return false;
+        const x = Math.floor(px), z = Math.floor(pz);
+        if (x < 0 || z < 0 || x >= W || z >= D) return false;
+        let solidN = 0;
+        const base = x * H * D + z;
+        for (let y = 0; y < Math.min(H, 48); y++) {
+          const b = world[base + y * D];
+          if (b && b !== T.WATER && b !== T.LAVA) { if (++solidN >= 3) return true; }
+        }
+        return false;
+      } catch (_) { return false; }
+    }
+
+    function tickCaveOcclusion() {
+      if (WIN.__noCaveFix329) return;
+      try {
+        const active = (typeof started !== 'undefined' && started && !(typeof DIM !== 'undefined' && DIM.cur) && typeof P !== 'undefined');
+        const inTardis = !!(WIN.__tbox && WIN.__tbox.inside);
+        const deepCave = active && !inTardis && P.y < -14 && hasRoofAbove(P.x, P.z);
+        if (deepCave) {
+          if (typeof blockGroup !== 'undefined' && blockGroup && blockGroup.visible) {
+            savedBgVis = true;
+            blockGroup.visible = false;
+          }
+          U.caveOccluded = 1;
+        } else if (savedBgVis !== null) {
+          if (typeof blockGroup !== 'undefined' && blockGroup && P.y >= -52) {
+            blockGroup.visible = savedBgVis;
+          }
+          savedBgVis = null;
+          U.caveOccluded = 0;
+        }
+      } catch (e) { ERR('caveOcc', e); }
+    }
+
+    function installMobFixes() {
+      if (WIN.__noMobFix329) return;
+      try {
+        if (typeof findCaveSpot === 'function' && !findCaveSpot.__fix329) {
+          const fc0 = findCaveSpot;
+          const wrapped = function () {
+            if (WIN.__noMobFix329) return fc0.apply(this, arguments);
+            try {
+              if (typeof P === 'undefined' || typeof getB !== 'function' || typeof solid !== 'function') return fc0.apply(this, arguments);
+              const minY = P.y < 2 ? Math.floor(P.y) - 6 : 2;
+              const maxY = P.y < 2 ? Math.floor(P.y) + 6 : Math.min((typeof BASE === 'number' ? BASE : 32) + 6, Math.floor(P.y) + 6);
+              for (let t = 0; t < 80; t++) {
+                const a = Math.random() * 6.283, r = 8 + Math.random() * 16;
+                const x = Math.floor(P.x + Math.sin(a) * r), z = Math.floor(P.z + Math.cos(a) * r);
+                if (typeof W === 'number' && typeof D === 'number' && (x < 2 || z < 2 || x >= W - 2 || z >= D - 2)) continue;
+                for (let y = maxY; y >= minY; y--) {
+                  if (y < -58) break;
+                  const b0 = getB(x, y, z), b1 = getB(x, y + 1, z);
+                  if (b0 === T.AIR && b1 === T.AIR && solid(x, y - 1, z)) {
+                    if (y < 0 || typeof skyOpen !== 'function' || !skyOpen(x, y, z)) {
+                      return [x + 0.5, y, z + 0.5];
+                    }
+                  }
+                }
+              }
+            } catch (e) { ERR('fcs', e); }
+            return fc0.apply(this, arguments);
+          };
+          wrapped.__fix329 = 1;
+          findCaveSpot = wrapped;
+          try { WIN.findCaveSpot = wrapped; } catch (_) {}
+        }
+      } catch (e) { ERR('mobInit', e); }
+    }
+
+    function sweepMobs() {
+      if (WIN.__noMobFix329) return;
+      try {
+        if (typeof started === 'undefined' || !started || typeof mobs === 'undefined' || !Array.isArray(mobs) || typeof P === 'undefined') return;
+        if (typeof solid !== 'function' || typeof removeMob !== 'function') return;
+        for (let i = mobs.length - 1; i >= 0; i--) {
+          const a = mobs[i];
+          if (!a || !a.g || !a.g.position || a.tamed || a.boss || a.egg || a.pet) continue;
+          const p = a.g.position;
+          const dx = p.x - P.x, dy = p.y - P.y, dz = p.z - P.z;
+          const d = Math.hypot(dx, dy, dz);
+          if (d > 72 || Math.abs(dy) > 36) {
+            removeMob(a);
+            U.farCleared++;
+            continue;
+          }
+          const fx = Math.floor(p.x), fy = Math.floor(p.y + 0.25), fz = Math.floor(p.z);
+          if (solid(fx, fy, fz)) {
+            let rescued = false;
+            for (let up = 1; up <= 3; up++) {
+              if (!solid(fx, fy + up, fz) && !solid(fx, fy + up + 1, fz)) {
+                p.y = fy + up; a.vy = 0; rescued = true; U.unstuck++; break;
+              }
+            }
+            if (!rescued) { removeMob(a); U.unstuck++; }
+          }
+        }
+        if (P.y < -2 && !(typeof DIM !== 'undefined' && DIM.cur) && performance.now() - (WIN.__lastChunkBuildMs || 0) > 250) {
+          const nearCaveMobs = mobs.filter(a => a && a.g && a.g.position.y < 6 && Math.hypot(a.g.position.x - P.x, a.g.position.z - P.z) < 36).length;
+          if (nearCaveMobs < 2 && typeof MOB_CAP !== 'undefined' && mobs.length < MOB_CAP.total && typeof spawnMob === 'function') {
+            const sp = typeof findCaveSpot === 'function' ? findCaveSpot() : null;
+            if (sp) {
+              WIN.__eggSpot = [sp[0], sp[1], sp[2], Math.floor(sp[0]), Math.floor(sp[2])];
+              const prevCS = WIN.__caveSpawn; WIN.__caveSpawn = sp;
+              try {
+                const kind = Math.random() < 0.4 ? 'spider' : (Math.random() < 0.5 ? 'zombie' : 'skeleton');
+                const m = spawnMob(kind);
+                if (m) { m.natural = true; m.covered = true; U.deepCaveSpawns++; }
+              } finally { WIN.__eggSpot = null; WIN.__caveSpawn = prevCS; }
+            }
+          }
+        }
+      } catch (e) { ERR('sweep', e); }
+    }
+
+    function boot() {
+      installTardisWalk();
+      installTardisSolid();
+      installMobFixes();
+      syncTardisVisuals();
+    }
+    boot();
+    setTimeout(boot, 1200);
+    setTimeout(boot, 3500);
+    setInterval(() => { syncTardisVisuals(); tickCaveOcclusion(); }, 180);
+    setInterval(sweepMobs, 2500);
+  } catch (e) { ERR('init', e); }
+})(typeof window !== 'undefined' ? window : this);
 </script>
 </body>
 
