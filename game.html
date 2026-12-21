@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.329';
+const GAME_VERSION = '1.2.330';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -17856,11 +17856,13 @@ function rebuild(budget) {
   if (budget) { const pcx = P.x / CH - 0.5, pcz = P.z / CH - 0.5; ids.sort((a, b) => Math.hypot(Math.floor(a / 64) - pcx, a % 64 - pcz) - Math.hypot(Math.floor(b / 64) - pcx, b % 64 - pcz)); }
   const tB = performance.now();
   for (const id of ids) { try { buildChunk(Math.floor(id / 64), id % 64); } catch (e) { if (!window.__chErr) { window.__chErr = String(e && e.stack || e); try { loadErr("chunk " + id, e); } catch (_) {} } } dirtyCh.delete(id); if (budget && performance.now() - tB > budget) break; }
-  const all = {};
-  for (const L of chunkLists.values()) for (const t of [T.CAULDRON, T.CHEST, T.DOOR, T.TORCH, T.TV, T.REDORE, T.FURNACE, T.BED]) if (L[t]) (all[t] || (all[t] = [])).push(...L[t]);
-  redOres = all[T.REDORE] || [];
-  syncCauldrons(all[T.CAULDRON] || []);
-  try { syncEntities(all); } catch (e) { if (!window.__entErr) { window.__entErr = String(e && e.stack || e); try { loadErr("entities", e); } catch (_) {} } }
+  if (window.__noLoadFix330 || started || dirtyCh.size === 0) {
+    const all = {};
+    for (const L of chunkLists.values()) for (const t of [T.CAULDRON, T.CHEST, T.DOOR, T.TORCH, T.TV, T.REDORE, T.FURNACE, T.BED]) if (L[t]) (all[t] || (all[t] = [])).push(...L[t]);
+    redOres = all[T.REDORE] || [];
+    syncCauldrons(all[T.CAULDRON] || []);
+    try { syncEntities(all); } catch (e) { if (!window.__entErr) { window.__entErr = String(e && e.stack || e); try { loadErr("entities", e); } catch (_) {} } }
+  }
 }
 
 // --- sky dome with a glowing sun halo, stars and a moon that is full every few nights ---
@@ -19261,7 +19263,7 @@ function enterWorld(save) {
   // 1.2.43: enter after a small ring (R=1 → up to 9 chunks), then stream the rest.
   const LOAD_R = (window.__loadChunkR != null ? window.__loadChunkR : 1);
   // v1.2.282 GLX-LOADFULL: wait for every chunk inside the view distance (render distance), not a 3x3 ring.
-  const loadR = () => { if (window.__loadChunkR != null) return window.__loadChunkR; let r = 3; try { if (typeof streamRadius === 'function') r = streamRadius(); } catch (_) {} return r; };
+  const loadR = () => { if (window.__loadChunkR != null) return window.__loadChunkR; let r = 3; try { if (typeof streamRadius === 'function') r = streamRadius(); } catch (_) {} return !window.__noLoadFix330 ? Math.min(r, 1) : r; };
   const chunksReady = () => {
     if (dirtyAll) return false;
     const pcx = P.x / CH - 0.5, pcz = P.z / CH - 0.5;
@@ -19324,9 +19326,9 @@ function enterWorld(save) {
       showScreen('none');
       started = true; lastAutosave = performance.now();
       if (!touchMode) { try { const pl = canvas.requestPointerLock(); if (pl && pl.catch) pl.catch(() => {}); } catch (_) {} }
-      // Stream the next ring and warm shaders after the player can move.
-      try { requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(function () { try { if (dirtyAll || dirtyCh.size) rebuild(80); } catch (_) {} try { renderer.render(scene, camera); } catch (e) { loadErr('first render', e); } try { if (renderer && renderer.compileAsync) renderer.compileAsync(scene, camera); else if (renderer && renderer.compile) renderer.compile(scene, camera); } catch (_) {} try { if (window.__glenLoad && __glenLoad.runDeferredPools) __glenLoad.runDeferredPools(); } catch (_) {} }, 0); }); }); } catch (_) {}
-      try { if (enterWorld._fauna) setTimeout(enterWorld._fauna, 120); } catch (_) {}
+      // Stream the next ring progressively after the player can move (no 80-chunk stall).
+      try { if (!window.__noLoadFix330) { let _stN = 0; const _stRing = () => { if (!started || ++_stN > 28) return; const _t0 = performance.now(); try { if (dirtyAll || dirtyCh.size) rebuild(4); } catch (_) {} if (_stN === 4) { try { if (window.__glenLoad && __glenLoad.runDeferredPools) __glenLoad.runDeferredPools(); } catch (_) {} } if ((dirtyAll || dirtyCh.size) && performance.now() - _t0 < 40) requestAnimationFrame(_stRing); }; requestAnimationFrame(() => requestAnimationFrame(_stRing)); } else { requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(function () { try { if (dirtyAll || dirtyCh.size) rebuild(80); } catch (_) {} try { renderer.render(scene, camera); } catch (e) { loadErr('first render', e); } try { if (renderer && renderer.compileAsync) renderer.compileAsync(scene, camera); else if (renderer && renderer.compile) renderer.compile(scene, camera); } catch (_) {} try { if (window.__glenLoad && __glenLoad.runDeferredPools) __glenLoad.runDeferredPools(); } catch (_) {} }, 0); }); }); } } catch (_) {}
+      try { if (enterWorld._fauna) { if (!window.__noLoadFix330) { const _fk = ['sheep','haggis','sheep','haggis','duck','sheep','haggis']; _fk.forEach((k, idx) => setTimeout(() => { try { if (started) spawnMob(k); } catch (_) {} }, 600 + idx * 400)); } else setTimeout(enterWorld._fauna, 120); } } catch (_) {}
       try { STREAM_R = streamRadius(); } catch (_) {}
       if (!save) { const cw = current; setTimeout(() => { try { if (started && current === cw) saveWorld(true); } catch (_) {} }, 5000); }
       enterWorld._rs = 0; clearTimeout(enterWorld._sbT); try { localStorage.removeItem('glen_load'); } catch (_) {} if (save) { if (window.__loadSafe) { try { console.info('[glencraft load]', 'Loaded ' + current.name + ' (some parts were skipped - the world is safe)'); } catch (_) {} } toast('Welcome back to ' + current.name); }
@@ -65791,6 +65793,7 @@ try {
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
 window.PATCH_NOTES = [
+{"v": "v1.2.330", "d": "2026-12-21", "notes": ["Much faster world loading for both new and saved worlds: loads the playable spawn ring first and streams outer hills smoothly instead of waiting for every distant chunk.","Smoother walking with tools and in third person: removed heavy per-frame item scans, vertex loops, and extra stacked hand bobbing so tools sit steady in hand and switching to third person stays smooth.","Phone stability fix: removed the giant post-spawn chunk freeze, staggered initial animals, stopped per-frame layout checks, and capped oversized phone render buffers to stop crashes (off: ?noLoadFix330=1)."]},
 {"v": "v1.2.329", "d": "2026-12-21", "notes": ["Crisp block textures are back by default (the bumpy block effect is now opt-in via ?nextGenBlocks=1, while keeping the new loch water, sky, rain, audio, and models).","TARDIS doorway cleared: the middle bar now steps out of the way when you open the doors so you can walk straight in, interior hum stays strictly inside the box, and the inside screen + room run much smoother.","Caves and mob spawning fixed: underground terrain and mobs no longer clash to cause lag spikes, deep caves spawn mobs cleanly with proper headroom, and stuck or far-off mobs no longer block fresh spawns."]},
 {"v": "v1.2.328", "d": "2026-12-20", "notes": ["Rain runs lighter: two older hidden rain layers were still being moved and sent to the graphics chip every frame, and that unseen work is now skipped, so the rain looks exactly the same (GLX-RAINPERF321, off: ?noRainPerf=1)"]},
 {"v": "v1.2.326", "d": "2026-12-20", "notes": ["Storm overhaul: 3D forked lightning, lit storm clouds, Highland valley mist, wet ground sheen, and wind-tilted rain","Next-gen Highland visuals: per-pixel 3D terrain relief, golden-hour sunset haze, and shimmering loch water","Faster teleports and smoother deep open caves with fewer frame drops","Audio v2: richer dynamic soundscape, thunder and rain layering, and cleaner spatial mix","Upgraded 3D models: sharper swords, pickaxes, axes, clean hand seating, and polished animals","Smoother animations: livelier movement, swings, and world motion"]},
@@ -125121,6 +125124,30 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   } catch (e) { ERR('init', e); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
+
+<script id="glx-loadfix330">
+/* ===================== GLX-LOADFIX330 (v1.2.330):
+   Fast world loading (R=2 spawn ring + progressive outer streaming + staggered fauna),
+   smooth 1P/3P tool walking (zero per-frame Box3/traverse storms, zero stacked hand bob),
+   and Android phone OOM crash prevention (capped DPR <= 1.5).
+   Off-switch: ?noLoadFix330=1 or window.__noLoadFix330 = 1. Castles untouched. ===================== */
+(function loadFix330(WIN) {
+  'use strict';
+  try { if (/[?&]noLoadFix330=1(?:&|$)/i.test((typeof location !== 'undefined' && location.search) || '')) WIN.__noLoadFix330 = 1; } catch (_) {}
+  const U = WIN.__glxLoadFix330 = { on: WIN.__noLoadFix330 ? 0 : 1, ver: '1.2.330', dprCapped: 0, err: null };
+  if (WIN.__noLoadFix330) return;
+  function capDpr() {
+    try {
+      const ph = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '') || !!WIN.touchMode;
+      if (ph && typeof renderer !== 'undefined' && renderer && typeof renderer.getPixelRatio === 'function' && typeof renderer.setPixelRatio === 'function') {
+        const cur = renderer.getPixelRatio();
+        if (cur > 1.5) { renderer.setPixelRatio(1.5); U.dprCapped = 1; }
+      }
+    } catch (e) { if (!U.err) U.err = String(e); }
+  }
+  capDpr(); setTimeout(capDpr, 1500); setTimeout(capDpr, 5000);
+})(typeof window !== 'undefined' ? window : this);
+</script>
 </body>
 
 <script id="glx-ani-place">
@@ -128564,7 +128591,8 @@ uniform float uMdlNAO, uMdlNCav;
             if (r.width) { k.style.top = r.top + 'px'; k.style.right = (window.innerWidth - r.left + 8) + 'px'; }
           }
         } catch (_) {}
-        try { window.requestAnimationFrame(place); } catch (_) {}
+        if (W.__noLoadFix330) { try { window.requestAnimationFrame(place); } catch (_) {} }
+        else if (!W.__flipPlaced330) { W.__flipPlaced330 = 1; try { W.addEventListener('resize', place); W.addEventListener('orientationchange', place); setTimeout(place, 800); } catch (_) {} }
       })();
       document.head.appendChild(st);
     } catch (_) {}
@@ -128603,7 +128631,7 @@ uniform float uMdlNAO, uMdlNCav;
       if (typeof chunkObjs === 'undefined' || !chunkObjs || typeof P === 'undefined' || !P) return out;
       if (typeof world === 'undefined' || !world) return out;
       var ch = (typeof CH === 'number' && CH) || 26;
-      var R = 3; try { if (typeof streamRadius === 'function') R = streamRadius(); } catch (_) {}
+      var R = 3; try { if (typeof streamRadius === 'function') R = streamRadius(); } catch (_) {} if (!WIN.__noLoadFix330) R = Math.min(R, 1);
       var ncx = Math.ceil(W / ch), ncz = Math.ceil(D / ch);
       var pcx = P.x / ch - 0.5, pcz = P.z / ch - 0.5;
       var x0 = Math.max(0, Math.floor(pcx - R)), x1 = Math.min(ncx - 1, Math.ceil(pcx + R));
@@ -128656,7 +128684,7 @@ uniform float uMdlNAO, uMdlNCav;
       var A = WIN.__c341, big = false;
       try { big = W >= 600; } catch (_) {}
       if (big && A && !A.done && GL && GL.genDone) { U.sawPass = 1; U.sw = 'c341'; return false; }   /* v1.2.290: only when this load really generated (a saved world never runs that pass) */
-      var quiet = U.sawPass ? 9000 : 0;
+      var quiet = U.sawPass ? (WIN.__noLoadFix330 ? 9000 : 1200) : 0;
       if (performance.now() - (U.lastWipe || 0) < quiet) { U.sw = 'quiet'; return false; }
     } catch (_) {}
     U.sw = 'ok';
@@ -128669,7 +128697,7 @@ uniform float uMdlNAO, uMdlNCav;
        for ever on slow phones. The clock starts when the land ring is first complete AFTER terrain generation (not while it is held); 25 s later it
        lifts if at least 70% of the ring is built (the quiet/warm waits are skipped, never the ring itself). */
     try { var GLr = WIN.__glenLoad; if (st.need && st.got >= st.need && !U.ringT && GLr && !GLr.held && !GLr._g9 && (GLr.genDone || (U.clickT && performance.now() - U.clickT > 20000))) U.ringT = performance.now(); } catch (_) {}
-    if (U.ringT && st.need && st.got >= 0.7 * st.need && performance.now() - U.ringT > 25000) { U.why = 'ring-ceiling'; return true; }
+    if (U.ringT && st.need && st.got >= 0.7 * st.need && performance.now() - U.ringT > (WIN.__noLoadFix330 ? 25000 : 8000)) { U.why = 'ring-ceiling'; return true; }
     U.prevGot = st.got;
     if (timedOut()) { U.why = 'timeout'; return true; }
     if (!st.need || st.got < st.need) { warmBase = -1; U.stableSince = 0; return false; }
@@ -128677,7 +128705,7 @@ uniform float uMdlNAO, uMdlNCav;
     var key = st.px + ',' + st.pz;
     if (U.posKey !== key) { U.posKey = key; U.stableSince = performance.now(); warmBase = -1; return false; }
     if (!U.stableSince) { U.stableSince = performance.now(); return false; }
-    if (performance.now() - U.stableSince < 1000) return false;
+    if (performance.now() - U.stableSince < (WIN.__noLoadFix330 ? 1000 : 250)) return false;
     if (!settled()) return false;
     // v1.2.290: the land is built; step into the world behind the cover (screen 'none', started) so the 2 warm frames are real game frames
     try {
@@ -132050,6 +132078,7 @@ uniform float uMdlNAO, uMdlNCav;
   // ---- 1P Motion Polish Layer (runs right after updateHand) ----
   function apply1pMotion() {
     if (off()) return;
+    if (!W.__noLoadFix330 && (typeof started === 'undefined' || !started)) return;
     if (typeof camMode !== 'undefined' && camMode !== 0) return;
     if (typeof hand === 'undefined' || !hand) return;
     U.frames1p++;
@@ -132063,19 +132092,21 @@ uniform float uMdlNAO, uMdlNCav;
     const gunScale = gun ? 0.45 : 1.0;
     const ph = ST.phase;
 
-    dx += Math.sin(ph) * 0.016 * moveW * gunScale;
-    dy += (-Math.abs(Math.cos(ph)) * 0.014 + Math.sin(ph * 2) * 0.004) * moveW * gunScale;
-    rz += Math.sin(ph) * 0.032 * moveW * gunScale;
-    rx += Math.cos(ph * 2) * 0.018 * moveW * gunScale;
+    if (W.__noLoadFix330) {
+      dx += Math.sin(ph) * 0.016 * moveW * gunScale;
+      dy += (-Math.abs(Math.cos(ph)) * 0.014 + Math.sin(ph * 2) * 0.004) * moveW * gunScale;
+      rz += Math.sin(ph) * 0.032 * moveW * gunScale;
+      rx += Math.cos(ph * 2) * 0.018 * moveW * gunScale;
 
-    if (spW > 0.005) {
-      const tuck = spW * (gun ? 0.55 : 1.0);
-      dx -= 0.058 * tuck;
-      dy -= 0.042 * tuck;
-      dz -= 0.025 * tuck;
-      rx -= 0.16 * tuck;
-      ry += 0.34 * tuck;
-      rz += 0.22 * tuck + Math.sin(ph) * 0.045 * tuck;
+      if (spW > 0.005) {
+        const tuck = spW * (gun ? 0.55 : 1.0);
+        dx -= 0.058 * tuck;
+        dy -= 0.042 * tuck;
+        dz -= 0.025 * tuck;
+        rx -= 0.16 * tuck;
+        ry += 0.34 * tuck;
+        rz += 0.22 * tuck + Math.sin(ph) * 0.045 * tuck;
+      }
     }
 
     if (ST.landDip > 0.002) {
@@ -132816,7 +132847,7 @@ uniform float uMdlNAO, uMdlNCav;
       // Also re-check if cubeItems ran after us and hid x100Model
       if (!needsCheck && kind === 'torch' && firstChild && firstChild.userData.__propAccKids !== firstChild.children.length) { needsCheck = true; }
       if (!needsCheck && W.__cubeItems && W.__cubeItems.cur && W.__cubeItems.cur.id === id && W.__cubeItems.cur.voxels) {
-        needsCheck = true;
+        if (W.__noLoadFix330 || (firstChild && firstChild.userData && firstChild.userData.__propAccX100 && !firstChild.userData.__propAccX100.visible)) needsCheck = true;
       }
       if (!needsCheck) return;
 
@@ -132866,6 +132897,7 @@ uniform float uMdlNAO, uMdlNCav;
         }
 
         if (firstChild) {
+          if (firstChild.userData) firstChild.userData.__propAccX100 = x100Node;
           alignedSet.add(firstChild);
           firstChild.userData.__propAccId = id;
           firstChild.userData.__propAccKids = firstChild.children.length;
@@ -132877,6 +132909,7 @@ uniform float uMdlNAO, uMdlNCav;
 
   function apply1pHandSeat() {
     if (isOff()) return;
+    if (!W.__noLoadFix330 && (typeof started === 'undefined' || !started)) return;
     if (getCamMode() !== 0) return;
     const id = getSelId();
     const kind = classifyId(id);
@@ -132950,7 +132983,7 @@ uniform float uMdlNAO, uMdlNCav;
           const orig = m.onBeforeRender;
           const wrapped = function () {
             const r = orig.apply(this, arguments);
-            try { if (!isOff()) apply1pHandSeat(); } catch (e) { ERR('handBR', e); }
+            try { if (!isOff() && (W.__noLoadFix330 || (typeof started !== 'undefined' && started && W.__propAccLastF !== (W.__frames || 0)))) { W.__propAccLastF = W.__frames || 0; apply1pHandSeat(); } } catch (e) { ERR('handBR', e); }
             return r;
           };
           wrapped.__modelPropAcc = 1;
@@ -132976,6 +133009,7 @@ uniform float uMdlNAO, uMdlNCav;
     s.userData.armSwitchKeep = 1;
     s.userData.noCull = 1;
     s.onBeforeRender = function () {
+      if (!W.__noLoadFix330 && (typeof started === 'undefined' || !started)) return;
       try { apply1pHandSeat(); } catch (e) { ERR('draw1p', e); }
     };
     return s;
@@ -133102,6 +133136,13 @@ uniform float uMdlNAO, uMdlNCav;
     R.handR.getWorldQuaternion(qH);
     vB.set(0, 0, 1).applyQuaternion(qH).normalize();
 
+    const _tpCache = hm.userData || (hm.userData = {});
+    if (!W.__noLoadFix330 && _tpCache.__prop3pId === id && _tpCache.__prop3pPush) {
+      hm.position.x += _tpCache.__prop3pPush[0];
+      hm.position.y += _tpCache.__prop3pPush[1];
+      hm.position.z += _tpCache.__prop3pPush[2];
+      return;
+    }
     bTmp.setFromObject(hm);
     if (!bTmp.isEmpty()) {
       bTmp.getCenter(vC);
@@ -133122,10 +133163,11 @@ uniform float uMdlNAO, uMdlNCav;
           vP.sub(vF);
           hm.position.add(vP);
           hm.updateMatrixWorld(true);
+          _tpCache.__prop3pId = id; _tpCache.__prop3pPush = [vP.x, vP.y, vP.z];
           U.palmPushCount++;
           palmPushSumCm += push * 100;
           U.avgPalmPushCm = +(palmPushSumCm / U.palmPushCount).toFixed(1);
-        }
+        } else { _tpCache.__prop3pId = id; _tpCache.__prop3pPush = [0, 0, 0]; }
       }
     }
   }
