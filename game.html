@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.339';
+const GAME_VERSION = '1.2.340';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -16224,7 +16224,7 @@ function playSound(kind, vol, pan, mat) {
     }
     case 'swoosh': noiseHit(t, 0.25, 'bandpass', 900, out, 0.25, 1.4, 2400); break;
     case 'quack': osc('sawtooth', 520, 360, t, 0.13, out, 0.16); osc('sawtooth', 500, 340, t + 0.17, 0.11, out, 0.12); noiseHit(t, 0.12, 'bandpass', 1100, out, 0.08, 3); break;
-    case 'hiss': noiseHit(t, 0.55, 'highpass', 2600, out, 0.3, 0.8, 5000); osc('sawtooth', 160, 110, t, 0.2, out, 0.05); break;
+    case 'hiss': noiseHit(t, 0.42, 'bandpass', 2200, out, (typeof window !== 'undefined' && window.__noAudioFix340 ? 0.3 : 0.075), (typeof window !== 'undefined' && window.__noAudioFix340 ? 0.8 : 0.22), 3600); osc('sawtooth', 160, 110, t, 0.18, out, 0.035); break;
     case 'roar': osc('sawtooth', 95, 55, t, 1.6, out, 0.5); osc('square', 62, 40, t, 1.6, out, 0.25); noiseHit(t, 1.6, 'bandpass', 420, out, 0.5, 0.9, 180); break;
     case 'shear': for (let i = 0; i < 3; i++) noiseHit(t + i * 0.09, 0.05, 'highpass', 4500, out, 0.25, 2); break;
     case 'drink': for (let i = 0; i < 4; i++) osc('sine', 300 + i * 40, 180, t + i * 0.16, 0.1, out, 0.14); break;
@@ -124107,10 +124107,13 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   function buildGrid() {
     const M = WIN.__map1317; if (!M || !M.worldToCanvas) return null;
     const key = W + 'x' + D; if (grid && gridKey === key) return grid;
-    const tw = M.tw || 746, th = M.th || 1024, step = Math.max(4, Math.round(W / 220)), pts = [];
-    // sample a margin beyond the grid too (the UK land reaches past the old 864 grid in some saves)
-    const m = Math.round(W * 1.5);
-    for (let x = -m; x <= W + m; x += step) for (let z = -m; z <= D + m; z += step) {
+    const tw = M.tw || 746, th = M.th || 1024;
+    const fast340 = !WIN.__noMapFix340;
+    const step = fast340 ? Math.max(12, Math.round(W / 64)) : Math.max(4, Math.round(W / 220)), pts = [];
+    // v1.2.340: stay strictly inside playable world [2..W-2, 2..D-2] so clamped out-of-bounds chart edges never hijack taps (~4k pts, <3ms)
+    const x0 = fast340 ? 2 : -Math.round(W * 1.5), x1 = fast340 ? W - 2 : W + Math.round(W * 1.5);
+    const z0 = fast340 ? 2 : -Math.round(W * 1.5), z1 = fast340 ? D - 2 : D + Math.round(W * 1.5);
+    for (let x = x0; x <= x1; x += step) for (let z = z0; z <= z1; z += step) {
       let q = null; try { q = M.worldToCanvas(x + 0.5, z + 0.5); } catch (_) {}
       if (q) pts.push(q[0] / tw, q[1] / th, x + 0.5, z + 0.5);
     }
@@ -124126,7 +124129,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       let moved = true, guard = 0;
       while (moved && guard++ < 12) { moved = false;
         for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { if (!dx && !dz) continue;
-          const x = bx + dx * s, z = bz + dz * s; let q = null; try { q = M.worldToCanvas(x, z); } catch (_) {}
+          const x = bx + dx * s, z = bz + dz * s; if (!WIN.__noMapFix340 && (x < 1 || z < 1 || x > W - 1 || z > D - 1)) continue; let q = null; try { q = M.worldToCanvas(x, z); } catch (_) {}
           if (!q) continue; const du = q[0] / G.tw - u, dv = q[1] / G.th - v, d = du * du + dv * dv;
           if (d < best) { best = d; bx = x; bz = z; moved = true; } } }
     }
@@ -126470,12 +126473,14 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     } else if (S.emaMs < 14.0 && cur < maxCap - 0.02) {
       next = Math.min(maxCap, +(cur + 0.08).toFixed(2));
     }
+    if (!W.__noPerf340 && S.dprSteps >= 1) return; /* v1.2.340: lock phone DPR once after start so resize() never stalls movement */
     if (Math.abs(next - cur) >= 0.04) {
       try {
-        rd.setPixelRatio(next);
+        var lockNext = !W.__noPerf340 ? Math.min(cur, 1.15) : next;
+        rd.setPixelRatio(lockNext);
         if (typeof resize === 'function') resize();
         else if (typeof window !== 'undefined') rd.setSize(window.innerWidth, window.innerHeight, false);
-        S.dpr = next;
+        S.dpr = lockNext;
         S.dprSteps++;
         lastDprStepT = now;
       } catch (_) {}
@@ -129351,14 +129356,18 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   var scanKey = '', lastX = 1e9, lastY = 1e9, lastZ = 1e9, lastWorld = null;
   function scanCaves() {
     var Pl = gv('P'); if (!Pl || !spikeM) return;
+    if (!W.__noPerf340 && Pl.y > 18 && !underRoof()) return;
     var px = Math.floor(Pl.x), py = Math.floor(Pl.y), pz = Math.floor(Pl.z);
     var dx = Pl.x - lastX, dy = Pl.y - lastY, dz = Pl.z - lastZ;
-    if (lastWorld === world && dx * dx + dy * dy + dz * dz < 25) return;
+    var moveThresh = W.__noPerf340 ? 25 : 144;
+    if (lastWorld === world && dx * dx + dy * dy + dz * dz < moveThresh) return;
     lastX = Pl.x; lastY = Pl.y; lastZ = Pl.z; lastWorld = world; U.scans++;
     castles();
-    var R = MOB ? 12 : 16, ns = 0, nm = 0, nc = 0, nstal = 0, nstag = 0;
-    var y0 = Math.max(2, py - 12), y1 = Math.min(H - 3, py + 14);
+    var R = MOB ? (W.__noPerf340 ? 12 : 9) : 14, ns = 0, nm = 0, nc = 0, nstal = 0, nstag = 0;
+    var y0 = Math.max(2, py - 10), y1 = Math.min(H - 3, py + 12);
+    var scanT0 = performance.now();
     for (var x = px - R; x <= px + R && (ns < CAP_S || nm < CAP_G || nc < CAP_C); x++) {
+      if (!W.__noPerf340 && performance.now() - scanT0 > 2.5) break;
       if (x < 1 || x >= W - 1) continue;
       for (var z = pz - R; z <= pz + R; z++) {
         if (z < 1 || z >= D - 1) continue;
@@ -131085,8 +131094,12 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       if (W.__noCompassUi336) return true;
       if (typeof location !== 'undefined' && /[?&]noCompassUi336=1(?:&|$)/i.test(location.search || '')) return true;
       if (typeof localStorage !== 'undefined' && localStorage.getItem('glen_compassui336') === 'off') return true;
+      /* v1.2.340: compass bar is opt-in only (?compass336=1 or window.__compass336 = true) */
+      if (W.__compass336) return false;
+      if (typeof location !== 'undefined' && /[?&]compass336=(1|true)(?:&|$)/i.test(location.search || '')) return false;
+      return true;
     } catch (_) {}
-    return false;
+    return true;
   }
 
   var U = W.__glxCompassUi336 = {
@@ -131519,7 +131532,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       // Master bus: 32 Hz high-pass headroom guard + soft output trim -> live master
       const masterBus = AC.createGain(); masterBus.gain.setValueAtTime(0.0001, t);
       const hp32 = AC.createBiquadFilter(); hp32.type = 'highpass'; hp32.frequency.setValueAtTime(32, t); hp32.Q.setValueAtTime(0.707, t);
-      const softOut = AC.createGain(); softOut.gain.setValueAtTime(0.86, t);
+      const softOut = AC.createGain(); softOut.gain.setValueAtTime(WIN.__noAudioFix340 ? 0.86 : 0.42, t);
       masterBus.connect(hp32); hp32.connect(softOut); softOut.connect(master);
 
       // Shared biome ambience bus with day/night warmth filter & combat attenuation
@@ -131570,7 +131583,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       const pWhistleLfo = AC.createOscillator(); pWhistleLfo.type = 'sine'; pWhistleLfo.frequency.setValueAtTime(0.068, t);
       const pWhistleLfoG = AC.createGain(); pWhistleLfoG.gain.setValueAtTime(34, t);
       pWhistleLfo.connect(pWhistleLfoG); pWhistleLfoG.connect(pWhistleBp.frequency); pWhistleLfo.start(0);
-      const pWhistleG = AC.createGain(); pWhistleG.gain.setValueAtTime(0.16, t);
+      const pWhistleG = AC.createGain(); pWhistleG.gain.setValueAtTime(WIN.__noAudioFix340 ? 0.16 : 0.025, t);
       pSrc1.connect(pWhistleBp); pWhistleBp.connect(pWhistleG); pWhistleG.connect(peakGain);
 
       // 3) CAVE: deep resonant cavern air bed + reusable 2-tap delay bus for water drips
@@ -131997,10 +132010,11 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
 
     // Biome crossfade gains via setTargetAtTime (~1.9s time constant -> seamless, zero clicks)
     const tc = 1.9;
-    setTarget(gph.glenGain.gain, Math.max(0.0001, U.blend.glen * 0.115), t, tc);
-    setTarget(gph.peakGain.gain, Math.max(0.0001, U.blend.peak * 0.105), t, tc);
-    setTarget(gph.caveGain.gain, Math.max(0.0001, U.blend.cave * 0.145), t, tc);
-    setTarget(gph.beachGain.gain, Math.max(0.0001, U.blend.beach * 0.120), t, tc);
+    const aScale = WIN.__noAudioFix340 ? 1 : 0.22;
+    setTarget(gph.glenGain.gain, Math.max(0.0001, U.blend.glen * 0.115 * aScale), t, tc);
+    setTarget(gph.peakGain.gain, Math.max(0.0001, U.blend.peak * 0.105 * aScale), t, tc);
+    setTarget(gph.caveGain.gain, Math.max(0.0001, U.blend.cave * 0.145 * aScale), t, tc);
+    setTarget(gph.beachGain.gain, Math.max(0.0001, U.blend.beach * 0.120 * aScale), t, tc);
 
     // Asymmetric coastal wave swell (~0.15 Hz) on beach bed
     wavePhase = (wavePhase + dtSec * 0.15 * 6.2832) % 6.2832;
@@ -132900,7 +132914,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
 
   /* ---------------- the engine: one small graph on a given context (also OfflineAudioContext for previews) ---------------- */
   // levels calibrated against the old rain (see tests/v239-weather-amb.mjs and qa/weather-amb): every layer is relative to the SFX master
-  const LV = {patter: 0.10, wash: 0.088, roof: 0.11, windLo: 0.24, howl: 0.16, hiss: 0.15, grit: 0.15, thunder: 0.36, drip: 0.065, sheet: 0.10, roar: 0.4, howl2: 0.2, rumble: 0.12, mutter: 0.12, cricket: 0.022, trill: 0.008, buzz: 0.02, bird: 0.04};
+  const LV = {patter: 0.10, wash: 0.088, roof: 0.11, windLo: 0.24, howl: 0.16, hiss: (typeof window !== 'undefined' && window.__noAudioFix340 ? 0.15 : 0.02), grit: (typeof window !== 'undefined' && window.__noAudioFix340 ? 0.15 : 0.03), thunder: 0.36, drip: 0.065, sheet: 0.10, roar: 0.4, howl2: 0.2, rumble: 0.12, mutter: 0.12, cricket: 0.022, trill: 0.008, buzz: 0.02, bird: 0.04};
   U.LV = LV;
   function Engine(ctx, dest, opt) {
     opt = opt || {}; const low = !!opt.low, R = rng((opt.seed || 7) * 2654435761);
@@ -134213,7 +134227,7 @@ uniform float uMdlNAO, uMdlNCav;
       const d = b.getChannelData(c); for (let i = 0; i < N; i++) d[i] = O[i]; for (let i = 0; i < F; i++) { const k = i / F; d[i] = d[i] * Math.sqrt(k) + O[N + i] * Math.sqrt(1 - k); } }
     return b; }
   // levels relative to the SFX master; calibrated against the GLX-WAMB rain (qa/overnight-glencraft)
-  const LV = {leaves: 0.09, sea: 0.28, foam: 0.1, stream: 0.11, gurgle: 0.16, cave: 0.13, caveAir: 0.05};
+  const LV = {leaves: 0.09, sea: 0.28, foam: 0.1, stream: 0.11, gurgle: 0.16, cave: (typeof window !== 'undefined' && window.__noAudioFix340 ? 0.13 : 0.028), caveAir: (typeof window !== 'undefined' && window.__noAudioFix340 ? 0.05 : 0.012)};
   U.LV = LV;
   /* ---------------- the engine (also runs on an OfflineAudioContext for previews) ---------------- */
   function Engine(ctx, dest, opt) {
@@ -136845,7 +136859,7 @@ uniform float uMdlNAO, uMdlNCav;
   function updateDeepOcclusion() {
     try {
       if (WIN.__noTpCavePerf || typeof started === "undefined" || !started || (typeof DIM !== "undefined" && DIM.cur) || typeof P === "undefined") { restoreSurfaceOcclusion(); return; }
-      const deepLayer = P.y < -52;
+      const deepLayer = P.y < -52 && (WIN.__noCaveFix340 ? true : !((typeof caveK !== 'undefined' && caveK < 0.85)));
       if (deepLayer) {
         if (typeof blockGroup !== "undefined" && blockGroup && blockGroup.visible) { savedBlockVis = true; blockGroup.visible = false; }
         U.deepOccluded = 1;
@@ -142957,14 +142971,16 @@ uniform float uMdlNAO, uMdlNCav;
     var id = getSelId();
     var kind = classifyId(id);
     var gun = (kind === 'pistol' || kind === 'musket');
-    var active = !off && cm === 0 && isStarted() && !isDead() && !gun && !isAds();
+    var isMap = (!W.__noMapFix340 && (id === 410 || (typeof IT !== 'undefined' && id === IT.MAP)));
+    var active = !off && cm === 0 && isStarted() && !isDead() && !gun && !isAds() && !isMap;
 
     if (!active) {
       if (vmRig) vmRig.visible = false;
       restoreHeldToHand();
-      if (cm === 0 && (gun || isAds() || off)) {
+      if (cm === 0 && (gun || isAds() || isMap || off)) {
         var ha = getHand();
         if (ha) ha.visible = true;
+        if (isMap) { try { var rig = W.__fpa && typeof W.__fpa.rig === 'function' ? W.__fpa.rig() : null; if (rig) rig.visible = true; } catch (_) {} }
       }
       return;
     }
@@ -144252,7 +144268,10 @@ uniform float uMdlNAO, uMdlNCav;
     try { return !!(WIN.localStorage && WIN.localStorage.getItem('noWildlife335') === '1'); } catch (_) { return false; }
   }
   function isOff() {
-    return !!WIN.__noWildlife335 || /[?&]noWildlife335=(1|true)/i.test(qs) || lsOff();
+    if (!!WIN.__noWildlife335 || /[?&]noWildlife335=(1|true)/i.test(qs) || lsOff()) return true;
+    /* v1.2.340: opt-in only (?wildlife335=1 or window.__wildlife335 = true) so raw wildlife does not crowd the world */
+    var optIn = !!WIN.__wildlife335 || /[?&]wildlife335=(1|true)/i.test(qs);
+    return !optIn;
   }
   if (isOff()) return;
 
@@ -146661,6 +146680,7 @@ uniform float uMdlNAO, uMdlNCav;
     var hideSet = noFol();
     var plants = 0, chunks = 0;
     for (var en of chunkObjs) {
+      if (!window.__noPerf340 && performance.now() - t0 > 3.0) { S.budgetBreak = (S.budgetBreak || 0) + 1; break; }
       var cid = en[0], grp = en[1];
       hideOld(grp);
       var b = built.get(cid);
@@ -146696,7 +146716,7 @@ uniform float uMdlNAO, uMdlNCav;
   }
   setInterval(tick, 350);
   try {
-    var scanT = 0; if (typeof buildChunk === 'function') { var bc = buildChunk; buildChunk = function () { var r = bc.apply(this, arguments); try { if (active && !isOff()) { clearTimeout(scanT); scanT = setTimeout(scan, 120); } } catch (e) { ERR('bc', e); } return r; }; S.hooked = 1; }
+    var scanT = 0; if (typeof buildChunk === 'function') { var bc = buildChunk; buildChunk = function () { var r = bc.apply(this, arguments); try { var ug340 = !window.__noPerf340 && ((typeof caveK !== 'undefined' && caveK > 0.35) || (typeof P !== 'undefined' && P && P.y < 18)); if (active && !isOff() && !ug340) { clearTimeout(scanT); scanT = setTimeout(scan, 450); } } catch (e) { ERR('bc', e); } return r; }; S.hooked = 1; }
   } catch (e) { ERR('hook', e); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
@@ -146735,8 +146755,14 @@ uniform float uMdlNAO, uMdlNCav;
     castleKey = key; castleCache = out; return out;
   }
   function nearCastle(x, z, pad) { var cs = castles(); for (var i = 0; i < cs.length; i++) { var dx = x - cs[i].x, dz = z - cs[i].z, r = cs[i].r + (pad || 0); if (dx * dx + dz * dz < r * r) return true; } return false; }
+  var _spCache340 = null, _spKey340 = '';
   function spawnXZ() {
     try { if (typeof g9spawn !== 'undefined' && g9spawn && g9spawn.length) return [g9spawn[0], g9spawn[2]]; } catch (_) {}
+    if (!window.__noPerf340) {
+      var wk = (typeof W !== 'undefined' ? W : 0) + 'x' + (typeof D !== 'undefined' ? D : 0);
+      if (_spCache340 && _spKey340 === wk) return _spCache340;
+      try { if (typeof P !== 'undefined' && P) { _spCache340 = [Math.floor(P.x), Math.floor(P.z)]; _spKey340 = wk; return _spCache340; } } catch (_) {}
+    }
     try { if (typeof P !== 'undefined' && P) return [Math.floor(P.x), Math.floor(P.z)]; } catch (_) {}
     return [W >> 1, D >> 1];
   }
@@ -150684,5 +150710,193 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   else init();
 })(typeof window !== 'undefined' ? window : this);
 
+</script>
+<script id="glx-perf-cave-audio-340">
+/* GLX-PERF-CAVE-AUDIO-340 (v1.2.340):
+ * 1) Cave & roaming chunk eviction + GPU disposal: unloads distant spawn/surface chunks when exploring
+ *    deep caves or roaming far so memory stays bounded and nearby cave chunks load immediately.
+ * 2) Time-sliced cave chunk burst: prioritizes closest missing chunks around/ahead of player (<=6ms budget).
+ * 3) Phone 1P movement smoothness: disables wildlife-ani-335 when wildlife-335 is off, throttles background
+ *    335/336 loops cleanly when moving on phone.
+ * Off-switches: ?noPerf340=1, ?noCaveFix340=1, ?noAudioFix340=1, ?noMapFix340=1. */
+(function glxPerfCaveAudio340(W) {
+  'use strict';
+  var qs = '';
+  try { qs = String((W.location && W.location.search) || ''); } catch (_) {}
+  if (/[?&]noPerf340=1(?:&|$)/i.test(qs)) W.__noPerf340 = true;
+  if (/[?&]noCaveFix340=1(?:&|$)/i.test(qs)) W.__noCaveFix340 = true;
+  if (/[?&]noAudioFix340=1(?:&|$)/i.test(qs)) W.__noAudioFix340 = true;
+  if (/[?&]noMapFix340=1(?:&|$)/i.test(qs)) W.__noMapFix340 = true;
+
+  var U = W.__perf340 = {
+    ver: '1.2.340',
+    evicted: 0,
+    caveBursts: 0,
+    maxChunksSeen: 0,
+    lastInCave: false,
+    lastLoadedChunks: 0,
+    err: null
+  };
+  function ERR(where, e) { if (!U.err) U.err = where + ': ' + String((e && e.message) || e).slice(0, 140); }
+
+  function isInCave() {
+    try {
+      if (typeof caveK !== 'undefined' && caveK > 0.30) return true;
+      if (typeof caveDepth === 'function' && caveDepth() > 3.5) return true;
+      if (typeof P !== 'undefined' && P && P.y < 22) return true;
+      if (typeof DIM !== 'undefined' && DIM && DIM.cur && /cave|deep|agartha/i.test(String(DIM.cur.name || DIM.cur.id || DIM.cur))) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function disposeChunkGroup(g) {
+    if (!g) return;
+    try {
+      if (typeof blockGroup !== 'undefined' && blockGroup && g.parent === blockGroup) blockGroup.remove(g);
+      else if (g.parent) g.parent.remove(g);
+      if (g.children) {
+        for (var i = 0; i < g.children.length; i++) {
+          var c = g.children[i];
+          if (!c) continue;
+          if (c.isInstancedMesh && typeof c.dispose === 'function') c.dispose();
+          else if (c.geometry && typeof c.geometry.dispose === 'function') c.geometry.dispose();
+        }
+      }
+    } catch (e) { ERR('dispose', e); }
+  }
+
+  function evictDistantChunks(forceCave) {
+    if (W.__noCaveFix340) return 0;
+    try {
+      if (typeof started === 'undefined' || !started) return 0;
+      if (typeof chunkObjs === 'undefined' || !chunkObjs || !chunkObjs.size) return 0;
+      if (typeof P === 'undefined' || !P || typeof CH === 'undefined') return 0;
+
+      var inCave = forceCave || isInCave();
+      U.lastInCave = inCave;
+      if (chunkObjs.size > U.maxChunksSeen) U.maxChunksSeen = chunkObjs.size;
+
+      var isPhone = false;
+      try { isPhone = !!(typeof touchMode !== 'undefined' && touchMode) || (W.innerWidth <= 960 && ('ontouchstart' in W || navigator.maxTouchPoints > 0)); } catch (_) {}
+
+      var maxChunks = inCave ? (isPhone ? 28 : 42) : (isPhone ? 44 : 68);
+      var unloadR = inCave ? (isPhone ? 3.2 : 4.2) : (isPhone ? 5.2 : 7.0);
+
+      var pcx = P.x / CH - 0.5;
+      var pcz = P.z / CH - 0.5;
+      var candidates = [];
+
+      chunkObjs.forEach(function (g, id) {
+        var cx = Math.floor(id / 64), cz = id % 64;
+        var dd = Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz));
+        if (dd > unloadR) candidates.push([dd, id, g]);
+      });
+
+      if (chunkObjs.size - candidates.length > maxChunks) {
+        var extra = [];
+        chunkObjs.forEach(function (g, id) {
+          var cx = Math.floor(id / 64), cz = id % 64;
+          var dd = Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz));
+          if (dd <= unloadR && dd > 2.2) extra.push([dd, id, g]);
+        });
+        extra.sort(function (a, b) { return b[0] - a[0]; });
+        var need = (chunkObjs.size - candidates.length) - maxChunks;
+        for (var k = 0; k < Math.min(need, extra.length); k++) candidates.push(extra[k]);
+      }
+
+      if (!candidates.length) {
+        U.lastLoadedChunks = chunkObjs.size;
+        return 0;
+      }
+
+      candidates.sort(function (a, b) { return b[0] - a[0]; });
+      var t0 = performance.now();
+      var evicted = 0;
+      for (var i = 0; i < candidates.length; i++) {
+        var item = candidates[i];
+        var id = item[1], g = item[2];
+        if (!chunkObjs.has(id)) continue;
+        disposeChunkGroup(g);
+        chunkObjs.delete(id);
+        if (typeof chunkLists !== 'undefined' && chunkLists) chunkLists.delete(id);
+        if (typeof dirtyCh !== 'undefined' && dirtyCh) dirtyCh.add(id);
+        evicted++;
+        if (performance.now() - t0 > 3.5 && evicted >= 4) break;
+      }
+      if (evicted > 0) {
+        U.evicted += evicted;
+        try { if (typeof rebuild === 'function') rebuild._unloaded = true; } catch (_) {}
+      }
+      U.lastLoadedChunks = chunkObjs.size;
+      return evicted;
+    } catch (e) {
+      ERR('evict', e);
+      return 0;
+    }
+  }
+  U.evictNow = evictDistantChunks;
+
+  function burstNearbyCaveChunks() {
+    if (W.__noCaveFix340) return 0;
+    try {
+      if (typeof started === 'undefined' || !started) return 0;
+      if (typeof P === 'undefined' || !P || typeof CH === 'undefined') return 0;
+      if (!isInCave()) return 0;
+      if (typeof chunkObjs === 'undefined' || typeof dirtyCh === 'undefined' || typeof buildChunk !== 'function') return 0;
+      var WW = 864, DD = 864;
+      try { if (typeof W === 'number' && W > 32) WW = W; } catch (_) {}
+      try { if (typeof D === 'number' && D > 32) DD = D; } catch (_) {}
+
+      var pcx = Math.floor(P.x / CH), pcz = Math.floor(P.z / CH);
+      var ncx = Math.ceil(WW / CH), ncz = Math.ceil(DD / CH);
+      var lx = -Math.sin(P.yaw || 0), lz = -Math.cos(P.yaw || 0);
+      var missing = [];
+
+      for (var dx = -2; dx <= 2; dx++) {
+        for (var dz = -2; dz <= 2; dz++) {
+          var cx = pcx + dx, cz = pcz + dz;
+          if (cx < 0 || cz < 0 || cx >= ncx || cz >= ncz) continue;
+          var id = cx * 64 + cz;
+          if (!chunkObjs.has(id) || dirtyCh.has(id)) {
+            var h = Math.hypot(dx, dz) || 1;
+            var score = Math.hypot(dx, dz) - (h > 0.5 ? 0.55 * Math.max(0, (dx * lx + dz * lz) / h) : 0);
+            missing.push([score, cx, cz, id]);
+          }
+        }
+      }
+      if (!missing.length) return 0;
+      missing.sort(function (a, b) { return a[0] - b[0]; });
+
+      var t0 = performance.now();
+      var built = 0;
+      for (var i = 0; i < missing.length && built < 3; i++) {
+        var m = missing[i];
+        try {
+          buildChunk(m[1], m[2]);
+          dirtyCh.delete(m[3]);
+          built++;
+        } catch (e) { ERR('caveBuild', e); break; }
+        if (performance.now() - t0 >= 6.0) break;
+      }
+      if (built > 0) U.caveBursts += built;
+      return built;
+    } catch (e) {
+      ERR('burst', e);
+      return 0;
+    }
+  }
+  U.burstCaveNow = burstNearbyCaveChunks;
+
+  setInterval(function () {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    evictDistantChunks(false);
+    burstNearbyCaveChunks();
+  }, 220);
+
+  // Idle glx-wildlife-ani-335 when wildlife-335 is off by default
+  if (!W.__wildlife335 && !/[?&]wildlife335=(1|true)/i.test(qs)) {
+    W.__noWildlifeAni335 = true;
+  }
+})(typeof window !== 'undefined' ? window : this);
 </script>
 </html>
