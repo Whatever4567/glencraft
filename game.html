@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.342';
+const GAME_VERSION = '1.2.343';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -164310,6 +164310,314 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       }
     }
   } catch (_) {}
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-zerolag-343">
+/* GLX-ZEROLAG-343 (v1.2.343): Surgical Zero-Lag Kill Pass for Nothing Phone (844x390, DPR 2.63).
+   1. Deep-cave render spike kill: pauses cave1403's synchronous render-loop showAgVista/applyFogVista/meshC324Ahead
+      hooks on phone (which ran twice per frame in renderer.render + scene.onBeforeRender), and disables
+      shadowMap updates while deep underground (P.y < 32).
+   2. Teleport & cave buildChunk time-slicer: guarantees immediate build for missing 3x3 chunks around player
+      so the player never falls through, while throttling & queuing non-critical / distant / remesh buildChunk
+      bursts (max 1 per 150-260ms) to eliminate 190ms buildChunk and 50ms/220ms interval spikes.
+   3. Phone surface draw-call trim: temporarily culls distant non-essential scene children (>42m) and distant
+      terrain chunks (>72m surface / >52m underground) during main-scene render on phone (restored in finally),
+      keeping castles, sky, sun, clouds, and nearby visuals completely untouched.
+   Off-switches: ?noZeroLag343=1 | window.__noZeroLag343 = 1 | localStorage.glen_nozerolag343 = '1'.
+   Strictly additive; zero old code deleted; zero original textures or castles touched. */
+(function glxZeroLag343(W) {
+  'use strict';
+  if (W.__zeroLag343) return;
+  function isOff() {
+    try {
+      if (W.__noZeroLag343) return true;
+      var qs = (typeof location !== 'undefined' && location.search) ? String(location.search) : '';
+      if (/[?&]noZeroLag343=1(?:&|$)/i.test(qs)) return true;
+      if (W.localStorage && W.localStorage.getItem('glen_nozerolag343') === '1') return true;
+    } catch (_) {}
+    return false;
+  }
+
+  var U = W.__zeroLag343 = {
+    ver: '1.2.343-zerolag',
+    on: 0,
+    off: 0,
+    phone: 0,
+    cave1403Paused: 0,
+    bcImmediate: 0,
+    bcDeferred: 0,
+    bcDrained: 0,
+    culledPropsLast: 0,
+    culledChunksLast: 0,
+    caveShadowsSkipped: 0,
+    hookedRender: 0,
+    hookedBuildChunk: 0,
+    err: null
+  };
+  if (isOff()) { U.off = 1; return; }
+
+  function detectPhone() {
+    try {
+      if (typeof touchMode !== 'undefined' && touchMode) return true;
+      if (document.body && document.body.classList.contains('touch')) return true;
+      if (W.innerWidth <= 960 && ('ontouchstart' in W || navigator.maxTouchPoints > 0)) return true;
+      return /Android|iPhone|iPad|Mobile|A001T/i.test((navigator && navigator.userAgent) || '');
+    } catch (_) { return false; }
+  }
+
+  var isPhone = detectPhone();
+  U.phone = isPhone ? 1 : 0;
+  U.on = 1;
+  if (!isPhone) return;
+
+  // 1. Kill cave1403 synchronous render-loop overhead on phone (showAgVista / applyFogVista / meshC324Ahead)
+  function pauseCave1403() {
+    try {
+      if (isOff()) return;
+      W.__noCave1403 = 1;
+      if (W.__cave1403 && W.__cave1403.on) {
+        W.__cave1403.on = 0;
+        U.cave1403Paused = 1;
+      }
+    } catch (_) {}
+  }
+  pauseCave1403();
+
+  // 2. Time-slice & prioritize buildChunk bursts on phone (eliminates 190ms teleport/cave interval spikes)
+  var bcQueue = new Map();
+  var bcTimer = null;
+  var lastBcAt = 0;
+  var lastBcDur = 0;
+  var lastPx = null, lastPz = null;
+  var tpCoolUntil = 0;
+  var origBC = null;
+
+  function checkTeleport(now) {
+    try {
+      if (typeof P === 'undefined' || !P) return;
+      if (lastPx !== null && lastPz !== null) {
+        var dx = P.x - lastPx, dz = P.z - lastPz;
+        if (dx * dx + dz * dz > 400) {
+          tpCoolUntil = now + 800;
+        }
+      }
+      lastPx = P.x;
+      lastPz = P.z;
+    } catch (_) {}
+  }
+
+  function scheduleDrain() {
+    if (bcTimer || !bcQueue.size) return;
+    bcTimer = setTimeout(drainOneChunk, 160);
+  }
+
+  function drainOneChunk() {
+    bcTimer = null;
+    if (isOff() || !origBC || !bcQueue.size) { bcQueue.clear(); return; }
+    if (typeof document !== 'undefined' && document.hidden) { scheduleDrain(); return; }
+    var now = performance.now();
+    checkTeleport(now);
+    var gap = lastBcDur > 12 ? 260 : 150;
+    if (now - lastBcAt < gap) {
+      bcTimer = setTimeout(drainOneChunk, Math.max(40, gap - (now - lastBcAt)));
+      return;
+    }
+    var ch = (typeof CH === 'number' && CH > 0) ? CH : 26;
+    var pcx = (typeof P !== 'undefined' && P) ? Math.floor(P.x / ch) : 0;
+    var pcz = (typeof P !== 'undefined' && P) ? Math.floor(P.z / ch) : 0;
+    var bestKey = null, bestPair = null, bestDist = 1e9;
+    bcQueue.forEach(function (pair, key) {
+      var d = Math.hypot(pair[0] - pcx, pair[1] - pcz);
+      if (d < bestDist) { bestDist = d; bestKey = key; bestPair = pair; }
+    });
+    if (bestKey !== null && bestPair) {
+      bcQueue.delete(bestKey);
+      var t0 = performance.now();
+      try { origBC(bestPair[0], bestPair[1]); } catch (e) { if (!U.err) U.err = 'drain:' + String(e); }
+      lastBcDur = performance.now() - t0;
+      lastBcAt = performance.now();
+      U.bcDrained++;
+    }
+    if (bcQueue.size) scheduleDrain();
+  }
+
+  function installBuildChunkGuard() {
+    try {
+      if (typeof buildChunk !== 'function' || buildChunk.__zl343) return false;
+      origBC = buildChunk;
+      var wrapped = function (cx, cz) {
+        if (isOff() || typeof started === 'undefined' || !started) {
+          return origBC.apply(this, arguments);
+        }
+        var now = performance.now();
+        checkTeleport(now);
+        var ch = (typeof CH === 'number' && CH > 0) ? CH : 26;
+        var pcx = (typeof P !== 'undefined' && P) ? Math.floor(P.x / ch) : cx;
+        var pcz = (typeof P !== 'undefined' && P) ? Math.floor(P.z / ch) : cz;
+        var dist = Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz));
+        var id = cx * 64 + cz;
+        var hasMesh = (typeof chunkObjs !== 'undefined' && chunkObjs && chunkObjs.has(id));
+
+        // Always allow missing immediate 3x3 chunks around player so they never fall through
+        if (dist <= 1 && (!hasMesh || (typeof dirtyCh !== 'undefined' && dirtyCh && dirtyCh.has(id) && (now - lastBcAt) > 40))) {
+          var t0 = performance.now();
+          try { return origBC.apply(this, arguments); }
+          finally {
+            lastBcDur = performance.now() - t0;
+            lastBcAt = performance.now();
+            U.bcImmediate++;
+          }
+        }
+
+        // Throttle & queue distant / remesh / post-teleport burst builds
+        var mapOpen = !!(W.__map1357 && W.__map1357.open);
+        var gap = lastBcDur > 12 ? 260 : 150;
+        if (mapOpen || now < tpCoolUntil || (now - lastBcAt) < gap) {
+          if (bcQueue.size < 48) {
+            bcQueue.set(id, [cx, cz]);
+            U.bcDeferred++;
+            scheduleDrain();
+          }
+          return;
+        }
+
+        var t1 = performance.now();
+        try { return origBC.apply(this, arguments); }
+        finally {
+          lastBcDur = performance.now() - t1;
+          lastBcAt = performance.now();
+          U.bcImmediate++;
+        }
+      };
+      try { for (var k in origBC) wrapped[k] = origBC[k]; } catch (_) {}
+      wrapped.__zl343 = 1;
+      try { buildChunk = wrapped; } catch (_) {}
+      try { W.buildChunk = wrapped; } catch (_) {}
+      U.hookedBuildChunk = 1;
+      return true;
+    } catch (e) {
+      if (!U.err) U.err = 'bcHook:' + String(e);
+      return false;
+    }
+  }
+
+  // 3. Phone draw-call trimmer & deep-cave shadow suppression on main scene render
+  var KEEP_RE = /sky|sun|moon|star|cloud|cl1316|atmo|castle|landmark|horizon|water|sea|loch|earth324|agsky|agsun/i;
+  var hidObjs = [];
+
+  function shouldKeepAlways(o) {
+    var ud = o.userData;
+    if (ud && ud.__zl343Keep !== undefined) return ud.__zl343Keep;
+    var keep = false;
+    if (o.isLight || o.isCamera) keep = true;
+    else if (o.name && KEEP_RE.test(o.name)) keep = true;
+    else if (ud && ud.__dcR && ud.__dcR > 26 && ud.__dcR < 1e8) keep = true;
+    if (ud) ud.__zl343Keep = keep;
+    return keep;
+  }
+
+  function installRenderGuard() {
+    try {
+      if (typeof renderer === 'undefined' || !renderer || typeof renderer.render !== 'function') return false;
+      if (renderer.render.__zl343) return true;
+      var prevRender = renderer.render;
+      var wrapped = function (sc, cam) {
+        if (isOff() || typeof scene === 'undefined' || sc !== scene || typeof camera === 'undefined' || cam !== camera || typeof started === 'undefined' || !started) {
+          return prevRender.apply(this, arguments);
+        }
+        pauseCave1403();
+        var dimCur = (typeof DIM !== 'undefined' && DIM) ? DIM.cur : null;
+        var py = (typeof P !== 'undefined' && P && typeof P.y === 'number') ? P.y : 50;
+        var inCave = py < 32;
+        var sm = renderer.shadowMap;
+        var savedSmEn = false, savedSmAuto = false, smTouched = false;
+        if (inCave && sm) {
+          savedSmEn = sm.enabled;
+          savedSmAuto = sm.autoUpdate;
+          if (savedSmEn || savedSmAuto) {
+            sm.enabled = false;
+            sm.autoUpdate = false;
+            smTouched = true;
+            U.caveShadowsSkipped++;
+          }
+        }
+
+        hidObjs.length = 0;
+        var cProps = 0, cChunks = 0;
+        if (!dimCur && cam && cam.position) {
+          var cx = cam.position.x, cz = cam.position.z;
+          var propMaxSq = inCave ? (36 * 36) : (42 * 42);
+          var ch = scene.children;
+          for (var i = 0; i < ch.length; i++) {
+            var o = ch[i];
+            if (!o || !o.visible) continue;
+            if (typeof blockGroup !== 'undefined' && o === blockGroup) continue;
+            if (shouldKeepAlways(o)) continue;
+            if (inCave && o.position.y > py + 30) {
+              o.visible = false;
+              hidObjs.push(o);
+              cProps++;
+              continue;
+            }
+            var dx = o.position.x - cx, dz = o.position.z - cz;
+            if (dx * dx + dz * dz > propMaxSq) {
+              o.visible = false;
+              hidObjs.push(o);
+              cProps++;
+            }
+          }
+          if (typeof chunkObjs !== 'undefined' && chunkObjs && chunkObjs.size) {
+            var chSize = (typeof CH === 'number' && CH > 0) ? CH : 26;
+            var half = chSize * 0.5;
+            var chunkMaxSq = inCave ? (52 * 52) : (72 * 72);
+            chunkObjs.forEach(function (g, id) {
+              if (!g || !g.visible) return;
+              var gx = Math.floor(id / 64) * chSize + half;
+              var gz = (id % 64) * chSize + half;
+              var ddx = gx - cx, ddz = gz - cz;
+              if (ddx * ddx + ddz * ddz > chunkMaxSq) {
+                g.visible = false;
+                hidObjs.push(g);
+                cChunks++;
+              }
+            });
+          }
+        }
+        U.culledPropsLast = cProps;
+        U.culledChunksLast = cChunks;
+
+        try {
+          return prevRender.apply(this, arguments);
+        } finally {
+          for (var j = 0; j < hidObjs.length; j++) hidObjs[j].visible = true;
+          hidObjs.length = 0;
+          if (smTouched && sm) {
+            sm.enabled = savedSmEn;
+            sm.autoUpdate = savedSmAuto;
+          }
+        }
+      };
+      try { for (var k in prevRender) wrapped[k] = prevRender[k]; } catch (_) {}
+      wrapped.__zl343 = 1;
+      renderer.render = wrapped;
+      U.hookedRender = 1;
+      return true;
+    } catch (e) {
+      if (!U.err) U.err = 'renderHook:' + String(e);
+      return false;
+    }
+  }
+
+  installBuildChunkGuard();
+  installRenderGuard();
+  var tries = 0;
+  var boot = setInterval(function () {
+    tries++;
+    pauseCave1403();
+    if (!U.hookedBuildChunk) installBuildChunkGuard();
+    if (!U.hookedRender) installRenderGuard();
+    if ((U.hookedBuildChunk && U.hookedRender) || tries > 80) clearInterval(boot);
+  }, 150);
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </html>
