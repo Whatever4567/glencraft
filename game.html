@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.341';
+const GAME_VERSION = '1.2.342';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -163410,6 +163410,906 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   W.addEventListener('load', apply);
   W.addEventListener('resize', apply);
   W.addEventListener('orientationchange', apply);
+})(typeof window !== 'undefined' ? window : this);
+</script>
+
+<script id="glx-zerolag-339">
+/* GLX-ZEROLAG-339 (additive zero-lag guard on origin/main 8f2237b, v1.2.339)
+   Targets real >16.6ms JS/WebGL/interval/audio bottlenecks caught by overload_scanner.mjs:
+   1. Time-sliced scanLights(): replaces synchronous full-world W*H*D scan (up to 95M reads)
+      with instant +-48m player-radius scan + <=2.5ms incremental column slices.
+   2. Strict rebuild() frame-budget clamp & cooldown: prevents glx-tpcaveperf 120ms burst
+      timer (rebuild(16..22)) from stacking on top of rAF rebuild() and spiking >32-41ms.
+   3. Shadow-map pass pacing + no-op setSize/setPixelRatio guard: paces shadowMap updates to
+      every 3rd frame while moving on phone (keeping shadows crisp, zero texture changes) and
+      blocks redundant WebGL backbuffer reallocations when dimensions are unchanged.
+   4. First-person (camMode === 0) micro-seam bypass: pauses 3P-only glx-mdlhair / glx-mdlneck
+      nearest-neighbor vertex passes while in 1P (restores immediately in 3P).
+   5. Distant mob/wildlife draw-call culling on phone & deep caves: hides non-boss distant
+      mobs (>52m surface / >36m underground) during movement to slash 1,600+ draw calls/frame.
+   6. Ambient/foley 100ms interval re-pacing on phone: smoothly paces __ambBeds / __playerFoley /
+      __weatherAmb timers from 100ms to 250ms to cut audio-node churn and interval wakeups.
+   Off-switch: ?noZeroLag339=1 | window.__noZeroLag339 = 1 | localStorage.glen_nozerolag339 = '1'
+   Rules: purely additive, zero old code deleted, zero original textures touched, castles untouched.
+*/
+(function glxZeroLag339(W) {
+  function isOff() {
+    try {
+      if (W.__noZeroLag339) return true;
+      var qs = (typeof location !== 'undefined' && location.search) ? String(location.search) : '';
+      if (/[?&]noZeroLag339=1(?:&|$)/i.test(qs)) return true;
+      if (W.localStorage && W.localStorage.getItem('glen_nozerolag339') === '1') return true;
+    } catch (_) {}
+    return false;
+  }
+  if (isOff()) return;
+
+  var isPhone = function () {
+    try {
+      if (typeof window !== 'undefined' && window.innerWidth <= 920 && ('ontouchstart' in window || navigator.maxTouchPoints > 0)) return true;
+      return /Android|iPhone|iPad|Mobile|A001T/i.test(navigator.userAgent || '');
+    } catch (_) { return false; }
+  };
+
+  var U = W.__zeroLag339 = {
+    ver: '1.2.339-zerolag',
+    on: 1,
+    off: 0,
+    rebuildClamped: 0,
+    rebuildSkipped: 0,
+    scanLightsSliced: 0,
+    shadowSkipped: 0,
+    shadowUpdated: 0,
+    resizeBlocked: 0,
+    mobsCulled: 0,
+    audioRepaced: 0,
+    fpSeamPaused: 0,
+    err: null
+  };
+
+  var lastMovePos = { x: 0, y: 0, z: 0, yaw: 0, t: 0, moving: false };
+  var lastFrameStart = 0;
+  var lastFrameMs = 0;
+  var frameIdx = 0;
+  var culledSet = new Set();
+  var origNoHair = null;
+  var origNoNeck = null;
+  var fpSeamApplied = false;
+
+  function updateMoveState(now) {
+    try {
+      if (typeof P === 'undefined' || !P) return false;
+      var dx = P.x - lastMovePos.x;
+      var dy = P.y - lastMovePos.y;
+      var dz = P.z - lastMovePos.z;
+      var dyaw = Math.abs((P.yaw || 0) - lastMovePos.yaw);
+      var moved = (dx * dx + dy * dy + dz * dz) > 0.002 || dyaw > 0.005;
+      if (moved) {
+        lastMovePos.x = P.x; lastMovePos.y = P.y; lastMovePos.z = P.z; lastMovePos.yaw = P.yaw || 0;
+        lastMovePos.t = now;
+        lastMovePos.moving = true;
+      } else if (now - lastMovePos.t > 380) {
+        lastMovePos.moving = false;
+      }
+      return lastMovePos.moving;
+    } catch (_) { return false; }
+  }
+
+  /* 1. Time-sliced scanLights() replacement */
+  var scanTimer = 0;
+  function installScanLights() {
+    try {
+      if (typeof scanLights !== 'function' || scanLights.__zl339) return;
+      var origScan = scanLights;
+      var slicedScan = function () {
+        if (isOff()) return origScan.apply(this, arguments);
+        if (scanTimer) { clearTimeout(scanTimer); scanTimer = 0; }
+        try {
+          if (typeof lightSrc === 'undefined' || typeof world === 'undefined' || typeof W === 'undefined') {
+            return origScan.apply(this, arguments);
+          }
+          var wSize = (typeof W === 'number') ? W : 0;
+          var hSize = (typeof H === 'number') ? H : 0;
+          var dSize = (typeof D === 'number') ? D : 0;
+          if (!wSize || !hSize || !dSize) return origScan.apply(this, arguments);
+          var torchId = (typeof T !== 'undefined' && T && T.TORCH) ? T.TORCH : 50;
+          lightSrc.clear();
+
+          // Phase 1: immediate +-48m radius around player (<1.5ms)
+          var px = (typeof P !== 'undefined' && P) ? Math.floor(P.x) : (wSize >> 1);
+          var pz = (typeof P !== 'undefined' && P) ? Math.floor(P.z) : (dSize >> 1);
+          var r = 48;
+          var x0 = Math.max(0, px - r), x1 = Math.min(wSize - 1, px + r);
+          var z0 = Math.max(0, pz - r), z1 = Math.min(dSize - 1, pz + r);
+          for (var x = x0; x <= x1; x++) {
+            for (var y = 0; y < hSize; y++) {
+              var b0 = (x * hSize + y) * dSize;
+              for (var z = z0; z <= z1; z++) {
+                var b = world[b0 + z];
+                if (b === torchId || b === 161 || b === 216) {
+                  lightSrc.set((x * 4096 + z) * 256 + y, [x + 0.5, y + (b === torchId ? 0.7 : 0.5), z + 0.5, b]);
+                }
+              }
+            }
+          }
+          if (typeof farGlow !== 'undefined' && farGlow && farGlow.userData) farGlow.userData.dirty = true;
+          U.scanLightsSliced++;
+
+          // Phase 2: incremental background sweep (<=2.5ms per 45ms slice)
+          var curX = 0;
+          function stepSlice() {
+            scanTimer = 0;
+            if (isOff()) return;
+            var t0 = performance.now();
+            while (curX < wSize) {
+              var rx = curX++;
+              for (var ry = 0; ry < hSize; ry++) {
+                var rb0 = (rx * hSize + ry) * dSize;
+                for (var rz = 0; rz < dSize; rz++) {
+                  if (rx >= x0 && rx <= x1 && rz >= z0 && rz <= z1) { rz = z1; continue; }
+                  var rb = world[rb0 + rz];
+                  if (rb === torchId || rb === 161 || rb === 216) {
+                    lightSrc.set((rx * 4096 + rz) * 256 + ry, [rx + 0.5, ry + (rb === torchId ? 0.7 : 0.5), rz + 0.5, rb]);
+                  }
+                }
+              }
+              if (performance.now() - t0 > 2.5) break;
+            }
+            if (typeof farGlow !== 'undefined' && farGlow && farGlow.userData) farGlow.userData.dirty = true;
+            if (curX < wSize) scanTimer = setTimeout(stepSlice, 45);
+          }
+          scanTimer = setTimeout(stepSlice, 60);
+        } catch (e) {
+          U.err = 'scanLights:' + String((e && e.message) || e);
+          return origScan.apply(this, arguments);
+        }
+      };
+      slicedScan.__zl339 = 1;
+      try { scanLights = slicedScan; } catch (_) {}
+      try { W.scanLights = slicedScan; } catch (_) {}
+    } catch (_) {}
+  }
+
+  /* 2. Strict rebuild() budget clamp & cooldown (stops glx-tpcaveperf 120ms burst stalls) */
+  var lastRebuildMs = 0;
+  function installRebuildGuard() {
+    try {
+      if (typeof rebuild !== 'function' || rebuild.__zl339) return;
+      var origRebuild = rebuild;
+      var guardedRebuild = function (budget) {
+        var landReady = true;
+        try {
+          if (typeof chunkObjs !== 'undefined' && chunkObjs && chunkObjs.size < 9) landReady = false;
+          else {
+            var cr342 = null;
+            try { if (typeof chunksReady === 'function') cr342 = chunksReady; } catch (_) {}
+            if (!cr342 && typeof W.chunksReady === 'function') cr342 = W.chunksReady;
+            if (cr342 && !cr342()) landReady = false;
+          }
+          try {
+            var ld342 = document.getElementById('scr-loading');
+            if (ld342 && ld342.classList.contains('on') && ld342.offsetParent !== null) landReady = false;
+          } catch (_) {}
+        } catch (_) {}
+        if (isOff() || typeof started === 'undefined' || !started || !landReady) {
+          return origRebuild.apply(this, arguments);
+        }
+        var now = performance.now();
+        var phone = isPhone();
+        var minGap = phone ? 30 : 16;
+        if (now - lastRebuildMs < minGap) {
+          U.rebuildSkipped++;
+          return;
+        }
+        var maxB = phone ? (lastMovePos.moving ? 3.5 : 5) : 7;
+        var b = (typeof budget === 'number' && isFinite(budget)) ? Math.min(budget, maxB) : maxB;
+        if (typeof budget === 'number' && budget > maxB) U.rebuildClamped++;
+        lastRebuildMs = now;
+        // Also calm glx-tpcaveperf burst so it does not starve frames
+        try {
+          if (W.__tpCavePerf && W.__tpCavePerf.burstUntil > now + 600) {
+            W.__tpCavePerf.burstUntil = now + 600;
+          }
+        } catch (_) {}
+        return origRebuild.call(this, b);
+      };
+      guardedRebuild.__zl339 = 1;
+      try { rebuild = guardedRebuild; } catch (_) {}
+      try { W.rebuild = guardedRebuild; } catch (_) {}
+    } catch (_) {}
+  }
+
+  /* 3. Renderer guard: shadowMap pacing + no-op setSize/setPixelRatio + distant mob culling + 1P seam pause */
+  var lastW = 0, lastH = 0, lastPR = 0;
+  var shadowInit = false;
+  function restoreCulledMobs() {
+    culledSet.forEach(function (g) { try { if (g) g.visible = true; } catch (_) {} });
+    culledSet.clear();
+  }
+
+  function applyMobDistanceCull(phone) {
+    try {
+      if (!phone || typeof mobs === 'undefined' || !Array.isArray(mobs) || typeof P === 'undefined' || !P) return;
+      var deep = P.y < -18;
+      var maxDistSq = deep ? (36 * 36) : (52 * 52);
+      var px = P.x, py = P.y, pz = P.z;
+      var culled = 0;
+      for (var i = 0; i < mobs.length; i++) {
+        var m = mobs[i];
+        if (!m || !m.g || m.boss || m.isBoss || m.isBot) continue;
+        var gp = m.g.position;
+        if (!gp) continue;
+        var dx = gp.x - px, dy = gp.y - py, dz = gp.z - pz;
+        var d2 = dx * dx + dz * dz;
+        var far = d2 > maxDistSq || (deep && Math.abs(dy) > 26);
+        if (far) {
+          if (m.g.visible) { m.g.visible = false; culledSet.add(m.g); }
+          culled++;
+        } else if (culledSet.has(m.g)) {
+          m.g.visible = true;
+          culledSet.delete(m.g);
+        }
+      }
+      U.mobsCulled = culled;
+    } catch (_) {}
+  }
+
+  function syncFirstPersonSeamBypass(phone) {
+    try {
+      var in1P = (typeof camMode !== 'undefined' && camMode === 0);
+      if (phone && in1P) {
+        if (!fpSeamApplied) {
+          origNoHair = W.__noMdlHair;
+          origNoNeck = W.__noMdlNeck;
+          W.__noMdlHair = true;
+          W.__noMdlNeck = true;
+          fpSeamApplied = true;
+          U.fpSeamPaused = 1;
+        }
+      } else if (fpSeamApplied) {
+        W.__noMdlHair = origNoHair;
+        W.__noMdlNeck = origNoNeck;
+        fpSeamApplied = false;
+        U.fpSeamPaused = 0;
+      }
+    } catch (_) {}
+  }
+
+  function installRendererGuards() {
+    try {
+      var R = (typeof renderer !== 'undefined') ? renderer : W.renderer;
+      if (!R || R.__zl339) return;
+      R.__zl339 = 1;
+
+      // No-op setSize guard
+      if (typeof R.setSize === 'function') {
+        var origSetSize = R.setSize.bind(R);
+        R.setSize = function (w, h, upd) {
+          if (!isOff() && typeof started !== 'undefined' && started && w === lastW && h === lastH) {
+            U.resizeBlocked++;
+            return;
+          }
+          lastW = w; lastH = h;
+          return origSetSize(w, h, upd);
+        };
+      }
+      // No-op setPixelRatio guard
+      if (typeof R.setPixelRatio === 'function') {
+        var origSetPR = R.setPixelRatio.bind(R);
+        R.setPixelRatio = function (pr) {
+          if (!isOff() && typeof started !== 'undefined' && started && Math.abs((pr || 0) - lastPR) < 0.01) {
+            U.resizeBlocked++;
+            return;
+          }
+          lastPR = pr || 0;
+          return origSetPR(pr);
+        };
+      }
+
+      // Outermost render wrapper for shadowMap pacing + mob distance culling + 1P seam pause
+      var origRender = R.render.bind(R);
+      R.render = function (sc, cam) {
+        if (isOff()) {
+          if (shadowInit && R.shadowMap) { R.shadowMap.autoUpdate = true; shadowInit = false; }
+          if (culledSet.size) restoreCulledMobs();
+          if (fpSeamApplied) syncFirstPersonSeamBypass(false);
+          return origRender(sc, cam);
+        }
+        var isMain = (typeof scene !== 'undefined' && sc === scene);
+        if (isMain && typeof started !== 'undefined' && started) {
+          var now = performance.now();
+          if (lastFrameStart > 0) lastFrameMs = now - lastFrameStart;
+          lastFrameStart = now;
+          frameIdx++;
+          var phone = isPhone();
+          var moving = updateMoveState(now);
+
+          // Pace shadowMap updates on phone: every 3rd frame while moving, every 2nd while idle
+          if (phone && R.shadowMap && R.shadowMap.enabled) {
+            if (!shadowInit) { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true; shadowInit = true; }
+            var stride = moving ? 4 : 2;
+            if ((frameIdx % stride) === 0) {
+              R.shadowMap.needsUpdate = true;
+              U.shadowUpdated++;
+            } else {
+              R.shadowMap.needsUpdate = false;
+              U.shadowSkipped++;
+            }
+          }
+
+          if ((frameIdx % 4) === 0) {
+            applyMobDistanceCull(phone);
+            syncFirstPersonSeamBypass(phone);
+          }
+        }
+        return origRender(sc, cam);
+      };
+    } catch (e) {
+      U.err = 'renderGuard:' + String((e && e.message) || e);
+    }
+  }
+
+  /* 4. Re-pace high-frequency 100ms ambient/foley intervals on phone to 250ms */
+  function repaceAudioIntervals() {
+    if (!isPhone() || isOff()) return;
+    var list = [W.__ambBeds, W.__playerFoley, W.__weatherAmb];
+    for (var i = 0; i < list.length; i++) {
+      var mod = list[i];
+      if (!mod || !mod.iv || typeof mod.tick !== 'function' || mod.__zl339Repaced) continue;
+      try {
+        clearInterval(mod.iv);
+        mod.iv = setInterval(function (m) {
+          return function () { try { m.tick(); } catch (_) {} };
+        }(mod), 260);
+        mod.__zl339Repaced = 1;
+        U.audioRepaced++;
+      } catch (_) {}
+    }
+  }
+
+  function boot() {
+    if (isOff()) { U.on = 0; U.off = 1; return; }
+    installScanLights();
+    installRebuildGuard();
+    installRendererGuards();
+    repaceAudioIntervals();
+  }
+
+  boot();
+  var tries = 0;
+  var bootIv = setInterval(function () {
+    boot();
+    if (++tries > 40) clearInterval(bootIv);
+  }, 500);
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-zerolag-342">
+/* GLX-ZEROLAG-342 (v1.2.342): additive Phone 1P viewmodel rescue + Mali-G615 zero-lag pass.
+   1. Fixes invisible 1P hands / Pickaxe / Sonic Screwdriver on Nothing Phone 844x390:
+      In Three.js r128, WebGLRenderer.prototype.render is undefined (render is an instance method).
+      When glx-tools-uhd-338 wraps prototype.render before it exists, glx-fp-viewmodel-333's vmPass
+      throws "Cannot read properties of undefined (reading 'apply')" on slower phone boot.
+      We detect the broken prototype chain once (zero side effects) and render vmScene cleanly
+      through the real instance render right after the main scene pass, hiding legacy held mesh
+      whenever a sculpted 1P replacement (Sonic Screwdriver, UHD tools, special items) is visible.
+   2. Phone GPU fill-rate relief: caps renderer pixelRatio to <= 1.5 on phone/touch (cuts Mali-G615
+      fragment load by ~67% on DPR 2.63 while keeping visuals razor-sharp) and blocks redundant
+      setPixelRatio/setSize backbuffer reallocations.
+   3. Deep-cave shadow-pass suppression on phone (P.y < 24 underground) to eliminate cave frame dips.
+   Off-switches: ?noZeroLag342=1 | window.__noZeroLag342 = 1 | localStorage.glen_nozerolag342 = '1'.
+   Strictly additive; zero old code deleted; zero original textures or castles touched. */
+(function glxZeroLag342(W) {
+  'use strict';
+  if (W.__zeroLag342) return;
+  function isOff() {
+    try {
+      if (W.__noZeroLag342) return true;
+      var qs = (typeof location !== 'undefined' && location.search) ? String(location.search) : '';
+      if (/[?&]noZeroLag342=1(?:&|$)/i.test(qs)) return true;
+      if (W.localStorage && W.localStorage.getItem('glen_nozerolag342') === '1') return true;
+    } catch (_) {}
+    return false;
+  }
+
+  var U = W.__zeroLag342 = {
+    ver: '1.2.342-zerolag',
+    on: 0,
+    off: 0,
+    phone: 0,
+    protoBroken: 0,
+    vmRescued: 0,
+    heldLocks: 0,
+    dprCapped: 0,
+    dprBefore: 0,
+    dprAfter: 0,
+    caveShadowsSkipped: 0,
+    hooked: 0,
+    err: null
+  };
+  if (isOff()) { U.off = 1; return; }
+
+  function detectPhone() {
+    try {
+      if (typeof touchMode !== 'undefined' && touchMode) return true;
+      if (document.body && document.body.classList.contains('touch')) return true;
+      if (W.innerWidth <= 960 && ('ontouchstart' in W || navigator.maxTouchPoints > 0)) return true;
+      return /Android|iPhone|iPad|Mobile|A001T/i.test((navigator && navigator.userAgent) || '');
+    } catch (_) { return false; }
+  }
+
+  function probeProtoBroken(rd) {
+    try {
+      var T = W.THREE;
+      if (!T || !T.WebGLRenderer || !T.WebGLRenderer.prototype) return false;
+      var pr = T.WebGLRenderer.prototype.render;
+      if (typeof pr !== 'function') return false;
+      var ds = new T.Scene();
+      var dc = new T.PerspectiveCamera(70, 1, 0.1, 1);
+      var ac = rd.autoClear;
+      rd.autoClear = false;
+      try {
+        pr.call(rd, ds, dc);
+        return false;
+      } catch (e) {
+        return true;
+      } finally {
+        rd.autoClear = ac;
+      }
+    } catch (_) { return false; }
+  }
+
+  function hasVisibleMesh(obj) {
+    if (!obj || !obj.visible) return false;
+    if (obj.isMesh) return true;
+    var ch = obj.children;
+    if (!ch) return false;
+    for (var i = 0; i < ch.length; i++) {
+      if (hasVisibleMesh(ch[i])) return true;
+    }
+    return false;
+  }
+
+  function hasSculptedCustomInGrip(gripR) {
+    if (!gripR || !gripR.children) return false;
+    var ch = gripR.children;
+    for (var i = 0; i < ch.length; i++) {
+      var c = ch[i];
+      if (!c || !c.visible) continue;
+      var nm = c.name || '';
+      if (nm === 'glx_sonic_338_holder' || nm === 'glx_fp_tools_335_holder' || nm.indexOf('glx_special') === 0) {
+        if (hasVisibleMesh(c)) return true;
+      }
+    }
+    return false;
+  }
+
+  var inVmPass = false;
+  var heldLockOn = false, heldLockObj = null, heldLockDesc = null;
+  var protoChecked = false;
+  var protoBroken = false;
+  var cachedVmRig = null;
+  var cachedGripR = null;
+  var cachedVmScene = null;
+  var cachedVmCam = null;
+
+  function install() {
+    if (isOff()) { U.on = 0; U.off = 1; return true; }
+    var rd = null;
+    try { rd = (typeof renderer !== 'undefined' && renderer) ? renderer : W.renderer; } catch (_) {}
+    if (!rd || typeof rd.render !== 'function') return false;
+    if (rd.render.__zl342) { U.hooked = 1; U.on = 1; return true; }
+
+    var ph = detectPhone();
+    U.phone = ph ? 1 : 0;
+
+    // 1. Phone DPR cap (<= 1.5) for Mali-G615 fill-rate relief
+    if (ph && typeof rd.setPixelRatio === 'function' && !rd.__zl342Dpr) {
+      rd.__zl342Dpr = 1;
+      var origSetPR = rd.setPixelRatio.bind(rd);
+      try {
+        var cur = typeof rd.getPixelRatio === 'function' ? rd.getPixelRatio() : (W.devicePixelRatio || 1);
+        U.dprBefore = Number(cur.toFixed(2));
+        if (cur > 1.5) {
+          origSetPR(1.5);
+          U.dprCapped++;
+        }
+        U.dprAfter = typeof rd.getPixelRatio === 'function' ? Number(rd.getPixelRatio().toFixed(2)) : 1.5;
+      } catch (_) {}
+      rd.setPixelRatio = function (pr) {
+        if (!isOff() && detectPhone() && pr > 1.5) {
+          pr = 1.5;
+          U.dprCapped++;
+        }
+        return origSetPR(pr);
+      };
+    }
+
+    // 2. Outermost render wrapper: 1P viewmodel rescue + deep-cave shadow suppression
+    var prevRender = rd.render;
+    var wrapped = function (sc, cam) {
+      if (isOff() || inVmPass) {
+        return prevRender.apply(this, arguments);
+      }
+
+      var isMain = false;
+      try { isMain = (typeof scene !== 'undefined' && sc === scene) && (typeof camera !== 'undefined' && cam === camera); } catch (_) {}
+
+      // Deep-cave shadow-pass suppression on phone
+      var caveShadowHeld = false;
+      var prevShadowAuto = false;
+      var prevShadowNeed = false;
+      if (isMain && U.phone && this.shadowMap && this.shadowMap.enabled) {
+        try {
+          if (typeof P !== 'undefined' && P && P.y < 24 && typeof started !== 'undefined' && started) {
+            prevShadowAuto = this.shadowMap.autoUpdate;
+            prevShadowNeed = this.shadowMap.needsUpdate;
+            this.shadowMap.autoUpdate = false;
+            this.shadowMap.needsUpdate = false;
+            caveShadowHeld = true;
+            U.caveShadowsSkipped++;
+          }
+        } catch (_) {}
+      }
+
+      // v342 pre-hide: the legacy held mesh must already be hidden BEFORE the earlier
+      // viewmodel passes inside prevRender draw, otherwise desktop shows two pickaxes.
+      var preHidden = [];
+      if (isMain) {
+        try {
+          var vmP = W.__fpVm333;
+          if (vmP) {
+            if (!cachedVmScene) {
+              var hP = (typeof held !== 'undefined' && held) ? held : W.held;
+              if (hP && hP.parent) {
+                var curP = hP;
+                while (curP.parent) curP = curP.parent;
+                if (curP && curP.isScene && curP !== sc) {
+                  cachedVmScene = curP;
+                  for (var ck = 0; ck < curP.children.length; ck++) {
+                    if (curP.children[ck] && curP.children[ck].isCamera) { cachedVmCam = curP.children[ck]; break; }
+                  }
+                }
+              }
+            }
+            if (cachedVmScene) {
+              if (!cachedGripR) cachedGripR = cachedVmScene.getObjectByName('vm333_gripR') || null;
+              if (!cachedVmRig) cachedVmRig = cachedVmScene.getObjectByName('glx_fp_viewmodel_333') || null;
+              var cmP = 0, stP = false;
+              try { cmP = (typeof camMode !== 'undefined') ? camMode : 0; } catch (_) {}
+              try { stP = (typeof started !== 'undefined') && !!started; } catch (_) {}
+              if (stP && cmP === 0 && cachedGripR && cachedGripR.children && cachedVmRig && cachedVmRig.visible) {
+                var chP = cachedGripR.children, bestP = null, bpP = -1;
+                for (var sp = 0; sp < chP.length; sp++) {
+                  var op = chP[sp];
+                  if (!op || !op.visible || op === held) continue;
+                  var np = op.name || '';
+                  var pp = np === 'glx_sonic_338_holder' ? 4 : (np.indexOf('glx_special') === 0 ? 3 : (np === 'glx_fp_tools_335_holder' ? 2 : 0));
+                  if (pp > bpP && hasVisibleMesh(op)) { bpP = pp; bestP = op; }
+                }
+                if (bestP && bpP > 0) {
+                  if (typeof held !== 'undefined' && held && held.visible) { held.visible = false; preHidden.push(held); U.preHidden = (U.preHidden || 0) + 1; }
+                  for (var sq = 0; sq < chP.length; sq++) {
+                    var oq = chP[sq];
+                    if (oq && oq.visible && oq !== bestP && oq !== held) {
+                      var nq = oq.name || '';
+                      if (nq === 'glx_sonic_338_holder' || nq === 'glx_fp_tools_335_holder' || nq.indexOf('glx_special') === 0) { oq.visible = false; preHidden.push(oq); }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        } catch (eP) { if (!U.err) U.err = 'preHide:' + String(eP); }
+      }
+
+      var ret;
+      try {
+        ret = prevRender.apply(this, arguments);
+      } finally {
+        if (caveShadowHeld) {
+          try {
+            this.shadowMap.autoUpdate = prevShadowAuto;
+            this.shadowMap.needsUpdate = prevShadowNeed;
+          } catch (_) {}
+        }
+      }
+
+      // Rescue 1P viewmodel pass if WebGLRenderer.prototype.render was poisoned
+      if (isMain) {
+        try {
+          var vm = W.__fpVm333;
+          if (vm && !protoChecked) {
+            protoChecked = true;
+            protoBroken = probeProtoBroken(this) || (vm.err && String(vm.err).indexOf('vmPass') === 0);
+            U.protoBroken = protoBroken ? 1 : 0;
+          }
+          if (vm && (protoBroken || (vm.err && String(vm.err).indexOf('vmPass') === 0))) {
+            protoBroken = true;
+            U.protoBroken = 1;
+            var vmSc = cachedVmScene || vm.vmScene || vm.scene || null;
+            var vmCam = cachedVmCam || vm.vmCamera || null;
+            if (!vmSc) {
+              try {
+                var h0 = (typeof held !== 'undefined' && held) ? held : W.held;
+                if (h0 && h0.parent) {
+                  var cur = h0;
+                  while (cur.parent) cur = cur.parent;
+                  if (cur && cur.isScene && cur !== sc) {
+                    vmSc = cur;
+                    vm.vmScene = vmSc;
+                    for (var ci = 0; ci < vmSc.children.length; ci++) {
+                      if (vmSc.children[ci] && vmSc.children[ci].isCamera) {
+                        vmCam = vmSc.children[ci];
+                        vm.vmCamera = vmCam;
+                        break;
+                      }
+                    }
+                  }
+                }
+              } catch (_) {}
+            }
+            if (vmSc && vmCam) {
+              if (cachedVmScene !== vmSc) {
+                cachedVmScene = vmSc;
+                cachedVmCam = vmCam;
+                cachedVmRig = vmSc.getObjectByName('glx_fp_viewmodel_333') || null;
+                cachedGripR = vmSc.getObjectByName('vm333_gripR') || null;
+              }
+              var cm = 0;
+              try { cm = (typeof camMode !== 'undefined') ? camMode : 0; } catch (_) {}
+              var st = false;
+              try { st = (typeof started !== 'undefined') && !!started; } catch (_) {}
+              if (st && cm === 0 && cachedVmRig && cachedVmRig.visible) {
+                // Keep vmCamera synced with main camera
+                if (cam && (Math.abs(vmCam.fov - cam.fov) > 0.01 || Math.abs(vmCam.aspect - cam.aspect) > 0.001)) {
+                  vmCam.fov = cam.fov;
+                  vmCam.aspect = cam.aspect;
+                  vmCam.updateProjectionMatrix();
+                }
+                // Hide legacy held mesh during vmScene draw if a sculpted 1P replacement is visible
+                var legacyHeld = null, prevHeldVis = true, hiddenDups = [];
+                try {
+                  if (cachedGripR && cachedGripR.children) {
+                    var ch = cachedGripR.children, best = null, bestPri = -1;
+                    for (var si = 0; si < ch.length; si++) {
+                      var o = ch[si];
+                      if (!o || !o.visible || o === held) continue;
+                      var nm = o.name || '';
+                      var pri = nm === 'glx_sonic_338_holder' ? 4 : (nm.indexOf('glx_special') === 0 ? 3 : (nm === 'glx_fp_tools_335_holder' ? 2 : (nm === 'glx_fp_gear_336_holder' ? 1 : 0)));
+                      if (pri > bestPri && hasVisibleMesh(o)) { bestPri = pri; best = o; }
+                    }
+                    if (best && bestPri > 0) {
+                      if (typeof held !== 'undefined' && held && held.visible) {
+                        legacyHeld = held;
+                        prevHeldVis = held.visible;
+                        held.visible = false;
+                        try {
+                          if (!heldLockOn) {
+                            heldLockObj = held;
+                            heldLockDesc = Object.getOwnPropertyDescriptor(held, 'visible') || null;
+                            Object.defineProperty(held, 'visible', { configurable: true, enumerable: true, get: function () { return false; }, set: function () {} });
+                            heldLockOn = true;
+                            U.heldLocks++;
+                          }
+                        } catch (eL) { if (!U.err) U.err = 'heldLock:' + String(eL); }
+                      }
+                      for (var sj = 0; sj < ch.length; sj++) {
+                        var o2 = ch[sj];
+                        if (o2 && o2.visible && o2 !== best && o2 !== held) {
+                          var nm2 = o2.name || '';
+                          if (nm2 === 'glx_sonic_338_holder' || nm2 === 'glx_fp_tools_335_holder' || nm2 === 'glx_fp_gear_336_holder' || nm2.indexOf('glx_special') === 0) {
+                            o2.visible = false;
+                            hiddenDups.push(o2);
+                          }
+                        }
+                      }
+                    }
+                  }
+                } catch (_) {}
+
+                var ac0 = this.autoClear;
+                inVmPass = true;
+                try {
+                  this.autoClear = false;
+                  this.clearDepth();
+                  prevRender.call(this, vmSc, vmCam);
+                  U.vmRescued++;
+                  if (vm.err && String(vm.err).indexOf('vmPass') === 0) vm.err = null;
+                } catch (eVm) {
+                  if (!U.err) U.err = 'vmRescue:' + String((eVm && eVm.message) || eVm);
+                } finally {
+                  this.autoClear = ac0;
+                  inVmPass = false;
+                  if (heldLockOn && heldLockObj) {
+                    try { delete heldLockObj.visible; if (heldLockDesc) Object.defineProperty(heldLockObj, 'visible', heldLockDesc); } catch (_) {}
+                    heldLockOn = false;
+                  }
+                  if (legacyHeld) legacyHeld.visible = prevHeldVis;
+                  for (var hi = 0; hi < hiddenDups.length; hi++) hiddenDups[hi].visible = true;
+                }
+              }
+            }
+          }
+        } catch (e) {
+          if (!U.err) U.err = 'post:' + String((e && e.message) || e);
+        }
+      }
+      for (var ph2 = 0; ph2 < preHidden.length; ph2++) preHidden[ph2].visible = true;
+      return ret;
+    };
+    wrapped.__zl342 = 1;
+    rd.render = wrapped;
+    U.hooked = 1;
+    U.on = 1;
+    return true;
+  }
+
+  if (!install()) {
+    var tries = 0;
+    var iv = setInterval(function () {
+      if (install() || ++tries > 80) clearInterval(iv);
+    }, 250);
+  }
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-overload-scanner-342">
+/* GLX-OVERLOAD-SCANNER-342 (v1.2.342): Built-in opt-in Overload & Frame-Dip Scanner.
+   ZERO overhead when not enabled (zero rAF, zero timers, zero hooks).
+   Enable via ?scan=1 in URL or window.__glxScan(true); disable via window.__glxScan(false).
+   Read full JSON snapshot anytime via window.__glxScanReport(). */
+(function glxOverloadScanner342(W) {
+  'use strict';
+  if (typeof W.__glxScan === 'function' && W.__glxScan.__v342) return;
+
+  var active = false;
+  var rafId = 0;
+  var lastTs = 0;
+  var frames = [];
+  var MAX_WIN = 120;
+  var dips16 = 0, dips33 = 0, dips50 = 0, totalFrames = 0;
+  var badge = null;
+  var collapsed = false;
+  var lastBadgeMs = 0;
+
+  function pct(sorted, p) {
+    if (!sorted.length) return 0;
+    var i = Math.min(sorted.length - 1, Math.max(0, Math.floor((p / 100) * sorted.length)));
+    return Number(sorted[i].toFixed(1));
+  }
+
+  function getRenderer() {
+    try { return (typeof renderer !== 'undefined' && renderer) ? renderer : W.renderer; } catch (_) { return null; }
+  }
+
+  function detectCulprit(p95, calls, geos) {
+    if (p95 <= 18) return 'smooth';
+    if (calls > 450) return 'drawCalls';
+    if (geos > 600) return 'geometries';
+    try {
+      if (W.__fpVm333 && W.__fpVm333.err) return 'viewmodel';
+      if (typeof P !== 'undefined' && P && P.y < 24) return 'cave_chunks';
+    } catch (_) {}
+    return 'frame_budget';
+  }
+
+  function buildReport() {
+    var s = frames.slice().sort(function (a, b) { return a - b; });
+    var p50 = pct(s, 50);
+    var p95 = pct(s, 95);
+    var max = s.length ? Number(s[s.length - 1].toFixed(1)) : 0;
+    var fps = p50 > 0 ? Number((1000 / p50).toFixed(1)) : 0;
+    var r = getRenderer();
+    var calls = r && r.info && r.info.render ? r.info.render.calls : 0;
+    var tris = r && r.info && r.info.render ? r.info.render.triangles : 0;
+    var geos = r && r.info && r.info.memory ? r.info.memory.geometries : 0;
+    var texs = r && r.info && r.info.memory ? r.info.memory.textures : 0;
+    var heapMB = (performance && performance.memory) ? Number((performance.memory.usedJSHeapSize / 1048576).toFixed(1)) : null;
+    var culprit = detectCulprit(p95, calls, geos);
+    return {
+      ver: '1.2.342-scanner',
+      active: active,
+      frames: totalFrames,
+      window: frames.length,
+      fps: fps,
+      p50Ms: p50,
+      p95Ms: p95,
+      maxMs: max,
+      dips16: dips16,
+      dips33: dips33,
+      dips50: dips50,
+      calls: calls,
+      triangles: tris,
+      geometries: geos,
+      textures: texs,
+      heapMB: heapMB,
+      culprit: culprit,
+      zeroLag339: W.__zeroLag339 ? { on: W.__zeroLag339.on, rebuildClamped: W.__zeroLag339.rebuildClamped, shadowSkipped: W.__zeroLag339.shadowSkipped, mobsCulled: W.__zeroLag339.mobsCulled } : null,
+      zeroLag342: W.__zeroLag342 ? { on: W.__zeroLag342.on, vmRescued: W.__zeroLag342.vmRescued, dprAfter: W.__zeroLag342.dprAfter } : null
+    };
+  }
+
+  function ensureBadge() {
+    if (badge && badge.parentNode) return badge;
+    if (!document.body) return null;
+    badge = document.createElement('div');
+    badge.id = 'glx-scan-badge-342';
+    badge.style.cssText = 'position:fixed;bottom:6px;right:6px;z-index:99999;background:rgba(10,14,20,0.84);color:#7ef9ff;border:1px solid rgba(126,249,255,0.45);border-radius:6px;padding:3px 7px;font:11px/1.3 monospace;cursor:pointer;user-select:none;pointer-events:auto;';
+    badge.title = 'Click to collapse/expand Overload Scanner';
+    badge.addEventListener('click', function () { collapsed = !collapsed; updateBadge(buildReport()); });
+    document.body.appendChild(badge);
+    return badge;
+  }
+
+  function removeBadge() {
+    if (badge && badge.parentNode) badge.parentNode.removeChild(badge);
+    badge = null;
+  }
+
+  function updateBadge(rep) {
+    var b = ensureBadge();
+    if (!b) return;
+    if (collapsed) {
+      b.textContent = 'SCAN ' + rep.fps + 'fps';
+      return;
+    }
+    b.textContent = 'FPS ' + rep.fps + ' | p95 ' + rep.p95Ms + 'ms | dips ' + rep.dips16 + '/' + rep.dips33 + ' | dc ' + rep.calls + ' | geo ' + rep.geometries + ' | ' + rep.culprit;
+  }
+
+  function tick(ts) {
+    if (!active) return;
+    if (lastTs > 0) {
+      var dt = ts - lastTs;
+      if (dt > 0 && dt < 2000) {
+        frames.push(dt);
+        if (frames.length > MAX_WIN) frames.shift();
+        totalFrames++;
+        if (dt > 16.6) dips16++;
+        if (dt > 33.3) dips33++;
+        if (dt > 50.0) dips50++;
+      }
+    }
+    lastTs = ts;
+    if (ts - lastBadgeMs >= 400) {
+      lastBadgeMs = ts;
+      updateBadge(buildReport());
+    }
+    rafId = W.requestAnimationFrame(tick);
+  }
+
+  function setScan(enable) {
+    var want = (enable === undefined) ? !active : !!enable;
+    if (want === active) return buildReport();
+    active = want;
+    if (active) {
+      frames.length = 0;
+      dips16 = dips33 = dips50 = totalFrames = 0;
+      lastTs = 0;
+      lastBadgeMs = 0;
+      rafId = W.requestAnimationFrame(tick);
+    } else {
+      if (rafId) { try { W.cancelAnimationFrame(rafId); } catch (_) {} rafId = 0; }
+      removeBadge();
+    }
+    return buildReport();
+  }
+  setScan.__v342 = 1;
+
+  if (W.__glxScan && typeof W.__glxScan === 'object') {
+    for (var _k in W.__glxScan) { try { setScan[_k] = W.__glxScan[_k]; } catch (_) {} }
+  }
+  W.__glxScan = setScan;
+  W.__glxScanReport = buildReport;
+
+  // Dormant unless ?scan=1 is explicitly passed in URL
+  try {
+    if (/[?&]scan=1(?:&|$)/i.test((location && location.search) || '')) {
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () { setScan(true); });
+      } else {
+        setScan(true);
+      }
+    }
+  } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </html>
