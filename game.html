@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.333';
+const GAME_VERSION = '1.2.334';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -65792,7 +65792,7 @@ try {
 </div>
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
-window.PATCH_NOTES = [ {"v": "v1.2.333", "d": "2026-12-22", "notes": ["Brand-new camera-locked first-person sleeved arms and sculpted hands anchored cleanly in the bottom corners", "Clean natural finger grips for pickaxes, swords, tools, and blocks with zero drifting or twisted wrists", "Smooth connected first-person breaststroke swimming bare-handed or holding tools"]},
+window.PATCH_NOTES = [ { "v": "v1.2.334", "d": "2026-12-22", "notes": ["Realistic first-person skin with natural fingernails, woven linen sleeves and stitched cuffs", "Blocks sit snug in the palm of the hand with fingers wrapped naturally around them", "Previous first-person arms stay available with ?oldFpRig=1"]},{"v": "v1.2.333", "d": "2026-12-22", "notes": ["Brand-new camera-locked first-person sleeved arms and sculpted hands anchored cleanly in the bottom corners", "Clean natural finger grips for pickaxes, swords, tools, and blocks with zero drifting or twisted wrists", "Smooth connected first-person breaststroke swimming bare-handed or holding tools"]},
 {"v": "v1.2.332", "d": "2026-12-21", "notes": ["Fixed first-person pickaxe, sword, and tool grips so your sleeved arm and hand hold the handle cleanly in view","Bare hands now show both connected sleeved hands naturally at the bottom corners when the empty hotbar slot is selected","Fixed first-person swimming arms so both connected sleeved arms stroke smoothly in water (bare-handed or holding a tool)","Third-person tool and sword hold now extends your arm out in front with the item seated cleanly in your palm"]},
 {"v": "v1.2.331", "d": "2026-12-21", "notes": ["Connected first-person arms and hands: full sleeved arms now grip picks, swords, tools, and blocks cleanly in first person, matching your third-person hold.","Empty bare-hands hotbar slot: added a dedicated empty slot to the hotbar so you can switch straight to bare hands any time.","Smooth swimming in first and third person: removed the separated blocky swim arms so your real sleeved arms stroke smoothly whether bare-handed or holding a tool, synced with your third-person swim pose."]},
 {"v": "v1.2.330", "d": "2026-12-21", "notes": ["Much faster world loading for both new and saved worlds: loads the playable spawn ring first and streams outer hills smoothly instead of waiting for every distant chunk.","Smoother walking with tools and in third person: removed heavy per-frame item scans, vertex loops, and extra stacked hand bobbing so tools sit steady in hand and switching to third person stays smooth.","Phone stability fix: removed the giant post-spawn chunk freeze, staggered initial animals, stopped per-frame layout checks, and capped oversized phone render buffers to stop crashes (off: ?noLoadFix330=1)."]},
@@ -135242,6 +135242,141 @@ uniform float uMdlNAO, uMdlNCav;
     return mesh;
   }
 
+
+  // GLX-FP-TEX-334: cached procedural PBR maps (albedo + bump + roughness), generated ONCE at init.
+  var TEX334 = null;
+  function mkCanvas334(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  function rnd334(seed) { var x = seed | 0; return function () { x = (x * 1664525 + 1013904223) | 0; return ((x >>> 8) & 0xffffff) / 0x1000000; }; }
+  function tex334(T, canvas, srgb, rx, ry) {
+    var t = new T.CanvasTexture(canvas);
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    t.repeat.set(rx || 1, ry || 1);
+    t.generateMipmaps = true;
+    t.minFilter = T.LinearMipmapLinearFilter;
+    t.magFilter = T.LinearFilter;
+    t.anisotropy = 4;
+    if (srgb) { try { if (T.sRGBEncoding) t.encoding = T.sRGBEncoding; } catch (_) {} }
+    t.needsUpdate = true;
+    return t;
+  }
+  function buildTex334(T) {
+    if (TEX334) return TEX334;
+    var R = rnd334(334);
+    var S = 512;
+    // ---- skin albedo: warm natural tone, mottling, fine grain/pores, faint crease lines ----
+    var sa = mkCanvas334(S, S), a = sa.getContext('2d');
+    a.fillStyle = '#e2ad89'; a.fillRect(0, 0, S, S);
+    for (var i = 0; i < 40; i++) {
+      var x = R() * S, y = R() * S, r = 40 + R() * 120;
+      var g = a.createRadialGradient(x, y, 0, x, y, r);
+      var warm = R() < 0.5;
+      g.addColorStop(0, warm ? 'rgba(196,110,84,' + (0.06 + R() * 0.08).toFixed(3) + ')' : 'rgba(250,222,190,' + (0.06 + R() * 0.08).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      a.fillStyle = g; a.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    // fine skin grain
+    var id = a.getImageData(0, 0, S, S), d = id.data;
+    for (var k = 0; k < d.length; k += 4) {
+      var n = (R() - 0.5) * 14;
+      d[k] += n; d[k + 1] += n * 0.9; d[k + 2] += n * 0.8;
+    }
+    a.putImageData(id, 0, 0);
+    // pores
+    for (i = 0; i < 2600; i++) {
+      a.fillStyle = 'rgba(120,66,44,' + (0.06 + R() * 0.10).toFixed(3) + ')';
+      a.fillRect(R() * S, R() * S, 1 + (R() < 0.3 ? 1 : 0), 1);
+    }
+    // faint crease lines (knuckle / joint creases)
+    a.lineCap = 'round';
+    for (i = 0; i < 26; i++) {
+      var cx = R() * S, cy = R() * S, L = 30 + R() * 60;
+      a.strokeStyle = 'rgba(150,84,60,' + (0.10 + R() * 0.08).toFixed(3) + ')';
+      a.lineWidth = 1.2 + R();
+      a.beginPath(); a.moveTo(cx, cy); a.quadraticCurveTo(cx + L * 0.5, cy + (R() - 0.5) * 8, cx + L, cy + (R() - 0.5) * 6); a.stroke();
+    }
+    // ---- skin bump: pore pits + shallow crease valleys ----
+    var sb = mkCanvas334(S, S), b = sb.getContext('2d');
+    b.fillStyle = '#808080'; b.fillRect(0, 0, S, S);
+    var bid = b.getImageData(0, 0, S, S), bd = bid.data;
+    for (k = 0; k < bd.length; k += 4) { var v = 128 + (R() - 0.5) * 26; bd[k] = bd[k + 1] = bd[k + 2] = v; }
+    b.putImageData(bid, 0, 0);
+    for (i = 0; i < 2600; i++) {
+      var pv = 70 + R() * 30 | 0;
+      b.fillStyle = 'rgb(' + pv + ',' + pv + ',' + pv + ')';
+      b.fillRect(R() * S, R() * S, 1, 1);
+    }
+    b.lineCap = 'round';
+    for (i = 0; i < 26; i++) {
+      cx = R() * S; cy = R() * S; L = 30 + R() * 60;
+      var cv = 80 + R() * 20 | 0;
+      b.strokeStyle = 'rgb(' + cv + ',' + cv + ',' + cv + ')'; b.lineWidth = 1.5 + R();
+      b.beginPath(); b.moveTo(cx, cy); b.quadraticCurveTo(cx + L * 0.5, cy + (R() - 0.5) * 8, cx + L, cy + (R() - 0.5) * 6); b.stroke();
+    }
+    // ---- skin roughness: matte-warm ~0.6 with slight variation ----
+    var sr = mkCanvas334(256, 256), rr = sr.getContext('2d');
+    rr.fillStyle = 'rgb(153,153,153)'; rr.fillRect(0, 0, 256, 256);
+    for (i = 0; i < 900; i++) {
+      var rv = 135 + R() * 40 | 0;
+      rr.fillStyle = 'rgba(' + rv + ',' + rv + ',' + rv + ',0.5)';
+      rr.fillRect(R() * 256, R() * 256, 1 + R() * 3, 1 + R() * 2);
+    }
+    // ---- linen albedo: fine plain weave + loose fibres + soft fold shading ----
+    var la = mkCanvas334(S, S), l = la.getContext('2d');
+    l.fillStyle = '#e6dcc6'; l.fillRect(0, 0, S, S);
+    var step = 4;
+    for (var yy = 0; yy < S; yy += step) {
+      for (var xx = 0; xx < S; xx += step) {
+        var over = ((xx / step + yy / step) & 1) === 0;
+        var jit = (R() - 0.5) * 10;
+        if (over) { l.fillStyle = 'rgba(' + (246 + jit | 0) + ',' + (240 + jit | 0) + ',' + (222 + jit | 0) + ',0.55)'; l.fillRect(xx, yy + 1, step, step - 2); }
+        else { l.fillStyle = 'rgba(' + (196 + jit | 0) + ',' + (184 + jit | 0) + ',' + (158 + jit | 0) + ',0.55)'; l.fillRect(xx + 1, yy, step - 2, step); }
+        l.fillStyle = 'rgba(120,104,80,0.16)';
+        l.fillRect(xx, yy, step, 1); l.fillRect(xx, yy, 1, step);
+      }
+    }
+    for (i = 0; i < 220; i++) {
+      l.strokeStyle = 'rgba(255,250,235,' + (0.10 + R() * 0.12).toFixed(3) + ')';
+      l.lineWidth = 1;
+      x = R() * S; y = R() * S;
+      l.beginPath(); l.moveTo(x, y); l.lineTo(x + (R() - 0.5) * 30, y + (R() - 0.5) * 30); l.stroke();
+    }
+    for (i = 0; i < 7; i++) {
+      x = R() * S;
+      var fg = l.createLinearGradient(x - 30, 0, x + 30, 0);
+      fg.addColorStop(0, 'rgba(90,72,52,0)');
+      fg.addColorStop(0.5, 'rgba(90,72,52,' + (0.10 + R() * 0.08).toFixed(3) + ')');
+      fg.addColorStop(1, 'rgba(90,72,52,0)');
+      l.save(); l.translate(x, 0); l.rotate((R() - 0.5) * 0.25); l.fillStyle = fg; l.fillRect(-30, -S, 60, S * 3); l.restore();
+    }
+    // ---- linen bump: weave relief ----
+    var lb = mkCanvas334(S, S), m = lb.getContext('2d');
+    m.fillStyle = '#808080'; m.fillRect(0, 0, S, S);
+    for (yy = 0; yy < S; yy += step) {
+      for (xx = 0; xx < S; xx += step) {
+        over = ((xx / step + yy / step) & 1) === 0;
+        m.fillStyle = over ? '#b4b4b4' : '#9a9a9a';
+        if (over) m.fillRect(xx, yy + 1, step, step - 2); else m.fillRect(xx + 1, yy, step - 2, step);
+        m.fillStyle = '#5a5a5a';
+        m.fillRect(xx, yy, step, 1); m.fillRect(xx, yy, 1, step);
+      }
+    }
+    // ---- linen roughness: matte cloth ----
+    var lr = mkCanvas334(128, 128), q = lr.getContext('2d');
+    q.fillStyle = 'rgb(225,225,225)'; q.fillRect(0, 0, 128, 128);
+    for (yy = 0; yy < 128; yy += 2) { for (xx = 0; xx < 128; xx += 2) { if ((xx + yy) & 2) { q.fillStyle = 'rgba(200,200,200,0.5)'; q.fillRect(xx, yy, 2, 2); } } }
+
+    TEX334 = {
+      skinMap: tex334(T, sa, true, 2, 2),
+      skinBump: tex334(T, sb, false, 2, 2),
+      skinRough: tex334(T, sr, false, 2, 2),
+      linenMap: tex334(T, la, true, 3, 3),
+      linenBump: tex334(T, lb, false, 3, 3),
+      linenRough: tex334(T, lr, false, 3, 3)
+    };
+    U.tex334 = 1;
+    return TEX334;
+  }
+
   // Build one clean sleeved arm + sculpted natural hand (wrist at local 0,0,0; forearm along +Z; hand along -Z)
   function buildArm(T, side, mats) {
     var root = new T.Group();
@@ -135262,6 +135397,14 @@ uniform float uMdlNAO, uMdlNCav;
     cuff.position.set(0, -0.003, 0.036);
     root.add(cuff);
 
+    // 334: tailored stitched cuff hem (two fine stitch rows around the cuff band)
+    for (var st = 0; st < 2; st++) {
+      var stGeo = new T.TorusGeometry(0.0468, 0.0016, 4, 24);
+      var stMesh = prepMesh(new T.Mesh(stGeo, mats.stitch));
+      stMesh.position.set(0, -0.003, st === 0 ? 0.024 : 0.048);
+      root.add(stMesh);
+    }
+
     // Rich brown leather wrist trim ring
     var trimGeo = new T.CylinderGeometry(0.045, 0.045, 0.014, 16);
     trimGeo.rotateX(Math.PI / 2);
@@ -135276,6 +135419,12 @@ uniform float uMdlNAO, uMdlNCav;
     wrist.position.set(0, -0.002, -0.005);
     root.add(wrist);
 
+    // 334: rounded wrist joint cap (smooth sleeve-to-wrist transition, no hard seam)
+    var wristCap = prepMesh(new T.Mesh(new T.SphereGeometry(0.0335, 14, 10), mats.skin));
+    wristCap.scale.set(1.0, 0.86, 1.0);
+    wristCap.position.set(0, -0.002, -0.022);
+    root.add(wristCap);
+
     // Hand group pivoted at wrist
     var handG = new T.Group();
     handG.name = side > 0 ? 'vm333_handR' : 'vm333_handL';
@@ -135286,6 +135435,15 @@ uniform float uMdlNAO, uMdlNCav;
     var palmCore = prepMesh(new T.Mesh(new T.BoxGeometry(0.068, 0.026, 0.082), mats.skin));
     palmCore.position.set(0, 0, -0.042);
     handG.add(palmCore);
+
+    // 334: rounded palm side edges
+    for (var pe = -1; pe <= 1; pe += 2) {
+      var edgeGeo = new T.CylinderGeometry(0.0125, 0.0125, 0.076, 10);
+      edgeGeo.rotateX(Math.PI / 2);
+      var edge = prepMesh(new T.Mesh(edgeGeo, mats.skin));
+      edge.position.set(pe * 0.0335, 0, -0.044);
+      handG.add(edge);
+    }
 
     var palmInner = prepMesh(new T.Mesh(new T.SphereGeometry(0.019, 12, 10), mats.skinDark));
     palmInner.scale.set(1.6, 0.65, 1.8);
@@ -135336,6 +135494,12 @@ uniform float uMdlNAO, uMdlNCav;
       tip.position.set(0, 0, -fs.len2);
       dist.add(tip);
 
+      // 334: natural rounded fingernail on the dorsal fingertip
+      var nail = prepMesh(new T.Mesh(new T.SphereGeometry(fs.r * 0.70, 8, 6), mats.nail));
+      nail.scale.set(0.95, 0.40, 1.30);
+      nail.position.set(0, fs.r * 0.66, -fs.len2 + fs.r * 0.10);
+      dist.add(nail);
+
       fingers.push({ prox: prox, dist: dist });
     }
 
@@ -135350,6 +135514,11 @@ uniform float uMdlNAO, uMdlNCav;
     t1Mesh.position.set(0, 0, -0.017);
     thumbBase.add(t1Mesh);
 
+    // 334: rounded thumb-base joint cap
+    var thBaseCap = prepMesh(new T.Mesh(new T.SphereGeometry(0.0125, 10, 8), mats.skin));
+    thBaseCap.position.set(0, 0, 0);
+    thumbBase.add(thBaseCap);
+
     var thumbTip = new T.Group();
     thumbTip.position.set(0, 0, -0.034);
     thumbBase.add(thumbTip);
@@ -135363,6 +135532,12 @@ uniform float uMdlNAO, uMdlNCav;
     var tTipCap = prepMesh(new T.Mesh(new T.SphereGeometry(0.0080, 8, 8), mats.skinDark));
     tTipCap.position.set(0, 0, -0.026);
     thumbTip.add(tTipCap);
+
+    // 334: thumb nail
+    var tNail = prepMesh(new T.Mesh(new T.SphereGeometry(0.0056, 8, 6), mats.nail));
+    tNail.scale.set(1.0, 0.30, 1.25);
+    tNail.position.set(0, 0.0062, -0.0255);
+    thumbTip.add(tNail);
 
     // Grip socket inside palm
     var gripSocket = new T.Group();
@@ -135433,14 +135608,31 @@ uniform float uMdlNAO, uMdlNCav;
       fill.position.set(-1.5, 0.5, 1.5);
       vmScene.add(fill);
 
-      var mats = {
-        linen: skipMat(new T.MeshLambertMaterial({ color: 0xd8ccb4, emissive: 0x0e0b08 })),
-        cuff:  skipMat(new T.MeshLambertMaterial({ color: 0xc2b294, emissive: 0x0a0806 })),
-        trim:  skipMat(new T.MeshLambertMaterial({ color: 0x5c3a20, emissive: 0x080503 })),
-        skin:  skipMat(new T.MeshLambertMaterial({ color: 0xd89c72, emissive: 0x100804 })),
-        skinDark: skipMat(new T.MeshLambertMaterial({ color: 0xc4865c, emissive: 0x0c0603 }))
-      };
-
+      var TX = null;
+      try { TX = buildTex334(T); } catch (eT) { ERR('tex334', eT); }
+      var useStd = !!(TX && T.MeshStandardMaterial);
+      var mats;
+      if (useStd) {
+        mats = {
+          linen: skipMat(new T.MeshStandardMaterial({ color: 0xffffff, map: TX.linenMap, bumpMap: TX.linenBump, bumpScale: 0.012, roughnessMap: TX.linenRough, roughness: 0.95, metalness: 0.0, emissive: 0x1a1610 })),
+          cuff:  skipMat(new T.MeshStandardMaterial({ color: 0xd9cdb4, map: TX.linenMap, bumpMap: TX.linenBump, bumpScale: 0.014, roughnessMap: TX.linenRough, roughness: 0.95, metalness: 0.0, emissive: 0x141008 })),
+          trim:  skipMat(new T.MeshLambertMaterial({ color: 0x5c3a20, emissive: 0x080503 })),
+          skin:  skipMat(new T.MeshStandardMaterial({ color: 0xffffff, map: TX.skinMap, bumpMap: TX.skinBump, bumpScale: 0.006, roughnessMap: TX.skinRough, roughness: 0.62, metalness: 0.0, emissive: 0x1c0e07 })),
+          skinDark: skipMat(new T.MeshStandardMaterial({ color: 0xe6c3a8, map: TX.skinMap, bumpMap: TX.skinBump, bumpScale: 0.006, roughnessMap: TX.skinRough, roughness: 0.60, metalness: 0.0, emissive: 0x180b05 })),
+          nail:  skipMat(new T.MeshStandardMaterial({ color: 0xf3c3b0, roughness: 0.32, metalness: 0.0, emissive: 0x1a0e0a })),
+          stitch: skipMat(new T.MeshLambertMaterial({ color: 0x8a7556, emissive: 0x060503 }))
+        };
+      } else {
+        mats = {
+          linen: skipMat(new T.MeshLambertMaterial({ color: 0xd8ccb4, emissive: 0x0e0b08 })),
+          cuff:  skipMat(new T.MeshLambertMaterial({ color: 0xc2b294, emissive: 0x0a0806 })),
+          trim:  skipMat(new T.MeshLambertMaterial({ color: 0x5c3a20, emissive: 0x080503 })),
+          skin:  skipMat(new T.MeshLambertMaterial({ color: 0xd89c72, emissive: 0x100804 })),
+          skinDark: skipMat(new T.MeshLambertMaterial({ color: 0xc4865c, emissive: 0x0c0603 }))
+        };
+      }
+      mats.nail = mats.nail || mats.skinDark;
+      mats.stitch = mats.stitch || mats.cuff;
       vmRig = new T.Group();
       vmRig.name = 'glx_fp_viewmodel_333';
       vmRig.frustumCulled = false;
@@ -135660,7 +135852,7 @@ uniform float uMdlNAO, uMdlNCav;
         -0.12
       );
       vmArmR.hand.rotation.set(0.02, 0.0, 0.0);
-      vmArmR.gripSocket.position.set(0.0, 0.062, -0.068);
+      vmArmR.gripSocket.position.set(0.0, 0.050, -0.034); // 334: seated squarely on palm
       vmArmR.gripSocket.rotation.set(-0.18, 0.0, 0.10);
     } else if (kind === 'sword') {
       setHandPose(vmArmR, 'grip');
