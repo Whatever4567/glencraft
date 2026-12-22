@@ -14055,7 +14055,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.336';
+const GAME_VERSION = '1.2.337';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -131118,7 +131118,8 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     '  -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 14%,#000 86%,transparent 100%);',
     '  mask-image:linear-gradient(90deg,transparent 0%,#000 14%,#000 86%,transparent 100%);',
     '}',
-    'html.glx-c336-on body.touch #glx-top-compass{top:calc(36px + var(--sat));width:min(212px,44vw);height:20px;}',
+    'html.glx-c336-on body.touch #glx-top-compass{top:calc(74px + var(--sat));width:min(212px,44vw);height:20px;}',
+    '@media (max-height:500px),(pointer:coarse){html.glx-c336-on body.touch #glx-top-compass{top:calc(74px + var(--sat));}}',
     'html.glx-c336-on body.inmenu #glx-top-compass,html.glx-c336-on body.inmenu #glx-poi-tag{display:none!important;}',
     'html.glx-c336-on #glx-top-compass .glx-c-center{',
     '  position:absolute;left:50%;top:0;bottom:0;width:1.5px;margin-left:-.75px;',
@@ -131143,7 +131144,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     '  white-space:nowrap;opacity:0;transition:opacity .16s ease-out;',
     '  text-shadow:0 1px 2px rgba(0,0,0,.85);',
     '}',
-    'html.glx-c336-on body.touch #glx-poi-tag{top:calc(59px + var(--sat));font-size:9.5px;}',
+    'html.glx-c336-on body.touch #glx-poi-tag{top:calc(96px + var(--sat));font-size:9.5px;}',
     'html.glx-c336-on #glx-poi-tag.on{opacity:1;}',
 
     /* Phone-polished Crafting & Inventory framing + touch tooltip bar */
@@ -146760,7 +146761,7 @@ uniform float uMdlNAO, uMdlNCav;
   }
   var OVERMAT = null, root = null;
   function ensureRoot() {
-    if (!OVERMAT) OVERMAT = new THREE.MeshLambertMaterial({vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2});
+    if (!OVERMAT) OVERMAT = new THREE.MeshBasicMaterial({vertexColors: (THREE.VertexColors || true), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2});
     if (!root) { root = new THREE.Group(); root.name = 'glxTerrainPaths335'; }
     if (!root.parent && typeof scene !== 'undefined') scene.add(root);
   }
@@ -146885,9 +146886,11 @@ uniform float uMdlNAO, uMdlNCav;
   /* ---------------- lifecycle ---------------- */
   var active = false, builtKey = '', hooked = false, baseBC = null;
   function worldKey() { var s = spawnXZ(); return W + 'x' + D + ':' + s[0] + ',' + s[1] + ':' + castleKey + ':' + (typeof gSeed !== 'undefined' ? gSeed : 0); }
+  function overlaysOn() { var q = ''; try { q = String(location.search || ''); } catch (_) {} return q.indexOf('tp335Overlays=1') >= 0 || !!WIN.__tp335Overlays; }
   function rebuildOverlays() {
     ensureRoot(); clearRoot(); ensureRoot();
     U.mounds = U.boulders = U.skirts = U.paths = U.pathQuads = 0;
+    if (!overlaysOn()) { U.overlaysSkipped = 1; return; }
     var t0 = performance.now();
     try { buildPaths(); } catch (e) { ERR('paths', e); }
     try { buildSpawnDetail(); } catch (e) { ERR('spawn', e); }
