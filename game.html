@@ -2140,7 +2140,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.356';
+const GAME_VERSION = '1.2.357';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -28994,7 +28994,7 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
   const txt = e => ((e.querySelector && e.querySelector('span') ? e.querySelector('span').textContent : e.textContent) || '').toLowerCase();
   function kind(e) { if (/^(resetWorldBtn|teleportBuildsBtn|resetTerrainBtn|restoreBackupBtn|restoreTerrainBtn)$/.test(e.id)) return 'world'; if (/^(pnPauseBtn|pDlBtn|pauseHint)$/.test(e.id)) return 'info'; const k = e.dataset && e.dataset.k, t = txt(e);
     if (/^(sfx|mob|music)$/.test(k || '') || /volume|music|sound|voices/.test(t)) return 'audio';
-    if (k === 'bright' || /shader|bright|render|graphics|performance|hd mob|field of view|fov|head bob|credit|foliage/.test(t) || e.id === 'hdCredit' || k === 'fov') return 'video';
+    if (k === 'bright' || /shader|bright|render|graphics|performance|hd mob|field of view|fov|head bob|credit|foliage|disable mobs/.test(t) || e.id === 'hdCredit' || k === 'fov') return 'video';
     if (/^(sens|pad)$/.test(k || '') || /sensitiv|immersive|touch|controller|invert|look/.test(t)) return 'controls';
     if (/weather|time of day|freeze|friendly|reset|difficulty|world|keep inventory|peaceful/.test(t)) return 'world';
     return null; }
@@ -51231,11 +51231,22 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
   try { const sm = spawnMob; spawnMob = function () { if (SET.noMobs) { U.blocked++; return null; } return sm.apply(this, arguments); }; } catch (e) { ERR('spawn', e); }
   U.sweep = () => { if (!SET.noMobs) return 0; let n = 0; for (const a of mobs.slice()) { if (a && a.kind === 'popstar') continue; try { removeMob(a); n++; } catch (e) { ERR('rm', e); const i = mobs.indexOf(a); if (i >= 0) mobs.splice(i, 1); } } U.removed += n; return n; };
   setInterval(() => { try { if (SET.noMobs && mobs.length) U.sweep(); } catch (e) { ERR('sweep', e); } }, 1000);
-  U.ui = () => { const ts = document.getElementById('touchSeg'); if (!ts || document.getElementById('mobSeg')) return !!ts; const row = ts.closest('.set') || ts.parentNode;
+  // v1.2.357: Disable mobs lives in Settings > Graphics, directly under Disable foliage (it used to sit after Touch controls,
+  // which the Settings tabs move into Controls, and the tab sorter never picked the mobs row up, so it was left outside the tabs).
+  const home = d => { const vp = window.__c163 && __c163.panes && __c163.panes.video; if (!vp) return false;
+    const fol = document.getElementById('folSeg'), fr = fol && fol.closest('.set');
+    // both rows go to the very top of Graphics (Disable foliage, then Disable mobs) so they share the first visible line on a phone
+    if (vp.firstChild !== fr && fr && fr.parentNode === vp) vp.prepend(fr);
+    if (fr && fr.parentNode === vp) { if (fr.nextSibling !== d) fr.after(d); } else if (d.parentNode !== vp || vp.firstChild !== d) vp.prepend(d);
+    return d.parentNode === vp; };
+  U.home = () => { const m = document.getElementById('mobSeg'); if (!m) return false; try { return home(m.closest('.set') || m.parentNode); } catch (e) { ERR('home', e); return false; } };
+  U.ui = () => { const have = document.getElementById('mobSeg'); if (have) return U.home();
+    const ts = document.getElementById('touchSeg'); const vp = window.__c163 && __c163.panes && __c163.panes.video; if (!ts && !vp) return false;
     const d = document.createElement('div'); d.className = 'set inline'; d.innerHTML = '<span>Disable mobs</span><div class="seg" id="mobSeg"><button data-v="1" data-testid="settings-mobSeg-1">On</button><button data-v="0" data-testid="settings-mobSeg-0">Off</button></div>';
-    row.after(d); const sync = () => d.querySelectorAll('button').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === (SET.noMobs ? 1 : 0)));
-    d.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { SET.noMobs = Number(b.dataset.v) === 1; saveSet(); sync(); U.sweep(); })); sync(); return true; };
-  { let t = 0; const iv = setInterval(() => { try { if (U.ui() || ++t > 60) clearInterval(iv); } catch (e) { ERR('ui', e); clearInterval(iv); } }, 500); }
+    if (!home(d)) { if (!ts) return false; const row = ts.closest('.set') || ts.parentNode; row.after(d); }
+    const sync = () => d.querySelectorAll('button').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === (SET.noMobs ? 1 : 0)));
+    d.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { SET.noMobs = Number(b.dataset.v) === 1; saveSet(); sync(); U.sweep(); })); sync(); return U.home(); };
+  { let t = 0; const iv = setInterval(() => { try { U.ui(); if (++t > 240) clearInterval(iv); } catch (e) { ERR('ui', e); clearInterval(iv); } }, 500); }
   // ---- retired foods (ids kept for saves) ----
   const OFF = new Set([IT.POTATO, IT.TATTIES].filter(v => v != null)); U.off = OFF;
   const strip = () => { try { for (const L of [ORDER, typeof CREATIVE_ALL !== 'undefined' ? CREATIVE_ALL : null]) if (L) for (let i = L.length - 1; i >= 0; i--) if (OFF.has(L[i])) L.splice(i, 1);
@@ -53924,7 +53935,7 @@ try {
 </div>
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
-window.PATCH_NOTES = [ {"v":"v1.2.356","d":"2026-12-24","notes":["60-120 FPS Mobile Engine Upgrade: fast block lookup and terrain height scan, static chunk and landmark matrix freeze, zero-waste TARDIS exterior merge, smoother wildlife coat generation, and eliminated background scene-scan spikes while keeping crisp HD visuals in landscape and portrait."]}, {"v":"v1.2.355","d":"2026-12-24","notes":["True 60-120 FPS Phone Engine Fix: eliminated stacked frame-render re-wrapping that caused FPS to collapse to ~10 FPS on phones, removed redundant per-frame scene scans, matrix updates, and texture re-uploads."]}, {"v":"v1.2.354","d":"2026-12-24","notes":["Phone Smoothness Overhaul: stopped hidden underground world building while on the surface, cut mobile texture memory by 4x while keeping every block crisp, cleared frame-by-frame layout stalls and idle GPU uploads so phones hold high FPS without dipping."]}, {"v":"v1.2.353","d":"2026-12-24","notes":["120 FPS Unlocked Mode: native high-refresh display support up to 120 FPS with live FPS readout.","Crisp Widescreen & Portrait Display: sharp high-DPI rendering across both landscape and portrait phone play with classic Glencraft grass."]}, {"v":"v1.2.352","d":"2026-12-24","notes":["Live FPS Counter: real-time FPS readout right beside your top-left coordinates pill.","Highland Mobile Engine v2: streamlined 3D foliage streaming and smoother frame pacing across the Highlands."]}, {"v":"v1.2.351","d":"2026-12-23","notes":["Highland Mobile Engine: streamlined phone rendering, cleaner world streaming, and crisp 4K visuals across the Highlands."]}, {"v":"v1.2.350","d":"2026-12-23","notes":["4K Highland Clansmen: sculpted faces, beards, pleated tartan kilts, shoulder plaids, and talking body language.","Glencraft Singer: refreshed softer look with smooth animations.","Scottish Highlands & Villages: arched stone packhorse bridges, loch jetties & shorelines, rocky crags, 3D heather, K6 red phone boxes, pillar postboxes, stone wells, and street lanterns.","Highland Weather & Danger Audio: dynamic rain on stone and heather, distant thunder, footsteps, and night atmosphere.","TARDIS Trip: autopilot flight mode with smooth cabin motion."]}, {"v":"v1.2.349","d":"2026-12-23","notes":["Aware Highland Clansmen AI, Live Subtitles & Free-Text Chat: Clansmen now have unique Scottish names, autonomous goals, live awareness of weather, night skies, held tools, and nearby threats, persistent memory that grows trust over time, ambient two-Clansman banter, on-screen subtitles, and a Talk button so you can type anything to them in plain English.","3D Highland Clansman Voices & Living Soundscape: warm spatial male and female Highland vocal profiles synced to Clansman speech, plus gentle heather wind gusts, lochside shoreline ripples, and distant Celtic harp valley echoes.","4K UHD Wildlife & Core Mob Showcase: upgraded sunlit 1024px coats, sculpted anatomy, silky obsidian jet-black cat, refined Highland Coo, open 3D ribcage horned black skeleton with broadsword and kite shield, 8-legged night spider, and fanned primary feathers across birds.","Dark-Weathered Scottish Landmarks & Terrain: mid-dark mossy granite standing stones with chiseled Pictish relief, 18-sprig layered heather and gorse bushes, stepped dry-stane cairns with forged-iron lanterns, and weathered oak lochside jetties.","Cinema-Grade Night UFO, Battle Drones & Combat Motion: 3-ring armored drone iris optics with electric-blue plasma beams, recessed ruby saucer lights, plus responsive TARDIS cockpit steering arm feel and Clansman, spider, and horned skeleton motion."]}, {"v":"v1.2.348","d":"2026-12-23","notes":["Night Dread Saucer UFO & VoidClad Battle Drones: night-only glowing saucer with tractor beam, patrolling bronze-and-cyan alien battle drones, and matching sci-fi battle soundtrack & SFX.","First-person Highland arms & TARDIS cockpit pilot arms: sculpted hands with fingernails, stitched leather wrist bracers with brass hardware, smooth map and jetpack motion, and full cockpit arms gripping the steering stick.","4K mob & wildlife upgrades: glossy jet-black cat with glowing green-gold eyes, horned dark-steel black skeleton, obsidian-and-crimson night spider, and sharper fur and feather detail across all 15 Scottish wildlife animals, wolf, dog, and Highland coo.","Scottish Highland landmarks & terrain detail: Pictish standing stone circles, dry-stane trail cairns with lanterns, lochside oak jetties, and 3D heather, gorse, and granite outcrops.","19 upgraded in-game sound effects: wooden chest and door hinges, bowstring twang, armour clinks, water splashes, Highland harp level-up chime, and richer creature voices."]}, {"v":"v1.2.339","d":"2026-12-22","notes":["Glencraft Theme v5: upgraded studio master built directly from Frankie's original recording with tighter low end, cleaner midrange clarity for phone speakers, wider stereo depth, and smooth section lifts.","Off: window.__noThemeV5 = 1, ?nothemev5, or localStorage glen_nothemev5 = 1 restores the v4 master."]}, {"v":"v1.2.336","d":"2026-12-22","notes":["Sculpted 3D first-person tools with forward pickaxe grip, Highland claymore swords, forged iron-basket flickering torches, Celtic shields, and stitched leather forearm bracers","Living Scottish Highlands: 15 sculpted Stone Age beasts, zone birds, and cave bats with full animations, coat-variant herds, tartan-collared companion wolf, smaller pigs, and wall-crawling cave spiders with spiral webs","3D Scottish thistles, bluebells, daffodils, ferns, curved cobblestone castle paths, weathered wooden trail signposts, shimmering loch water, drifting clouds, and sunlit glen motes (original block textures kept untouched)","HD Highland oak-and-gold menus and inventory, eased-back phone touch controls with crisp HANDS hotbar highlight, warm flickering torch light, and layered first-person foley, wildlife, and UI audio","Locked 60fps first-person perf pass: debounced chunk foliage scans, cached viewmodel bounds and grip sockets, zero-readback torch glow, Jetpack 1P scale clamp, bare-hands to gun swap fix, hotbar GPU geometry cleanup, and zero console or page errors"]}, { "v": "v1.2.334", "d": "2026-12-22", "notes": ["Realistic first-person skin with natural fingernails, woven linen sleeves and stitched cuffs", "Blocks sit snug in the palm of the hand with fingers wrapped naturally around them", "Previous first-person arms stay available with ?oldFpRig=1"]},{"v": "v1.2.333", "d": "2026-12-22", "notes": ["Brand-new camera-locked first-person sleeved arms and sculpted hands anchored cleanly in the bottom corners", "Clean natural finger grips for pickaxes, swords, tools, and blocks with zero drifting or twisted wrists", "Smooth connected first-person breaststroke swimming bare-handed or holding tools"]},
+window.PATCH_NOTES = [ {"v":"v1.2.357","d":"2026-12-24","notes":["The Dread Saucer now hovers in the sky near spawn, day and night, slowly turning with its lights glowing.","New 4K TARDIS exterior with weathered blue wood grain, glowing signboxes, frosted windows, and brass detailing.","360-degree Scottish Highland mountain horizon, golden-hour glow, and loch shoreline ripples.","Upgraded first-person movement feel, lively Highland clansmen stances, and natural wildlife and mob reactions.","Glencraft Theme v10: Muzic's newest studio master of the main theme, with deeper bass, warmer body and brighter, wider highs."]}, {"v":"v1.2.356","d":"2026-12-24","notes":["60-120 FPS Mobile Engine Upgrade: fast block lookup and terrain height scan, static chunk and landmark matrix freeze, zero-waste TARDIS exterior merge, smoother wildlife coat generation, and eliminated background scene-scan spikes while keeping crisp HD visuals in landscape and portrait."]}, {"v":"v1.2.355","d":"2026-12-24","notes":["True 60-120 FPS Phone Engine Fix: eliminated stacked frame-render re-wrapping that caused FPS to collapse to ~10 FPS on phones, removed redundant per-frame scene scans, matrix updates, and texture re-uploads."]}, {"v":"v1.2.354","d":"2026-12-24","notes":["Phone Smoothness Overhaul: stopped hidden underground world building while on the surface, cut mobile texture memory by 4x while keeping every block crisp, cleared frame-by-frame layout stalls and idle GPU uploads so phones hold high FPS without dipping."]}, {"v":"v1.2.353","d":"2026-12-24","notes":["120 FPS Unlocked Mode: native high-refresh display support up to 120 FPS with live FPS readout.","Crisp Widescreen & Portrait Display: sharp high-DPI rendering across both landscape and portrait phone play with classic Glencraft grass."]}, {"v":"v1.2.352","d":"2026-12-24","notes":["Live FPS Counter: real-time FPS readout right beside your top-left coordinates pill.","Highland Mobile Engine v2: streamlined 3D foliage streaming and smoother frame pacing across the Highlands."]}, {"v":"v1.2.351","d":"2026-12-23","notes":["Highland Mobile Engine: streamlined phone rendering, cleaner world streaming, and crisp 4K visuals across the Highlands."]}, {"v":"v1.2.350","d":"2026-12-23","notes":["4K Highland Clansmen: sculpted faces, beards, pleated tartan kilts, shoulder plaids, and talking body language.","Glencraft Singer: refreshed softer look with smooth animations.","Scottish Highlands & Villages: arched stone packhorse bridges, loch jetties & shorelines, rocky crags, 3D heather, K6 red phone boxes, pillar postboxes, stone wells, and street lanterns.","Highland Weather & Danger Audio: dynamic rain on stone and heather, distant thunder, footsteps, and night atmosphere.","TARDIS Trip: autopilot flight mode with smooth cabin motion."]}, {"v":"v1.2.349","d":"2026-12-23","notes":["Aware Highland Clansmen AI, Live Subtitles & Free-Text Chat: Clansmen now have unique Scottish names, autonomous goals, live awareness of weather, night skies, held tools, and nearby threats, persistent memory that grows trust over time, ambient two-Clansman banter, on-screen subtitles, and a Talk button so you can type anything to them in plain English.","3D Highland Clansman Voices & Living Soundscape: warm spatial male and female Highland vocal profiles synced to Clansman speech, plus gentle heather wind gusts, lochside shoreline ripples, and distant Celtic harp valley echoes.","4K UHD Wildlife & Core Mob Showcase: upgraded sunlit 1024px coats, sculpted anatomy, silky obsidian jet-black cat, refined Highland Coo, open 3D ribcage horned black skeleton with broadsword and kite shield, 8-legged night spider, and fanned primary feathers across birds.","Dark-Weathered Scottish Landmarks & Terrain: mid-dark mossy granite standing stones with chiseled Pictish relief, 18-sprig layered heather and gorse bushes, stepped dry-stane cairns with forged-iron lanterns, and weathered oak lochside jetties.","Cinema-Grade Night UFO, Battle Drones & Combat Motion: 3-ring armored drone iris optics with electric-blue plasma beams, recessed ruby saucer lights, plus responsive TARDIS cockpit steering arm feel and Clansman, spider, and horned skeleton motion."]}, {"v":"v1.2.348","d":"2026-12-23","notes":["Night Dread Saucer UFO & VoidClad Battle Drones: night-only glowing saucer with tractor beam, patrolling bronze-and-cyan alien battle drones, and matching sci-fi battle soundtrack & SFX.","First-person Highland arms & TARDIS cockpit pilot arms: sculpted hands with fingernails, stitched leather wrist bracers with brass hardware, smooth map and jetpack motion, and full cockpit arms gripping the steering stick.","4K mob & wildlife upgrades: glossy jet-black cat with glowing green-gold eyes, horned dark-steel black skeleton, obsidian-and-crimson night spider, and sharper fur and feather detail across all 15 Scottish wildlife animals, wolf, dog, and Highland coo.","Scottish Highland landmarks & terrain detail: Pictish standing stone circles, dry-stane trail cairns with lanterns, lochside oak jetties, and 3D heather, gorse, and granite outcrops.","19 upgraded in-game sound effects: wooden chest and door hinges, bowstring twang, armour clinks, water splashes, Highland harp level-up chime, and richer creature voices."]}, {"v":"v1.2.339","d":"2026-12-22","notes":["Glencraft Theme v5: upgraded studio master built directly from Frankie's original recording with tighter low end, cleaner midrange clarity for phone speakers, wider stereo depth, and smooth section lifts.","Off: window.__noThemeV5 = 1, ?nothemev5, or localStorage glen_nothemev5 = 1 restores the v4 master."]}, {"v":"v1.2.336","d":"2026-12-22","notes":["Sculpted 3D first-person tools with forward pickaxe grip, Highland claymore swords, forged iron-basket flickering torches, Celtic shields, and stitched leather forearm bracers","Living Scottish Highlands: 15 sculpted Stone Age beasts, zone birds, and cave bats with full animations, coat-variant herds, tartan-collared companion wolf, smaller pigs, and wall-crawling cave spiders with spiral webs","3D Scottish thistles, bluebells, daffodils, ferns, curved cobblestone castle paths, weathered wooden trail signposts, shimmering loch water, drifting clouds, and sunlit glen motes (original block textures kept untouched)","HD Highland oak-and-gold menus and inventory, eased-back phone touch controls with crisp HANDS hotbar highlight, warm flickering torch light, and layered first-person foley, wildlife, and UI audio","Locked 60fps first-person perf pass: debounced chunk foliage scans, cached viewmodel bounds and grip sockets, zero-readback torch glow, Jetpack 1P scale clamp, bare-hands to gun swap fix, hotbar GPU geometry cleanup, and zero console or page errors"]}, { "v": "v1.2.334", "d": "2026-12-22", "notes": ["Realistic first-person skin with natural fingernails, woven linen sleeves and stitched cuffs", "Blocks sit snug in the palm of the hand with fingers wrapped naturally around them", "Previous first-person arms stay available with ?oldFpRig=1"]},{"v": "v1.2.333", "d": "2026-12-22", "notes": ["Brand-new camera-locked first-person sleeved arms and sculpted hands anchored cleanly in the bottom corners", "Clean natural finger grips for pickaxes, swords, tools, and blocks with zero drifting or twisted wrists", "Smooth connected first-person breaststroke swimming bare-handed or holding tools"]},
 {"v": "v1.2.332", "d": "2026-12-21", "notes": ["Fixed first-person pickaxe, sword, and tool grips so your sleeved arm and hand hold the handle cleanly in view","Bare hands now show both connected sleeved hands naturally at the bottom corners when the empty hotbar slot is selected","Fixed first-person swimming arms so both connected sleeved arms stroke smoothly in water (bare-handed or holding a tool)","Third-person tool and sword hold now extends your arm out in front with the item seated cleanly in your palm"]},
 {"v": "v1.2.331", "d": "2026-12-21", "notes": ["Connected first-person arms and hands: full sleeved arms now grip picks, swords, tools, and blocks cleanly in first person, matching your third-person hold.","Empty bare-hands hotbar slot: added a dedicated empty slot to the hotbar so you can switch straight to bare hands any time.","Smooth swimming in first and third person: removed the separated blocky swim arms so your real sleeved arms stroke smoothly whether bare-handed or holding a tool, synced with your third-person swim pose."]},
 {"v": "v1.2.330", "d": "2026-12-21", "notes": ["Much faster world loading for both new and saved worlds: loads the playable spawn ring first and streams outer hills smoothly instead of waiting for every distant chunk.","Smoother walking with tools and in third person: removed heavy per-frame item scans, vertex loops, and extra stacked hand bobbing so tools sit steady in hand and switching to third person stays smooth.","Phone stability fix: removed the giant post-spawn chunk freeze, staggered initial animals, stopped per-frame layout checks, and capped oversized phone render buffers to stop crashes (off: ?noLoadFix330=1)."]},
@@ -117896,6 +117907,48 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   }
 })(typeof window !== "undefined" ? window : this);
 </script>
+<script id="glx-theme-v10">
+/* GLX-THEMEV10 (v1.2.357): song 1 plays Muzic's Theme v10 studio master (music/main-warm/01_glencraft_theme_v10.ogg).
+   Earlier masters stay untouched. Off: window.__noThemeV10 = 1, ?nothemev10, or localStorage glen_nothemev10 = '1' (falls back to v5). */
+(function themeV10(WIN) {
+  try {
+    var U = WIN && WIN.__mainOst;
+    if (!U || U.off) return;
+    var off = !!(WIN.__noThemeV10 ||
+      (typeof location !== "undefined" && /[?&]nothemev10\b/.test(location.search)) ||
+      (function () { try { return localStorage.getItem("glen_nothemev10") === "1"; } catch (_) { return false; } })());
+    var active = !off && U.themeV5 === 1;
+    U.themeV10 = active ? 1 : 0;
+    if (!active) return;
+    var V10_SRC = "music/main-warm/01_glencraft_theme_v10.ogg";
+    var M = U.players && U.players.M;
+    if (!M || typeof M.attach !== "function" || M.attach.__glxThemeV10) return;
+    var origAttach = M.attach;
+    var wrapped = function (item) {
+      var res = origAttach.apply(this, arguments);
+      try {
+        if (item && !item.src && item.file === "01_glencraft_theme.ogg" && M.a && String(M.a.src || "").indexOf("01_glencraft_theme_v10.ogg") === -1) {
+          M.a.src = V10_SRC;
+          try { M.a.load(); } catch (_) {}
+        }
+      } catch (_) {}
+      return res;
+    };
+    wrapped.__glxThemeV10 = 1;
+    M.attach = wrapped;
+    if (M.a && M.item && !M.item.src && M.item.file === "01_glencraft_theme.ogg" && String(M.a.src || "").indexOf("01_glencraft_theme_v5.ogg") !== -1) {
+      var wasPlaying = !M.a.paused;
+      var pos = M.a.currentTime || 0;
+      M.a.src = V10_SRC;
+      try { M.a.load(); } catch (_) {}
+      if (pos > 0) { M.seek = pos; }
+      if (wasPlaying) { try { M.a.play().catch(function () {}); } catch (_) {} }
+    }
+  } catch (e) {
+    try { if (WIN && WIN.__mainOst && !WIN.__mainOst.err) WIN.__mainOst.err = "themeV10 " + String(e); } catch (_) {}
+  }
+})(typeof window !== "undefined" ? window : this);
+</script>
 
 <style id="glx-menu-zerolag-348-css">
 /* GLX-MENU-ZEROLAG-348: compositor-light menus. Active only while html.glx-mzl348-menu is set (a menu is open). */
@@ -169782,6 +169835,2962 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     sweepStatic();
     if (++runs > 12) clearInterval(iv);
   }, 1500);
+})();
+</script>
+<script id="glx-spawn-saucer-357">
+/* GLX-SPAWN-SAUCER-357 (v1.2.357): the sculpted 4K Dread Saucer (same mesh builder as the night saucer) hovers near the
+   settled world spawn, day and night, 26 blocks east and 4 blocks south, 22 blocks above the ground there, clear of the TARDIS.
+   It waits until the game has started and the world spawn has settled (no temporary [8, 8] loading spot), and re-anchors
+   if the spawn later settles somewhere else. Display only: no drones, no beams, no damage.
+   Slow spin + light pulse on a 100 ms timer (no render hook, no scene scan).
+   Off: ?noSpawnSaucer357=1 or window.__noSpawnSaucer357 = 1. */
+(function spawnSaucer357(WIN) {
+  'use strict';
+  var U = WIN.__spawnSaucer357 = { placed: false, err: null, off: false };
+  try { if (WIN.__noSpawnSaucer357 || /[?&]noSpawnSaucer357=1/.test(String(location.search || ''))) { U.off = true; return; } } catch (_) {}
+  var DX = 26, DZ = 4, UP = 22;
+  var g = null, beacon = null, core = null, anchor = null, target = null;
+  function top(x, z) {
+    try { for (var y = 120; y > 0; y--) { var b = getB(Math.floor(x), y, Math.floor(z)); if (b !== T.AIR && b !== T.WATER) return y + 1; } } catch (_) {}
+    return 30;
+  }
+  // settled spawn: game started, and either g9spawn or the player is past the temporary [8, 8] loading spot
+  function settledSpawn() {
+    try { if (typeof started === 'undefined' || !started) return null; } catch (_) { return null; }
+    var sp = null;
+    try { if (typeof g9spawn !== 'undefined' && g9spawn && g9spawn.length && g9spawn[0] > 32 && g9spawn[2] > 32) sp = [g9spawn[0], g9spawn[2]]; } catch (_) {}
+    try {
+      if (!sp && typeof P !== 'undefined' && P && P.x > 32 && P.z > 32) sp = [Math.floor(P.x), Math.floor(P.z)];
+    } catch (_) {}
+    return sp;
+  }
+  function wanted(sp) {
+    var x = sp[0] + 0.5 + DX, z = sp[1] + 0.5 + DZ;
+    var y = top(x, z) + UP;
+    try { if (typeof P !== 'undefined' && P && isFinite(P.y)) y = Math.max(y, P.y + 12); } catch (_) {}
+    return { x: x, y: y, z: z };
+  }
+  function place() {
+    if (g) return true;
+    var N = WIN.__nightUfo, T3 = WIN.THREE;
+    if (!N || typeof N.buildUfoMesh !== 'function' || !T3 || typeof scene === 'undefined' || !scene) return false;
+    var sp = settledSpawn();
+    if (!sp) return false;
+    // require the settled spawn to stay the same for 1.5 s
+    var key = sp[0] + ',' + sp[1], now = performance.now();
+    if (U.spKey !== key) { U.spKey = key; U.spSince = now; return false; }
+    if (now - U.spSince < 1500) return false;
+    var w = wanted(sp);
+    var built = N.buildUfoMesh(T3);
+    g = built.group; g.name = 'glx_spawn_saucer357';
+    beacon = built.beaconMat; core = built.coreMat;
+    g.traverse(function (o) {
+      if (o.name && /tractor/.test(o.name)) o.visible = false;
+      o.matrixAutoUpdate = false;
+    });
+    g.matrixAutoUpdate = true;
+    g.position.set(w.x, w.y, w.z);
+    g.updateMatrix();
+    scene.add(g);
+    anchor = [sp[0], sp[1]]; target = null;
+    U.placed = true; U.spawn = anchor.slice(); U.pos = { x: w.x, y: w.y, z: w.z }; U.group = g;
+    var t0 = performance.now();
+    setInterval(function () {
+      try {
+        if (!g.parent) return;
+        if (typeof paused !== 'undefined' && paused) return;
+        var t = (performance.now() - t0) * 0.001;
+        // re-anchor if the world spawn later settles somewhere else (cheap check, twice a second)
+        if ((U.tick = (U.tick || 0) + 1) % 5 === 0 && !target) {
+          try {
+            if (typeof g9spawn !== 'undefined' && g9spawn && g9spawn.length && g9spawn[0] > 32 && g9spawn[2] > 32 &&
+                Math.hypot(g9spawn[0] - anchor[0], g9spawn[2] - anchor[1]) > 40) {
+              anchor = [g9spawn[0], g9spawn[2]]; target = wanted(anchor); U.spawn = anchor.slice(); U.moves = (U.moves || 0) + 1;
+            }
+          } catch (_) {}
+        }
+        if (target) {
+          U.pos.x += (target.x - U.pos.x) * 0.2; U.pos.z += (target.z - U.pos.z) * 0.2; U.pos.y += (target.y - U.pos.y) * 0.2;
+          if (Math.abs(target.x - U.pos.x) < 0.05 && Math.abs(target.z - U.pos.z) < 0.05) { U.pos.x = target.x; U.pos.z = target.z; U.pos.y = target.y; target = null; }
+          g.position.x = U.pos.x; g.position.z = U.pos.z;
+        }
+        g.rotation.y = t * 0.45;
+        g.position.y = U.pos.y + Math.sin(t * 0.8) * 0.35;
+        g.updateMatrix();
+        var pulse = 0.76 + 0.24 * Math.sin(t * 7);
+        if (beacon && beacon.color) beacon.color.setRGB(pulse, pulse, pulse);
+        if (core && core.color) core.color.setRGB(0.82 + 0.18 * pulse, 0.92 + 0.08 * pulse, 1.0);
+      } catch (e) { U.err = String(e).slice(0, 120); }
+    }, 100);
+    return true;
+  }
+  var tries = 0;
+  var boot = setInterval(function () { try { if (place() || ++tries > 1200) clearInterval(boot); } catch (e) { U.err = String(e).slice(0, 120); } }, 250);
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-tardis-4k-357">
+/* GLX-TARDIS-4K-357 (Glencraft v1.2.357 — Modelz):
+   4K Close-Up Architectural Sculpt for the TARDIS Police Box Exterior (tardis1261).
+   - Weathered Prussian-blue painted timber grain (1024x1024 + 512x512 wood bump),
+     mitered beveled recessed panels, fluted corner pillars with Doric capitals,
+     3D 6-pane frosted pebbled-glass windows with warm interior glow,
+     backlit POLICE PUBLIC CALL BOX signboxes on all 4 sides,
+     authentic PULL TO OPEN notice plate & St John Ambulance Maltese-cross crest,
+     sculpted aged-brass handle, Yale lock, barrel hinges,
+     true 2-tier sloped pyramidal roof with diagonal hip ribs,
+     and Fresnel-lens wrought-iron crown lantern.
+   - Pre-merged static BufferGeometries per rigid part (~17 draw calls total).
+   - Zero render re-wraps, zero extra frame loops, zero per-frame traversals,
+     zero new dynamic lights, zero external fetches.
+   - 100% preserves leafL1261, leafR1261, lamp1261, doorDivider1261,
+     door raycast/opening, glx-perf-350, and glx-perf-356 matrix freezing.
+   - Off-switches: ?noTardis357=1 | window.__noTardis357 = true | localStorage.glen_notardis357 = '1'
+   - QA API: window.__tardis357 -> { stats(), upgradeAll(), buildPreview(opts) } */
+(function (W) {
+  'use strict';
+  if (!W) return;
+
+  function isOff() {
+    try {
+      if (W.__noTardis357) return true;
+      var q = (W.location && W.location.search) || '';
+      if (/[?&]noTardis357=1(?:&|$)/.test(q)) return true;
+      if (W.localStorage && W.localStorage.getItem('glen_notardis357') === '1') return true;
+    } catch (_) {}
+    return false;
+  }
+
+  var API = W.__tardis357 = {
+    ver: '1.2.357',
+    on: 0,
+    off: 0,
+    upgraded: 0,
+    drawCalls: 0,
+    err: null
+  };
+
+  if (isOff()) {
+    API.off = 1;
+    API.stats = function () {
+      return { ver: API.ver, on: 0, off: 1, upgraded: 0, drawCalls: 0, err: null };
+    };
+    API.upgradeAll = function () { return 0; };
+    API.buildPreview = function () { return null; };
+    return;
+  }
+  API.on = 1;
+
+  var TEX_CACHE = null;
+  var MAT_CACHE = null;
+
+  /* ---------- Deterministic PRNG for procedural wood & frosted glass ---------- */
+  function mulberry32(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function makeCanvas(w, h) {
+    var doc = W.document;
+    if (!doc || !doc.createElement) return null;
+    var c = doc.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
+  }
+
+  function makeTex(THREE, w, h, drawFn, repeatX, repeatY) {
+    var c = makeCanvas(w, h);
+    if (!c) return null;
+    var ctx = c.getContext && c.getContext('2d');
+    if (ctx) drawFn(ctx, w, h);
+    var tex = new THREE.CanvasTexture(c);
+    if (repeatX || repeatY) {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX || 1, repeatY || 1);
+    }
+    try { if (typeof renderer !== 'undefined' && renderer && renderer.outputEncoding === THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding; } catch (_) {} /* match world renderer colour space */
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function makeLinearTex(THREE, w, h, drawFn, repeatX, repeatY) {
+    var c = makeCanvas(w, h);
+    if (!c) return null;
+    var ctx = c.getContext && c.getContext('2d');
+    if (ctx) drawFn(ctx, w, h);
+    var tex = new THREE.CanvasTexture(c);
+    if (repeatX || repeatY) {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX || 1, repeatY || 1);
+    }
+    tex.anisotropy = 2;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  /* ---------- Procedural 4K-feel CanvasTextures (Created Once & Cached) ---------- */
+  function getTextures(THREE) {
+    if (TEX_CACHE) return TEX_CACHE;
+
+    /* 1. 1024x1024 Weathered Prussian Police Box Painted Timber Grain */
+    var woodColor = makeTex(THREE, 1024, 1024, function (g, w, h) {
+      var rnd = mulberry32(35701);
+      var bg = g.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, '#102c58');
+      bg.addColorStop(0.5, '#15376c');
+      bg.addColorStop(1, '#0d2347');
+      g.fillStyle = bg;
+      g.fillRect(0, 0, w, h);
+
+      /* Plank vertical subtle bands */
+      var planks = 8;
+      var pw = w / planks;
+      for (var p = 0; p < planks; p++) {
+        var shade = (rnd() - 0.5) * 14;
+        var r = Math.max(8, Math.min(48, Math.round(20 + shade * 0.5)));
+        var gr = Math.max(24, Math.min(84, Math.round(52 + shade * 0.8)));
+        var b = Math.max(54, Math.min(138, Math.round(104 + shade * 1.2)));
+        g.fillStyle = 'rgba(' + r + ',' + gr + ',' + b + ',0.32)';
+        g.fillRect(p * pw, 0, pw, h);
+        /* Plank seam shadow & slight highlight */
+        g.fillStyle = 'rgba(4,10,24,0.34)';
+        g.fillRect(p * pw, 0, 3, h);
+        g.fillStyle = 'rgba(72,126,204,0.12)';
+        g.fillRect(p * pw + 3, 0, 2, h);
+      }
+
+      /* Fine painted timber grain streaks */
+      for (var i = 0; i < 640; i++) {
+        var gx = rnd() * w;
+        var gy = rnd() * h;
+        var gw = 1.5 + rnd() * 4.5;
+        var gh = 90 + rnd() * 340;
+        var bright = rnd() > 0.45;
+        g.fillStyle = bright
+          ? ('rgba(66,118,194,' + (0.04 + rnd() * 0.09).toFixed(3) + ')')
+          : ('rgba(5,13,30,' + (0.06 + rnd() * 0.14).toFixed(3) + ')');
+        g.fillRect(gx, gy, gw, gh);
+      }
+
+      /* Subtle horizontal brushwork & weathered paint sheen */
+      for (var j = 0; j < 140; j++) {
+        var bx = rnd() * w;
+        var by = rnd() * h;
+        g.fillStyle = 'rgba(110,162,232,' + (0.018 + rnd() * 0.03).toFixed(3) + ')';
+        g.fillRect(bx, by, 40 + rnd() * 140, 2 + rnd() * 3);
+      }
+
+      /* Subtle distressed edge patina along top & bottom */
+      var topWear = g.createLinearGradient(0, 0, 0, 72);
+      topWear.addColorStop(0, 'rgba(6,14,32,0.42)');
+      topWear.addColorStop(1, 'rgba(6,14,32,0)');
+      g.fillStyle = topWear;
+      g.fillRect(0, 0, w, 72);
+
+      var botWear = g.createLinearGradient(0, h - 84, 0, h);
+      botWear.addColorStop(0, 'rgba(6,14,32,0)');
+      botWear.addColorStop(1, 'rgba(4,10,22,0.48)');
+      g.fillStyle = botWear;
+      g.fillRect(0, h - 84, w, 84);
+    }, 1, 1);
+
+    /* 2. 512x512 Wood Grain Bump Map */
+    var woodBump = makeLinearTex(THREE, 512, 512, function (g, w, h) {
+      var rnd = mulberry32(35702);
+      g.fillStyle = '#808080';
+      g.fillRect(0, 0, w, h);
+      for (var i = 0; i < 420; i++) {
+        var x = rnd() * w;
+        var y = rnd() * h;
+        var bw = 1 + rnd() * 3;
+        var bh = 40 + rnd() * 200;
+        var v = Math.round(92 + rnd() * 76);
+        g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
+        g.fillRect(x, y, bw, bh);
+      }
+      for (var p = 0; p < 8; p++) {
+        g.fillStyle = '#383838';
+        g.fillRect(p * (w / 8), 0, 2, h);
+      }
+    }, 1, 1);
+
+    /* 3. 1024x256 Backlit Frosted Glass "POLICE PUBLIC CALL BOX" Signbox */
+    var signTex = makeTex(THREE, 1024, 256, function (g, w, h) {
+      /* Deep charcoal-navy backlit glass plate */
+      var bg = g.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#070a10');
+      bg.addColorStop(0.5, '#0e1420');
+      bg.addColorStop(1, '#06080d');
+      g.fillStyle = bg;
+      g.fillRect(0, 0, w, h);
+
+      /* Soft internal backlit glow pool */
+      var glow = g.createRadialGradient(w * 0.5, h * 0.5, 40, w * 0.5, h * 0.5, w * 0.48);
+      glow.addColorStop(0, 'rgba(220,238,255,0.22)');
+      glow.addColorStop(0.65, 'rgba(180,210,250,0.08)');
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = glow;
+      g.fillRect(0, 0, w, h);
+
+      /* Crisp recessed silver-white border pinstripe */
+      g.strokeStyle = 'rgba(215,232,255,0.45)';
+      g.lineWidth = 4;
+      g.strokeRect(14, 14, w - 28, h - 28);
+
+      /* Iconic Gill Sans-inspired lettering: POLICE  [PUBLIC/CALL]  BOX */
+      g.fillStyle = '#f6fbff';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = 'bold 88px Arial, Helvetica, sans-serif';
+      g.fillText('POLICE', 238, h * 0.53);
+      g.fillText('BOX', 842, h * 0.53);
+
+      g.font = 'bold 36px Arial, Helvetica, sans-serif';
+      g.fillText('PUBLIC', 572, h * 0.34);
+      g.fillText('CALL', 572, h * 0.70);
+    });
+
+    /* 4. 512x512 Frosted Pebbled-Glass Window Pane Texture */
+    var glassTex = makeTex(THREE, 512, 512, function (g, w, h) {
+      var rnd = mulberry32(35704);
+      var rad = g.createRadialGradient(w * 0.5, h * 0.46, 24, w * 0.5, h * 0.5, w * 0.65);
+      rad.addColorStop(0, '#fffbe6');
+      rad.addColorStop(0.45, '#ffeaa8');
+      rad.addColorStop(0.82, '#e6bd64');
+      rad.addColorStop(1, '#a87d34');
+      g.fillStyle = rad;
+      g.fillRect(0, 0, w, h);
+
+      /* Subtle frosted cathedral-glass pebbles */
+      for (var i = 0; i < 480; i++) {
+        var px = rnd() * w;
+        var py = rnd() * h;
+        var pr = 6 + rnd() * 14;
+        g.beginPath();
+        g.arc(px, py, pr, 0, Math.PI * 2);
+        g.fillStyle = rnd() > 0.5
+          ? 'rgba(255,255,245,0.14)'
+          : 'rgba(170,124,48,0.10)';
+        g.fill();
+      }
+
+      /* Subtle interior reflection diagonal sheen */
+      var sheen = g.createLinearGradient(0, 0, w, h);
+      sheen.addColorStop(0, 'rgba(255,255,255,0.22)');
+      sheen.addColorStop(0.35, 'rgba(255,255,255,0.03)');
+      sheen.addColorStop(0.55, 'rgba(255,255,255,0.16)');
+      sheen.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = sheen;
+      g.fillRect(0, 0, w, h);
+
+      /* Dark edge vignette inside window frame */
+      g.strokeStyle = 'rgba(70,48,18,0.45)';
+      g.lineWidth = 18;
+      g.strokeRect(9, 9, w - 18, h - 18);
+    });
+
+    /* 5. 512x512 Enameled "PULL TO OPEN" Police Telephone Notice Plate */
+    var noticeTex = makeTex(THREE, 512, 512, function (g, w, h) {
+      var bg = g.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#eef1f4');
+      bg.addColorStop(0.5, '#e2e6ea');
+      bg.addColorStop(1, '#cfd5dc');
+      g.fillStyle = bg;
+      g.fillRect(0, 0, w, h);
+
+      /* Outer & inner dark enamel borders */
+      g.strokeStyle = '#121820';
+      g.lineWidth = 16;
+      g.strokeRect(18, 18, w - 36, h - 36);
+      g.lineWidth = 4;
+      g.strokeRect(36, 36, w - 72, h - 72);
+
+      g.fillStyle = '#10151c';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+
+      g.font = 'bold 31px Arial, Helvetica, sans-serif';
+      g.fillText('POLICE TELEPHONE', w * 0.5, 86);
+
+      g.fillRect(58, 114, w - 116, 4);
+
+      g.font = 'bold 54px Arial, Helvetica, sans-serif';
+      g.fillText('FREE', w * 0.5, 160);
+
+      g.font = 'bold 28px Arial, Helvetica, sans-serif';
+      g.fillText('FOR USE OF PUBLIC', w * 0.5, 208);
+
+      g.font = 'bold 22px Arial, Helvetica, sans-serif';
+      g.fillText('ADVICE & ASSISTANCE', w * 0.5, 252);
+      g.fillText('OBTAINABLE IMMEDIATELY', w * 0.5, 282);
+      g.fillText('OFFICERS & CARS', w * 0.5, 322);
+      g.fillText('RESPOND TO ALL CALLS', w * 0.5, 352);
+
+      g.fillRect(58, 384, w - 116, 5);
+
+      g.font = 'bold 36px Arial, Helvetica, sans-serif';
+      g.fillText('PULL TO OPEN', w * 0.5, 434);
+    });
+
+    /* 6. 512x512 St John Ambulance Circular Crest Badge */
+    var crestTex = makeTex(THREE, 512, 512, function (g, w, h) {
+      var cx = w * 0.5, cy = h * 0.5, r = w * 0.46;
+      /* Dark navy background outside circle */
+      g.fillStyle = '#0d2244';
+      g.fillRect(0, 0, w, h);
+
+      /* Outer gold brass ring */
+      g.beginPath();
+      g.arc(cx, cy, r, 0, Math.PI * 2);
+      g.fillStyle = '#c99c3e';
+      g.fill();
+
+      /* Black enamel inner field */
+      g.beginPath();
+      g.arc(cx, cy, r * 0.88, 0, Math.PI * 2);
+      g.fillStyle = '#0c0f14';
+      g.fill();
+
+      /* Inner white ring */
+      g.beginPath();
+      g.arc(cx, cy, r * 0.72, 0, Math.PI * 2);
+      g.strokeStyle = '#e8eef5';
+      g.lineWidth = 8;
+      g.stroke();
+
+      /* Iconic 8-pointed white Maltese cross */
+      g.fillStyle = '#f5f8fc';
+      for (var k = 0; k < 4; k++) {
+        var ang = k * Math.PI * 0.5;
+        var ca = Math.cos(ang), sa = Math.sin(ang);
+        var px = -sa, py = ca;
+        var tipR = r * 0.64;
+        var notchR = r * 0.46;
+        var spread = r * 0.24;
+        g.beginPath();
+        g.moveTo(cx, cy);
+        g.lineTo(cx + ca * tipR + px * spread, cy + sa * tipR + py * spread);
+        g.lineTo(cx + ca * notchR, cy + sa * notchR);
+        g.lineTo(cx + ca * tipR - px * spread, cy + sa * tipR - py * spread);
+        g.closePath();
+        g.fill();
+      }
+
+      /* 4 Gold heraldic corner studs between cross arms */
+      g.fillStyle = '#e4bc5c';
+      for (var m = 0; m < 4; m++) {
+        var ma = m * Math.PI * 0.5 + Math.PI * 0.25;
+        g.beginPath();
+        g.arc(cx + Math.cos(ma) * r * 0.40, cy + Math.sin(ma) * r * 0.40, 16, 0, Math.PI * 2);
+        g.fill();
+      }
+
+      /* Center gold emblem boss */
+      g.beginPath();
+      g.arc(cx, cy, 22, 0, Math.PI * 2);
+      g.fillStyle = '#0c0f14';
+      g.fill();
+      g.beginPath();
+      g.arc(cx, cy, 13, 0, Math.PI * 2);
+      g.fillStyle = '#e8c264';
+      g.fill();
+    });
+
+    /* 7. 512x512 Brushed Aged Brass Hardware Texture */
+    var brassTex = makeTex(THREE, 512, 512, function (g, w, h) {
+      var rnd = mulberry32(35707);
+      var bg = g.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, '#e5c16a');
+      bg.addColorStop(0.5, '#c49638');
+      bg.addColorStop(1, '#8c651c');
+      g.fillStyle = bg;
+      g.fillRect(0, 0, w, h);
+      for (var i = 0; i < 300; i++) {
+        g.fillStyle = rnd() > 0.5
+          ? 'rgba(255,242,198,0.12)'
+          : 'rgba(68,44,8,0.14)';
+        g.fillRect(0, rnd() * h, w, 1 + rnd() * 2);
+      }
+    });
+
+    /* 8. 512x512 Fresnel Lantern Glass Texture */
+    var lampTex = makeTex(THREE, 512, 512, function (g, w, h) {
+      var bg = g.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#c8f8ff');
+      bg.addColorStop(0.5, '#ffffff');
+      bg.addColorStop(1, '#9beeff');
+      g.fillStyle = bg;
+      g.fillRect(0, 0, w, h);
+      /* Horizontal Fresnel prism rings */
+      for (var y = 0; y < h; y += 36) {
+        g.fillStyle = 'rgba(70,185,220,0.38)';
+        g.fillRect(0, y, w, 8);
+        g.fillStyle = 'rgba(255,255,255,0.65)';
+        g.fillRect(0, y + 8, w, 5);
+      }
+    });
+
+    TEX_CACHE = {
+      woodColor: woodColor,
+      woodBump: woodBump,
+      signTex: signTex,
+      glassTex: glassTex,
+      noticeTex: noticeTex,
+      crestTex: crestTex,
+      brassTex: brassTex,
+      lampTex: lampTex
+    };
+    return TEX_CACHE;
+  }
+
+  function getMaterials(THREE) {
+    if (MAT_CACHE) return MAT_CACHE;
+    var tx = getTextures(THREE);
+
+    var blueMain = new THREE.MeshPhongMaterial({
+      color: 0xffffff,
+      map: tx.woodColor,
+      bumpMap: tx.woodBump,
+      bumpScale: 0.014,
+      roughness: 0.62,
+      metalness: 0.08
+    });
+
+    var blueTrim = new THREE.MeshPhongMaterial({
+      color: 0xd8e8ff,
+      map: tx.woodColor,
+      bumpMap: tx.woodBump,
+      bumpScale: 0.010,
+      roughness: 0.54,
+      metalness: 0.12
+    });
+
+    var blueDeep = new THREE.MeshPhongMaterial({
+      color: 0x6c88b4,
+      map: tx.woodColor,
+      roughness: 0.78,
+      metalness: 0.05
+    });
+
+    var sashWhite = new THREE.MeshPhongMaterial({
+      color: 0xebeef2,
+      roughness: 0.50,
+      metalness: 0.04
+    });
+
+    var ironDark = new THREE.MeshPhongMaterial({
+      color: 0x151c26,
+      roughness: 0.42,
+      metalness: 0.68
+    });
+
+    var brassMat = new THREE.MeshPhongMaterial({
+      color: 0xffffff,
+      map: tx.brassTex,
+      roughness: 0.30,
+      metalness: 0.84
+    });
+
+    var signMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      map: tx.signTex
+    });
+
+    var glassMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      map: tx.glassTex
+    });
+
+    var noticeMat = new THREE.MeshPhongMaterial({
+      color: 0xffffff,
+      map: tx.noticeTex,
+      roughness: 0.42,
+      metalness: 0.12
+    });
+
+    var crestMat = new THREE.MeshPhongMaterial({
+      color: 0xffffff,
+      map: tx.crestTex,
+      roughness: 0.36,
+      metalness: 0.24
+    });
+
+    var lampGlassMat = new THREE.MeshBasicMaterial({
+      color: 0xe6fcff,
+      map: tx.lampTex
+    });
+
+    MAT_CACHE = {
+      blueMain: blueMain,
+      blueTrim: blueTrim,
+      blueDeep: blueDeep,
+      sashWhite: sashWhite,
+      ironDark: ironDark,
+      brass: brassMat,
+      sign: signMat,
+      glass: glassMat,
+      notice: noticeMat,
+      crest: crestMat,
+      lampGlass: lampGlassMat
+    };
+    return MAT_CACHE;
+  }
+
+  /* ---------- Geometry Builder & Static Merge Engine ---------- */
+  function createCollector(THREE) {
+    var buckets = Object.create(null);
+    function pushGeo(matKey, geo) {
+      if (!buckets[matKey]) buckets[matKey] = [];
+      buckets[matKey].push(geo);
+    }
+
+    var _m4 = new THREE.Matrix4();
+    var _q = new THREE.Quaternion();
+    var _e = new THREE.Euler();
+    var _p = new THREE.Vector3();
+    var _s = new THREE.Vector3(1, 1, 1);
+
+    function xform(geo, x, y, z, rx, ry, rz, sx, sy, sz) {
+      _p.set(x || 0, y || 0, z || 0);
+      _e.set(rx || 0, ry || 0, rz || 0, 'YXZ');
+      _q.setFromEuler(_e);
+      _s.set(sx === undefined ? 1 : sx, sy === undefined ? 1 : sy, sz === undefined ? 1 : sz);
+      _m4.compose(_p, _q, _s);
+      geo.applyMatrix4(_m4);
+      return geo;
+    }
+
+    function addBox(matKey, w, h, d, x, y, z, rx, ry, rz) {
+      var g = new THREE.BoxGeometry(w, h, d);
+      xform(g, x, y, z, rx, ry, rz);
+      pushGeo(matKey, g);
+    }
+
+    function addPlane(matKey, w, h, x, y, z, rx, ry, rz) {
+      var g = new THREE.PlaneGeometry(w, h);
+      xform(g, x, y, z, rx, ry, rz);
+      pushGeo(matKey, g);
+    }
+
+    function addCircle(matKey, r, segs, x, y, z, rx, ry, rz) {
+      var g = new THREE.CircleGeometry(r, segs || 24);
+      xform(g, x, y, z, rx, ry, rz);
+      pushGeo(matKey, g);
+    }
+
+    function addCyl(matKey, rt, rb, h, segs, x, y, z, rx, ry, rz) {
+      var g = new THREE.CylinderGeometry(rt, rb, h, segs || 12);
+      xform(g, x, y, z, rx, ry, rz);
+      pushGeo(matKey, g);
+    }
+
+    function addSphere(matKey, r, ws, hs, x, y, z, sx, sy, sz) {
+      var g = new THREE.SphereGeometry(r, ws || 12, hs || 10);
+      xform(g, x, y, z, 0, 0, 0, sx, sy, sz);
+      pushGeo(matKey, g);
+    }
+
+    function addTorus(matKey, r, tube, rs, ts, x, y, z, rx, ry, rz) {
+      var g = new THREE.TorusGeometry(r, tube, rs || 8, ts || 18);
+      xform(g, x, y, z, rx, ry, rz);
+      pushGeo(matKey, g);
+    }
+
+    /* True 4-sided sloped trapezoidal frustum (for chamfered plinths, sloped roofs, mitered moldings) */
+    function addFrustum(matKey, wTop, dTop, wBot, dBot, h, x, y, z, ry) {
+      var ht = h * 0.5;
+      var xt = wTop * 0.5, zt = dTop * 0.5;
+      var xb = wBot * 0.5, zb = dBot * 0.5;
+      var v = [
+        [-xb, -ht,  zb], [ xb, -ht,  zb], [ xb, -ht, -zb], [-xb, -ht, -zb],
+        [-xt,  ht,  zt], [ xt,  ht,  zt], [ xt,  ht, -zt], [-xt,  ht, -zt]
+      ];
+      var faces = [
+        [0, 1, 5, 4], /* front +Z */
+        [1, 2, 6, 5], /* right +X */
+        [2, 3, 7, 6], /* back  -Z */
+        [3, 0, 4, 7], /* left  -X */
+        [4, 5, 6, 7], /* top   +Y */
+        [3, 2, 1, 0]  /* bot   -Y */
+      ];
+      var pos = [];
+      var uvs = [];
+      for (var fi = 0; fi < faces.length; fi++) {
+        var f = faces[fi];
+        var a = v[f[0]], b = v[f[1]], c = v[f[2]], d = v[f[3]];
+        pos.push(
+          a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2],
+          a[0], a[1], a[2], c[0], c[1], c[2], d[0], d[1], d[2]
+        );
+        uvs.push(
+          0, 0, 1, 0, 1, 1,
+          0, 0, 1, 1, 0, 1
+        );
+      }
+      var g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      g.computeVertexNormals();
+      xform(g, x, y, z, 0, ry || 0, 0);
+      pushGeo(matKey, g);
+    }
+
+    function mergeList(list) {
+      var nonIdx = [];
+      var totalVerts = 0;
+      for (var i = 0; i < list.length; i++) {
+        var src = list[i];
+        var g = src.index ? src.toNonIndexed() : src;
+        if (!g.attributes.normal) g.computeVertexNormals();
+        var p = g.attributes.position;
+        if (!p || p.count === 0) continue;
+        nonIdx.push(g);
+        totalVerts += p.count;
+      }
+      if (totalVerts === 0) return null;
+      var pos = new Float32Array(totalVerts * 3);
+      var nrm = new Float32Array(totalVerts * 3);
+      var uv = new Float32Array(totalVerts * 2);
+      var off = 0;
+      for (var j = 0; j < nonIdx.length; j++) {
+        var gg = nonIdx[j];
+        var pa = gg.attributes.position;
+        var na = gg.attributes.normal;
+        var ua = gg.attributes.uv;
+        var cnt = pa.count;
+        pos.set(pa.array, off * 3);
+        if (na) nrm.set(na.array, off * 3);
+        if (ua) uv.set(ua.array, off * 2);
+        off += cnt;
+      }
+      var out = new THREE.BufferGeometry();
+      out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+      out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      out.computeBoundingBox();
+      out.computeBoundingSphere();
+      return out;
+    }
+
+    function commitTo(parent, mats, tagPrefix) {
+      var count = 0;
+      var keys = Object.keys(buckets);
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        var merged = mergeList(buckets[k]);
+        if (!merged) continue;
+        var mesh = new THREE.Mesh(merged, mats[k]);
+        mesh.name = tagPrefix + '_' + k;
+        mesh.userData.glxTardis357 = 1;
+        parent.add(mesh);
+        count++;
+      }
+      return count;
+    }
+
+    return {
+      addBox: addBox,
+      addPlane: addPlane,
+      addCircle: addCircle,
+      addCyl: addCyl,
+      addSphere: addSphere,
+      addTorus: addTorus,
+      addFrustum: addFrustum,
+      commitTo: commitTo
+    };
+  }
+
+  /* ---------- Build One Sculpted Door / Side Elevation Leaf ---------- */
+  function buildDoorLeafGeometry(C, PLAN, leafW, doorH, opts) {
+    /* Leaf local coordinates:
+       x in [-leafW/2, +leafW/2] shifted by opts.xOff
+       y in [0, doorH]
+       z = 0 is the leaf center plane, front faces +Z (rotated by opts.yaw around opts.pivotX/Z) */
+    var xOff = opts.xOff || 0;
+    var yOff = opts.yOff || 0;
+    var zOff = opts.zOff || 0;
+    var yaw = opts.yaw || 0;
+    var cy = Math.cos(yaw), sy = Math.sin(yaw);
+
+    function tx(lx, lz) { return xOff + lx * cy + lz * sy; }
+    function tz(lx, lz) { return zOff - lx * sy + lz * cy; }
+
+    function boxL(mk, w, h, d, lx, ly, lz, rx, ry, rz) {
+      C.addBox(mk, w, h, d, tx(lx, lz), yOff + ly, tz(lx, lz), rx || 0, yaw + (ry || 0), rz || 0);
+    }
+    function planeL(mk, w, h, lx, ly, lz) {
+      C.addPlane(mk, w, h, tx(lx, lz), yOff + ly, tz(lx, lz), 0, yaw, 0);
+    }
+    function circleL(mk, r, segs, lx, ly, lz) {
+      C.addCircle(mk, r, segs, tx(lx, lz), yOff + ly, tz(lx, lz), 0, yaw, 0);
+    }
+    function torusL(mk, r, tube, lx, ly, lz) {
+      C.addTorus(mk, r, tube, 8, 22, tx(lx, lz), yOff + ly, tz(lx, lz), 0, yaw, 0);
+    }
+    function cylL(mk, rt, rb, h, segs, lx, ly, lz, rx, ry, rz) {
+      C.addCyl(mk, rt, rb, h, segs, tx(lx, lz), yOff + ly, tz(lx, lz), rx || 0, yaw + (ry || 0), rz || 0);
+    }
+    function sphL(mk, r, lx, ly, lz, sx, sy2, sz) {
+      C.addSphere(mk, r, 10, 8, tx(lx, lz), yOff + ly, tz(lx, lz), sx, sy2, sz);
+    }
+
+    var t = 0.044;
+    var stile = PLAN.postW * 0.36;
+
+    /* Solid timber door core slab */
+    boxL('blueMain', leafW, doorH, t, 0, doorH * 0.5, 0);
+
+    /* Proud outer stiles & horizontal top/bottom rails */
+    boxL('blueTrim', stile, doorH, t * 1.38, -leafW * 0.5 + stile * 0.5, doorH * 0.5, t * 0.16);
+    boxL('blueTrim', stile, doorH, t * 1.38,  leafW * 0.5 - stile * 0.5, doorH * 0.5, t * 0.16);
+    boxL('blueTrim', leafW, stile * 1.15, t * 1.42, 0, stile * 0.58, t * 0.18);
+    boxL('blueTrim', leafW, stile * 0.95, t * 1.42, 0, doorH - stile * 0.48, t * 0.18);
+
+    /* --- 6-Pane Sculpted 3D Sash Window (upper leaf) --- */
+    var winW = Math.min(PLAN.winW, leafW - stile * 1.75);
+    var winH = PLAN.winH;
+    var lintel = 1.6 * PLAN.INCH;
+    var winCY = doorH - lintel - winH * 0.5;
+    var frameT = 0.028;
+
+    /* Molded outer blue window casing + deep sill */
+    boxL('blueTrim', winW + 0.036, 0.028, 0.040, 0, winCY + winH * 0.5 + 0.006, t * 0.42);
+    boxL('blueTrim', winW + 0.044, 0.034, 0.056, 0, winCY - winH * 0.5 - 0.008, t * 0.56);
+    boxL('blueTrim', 0.026, winH + 0.024, 0.038, -winW * 0.5 - 0.006, winCY, t * 0.40);
+    boxL('blueTrim', 0.026, winH + 0.024, 0.038,  winW * 0.5 + 0.006, winCY, t * 0.40);
+
+    /* Recessed shadow reveal inside window casing */
+    boxL('blueDeep', winW, winH, 0.014, 0, winCY, t * 0.48);
+
+    /* Crisp white painted inner sash border */
+    var sashB = 0.019;
+    boxL('sashWhite', winW - 0.008, sashB, frameT, 0, winCY + winH * 0.5 - sashB * 0.5, t * 0.62);
+    boxL('sashWhite', winW - 0.008, sashB, frameT, 0, winCY - winH * 0.5 + sashB * 0.5, t * 0.62);
+    boxL('sashWhite', sashB, winH - 0.008, frameT, -winW * 0.5 + sashB * 0.5, winCY, t * 0.62);
+    boxL('sashWhite', sashB, winH - 0.008, frameT,  winW * 0.5 - sashB * 0.5, winCY, t * 0.62);
+
+    /* Frosted pebbled glowing glass backing */
+    planeL('glass', winW - sashB * 1.8, winH - sashB * 1.8, 0, winCY, t * 0.72);
+
+    /* Proud 3D white wooden muntin bars dividing 3x2 panes */
+    var innerW = winW - sashB * 2;
+    var innerH = winH - sashB * 2;
+    var muntin = 0.015;
+    boxL('sashWhite', muntin, innerH + 0.004, 0.020, -innerW / 6, winCY, t * 0.80);
+    boxL('sashWhite', muntin, innerH + 0.004, 0.020,  innerW / 6, winCY, t * 0.80);
+    boxL('sashWhite', innerW + 0.004, muntin, 0.020, 0, winCY, t * 0.80);
+
+    /* --- 3 Stacked Deeply Beveled Recessed Panels Below Window --- */
+    var gap = 0.85 * PLAN.INCH;
+    var below = winCY - winH * 0.5 - 0.028 - gap;
+    var panelH = (below - gap * 4 - stile * 0.7) / 3;
+    var panelW = Math.min(PLAN.panelW, leafW - stile * 2.05);
+    var pBaseY = stile * 0.85;
+
+    for (var i = 0; i < 3; i++) {
+      var py = pBaseY + gap + panelH * (i + 0.5) + gap * i;
+      var bv = 0.022;
+      /* Deep sunken shadow recess */
+      boxL('blueDeep', panelW, panelH, 0.014, 0, py, t * 0.34);
+      /* 4-sided raised beveled frame molding around each panel */
+      boxL('blueTrim', panelW + bv * 1.2, bv, 0.028, 0, py + panelH * 0.5 + bv * 0.3, t * 0.48);
+      boxL('blueTrim', panelW + bv * 1.2, bv, 0.028, 0, py - panelH * 0.5 - bv * 0.3, t * 0.48);
+      boxL('blueTrim', bv, panelH + bv * 1.2, 0.028, -panelW * 0.5 - bv * 0.3, py, t * 0.48);
+      boxL('blueTrim', bv, panelH + bv * 1.2, 0.028,  panelW * 0.5 + bv * 0.3, py, t * 0.48);
+      /* Raised inner bevel tablet so light catches each sunken panel */
+      boxL('blueMain', panelW - bv * 1.5, panelH - bv * 1.5, 0.016, 0, py, t * 0.42);
+    }
+
+    var topPanelY = pBaseY + gap + panelH * 2.5 + gap * 2;
+    var midPanelY = pBaseY + gap + panelH * 1.5 + gap * 1;
+
+    /* --- Front Left Door: Phone Cupboard Notice Plate + Brass Frame + Pull Knob --- */
+    if (opts.phone) {
+      var nw = Math.min(PLAN.phoneW, panelW - 0.01);
+      var nh = Math.min(PLAN.phoneH, panelH - 0.01);
+      /* Brass outer casing + dark recessed molding */
+      boxL('brass', nw + 0.030, nh + 0.030, 0.024, 0, topPanelY, t * 0.58);
+      boxL('blueDeep', nw + 0.012, nh + 0.012, 0.016, 0, topPanelY, t * 0.72);
+      /* Crisp enameled PULL TO OPEN notice face proudly in front of backing */
+      planeL('notice', nw, nh, 0, topPanelY, t * 0.96);
+      /* Small brass cupboard pull knob on right edge of phone door */
+      cylL('brass', 0.010, 0.012, 0.024, 10, nw * 0.43, topPanelY, t * 1.18, Math.PI * 0.5, 0, 0);
+      sphL('brass', 0.015, nw * 0.43, topPanelY, t * 1.50);
+      /* 2 mini brass cupboard hinges on left edge */
+      cylL('brass', 0.008, 0.008, 0.042, 8, -nw * 0.5 - 0.012, topPanelY + nh * 0.30, t * 0.92);
+      cylL('brass', 0.008, 0.008, 0.042, 8, -nw * 0.5 - 0.012, topPanelY - nh * 0.30, t * 0.92);
+    }
+
+    /* --- Front Right Door: St John Ambulance Crest + Brass Yale Lock + Sculpted Door Handle --- */
+    if (opts.rightFront) {
+      /* St John Ambulance 100% circular medallion with 3D brass bezel ring */
+      var badgeR = Math.min(panelW, panelH) * 0.31;
+      cylL('brass', badgeR + 0.006, badgeR + 0.009, 0.016, 24, 0, topPanelY, t * 0.62, Math.PI * 0.5, 0, 0);
+      circleL('crest', badgeR, 24, 0, topPanelY, t * 0.86);
+      torusL('brass', badgeR + 0.003, 0.008, 0, topPanelY, t * 0.86);
+
+      /* Sculpted Brass Yale Cylinder Lock on inner stile (left edge of right leaf) */
+      var lockX = -leafW * 0.5 + stile * 0.58;
+      var lockY = midPanelY + panelH * 0.52;
+      cylL('brass', 0.024, 0.026, 0.014, 14, lockX, lockY, t * 0.92, Math.PI * 0.5, 0, 0);
+      cylL('ironDark', 0.012, 0.012, 0.018, 12, lockX, lockY, t * 0.98, Math.PI * 0.5, 0, 0);
+
+      /* Sculpted Curved Brass Door Handle on Backplate */
+      var hndX = lockX;
+      var hndY = midPanelY + panelH * 0.04;
+      boxL('brass', 0.036, 0.165, 0.012, hndX, hndY, t * 0.88);
+      /* Top & bottom handle standoffs + rounded vertical grip bar */
+      cylL('brass', 0.009, 0.011, 0.038, 10, hndX, hndY + 0.056, t * 1.24, Math.PI * 0.5, 0, 0);
+      cylL('brass', 0.009, 0.011, 0.038, 10, hndX, hndY - 0.056, t * 1.24, Math.PI * 0.5, 0, 0);
+      cylL('brass', 0.011, 0.011, 0.128, 10, hndX, hndY, t * 1.66);
+      sphL('brass', 0.012, hndX, hndY + 0.062, t * 1.66);
+      sphL('brass', 0.012, hndX, hndY - 0.062, t * 1.66);
+    }
+
+    /* --- 3 Heavy Aged-Brass Barrel Hinges on Outer Edge of Front Doors --- */
+    if (opts.hingeSide) {
+      var hx = opts.hingeSide * (leafW * 0.5 - 0.008);
+      var hyList = [doorH * 0.14, doorH * 0.50, doorH * 0.86];
+      for (var hi = 0; hi < hyList.length; hi++) {
+        cylL('brass', 0.014, 0.014, 0.095, 10, hx, hyList[hi], t * 0.72);
+        sphL('brass', 0.015, hx, hyList[hi] + 0.050, t * 0.72);
+        sphL('brass', 0.015, hx, hyList[hi] - 0.050, t * 0.72);
+      }
+    }
+  }
+
+  /* ---------- Build Static Shell Body, Plinth, Pillars, Signboxes & Sloped Roof ---------- */
+  function buildShellBody(THREE, shell, PLAN, mats) {
+    var C = createCollector(THREE);
+    var INCH = PLAN.INCH;
+    var hw = PLAN.bodyW * 0.5;
+    var pw = PLAN.postW;
+    var ph = PLAN.postH;
+    var doorH = PLAN.doorH;
+    var doorY0 = PLAN.baseH;
+    var leafW = (PLAN.bodyW - 2 * pw - PLAN.divW) * 0.5;
+
+    /* 1. 3-Tier Chamfered Grounded Plinth (exact minY = 0.0000) */
+    var p1H = PLAN.baseH * 0.44;
+    var p2H = PLAN.baseH * 0.38;
+    var p3H = PLAN.baseH * 0.18;
+    C.addBox('blueDeep', PLAN.baseW + 0.05, p1H, PLAN.baseW + 0.05, 0, p1H * 0.5, 0);
+    C.addFrustum('blueMain', PLAN.baseW - 0.02, PLAN.baseW - 0.02, PLAN.baseW + 0.04, PLAN.baseW + 0.04, p2H, 0, p1H + p2H * 0.5, 0);
+    C.addFrustum('blueTrim', PLAN.bodyW + 0.06, PLAN.bodyW + 0.06, PLAN.baseW - 0.01, PLAN.baseW - 0.01, p3H, 0, p1H + p2H + p3H * 0.5, 0);
+
+    /* 2. Hollow Walk-In Core (3 solid walls + front transom above door, open doorway!) */
+    var coreH = PLAN.bodyH;
+    var coreY = PLAN.baseH + coreH * 0.5;
+    var bw = PLAN.bodyW;
+    var wallT = 0.065;
+    C.addBox('blueDeep', bw - 0.04, coreH, wallT, 0, coreY, -hw + wallT * 0.5);
+    C.addBox('blueDeep', wallT, coreH, bw - 0.04, -hw + wallT * 0.5, coreY, 0);
+    C.addBox('blueDeep', wallT, coreH, bw - 0.04,  hw - wallT * 0.5, coreY, 0);
+    var aboveH = PLAN.bodyH - doorH;
+    if (aboveH > 0.02) {
+      C.addBox('blueDeep', bw - 2 * pw, aboveH, wallT, 0, PLAN.baseH + doorH + aboveH * 0.5, hw - wallT * 0.5);
+    }
+
+    /* Sculpted front doorway rabbet frame (keeps doorway 100% open) */
+    C.addBox('blueDeep', leafW * 2 + PLAN.divW + 0.04, 0.04, 0.06, 0, doorY0 + doorH + 0.01, hw - 0.01);
+
+    /* 3. Four Fluted & Chamfered Corner Pillars with Base Plinths & Doric Capitals */
+    var pOff = hw - pw * 0.5 + 0.012;
+    var postY = PLAN.baseH + ph * 0.5;
+    var corners = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+    for (var ci = 0; ci < corners.length; ci++) {
+      var sx = corners[ci][0], sz = corners[ci][1];
+      var px = sx * pOff, pz = sz * pOff;
+      /* Main corner post */
+      C.addBox('blueMain', pw * 1.06, ph, pw * 1.06, px, postY, pz);
+      /* Subtle raised outer corner bevel ribs for fluted architectural silhouette */
+      C.addBox('blueTrim', pw * 0.34, ph - 0.14, pw * 1.14, px + sx * pw * 0.24, postY, pz);
+      C.addBox('blueTrim', pw * 1.14, ph - 0.14, pw * 0.34, px, postY, pz + sz * pw * 0.24);
+      /* Base collar block */
+      C.addFrustum('blueTrim', pw * 1.14, pw * 1.14, pw * 1.28, pw * 1.28, 0.12, px, PLAN.baseH + 0.06, pz);
+      /* Stepped Doric capital molding under cornice */
+      C.addFrustum('blueTrim', pw * 1.32, pw * 1.32, pw * 1.12, pw * 1.12, 0.075, px, PLAN.baseH + ph - 0.02, pz);
+      C.addBox('blueTrim', pw * 1.36, 0.045, pw * 1.36, px, PLAN.baseH + ph + 0.038, pz);
+    }
+
+    /* 4. All 4 Signboxes (Backlit "POLICE PUBLIC CALL BOX") + 3 Sealed Side/Back Elevations */
+    var signY = PLAN.baseH + PLAN.bodyH - PLAN.signH * 0.5 + 0.01;
+    var sides = [
+      { yaw: 0,             x: 0,   z: hw,  front: true },
+      { yaw: Math.PI,       x: 0,   z: -hw, front: false },
+      { yaw: Math.PI * 0.5, x: hw,  z: 0,   front: false },
+      { yaw: -Math.PI * 0.5,x: -hw, z: 0,   front: false }
+    ];
+
+    for (var si = 0; si < sides.length; si++) {
+      var s = sides[si];
+      var cy = Math.cos(s.yaw), sy = Math.sin(s.yaw);
+      /* Signbox housing proud of the wall */
+      var sbZ = 0.045;
+      var sbX = s.x + sbZ * sy;
+      var sbPz = s.z + sbZ * cy;
+      C.addBox('blueTrim', PLAN.signW + 0.08, PLAN.signH + 0.07, 0.095, sbX, signY, sbPz, 0, s.yaw, 0);
+      C.addBox('ironDark', PLAN.signW + 0.02, PLAN.signH + 0.01, 0.075, s.x + 0.062 * sy, signY, s.z + 0.062 * cy, 0, s.yaw, 0);
+      /* Backlit glowing sign plate */
+      C.addPlane('sign', PLAN.signW, PLAN.signH - 0.008, s.x + 0.104 * sy, signY, s.z + 0.104 * cy, 0, s.yaw, 0);
+      /* Projecting top signbox drip-cap hood */
+      C.addBox('blueTrim', PLAN.signW + 0.14, 0.042, 0.135, s.x + 0.060 * sy, signY + PLAN.signH * 0.5 + 0.045, s.z + 0.060 * cy, 0, s.yaw, 0);
+
+      /* Sealed side/back elevations: twin sculpted door-style bays + central mullion */
+      if (!s.front) {
+        var mid = PLAN.divW;
+        C.addBox('blueTrim', mid * 1.15, doorH, 0.055, s.x + 0.018 * sy, doorY0 + doorH * 0.5, s.z + 0.018 * cy, 0, s.yaw, 0);
+        var halfShift = mid * 0.5 + leafW * 0.5;
+        buildDoorLeafGeometry(C, PLAN, leafW, doorH, {
+          xOff: s.x - halfShift * cy + 0.010 * sy,
+          yOff: doorY0,
+          zOff: s.z + halfShift * sy + 0.010 * cy,
+          yaw: s.yaw,
+          phone: false,
+          rightFront: false,
+          hingeSide: 0
+        });
+        buildDoorLeafGeometry(C, PLAN, leafW, doorH, {
+          xOff: s.x + halfShift * cy + 0.010 * sy,
+          yOff: doorY0,
+          zOff: s.z - halfShift * sy + 0.010 * cy,
+          yaw: s.yaw,
+          phone: false,
+          rightFront: false,
+          hingeSide: 0
+        });
+      }
+    }
+
+    /* 5. Ornate Stepped Cornice & True 2-Tier Sloped Pyramidal Roof with Hip Ribs */
+    var roofY0 = PLAN.baseH + PLAN.bodyH + 0.045;
+    /* Lower overhanging cornice slab */
+    C.addFrustum('blueTrim', PLAN.bodyW + 0.14, PLAN.bodyW + 0.14, PLAN.bodyW + 0.06, PLAN.bodyW + 0.06, 0.065, 0, roofY0 + 0.032, 0);
+    /* Stepped upper roof tier 1 */
+    var r1 = PLAN.roof1 + 0.04;
+    var r1H = 0.075;
+    C.addFrustum('blueMain', r1 - 0.06, r1 - 0.06, r1, r1, r1H, 0, roofY0 + 0.065 + r1H * 0.5, 0);
+
+    /* Sloped lower pyramidal roof skirt */
+    var r2 = r1 - 2 * PLAN.inset;
+    var pH1 = PLAN.pitchH * 0.62;
+    var pY1 = roofY0 + 0.065 + r1H;
+    C.addFrustum('blueMain', r2 * 0.72, r2 * 0.72, r2 + 0.04, r2 + 0.04, pH1, 0, pY1 + pH1 * 0.5, 0);
+
+    /* Molded mid-roof step collar */
+    var midY = pY1 + pH1;
+    C.addBox('blueTrim', r2 * 0.76, 0.030, r2 * 0.76, 0, midY + 0.015, 0);
+
+    /* Upper sloped pyramidal crown */
+    var pH2 = PLAN.pitchH * 0.68;
+    var pY2 = midY + 0.030;
+    var plat = 8.4 * INCH;
+    C.addFrustum('blueMain', plat + 0.05, plat + 0.05, r2 * 0.72, r2 * 0.72, pH2, 0, pY2 + pH2 * 0.5, 0);
+
+    /* 4 Flush Diagonal Raised Roof Hip Ribs along the 4 pyramidal roof ridges */
+    var rOuterDiag = (r2 + 0.04) * 0.5 * Math.SQRT2;
+    var rInnerDiag = (plat + 0.05) * 0.5 * Math.SQRT2;
+    var horizRun = rOuterDiag - rInnerDiag;
+    var vertRise = (pY2 + pH2) - pY1;
+    var ribLen = Math.hypot(horizRun, vertRise);
+    var ribPitch = Math.atan2(vertRise, horizRun);
+    var rm = (rOuterDiag + rInnerDiag) * 0.5;
+    var midRibY = pY1 + vertRise * 0.5 + 0.008;
+    for (var ri = 0; ri < 4; ri++) {
+      var ra = ri * Math.PI * 0.5 + Math.PI * 0.25;
+      C.addBox('blueTrim', 0.040, 0.032, ribLen,
+        Math.sin(ra) * rm, midRibY, Math.cos(ra) * rm,
+        ribPitch, ra, 0);
+    }
+
+    /* Square Iron-Trimmed Lantern Pedestal Base (flush with roof crown) */
+    var capTop = pY2 + pH2;
+    C.addFrustum('ironDark', plat - 0.02, plat - 0.02, plat + 0.06, plat + 0.06, 0.046, 0, capTop + 0.023, 0);
+
+    var n = C.commitTo(shell, mats, 'glxTardis357_shell');
+    return { drawCalls: n, lampY0: capTop + 0.046 };
+  }
+
+  /* ---------- Build Openable Front Door Leaves (Exact Pivot Preserved!) ---------- */
+  function buildFrontLeaf(THREE, leafGroup, PLAN, mats, isLeft) {
+    var C = createCollector(THREE);
+    var pw = PLAN.postW;
+    var leafW = (PLAN.bodyW - 2 * pw - PLAN.divW) * 0.5;
+    var doorH = PLAN.doorH;
+    /* Hinge is at x = 0 of leafGroup:
+       left leaf extends +X from 0 to +leafW (center at +leafW/2)
+       right leaf extends -X from 0 to -leafW (center at -leafW/2) */
+    buildDoorLeafGeometry(C, PLAN, leafW, doorH, {
+      xOff: isLeft ? (leafW * 0.5) : (-leafW * 0.5),
+      yOff: 0,
+      zOff: 0.012,
+      yaw: 0,
+      phone: isLeft,
+      rightFront: !isLeft,
+      hingeSide: isLeft ? -1 : 1
+    });
+    return C.commitTo(leafGroup, mats, isLeft ? 'glxTardis357_leafL' : 'glxTardis357_leafR');
+  }
+
+  /* ---------- Build Sculpted Fresnel-Lens Wrought-Iron Roof Lantern ---------- */
+  function buildHeroLamp(THREE, lampGroup, PLAN, mats) {
+    var C = createCollector(THREE);
+    var INCH = PLAN.INCH;
+    var lampH = 9.0 * INCH;
+    var lampW = 5.6 * INCH;
+    var rGlass = lampW * 0.44;
+    var gh = lampH * 0.68;
+    var glassY = 0.042 + gh * 0.5;
+
+    /* Molded iron & brass base collar */
+    C.addCyl('ironDark', lampW * 0.58, lampW * 0.64, 0.036, 8, 0, 0.018, 0);
+    C.addTorus('brass', lampW * 0.52, 0.010, 8, 20, 0, 0.038, 0, Math.PI * 0.5, 0, 0);
+
+    /* Fresnel-ribbed glowing glass cylinder + horizontal prism rings */
+    C.addCyl('lampGlass', rGlass, rGlass, gh, 16, 0, glassY, 0);
+    for (var fi = -1; fi <= 1; fi++) {
+      C.addTorus('lampGlass', rGlass + 0.008, 0.009, 8, 20, 0, glassY + fi * (gh * 0.27), 0, Math.PI * 0.5, 0, 0);
+    }
+
+    /* 4 Slender Wrought-Iron Cage Stanchions + Upper Brass Rim */
+    var stR = lampW * 0.52;
+    for (var si = 0; si < 4; si++) {
+      var sa = si * Math.PI * 0.5 + Math.PI * 0.25;
+      C.addCyl('ironDark', 0.010, 0.012, gh + 0.025, 8, Math.sin(sa) * stR, glassY, Math.cos(sa) * stR);
+    }
+    var capY0 = 0.042 + gh;
+    C.addTorus('brass', lampW * 0.54, 0.010, 8, 20, 0, capY0 + 0.006, 0, Math.PI * 0.5, 0, 0);
+
+    /* Tiered Pagoda/Conical Wrought-Iron Lantern Roof Cap + Finial Spire */
+    C.addFrustum('ironDark', lampW * 0.92, lampW * 0.92, lampW * 1.18, lampW * 1.18, 0.034, 0, capY0 + 0.025, 0);
+    C.addCyl('ironDark', lampW * 0.14, lampW * 0.54, lampH * 0.24, 8, 0, capY0 + 0.042 + lampH * 0.12, 0);
+    var finY = capY0 + 0.042 + lampH * 0.24;
+    C.addCyl('brass', 0.012, 0.026, 0.035, 10, 0, finY + 0.016, 0);
+    C.addSphere('brass', 0.022, 10, 8, 0, finY + 0.046, 0);
+    C.addCyl('ironDark', 0.003, 0.012, 0.055, 8, 0, finY + 0.085, 0);
+
+    return C.commitTo(lampGroup, mats, 'glxTardis357_lamp');
+  }
+
+  /* ---------- Upgrade Live tardis1261 In-Place (Zero Destruction, Full Hook Preservation) ---------- */
+  function hideOldChildren(group, keepSet) {
+    for (var i = 0; i < group.children.length; i++) {
+      var ch = group.children[i];
+      if (!ch) continue;
+      if (ch.userData && ch.userData.glxTardis357) continue;
+      if (ch.isLight) continue;
+      if (keepSet && keepSet[ch.name]) continue;
+      ch.visible = false;
+    }
+  }
+
+  function defaultPlan() {
+    var HW = 0.85;
+    var INCH = (2 * HW) / 55;
+    return {
+      INCH: INCH,
+      baseW: 60.5 * INCH, bodyW: 55 * INCH, bodyH: 92 * INCH,
+      postW: 5 * INCH, postH: 84 * INCH, doorH: 82.125 * INCH, divW: 1.75 * INCH,
+      winW: 15.0 * INCH, winH: 17.75 * INCH, paneGap: 0.9 * INCH,
+      panelW: 15.0 * INCH, panelH: 16.75 * INCH,
+      phoneW: 11.25 * INCH, phoneH: 13.375 * INCH,
+      signH: 6.75 * INCH, signW: 43.5 * INCH,
+      roof1: 45.75 * INCH, inset: 3.375 * INCH, pitchH: 4.375 * INCH,
+      baseH: 8.0 * INCH
+    };
+  }
+
+  function upgradeShell(THREE, shell, PLAN) {
+    if (!THREE || !shell || shell.userData.__glxTardis357Done) return 0;
+    var mats = getMaterials(THREE);
+    var plan = PLAN || defaultPlan();
+
+    var leafL = shell.getObjectByName('leafL1261');
+    var leafR = shell.getObjectByName('leafR1261');
+    var lamp  = shell.getObjectByName('lamp1261');
+    var div   = shell.getObjectByName('doorDivider1261');
+
+    /* Hide legacy flat boxes & any glxPerf350Tardis merge of the old flat boxes */
+    hideOldChildren(shell, { leafL1261: 1, leafR1261: 1, lamp1261: 1, doorDivider1261: 1 });
+    if (div && div.material) {
+      div.material = mats.blueTrim;
+    }
+
+    var dc = 0;
+    var res = buildShellBody(THREE, shell, plan, mats);
+    dc += res.drawCalls;
+
+    if (leafL) {
+      hideOldChildren(leafL, null);
+      dc += buildFrontLeaf(THREE, leafL, plan, mats, true);
+    }
+    if (leafR) {
+      hideOldChildren(leafR, null);
+      dc += buildFrontLeaf(THREE, leafR, plan, mats, false);
+    }
+    if (lamp) {
+      hideOldChildren(lamp, null);
+      lamp.position.y = res.lampY0;
+      dc += buildHeroLamp(THREE, lamp, plan, mats);
+    }
+
+    /* Mark done for both our script and glx-perf-350 so it never re-merges our PBR meshes */
+    shell.userData.__glxTardis357Done = 1;
+    shell.userData.__p350Done = 1;
+
+    /* Freeze matrixAutoUpdate on our new static shell meshes for v1.2.356 CPU savings
+       (leaving leafL1261, leafR1261, lamp1261 dynamic so doors & lamp animate freely!) */
+    try {
+      shell.updateMatrixWorld(true);
+      for (var i = 0; i < shell.children.length; i++) {
+        var c = shell.children[i];
+        if (c && c.userData && c.userData.glxTardis357) {
+          c.matrixAutoUpdate = false;
+        }
+      }
+    } catch (_) {}
+
+    API.upgraded++;
+    API.drawCalls = dc;
+    return dc;
+  }
+
+  function upgradeAll() {
+    if (isOff()) return 0;
+    var THREE = W.THREE;
+    if (!THREE) return 0;
+    var count = 0;
+    try {
+      var U61 = W.__tbox1261;
+      if (U61 && U61._shell && !U61._shell.userData.__glxTardis357Done) {
+        if (upgradeShell(THREE, U61._shell, U61.PLAN) > 0) count++;
+      } else if (W.scene && typeof W.scene.getObjectByName === 'function') {
+        var sh = W.scene.getObjectByName('tardis1261');
+        if (sh && !sh.userData.__glxTardis357Done) {
+          if (upgradeShell(THREE, sh, U61 && U61.PLAN) > 0) count++;
+        }
+      }
+    } catch (e) {
+      API.err = String(e);
+    }
+    return count;
+  }
+
+  /* ---------- Standalone Preview Builder for QA & Visual Inspection ---------- */
+  function buildPreview(opts) {
+    var THREE = W.THREE;
+    if (!THREE) return null;
+    opts = opts || {};
+    var PLAN = defaultPlan();
+    var mats = getMaterials(THREE);
+
+    var root = new THREE.Group();
+    root.name = 'tardis1261';
+    var res = buildShellBody(THREE, root, PLAN, mats);
+
+    var pw = PLAN.postW;
+    var leafW = (PLAN.bodyW - 2 * pw - PLAN.divW) * 0.5;
+    var doorY0 = PLAN.baseH;
+    var frontZ = PLAN.bodyW * 0.5;
+
+    var div = new THREE.Mesh(new THREE.BoxGeometry(PLAN.divW, PLAN.doorH, 0.052), mats.blueTrim);
+    div.name = 'doorDivider1261';
+    div.position.set(0, doorY0 + PLAN.doorH * 0.5, frontZ + 0.012);
+    root.add(div);
+
+    var leafL = new THREE.Group();
+    leafL.name = 'leafL1261';
+    leafL.position.set(-(PLAN.divW * 0.5 + leafW), doorY0, frontZ);
+    if (opts.openLeft) leafL.rotation.y = -opts.openLeft;
+    root.add(leafL);
+    var dcL = buildFrontLeaf(THREE, leafL, PLAN, mats, true);
+
+    var leafR = new THREE.Group();
+    leafR.name = 'leafR1261';
+    leafR.position.set(PLAN.divW * 0.5 + leafW, doorY0, frontZ);
+    if (opts.openRight) leafR.rotation.y = opts.openRight;
+    root.add(leafR);
+    var dcR = buildFrontLeaf(THREE, leafR, PLAN, mats, false);
+
+    var lamp = new THREE.Group();
+    lamp.name = 'lamp1261';
+    lamp.position.set(0, res.lampY0, 0);
+    root.add(lamp);
+    var dcLamp = buildHeroLamp(THREE, lamp, PLAN, mats);
+
+    root.userData.drawCalls = res.drawCalls + dcL + dcR + dcLamp + 1;
+    return root;
+  }
+
+  API.upgradeAll = upgradeAll;
+  API.buildPreview = buildPreview;
+  API.stats = function () {
+    return {
+      ver: API.ver,
+      on: API.on,
+      off: API.off,
+      upgraded: API.upgraded,
+      drawCalls: API.drawCalls,
+      err: API.err
+    };
+  };
+
+  /* Bounded lightweight boot poll (cleared immediately on upgrade, ZERO rAF, ZERO render wrap) */
+  if (typeof W.setInterval === 'function') {
+    var ticks = 0;
+    var timer = W.setInterval(function () {
+      ticks++;
+      if (isOff() || upgradeAll() > 0 || ticks >= 40) {
+        W.clearInterval(timer);
+      }
+    }, 350);
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script id="glx-living-feel-351">
+/* GLX-LIVING-FEEL-351 (Animations): Living World & 1P Combat-Feel Pack.
+   1) 1P Combat & Movement Feel (vm333_armL/R & vm333_handL/R only; vm333_gripR untouched):
+      - Smooth strafe-tilt and camera turn-lag inertia for weighted arm motion.
+      - Crisp crouch/sneak arm settle (gentle lower and inward brace).
+      - Punchy mining/sword swing follow-through and off-hand recoil counter-balance.
+   2) 4K Clansmen Living Highland Presence:
+      - Gentle Highland breeze ripple on kilt/plaid/tassel pivots.
+      - Dynamic guard/alert stance (targe brace + vigilant head scan) when hostiles or Night UFO
+        are within 24 blocks, yielding cleanly whenever glx-ani-perfection-349 is talking.
+   3) 4K Wildlife & Hostile Mob Living Reactions:
+      - Proximity head-tracking toward player (<= 10 blocks) + natural ear/tail micro-flicks on
+        friendly wildlife (Highland cows, sheep, deer, cats, wolves).
+      - Crisp 200ms damped hit-flinch recoil pulse on hostile mobs when HP drops.
+   Safety: zero extra rAF loops (piggybacks on renderer.render instance), zero per-frame
+   allocations, zero per-frame tree walks, 0.0000 restore drift, Sonic freeze respected,
+   auto-skips dt > 20ms or distance > 36 blocks.
+   Off-switches: ?noLivingFeel351=1, window.__noLivingFeel351, localStorage.glen_nolivingfeel351='1'.
+   Telemetry: window.__livingFeel351. */
+(function glxLivingFeel351(W) {
+  'use strict';
+  if (W.__livingFeel351Init) return;
+  W.__livingFeel351Init = 1;
+
+  var qs = '';
+  try { qs = String((W.location && W.location.search) || ''); } catch (_) {}
+  var offQ = false;
+  try { offQ = /[?&]noLivingFeel351=(1|true|yes)?(&|#|$)/i.test(qs); } catch (_) {}
+  if (offQ) W.__noLivingFeel351 = true;
+
+  function lsOff() {
+    try { return !!(W.localStorage && W.localStorage.glen_nolivingfeel351 === '1'); } catch (_) { return false; }
+  }
+  function isOff() {
+    return offQ || !!W.__noLivingFeel351 || lsOff();
+  }
+
+  var U = W.__livingFeel351 = {
+    ver: '1.2.351',
+    on: isOff() ? 0 : 1,
+    hooked: 0,
+    frames: 0,
+    fpFrames: 0,
+    worldFrames: 0,
+    dtSkipped: 0,
+    farSkipped: 0,
+    frozenSkipped: 0,
+    crouchFrames: 0,
+    swingPulses: 0,
+    clanBreezeFrames: 0,
+    clanAlertFrames: 0,
+    clanTalkYields: 0,
+    wildLookFrames: 0,
+    wildFlickFrames: 0,
+    hostileFlinches: 0,
+    restored: 0,
+    maxDrift: 0,
+    err: null
+  };
+
+  function ERR(where, e) {
+    if (!U.err) U.err = where + ': ' + String((e && e.message) || e).substring(0, 160);
+  }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function wrapPi(a) {
+    while (a > Math.PI) a -= 6.283185307179586;
+    while (a < -Math.PI) a += 6.283185307179586;
+    return a;
+  }
+  function nowMs() {
+    return (W.performance && typeof W.performance.now === 'function') ? W.performance.now() : (+new Date());
+  }
+  function halted() {
+    try {
+      if (typeof paused !== 'undefined' && paused) return true;
+      if (typeof started !== 'undefined' && !started) return true;
+    } catch (_) {}
+    return false;
+  }
+  function getP() {
+    try { return (typeof P !== 'undefined' && P) ? P : (W.P || null); } catch (_) { return W.P || null; }
+  }
+  function getMobs() {
+    try { return (typeof mobs !== 'undefined' && mobs) ? mobs : (W.mobs || null); } catch (_) { return W.mobs || null; }
+  }
+  function getScene() {
+    try { return (typeof scene !== 'undefined' && scene) ? scene : (W.scene || null); } catch (_) { return W.scene || null; }
+  }
+  function getRenderer() {
+    try { return (typeof renderer !== 'undefined' && renderer) ? renderer : (W.renderer || null); } catch (_) { return W.renderer || null; }
+  }
+  function isSonicFrozen(m) {
+    try {
+      return !!(W.__sonic338 && typeof W.__sonic338.isFrozen === 'function' && W.__sonic338.isFrozen(m));
+    } catch (_) { return false; }
+  }
+
+  /* ===================== Pre-allocated Restore Stack (Zero Per-Frame Allocs) ===================== */
+  var RS_MAX = 320;
+  var RS = [];
+  var rsN = 0;
+  for (var ri = 0; ri < RS_MAX; ri++) {
+    RS.push({ o: null, pos: 0, px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0 });
+  }
+
+  function pushFull(o, dx, dy, dz, rx, ry, rz) {
+    if (!o || !o.position || !o.rotation || rsN >= RS_MAX) return;
+    if (dx === 0 && dy === 0 && dz === 0 && rx === 0 && ry === 0 && rz === 0) return;
+    var s = RS[rsN++];
+    s.o = o; s.pos = 1;
+    s.px = o.position.x; s.py = o.position.y; s.pz = o.position.z;
+    s.rx = o.rotation.x; s.ry = o.rotation.y; s.rz = o.rotation.z;
+    o.position.x = s.px + dx; o.position.y = s.py + dy; o.position.z = s.pz + dz;
+    o.rotation.x = s.rx + rx; o.rotation.y = s.ry + ry; o.rotation.z = s.rz + rz;
+  }
+
+  function pushRot(o, rx, ry, rz) {
+    if (!o || !o.rotation || rsN >= RS_MAX) return;
+    if (rx === 0 && ry === 0 && rz === 0) return;
+    var s = RS[rsN++];
+    s.o = o; s.pos = 0;
+    s.rx = o.rotation.x; s.ry = o.rotation.y; s.rz = o.rotation.z;
+    o.rotation.x = s.rx + rx; o.rotation.y = s.ry + ry; o.rotation.z = s.rz + rz;
+  }
+
+  function restoreTo(base) {
+    for (var i = rsN - 1; i >= base; i--) {
+      var s = RS[i], o = s.o;
+      if (o) {
+        if (s.pos) {
+          o.position.x = s.px; o.position.y = s.py; o.position.z = s.pz;
+        }
+        o.rotation.x = s.rx; o.rotation.y = s.ry; o.rotation.z = s.rz;
+        var dr = Math.abs(o.rotation.x - s.rx) + Math.abs(o.rotation.y - s.ry) + Math.abs(o.rotation.z - s.rz);
+        if (s.pos) dr += Math.abs(o.position.x - s.px) + Math.abs(o.position.y - s.py) + Math.abs(o.position.z - s.pz);
+        if (dr > U.maxDrift) U.maxDrift = dr;
+        s.o = null;
+      }
+    }
+    if (rsN > base) U.restored += (rsN - base);
+    rsN = base;
+  }
+
+  /* ===================== Bounded Non-Traverse Child Lookup (One-Time Cache) ===================== */
+  function findChild(root, name, depth) {
+    if (!root || !root.children || depth > 4) return null;
+    var ch = root.children;
+    for (var i = 0; i < ch.length; i++) {
+      var c = ch[i];
+      if (!c) continue;
+      if (c.name === name) return c;
+    }
+    if (depth < 4) {
+      for (var j = 0; j < ch.length; j++) {
+        var sub = findChild(ch[j], name, depth + 1);
+        if (sub) return sub;
+      }
+    }
+    return null;
+  }
+
+  function findChildAny(root, n0, n1, n2, n3, depth) {
+    if (!root || !root.children || depth > 4) return null;
+    var ch = root.children;
+    for (var i = 0; i < ch.length; i++) {
+      var c = ch[i];
+      if (!c) continue;
+      var nm = c.name;
+      if (nm === n0 || nm === n1 || nm === n2 || nm === n3) return c;
+    }
+    if (depth < 4) {
+      for (var j = 0; j < ch.length; j++) {
+        var sub = findChildAny(ch[j], n0, n1, n2, n3, depth + 1);
+        if (sub) return sub;
+      }
+    }
+    return null;
+  }
+
+  /* ===================== 1) 1P Combat & Movement Feel ===================== */
+  var armL = null, armR = null, handL = null, handR = null;
+  var fpHavePrev = false;
+  var fpPrevYaw = 0, fpPrevPitch = 0, fpPrevX = 0, fpPrevZ = 0;
+  var lagYaw = 0, lagPitch = 0, strafeSm = 0;
+  var crouchK = 0;
+  var prevSwing = 0, swingPulseT = -1;
+  var fpLastStepMs = -1;
+
+  function resolveFpParts(sc) {
+    if (armR && armL && armR.parent && armL.parent) return true;
+    var root = null;
+    try {
+      var vm = W.__fpVm333;
+      if (vm && vm.vs) root = vm.vs;
+    } catch (_) {}
+    if (!root) root = sc;
+    if (!root) return false;
+    armL = findChild(root, 'vm333_armL', 0);
+    armR = findChild(root, 'vm333_armR', 0);
+    handL = armL ? findChild(armL, 'vm333_handL', 0) : findChild(root, 'vm333_handL', 0);
+    handR = armR ? findChild(armR, 'vm333_handR', 0) : findChild(root, 'vm333_handR', 0);
+    return !!(armL || armR);
+  }
+
+  function isSneaking(p) {
+    try {
+      if (typeof sneakHeld !== 'undefined' && sneakHeld) return true;
+    } catch (_) {}
+    if (W.sneakHeld) return true;
+    if (p && (p.crouching || p.sneaking || p.crouch || p.sneak)) return true;
+    return false;
+  }
+
+  function readSwingVal(p) {
+    var sv = 0;
+    try { if (typeof swingT !== 'undefined' && swingT > 0) sv = +swingT; } catch (_) {}
+    if (!sv && W.swingT > 0) sv = +W.swingT;
+    if (!sv && p && p.swingT > 0) sv = +p.swingT;
+    return sv;
+  }
+
+  function stepFp(dt, tms) {
+    if (fpLastStepMs === tms) return;
+    fpLastStepMs = tms;
+    var p = getP();
+    if (!p) return;
+
+    var yaw = +p.yaw || 0;
+    var pitch = +p.pitch || 0;
+    var px = +p.x || 0;
+    var pz = +p.z || 0;
+
+    if (!fpHavePrev) {
+      fpPrevYaw = yaw; fpPrevPitch = pitch; fpPrevX = px; fpPrevZ = pz;
+      fpHavePrev = true;
+    }
+
+    var dYaw = clamp(wrapPi(yaw - fpPrevYaw), -0.35, 0.35);
+    var dPitch = clamp(pitch - fpPrevPitch, -0.25, 0.25);
+    var dx = px - fpPrevX;
+    var dz = pz - fpPrevZ;
+    fpPrevYaw = yaw; fpPrevPitch = pitch; fpPrevX = px; fpPrevZ = pz;
+
+    /* project horizontal movement onto camera right axis */
+    var invDt = dt > 0.001 ? (1 / dt) : 60;
+    var vx = (typeof p.vx === 'number' && Math.abs(p.vx) > 0.001) ? p.vx : (dx * invDt);
+    var vz = (typeof p.vz === 'number' && Math.abs(p.vz) > 0.001) ? p.vz : (dz * invDt);
+    var cy = Math.cos(yaw), sy = Math.sin(yaw);
+    var strafeV = clamp(vx * cy + vz * sy, -6, 6) / 6;
+
+    var aYaw = clamp(dt * 12, 0, 1);
+    var aStr = clamp(dt * 10, 0, 1);
+    lagYaw += (clamp(dYaw * 2.4, -0.18, 0.18) - lagYaw) * aYaw;
+    lagPitch += (clamp(dPitch * 1.8, -0.12, 0.12) - lagPitch) * aYaw;
+    strafeSm += (strafeV - strafeSm) * aStr;
+
+    var crTarget = isSneaking(p) ? 1 : 0;
+    crouchK += (crTarget - crouchK) * clamp(dt * 14, 0, 1);
+
+    var sv = readSwingVal(p);
+    if (sv > prevSwing + 0.02 || (sv > 0.01 && prevSwing <= 0.01)) {
+      swingPulseT = 0;
+      U.swingPulses++;
+    }
+    prevSwing = sv;
+
+    if (swingPulseT >= 0) {
+      swingPulseT += dt;
+      if (swingPulseT >= 0.22) swingPulseT = -1;
+    }
+  }
+
+  function applyFp(sc) {
+    if (!resolveFpParts(sc)) return;
+    /* inertia + strafe tilt */
+    var swX = -lagYaw * 0.075 - strafeSm * 0.014;
+    var swY = -lagPitch * 0.045;
+    var swRoll = -strafeSm * 0.055 - lagYaw * 0.22;
+    var swRy = -lagYaw * 0.30;
+    var swRx = -lagPitch * 0.24;
+
+    /* crouch settle */
+    var cDy = -0.028 * crouchK;
+    var cIn = 0.016 * crouchK;
+    var cRoll = 0.055 * crouchK;
+    var cRx = 0.040 * crouchK;
+    if (crouchK > 0.05) U.crouchFrames++;
+
+    /* punchy swing follow-through & off-hand counter-balance */
+    var sp = 0, wrSnap = 0;
+    if (swingPulseT >= 0) {
+      var u = swingPulseT / 0.22;
+      sp = Math.sin(u * Math.PI) * Math.exp(-u * 2.2);
+      wrSnap = (u < 0.35 ? (u / 0.35) : Math.cos((u - 0.35) / 0.65 * Math.PI * 1.35) * Math.exp(-(u - 0.35) * 3.0));
+    }
+
+    if (armR) {
+      pushFull(
+        armR,
+        swX - cIn - 0.008 * sp,
+        swY + cDy - 0.014 * sp,
+        -0.024 * sp,
+        swRx + cRx + 0.11 * sp,
+        swRy - 0.06 * sp,
+        swRoll + cRoll - 0.07 * sp
+      );
+    }
+    if (armL) {
+      pushFull(
+        armL,
+        swX + cIn + 0.010 * sp,
+        swY + cDy + 0.008 * sp,
+        0.018 * sp,
+        swRx + cRx - 0.075 * sp,
+        swRy + 0.05 * sp,
+        swRoll - cRoll + 0.08 * sp
+      );
+    }
+    if (handR) {
+      pushRot(
+        handR,
+        0.16 * wrSnap - lagPitch * 0.12,
+        -lagYaw * 0.18 - 0.07 * wrSnap,
+        -0.09 * wrSnap - strafeSm * 0.03
+      );
+    }
+    if (handL) {
+      pushRot(
+        handL,
+        -0.08 * sp - lagPitch * 0.10,
+        -lagYaw * 0.14 + 0.05 * sp,
+        0.07 * sp - strafeSm * 0.03
+      );
+    }
+    U.fpFrames++;
+  }
+
+  /* ===================== 2) 4K Clansmen Living Highland Presence ===================== */
+  var HOSTILE_MAP = {
+    skeleton: 1, blackskel: 1, bskel: 1, black_skeleton: 1,
+    spider: 1, nspider: 1, zombie: 1, mossy: 1, guardian: 1,
+    imp: 1, treeman: 1, voidclad_drone: 1, wraith: 1, phantom: 1
+  };
+  var FRIENDLY_MAP = {
+    cow: 1, hcow: 1, highland_cow: 1, sheep: 1, deer: 1, stag: 1,
+    cat: 1, bcat: 1, blackcat: 1, black_cat: 1,
+    wolf: 1, dog: 1, fox: 1, hare: 1, otter: 1, badger: 1, goat: 1, horse: 1, pony: 1
+  };
+
+  function isHostileMob(m) {
+    return !!(m && (m.hostile || HOSTILE_MAP[m.kind]));
+  }
+  function isFriendlyWild(m) {
+    if (!m || m.kind === 'clansman' || isHostileMob(m)) return false;
+    return !!(FRIENDLY_MAP[m.kind] || m.friendly || m.__wildlife335);
+  }
+
+  var ufoCached = null;
+  function getActiveUfo(sc) {
+    if (ufoCached && ufoCached.parent) return ufoCached;
+    ufoCached = null;
+    if (sc && sc.children) {
+      var ch = sc.children;
+      for (var i = 0; i < ch.length; i++) {
+        if (ch[i] && ch[i].name === 'glx_night_ufo') { ufoCached = ch[i]; break; }
+      }
+    }
+    return ufoCached;
+  }
+
+  function isClanTalking(m, tms) {
+    if (!m) return false;
+    if (m.__talking) return true;
+    var ap = m.__ap349s;
+    if (ap && ap.talkEnd > tms) return true;
+    return false;
+  }
+
+  function ensureMobCache(m, idx) {
+    var st = m.__lf351;
+    if (st && st.g === m.g) return st;
+    var g = m.g;
+    var head = m.head || findChild(g, 'head', 0);
+    var armL0 = (m.arms && m.arms[0]) ? m.arms[0] : findChild(g, 'armL', 0);
+    var armR0 = (m.arms && m.arms[1]) ? m.arms[1] : findChild(g, 'armR', 0);
+    var targe = findChild(g, 'targe', 0);
+    var kilt = findChildAny(g, 'glx_clan350_kilt_plaid', 'glx_clan350_hd_plaid', 'kilt', 'plaid', 0);
+    var tassel = findChildAny(g, 'tassel', 'sash', 'sporran', 'glx_clan350_hardware', 0);
+    var ear0 = (m.ears && m.ears[0]) ? m.ears[0] : findChild(g, 'ear0', 0);
+    var ear1 = (m.ears && m.ears[1]) ? m.ears[1] : findChild(g, 'ear1', 0);
+    var tail = m.tail || findChild(g, 'tail', 0);
+    var torso = m.torso || findChild(g, 'torso', 0);
+    st = {
+      g: g,
+      head: head,
+      armL: armL0,
+      armR: armR0,
+      targe: targe,
+      kilt: kilt,
+      tassel: tassel,
+      ear0: ear0,
+      ear1: ear1,
+      tail: tail,
+      torso: torso,
+      ph: ((idx + 1) * 1.6180339) % 6.2831853,
+      alertK: 0,
+      lookYaw: 0,
+      lookPitch: 0,
+      flickCd: 1.2 + (((idx * 73) % 100) * 0.025),
+      flickT: -1,
+      lastHp: (typeof m.hp === 'number') ? m.hp : -1,
+      lastFlash: (typeof m.flash === 'number') ? m.flash : 0,
+      flinchT: -1
+    };
+    m.__lf351 = st;
+    return st;
+  }
+
+  function hasDangerWithin24(m, list, ufo) {
+    var mp = m.g.position;
+    if (ufo && ufo.parent) {
+      var nu = W.__nightUfo;
+      if (!nu || typeof nu.isActive !== 'function' || nu.isActive()) {
+        var ux = ufo.position.x - mp.x, uz = ufo.position.z - mp.z;
+        if (ux * ux + uz * uz <= 576) return true;
+      }
+    }
+    if (list) {
+      for (var i = 0; i < list.length; i++) {
+        var o = list[i];
+        if (!o || o === m || !o.g || !isHostileMob(o)) continue;
+        if (typeof o.hp === 'number' && o.hp <= 0) continue;
+        var op = o.g.position;
+        var dx = op.x - mp.x, dy = op.y - mp.y, dz = op.z - mp.z;
+        if (dx * dx + dy * dy + dz * dz <= 576) return true;
+      }
+    }
+    return false;
+  }
+
+  function applyClansman(m, st, dt, tsec, tms, list, ufo) {
+    if (m.sleeping) return;
+    /* Highland breeze ripple on kilt / plaid / tassel */
+    var breezeA = Math.sin(tsec * 2.3 + st.ph) * 0.018 + Math.sin(tsec * 4.7 + st.ph * 1.7) * 0.009;
+    var breezeB = Math.cos(tsec * 1.9 + st.ph * 0.8) * 0.014;
+    if (st.kilt) {
+      pushRot(st.kilt, clamp(breezeB, -0.022, 0.022), 0, clamp(breezeA, -0.030, 0.030));
+      U.clanBreezeFrames++;
+    }
+    if (st.tassel && st.tassel !== st.kilt) {
+      pushRot(st.tassel, clamp(breezeB * 1.2, -0.025, 0.025), 0, clamp(breezeA * 1.25, -0.035, 0.035));
+    }
+
+    /* Dynamic guard/alert stance; yield cleanly when talking */
+    var talking = isClanTalking(m, tms);
+    if (talking) {
+      st.alertK += (0 - st.alertK) * clamp(dt * 10, 0, 1);
+      U.clanTalkYields++;
+      return;
+    }
+
+    var danger = hasDangerWithin24(m, list, ufo);
+    st.alertK += ((danger ? 1 : 0) - st.alertK) * clamp(dt * 6, 0, 1);
+    if (st.alertK > 0.02) {
+      var ak = st.alertK;
+      if (st.armL && !(m.swing > 0)) {
+        pushRot(st.armL, -0.24 * ak, 0.08 * ak, 0.10 * ak);
+      }
+      if (st.targe) {
+        pushRot(st.targe, 0.04 * ak, 0.12 * ak, 0);
+      }
+      if (st.head) {
+        var scan = Math.sin(tsec * 2.1 + st.ph) * 0.18 * ak;
+        pushRot(st.head, -0.04 * ak, scan, 0);
+      }
+      U.clanAlertFrames++;
+    }
+  }
+
+  /* ===================== 3) 4K Wildlife & Hostile Mob Living Reactions ===================== */
+  function applyFriendlyWild(m, st, dt, tsec, p, dSq) {
+    /* Proximity head-tracking within 10 blocks (dSq <= 100) */
+    var tgtYaw = 0, tgtPitch = 0;
+    if (dSq <= 100 && st.head && p) {
+      var mp = m.g.position;
+      var dx = p.x - mp.x;
+      var dz = p.z - mp.z;
+      var hDist = Math.sqrt(dx * dx + dz * dz) || 0.001;
+      var worldYaw = Math.atan2(dx, dz);
+      var relYaw = wrapPi(worldYaw - (+m.g.rotation.y || 0));
+      if (Math.abs(relYaw) < 1.35) {
+        tgtYaw = clamp(relYaw * 0.65, -0.55, 0.55);
+        var dy = (p.y + 1.4) - (mp.y + 0.9);
+        tgtPitch = clamp(-Math.atan2(dy, hDist) * 0.45, -0.25, 0.28);
+      }
+    }
+    var aLook = clamp(dt * 7, 0, 1);
+    st.lookYaw += (tgtYaw - st.lookYaw) * aLook;
+    st.lookPitch += (tgtPitch - st.lookPitch) * aLook;
+    if (st.head && (Math.abs(st.lookYaw) > 0.004 || Math.abs(st.lookPitch) > 0.004)) {
+      pushRot(st.head, st.lookPitch, st.lookYaw, 0);
+      U.wildLookFrames++;
+    }
+
+    /* Natural ear/tail micro-flicks */
+    if (st.flickT >= 0) {
+      st.flickT += dt;
+      if (st.flickT >= 0.18) {
+        st.flickT = -1;
+        st.flickCd = 2.0 + ((st.ph * 1.7 + tsec * 0.3) % 2.4);
+      }
+    } else {
+      st.flickCd -= dt;
+      if (st.flickCd <= 0) st.flickT = 0;
+    }
+
+    var flick = 0;
+    if (st.flickT >= 0) {
+      flick = Math.sin((st.flickT / 0.18) * Math.PI) * 0.22;
+    }
+    var wag = Math.sin(tsec * 3.8 + st.ph) * 0.08 + flick * 0.45;
+    var anyFlick = false;
+    if (st.ear0 && flick > 0.002) { pushRot(st.ear0, 0, 0, flick); anyFlick = true; }
+    if (st.ear1 && flick > 0.002) { pushRot(st.ear1, 0, 0, -flick * 0.8); anyFlick = true; }
+    if (st.tail) { pushRot(st.tail, 0, wag, wag * 0.35); anyFlick = true; }
+    if (anyFlick) U.wildFlickFrames++;
+  }
+
+  function applyHostileMob(m, st, dt) {
+    /* Detect HP drop or hit flash jump */
+    var hpNow = (typeof m.hp === 'number') ? m.hp : -1;
+    var flNow = (typeof m.flash === 'number') ? m.flash : 0;
+    if (st.lastHp >= 0 && hpNow >= 0 && hpNow < st.lastHp) {
+      st.flinchT = 0.20;
+      U.hostileFlinches++;
+    } else if (flNow > st.lastFlash + 0.05 && st.flinchT < 0) {
+      st.flinchT = 0.20;
+      U.hostileFlinches++;
+    }
+    st.lastHp = hpNow;
+    st.lastFlash = flNow;
+
+    if (st.flinchT >= 0) {
+      var elapsed = 0.20 - st.flinchT;
+      var u = clamp(elapsed / 0.20, 0, 1);
+      var k = Math.sin(u * Math.PI) * Math.exp(-elapsed * 7.5);
+      st.flinchT -= dt;
+      if (st.flinchT < 0) st.flinchT = -1;
+
+      var target = st.torso || m.g;
+      pushFull(target, 0, 0.045 * k, 0, -0.22 * k, 0, 0.06 * k);
+      if (st.head && st.head !== target) {
+        pushRot(st.head, -0.16 * k, 0, 0);
+      }
+    }
+  }
+
+  function applyWorld(sc, dt, tms) {
+    var p = getP();
+    if (!p) return;
+    var tsec = tms * 0.001;
+    var list = getMobs();
+    var ufo = getActiveUfo(sc);
+
+    if (list && list.length) {
+      for (var i = 0; i < list.length; i++) {
+        var m = list[i];
+        if (!m || !m.g || !m.g.position) continue;
+        if (typeof m.hp === 'number' && m.hp <= 0) continue;
+
+        var mp = m.g.position;
+        var dx = mp.x - p.x, dy = mp.y - p.y, dz = mp.z - p.z;
+        var dSq = dx * dx + dy * dy + dz * dz;
+        if (dSq > 1296) { U.farSkipped++; continue; }
+
+        if (isSonicFrozen(m)) { U.frozenSkipped++; continue; }
+
+        var st = ensureMobCache(m, i);
+        if (m.kind === 'clansman') {
+          applyClansman(m, st, dt, tsec, tms, list, ufo);
+        } else if (isHostileMob(m)) {
+          applyHostileMob(m, st, dt);
+        } else if (isFriendlyWild(m)) {
+          applyFriendlyWild(m, st, dt, tsec, p, dSq);
+        }
+      }
+    }
+
+    /* Optional Scottish wildlife registry (window.__scottishWildlife335.active) */
+    var sw = W.__scottishWildlife335;
+    if (sw && sw.active && sw.active.length) {
+      var act = sw.active;
+      for (var j = 0; j < act.length; j++) {
+        var w = act[j];
+        if (!w || !w.g || !w.g.position) continue;
+        var wp = w.g.position;
+        var wdx = wp.x - p.x, wdy = wp.y - p.y, wdz = wp.z - p.z;
+        var wdSq = wdx * wdx + wdy * wdy + wdz * wdz;
+        if (wdSq > 1296) { U.farSkipped++; continue; }
+        if (isSonicFrozen(w)) { U.frozenSkipped++; continue; }
+        var wst = ensureMobCache(w, 200 + j);
+        applyFriendlyWild(w, wst, dt, tsec, p, wdSq);
+      }
+    }
+    U.worldFrames++;
+  }
+
+  /* ===================== Piggyback on renderer.render (Zero Extra rAF) ===================== */
+  var lastFrameMs = 0;
+  var curFrameDt = 0.0166;
+  var curFrameSkip = false;
+  var curFrameStamp = -1;
+
+  function beginFrameClock(tms) {
+    /* If VM pass runs immediately after world pass (< 2ms), reuse same frame dt/skip */
+    if (curFrameStamp >= 0 && (tms - curFrameStamp) < 2.0) return;
+    curFrameStamp = tms;
+    var dtMs = lastFrameMs ? (tms - lastFrameMs) : 16.6;
+    lastFrameMs = tms;
+    if (dtMs > 20.0) {
+      curFrameSkip = true;
+      curFrameDt = 0.0166;
+      U.dtSkipped++;
+    } else {
+      curFrameSkip = false;
+      curFrameDt = dtMs > 0.5 ? (dtMs * 0.001) : 0.0166;
+    }
+  }
+
+  function installRenderHook() {
+    if (U.hooked) return true;
+    var rd = getRenderer();
+    if (!rd || typeof rd.render !== 'function') return false;
+    if (rd.render.__glxLivingFeel351) { U.hooked = 1; return true; }
+
+    var origRender = rd.render;
+    var wrapped = function glxLivingFeel351Render(sc, cam) {
+      if (isOff() || halted()) {
+        U.on = isOff() ? 0 : 1;
+        return origRender.call(this, sc, cam);
+      }
+      U.on = 1;
+      var tms = nowMs();
+      beginFrameClock(tms);
+      if (curFrameSkip) {
+        return origRender.call(this, sc, cam);
+      }
+
+      var base = rsN;
+      try {
+        U.frames++;
+        var vm = W.__fpVm333;
+        var mainSc = getScene();
+        var isVmPass = !!(vm && vm.vs && sc === vm.vs);
+        var isMainPass = !isVmPass && (!mainSc || sc === mainSc);
+
+        if (isVmPass || (!vm || !vm.vs)) {
+          stepFp(curFrameDt, tms);
+          applyFp(sc);
+        }
+        if (isMainPass) {
+          applyWorld(sc, curFrameDt, tms);
+        }
+      } catch (e) {
+        ERR('preRender', e);
+        restoreTo(base);
+      }
+
+      try {
+        return origRender.call(this, sc, cam);
+      } finally {
+        try { restoreTo(base); } catch (e2) { ERR('restore', e2); }
+      }
+    };
+    wrapped.__glxLivingFeel351 = 1;
+    rd.render = wrapped;
+    U.hooked = 1;
+    return true;
+  }
+
+  /* Attach immediately if renderer exists; otherwise poll briefly until ready, then clear */
+  var attachIv = null;
+  if (!installRenderHook() && typeof W.setInterval === 'function') {
+    var tries = 0;
+    attachIv = W.setInterval(function () {
+      try {
+        if (isOff() || installRenderHook() || ++tries > 60) {
+          W.clearInterval(attachIv);
+          attachIv = null;
+        }
+      } catch (e) {
+        ERR('attach', e);
+        W.clearInterval(attachIv);
+        attachIv = null;
+      }
+    }, 250);
+  }
+
+  U.install = installRenderHook;
+  U.resetClock = function () { lastFrameMs = 0; curFrameStamp = -1; fpLastStepMs = -1; };
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-highland-sky-water-351">
+/* GLX-HIGHLAND-SKY-WATER-351 (Earth Accuracy 3d):
+ * Scottish Highland Mountain Horizon Ring (2 layered 360-deg rings),
+ * Golden-Hour Glen Horizon Glow Band, and Loch Shoreline Ripple/Foam Edge.
+ * Strictly additive, <= 4 draw calls, 0 dynamic lights, 0 extra rAF loops,
+ * 0 graph walks, 0 per-frame allocations, castles & original block tiles untouched.
+ * Off-switches: ?noSkyWater351=1 | window.__noSkyWater351 = true | localStorage.glen_noskywater351 = '1'
+ */
+(function glxHighlandSkyWater351() {
+  'use strict';
+  var WIN = typeof window !== 'undefined' ? window : globalThis;
+  if (!WIN || WIN.__glxSkyWater351Init) return;
+  WIN.__glxSkyWater351Init = true;
+
+  var STATE = {
+    ver: 'sw351-1',
+    enabled: 1,
+    built: 0,
+    visible: false,
+    mode: 'hidden',
+    drawCalls: 0,
+    shoreStripCount: 0,
+    outerRadius: 0,
+    innerRadius: 0,
+    sunElev: 0.5,
+    goldK: 0,
+    previewMode: null,
+    worldKey: '',
+    err: null
+  };
+
+  function ERR(where, e) {
+    if (!STATE.err) STATE.err = where + ': ' + String((e && e.message) || e).slice(0, 180);
+  }
+
+  function isOff() {
+    try { if (WIN.__noSkyWater351) return true; } catch (_) {}
+    try {
+      var q = new URLSearchParams((WIN.location && WIN.location.search) || '');
+      var v = q.get('noSkyWater351') || q.get('noskywater351');
+      if (v === '1' || v === 'true') return true;
+    } catch (_) {}
+    try {
+      if (WIN.localStorage && WIN.localStorage.getItem('glen_noskywater351') === '1') return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function getScene() {
+    try { if (typeof scene !== 'undefined' && scene) return scene; } catch (_) {}
+    return WIN.scene || null;
+  }
+  function getCamera() {
+    try { if (typeof camera !== 'undefined' && camera) return camera; } catch (_) {}
+    return WIN.camera || null;
+  }
+  function getPlayer() {
+    try { if (typeof P !== 'undefined' && P) return P; } catch (_) {}
+    return WIN.P || null;
+  }
+  function getSea() {
+    try { if (typeof SEA === 'number' && isFinite(SEA)) return SEA; } catch (_) {}
+    if (typeof WIN.SEA === 'number' && isFinite(WIN.SEA)) return WIN.SEA;
+    return 41;
+  }
+  function getDims() {
+    var w = 0, h = 0, d = 0;
+    try { w = typeof W === 'number' ? W : (WIN.W || 0); } catch (_) {}
+    try { h = typeof H === 'number' ? H : (WIN.H || 0); } catch (_) {}
+    try { d = typeof D === 'number' ? D : (WIN.D || 0); } catch (_) {}
+    return { w: w, h: h, d: d };
+  }
+  function getWorldArr() {
+    try { if (typeof world !== 'undefined' && world) return world; } catch (_) {}
+    return WIN.world || null;
+  }
+  function isStarted() {
+    try { if (typeof started !== 'undefined') return !!started; } catch (_) {}
+    if (typeof WIN.started !== 'undefined') return !!WIN.started;
+    return !!(getScene() && getCamera());
+  }
+
+  function isOverworldVisible() {
+    var pl = getPlayer();
+    var cam = getCamera();
+    if (!cam) return false;
+    try {
+      if (typeof DIM !== 'undefined' && DIM && DIM.cur) return false;
+      if (WIN.DIM && WIN.DIM.cur) return false;
+    } catch (_) {}
+    try {
+      if (WIN.__tbox && WIN.__tbox.inside) return false;
+      if (WIN.__tardisDim347 && WIN.__tardisDim347.active) return false;
+      if (WIN.__cityMode || WIN.__inCity) return false;
+      if (WIN.__uw) return false;
+    } catch (_) {}
+    var py = pl && isFinite(pl.y) ? pl.y : (cam.position ? cam.position.y : getSea());
+    if (py < -10) return false;
+    var ck = 0;
+    try { if (typeof caveK === 'number') ck = Math.max(ck, caveK); } catch (_) {}
+    try { if (typeof caveL === 'number') ck = Math.max(ck, caveL); } catch (_) {}
+    try { if (typeof WIN.caveK === 'number') ck = Math.max(ck, WIN.caveK); } catch (_) {}
+    if (ck > 0.68) return false;
+    return true;
+  }
+
+  /* Deterministic hash for mountain silhouettes & shoreline scan */
+  function hsh(a, b, s) {
+    var n = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul((s || 0) | 0, 1442695041);
+    n = (n ^ (n >>> 13)) >>> 0;
+    n = Math.imul(n, 1274126177) >>> 0;
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+  }
+
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+  /* Read castles (read-only) so shoreline foam never intrudes inside castle moats/keeps */
+  function readCastles() {
+    var out = [];
+    try {
+      var cs = (typeof g9castles !== 'undefined' && g9castles) || WIN.g9castles || [];
+      for (var i = 0; i < cs.length; i++) {
+        var c = cs[i];
+        if (c && c.length >= 3 && isFinite(+c[1]) && isFinite(+c[2])) {
+          var kind = String(c[0] || '');
+          out.push({ x: +c[1], z: +c[2], r: kind === 'citadel' ? 42 : 34 });
+        }
+      }
+    } catch (_) {}
+    try {
+      var bc = WIN.__gb6 && typeof WIN.__gb6.blackC === 'function' ? WIN.__gb6.blackC() : null;
+      if (bc && bc.length >= 3 && isFinite(+bc[1]) && isFinite(+bc[2])) {
+        out.push({ x: +bc[1], z: +bc[2], r: 34 });
+      }
+    } catch (_) {}
+    return out;
+  }
+
+  function nearCastle(cs, x, z) {
+    for (var i = 0; i < cs.length; i++) {
+      var dx = x - cs[i].x, dz = z - cs[i].z, r = cs[i].r;
+      if (dx * dx + dz * dz < r * r) return true;
+    }
+    return false;
+  }
+
+  function getWaterId() {
+    try { if (typeof T !== 'undefined' && T && typeof T.WATER === 'number') return T.WATER; } catch (_) {}
+    if (WIN.T && typeof WIN.T.WATER === 'number') return WIN.T.WATER;
+    return 5;
+  }
+
+  function isNaturalBank(b, waterId) {
+    if (!b || b === waterId) return false;
+    try {
+      if (typeof LEAFY !== 'undefined' && LEAFY && LEAFY[b]) return false;
+      if (typeof LOGGY !== 'undefined' && LOGGY && LOGGY[b]) return false;
+      if (typeof PLANT !== 'undefined' && PLANT && PLANT[b]) return false;
+    } catch (_) {}
+    return b === 1 || b === 2 || b === 3 || b === 4 || b === 6 || b === 7 || b === 12 || b === 142 || b === 144 || b === 202;
+  }
+
+  /* ---------------- Procedural 256x256 Loch Shoreline Foam & Ripple Texture ---------------- */
+  function buildShoreTexture() {
+    var doc = WIN.document;
+    if (!doc || !doc.createElement) return null;
+    var S = 256;
+    var c = doc.createElement('canvas');
+    c.width = S; c.height = S;
+    var g = c.getContext && c.getContext('2d');
+    if (!g) return null;
+
+    g.clearRect(0, 0, S, S);
+
+    /* Soft shoreline foam band near top edge (v ~ 0.15..0.55) with full feathering to 0 alpha on all 4 sides */
+    var grad = g.createLinearGradient(0, 0, 0, S);
+    grad.addColorStop(0.00, 'rgba(235, 246, 255, 0.0)');
+    grad.addColorStop(0.14, 'rgba(242, 250, 255, 0.72)');
+    grad.addColorStop(0.30, 'rgba(225, 242, 252, 0.42)');
+    grad.addColorStop(0.55, 'rgba(195, 226, 244, 0.18)');
+    grad.addColorStop(0.82, 'rgba(180, 218, 240, 0.05)');
+    grad.addColorStop(1.00, 'rgba(180, 218, 240, 0.0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, S, S);
+
+    /* Organic shoreline foam lace & secondary water ripple arcs */
+    for (var i = 0; i < 42; i++) {
+      var x = hsh(i, 1, 911) * S;
+      var y = 16 + hsh(i, 2, 911) * 86;
+      var rw = 10 + hsh(i, 3, 911) * 28;
+      var rh = 2.5 + hsh(i, 4, 911) * 6.5;
+      var al = 0.18 + hsh(i, 5, 911) * 0.36;
+      g.fillStyle = 'rgba(248, 253, 255, ' + al.toFixed(3) + ')';
+      g.beginPath();
+      g.ellipse(x, y, rw, rh, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    /* Fine water-sheen ripple streaks further out from bank */
+    g.lineWidth = 2.2;
+    for (var r = 0; r < 14; r++) {
+      var ry = 105 + r * 9.5 + hsh(r, 1, 919) * 4;
+      var x0 = hsh(r, 2, 919) * S * 0.5;
+      var len = 36 + hsh(r, 3, 919) * 85;
+      var ra = Math.max(0.04, 0.24 - r * 0.014);
+      g.strokeStyle = 'rgba(232, 246, 255, ' + ra.toFixed(3) + ')';
+      g.beginPath();
+      g.moveTo(x0, ry);
+      g.quadraticCurveTo(x0 + len * 0.5, ry - 3.5, x0 + len, ry);
+      g.stroke();
+    }
+
+    /* Gentle horizontal end-feather mask so individual shoreline strips blend cleanly */
+    g.globalCompositeOperation = 'destination-in';
+    var hMask = g.createLinearGradient(0, 0, S, 0);
+    hMask.addColorStop(0.00, 'rgba(255,255,255,0.0)');
+    hMask.addColorStop(0.10, 'rgba(255,255,255,1.0)');
+    hMask.addColorStop(0.90, 'rgba(255,255,255,1.0)');
+    hMask.addColorStop(1.00, 'rgba(255,255,255,0.0)');
+    g.fillStyle = hMask;
+    g.fillRect(0, 0, S, S);
+    g.globalCompositeOperation = 'source-over';
+
+    var tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    if (typeof THREE.sRGBEncoding !== 'undefined') tex.encoding = THREE.sRGBEncoding;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  /* ---------------- Mountain Horizon Ring Geometry Builder ----------------
+   * Unit-radius (r = 1.0) closed 360-deg Scottish Munro / Foothill silhouette mesh.
+   * Scaled dynamically in XZ to sit inside camera.far & skyDome.
+   * 4 vertical rows: deep skirt -> valley base -> mid ridge -> sculpted Munro crest.
+   */
+  function buildMountainRingGeo(opts) {
+    var segs = opts.segs;
+    var rows = 4; /* 0: deep skirt, 1: lower slope, 2: upper slope, 3: ridge crest */
+    var pos = [];
+    var col = [];
+    var uv = [];
+    var idx = [];
+
+    function ridgeProfile(ang) {
+      var a = ang + opts.phase;
+      /* Layered broad Highland Bens, corrie saddles, and craggy crests */
+      var h = 0.50;
+      h += 0.24 * Math.sin(a * 3.0 + 0.4);
+      h += 0.16 * Math.sin(a * 7.0 - 1.1);
+      h += 0.11 * Math.cos(a * 11.0 + 2.3);
+      h += 0.08 * Math.sin(a * 17.0 + 0.7);
+      h += 0.05 * Math.cos(a * 29.0 - 0.8);
+      /* Subtle ridgeline sharpening (authentic Scottish Munro shoulders) */
+      var ridge = 1.0 - Math.abs(Math.sin(a * 5.0 + opts.phase * 1.7));
+      h = h * 0.78 + ridge * ridge * 0.28;
+      /* Keep northern sector slightly lower so Northern Lights aurora shines cleanly above */
+      var northK = Math.max(0, Math.sin(ang));
+      h *= (1.0 - northK * opts.northDip);
+      return clamp(h, 0.12, 1.0);
+    }
+
+    var heights = new Float32Array(segs + 1);
+    for (var i = 0; i <= segs; i++) {
+      heights[i] = ridgeProfile((i / segs) * Math.PI * 2);
+    }
+
+    var cSkirt = opts.cSkirt;
+    var cBase = opts.cBase;
+    var cMid = opts.cMid;
+    var cPeak = opts.cPeak;
+    var cSnow = opts.cSnow;
+
+    for (var r = 0; r < rows; r++) {
+      for (var s = 0; s <= segs; s++) {
+        var frac = s / segs;
+        var ang = frac * Math.PI * 2;
+        var h01 = heights[s];
+        var hPrev = heights[s > 0 ? s - 1 : segs - 1];
+        var hNext = heights[s < segs ? s + 1 : 1];
+        var slope = clamp((hNext - hPrev) * 10.0, -1.0, 1.0);
+        var peakH = opts.minH + h01 * (opts.maxH - opts.minH);
+
+        var y, rad, cr, cg, cb, vFrac;
+        if (r === 0) {
+          y = opts.skirtY;
+          rad = 1.00;
+          cr = cSkirt[0]; cg = cSkirt[1]; cb = cSkirt[2];
+          vFrac = 0.0;
+        } else if (r === 1) {
+          y = peakH * 0.26;
+          rad = 0.992;
+          cr = cBase[0]; cg = cBase[1]; cb = cBase[2];
+          vFrac = 0.32;
+        } else if (r === 2) {
+          y = peakH * 0.68;
+          rad = 0.996;
+          cr = cMid[0]; cg = cMid[1]; cb = cMid[2];
+          vFrac = 0.72;
+        } else {
+          y = peakH;
+          rad = 1.00;
+          var snowK = opts.snow ? clamp((h01 - 0.74) * 3.2, 0.0, 0.55) : 0.0;
+          cr = cPeak[0] + (cSnow[0] - cPeak[0]) * snowK;
+          cg = cPeak[1] + (cSnow[1] - cPeak[1]) * snowK;
+          cb = cPeak[2] + (cSnow[2] - cPeak[2]) * snowK;
+          vFrac = 1.0;
+        }
+
+        /* Subtle slope facet shading for 3D ridge volume without dynamic lights */
+        var facet = 1.0 + slope * 0.14 * vFrac;
+        /* Faint heather/moss patch modulation on lower/mid slopes */
+        var heather = Math.sin(ang * 13.0 + opts.phase) * 0.5 + 0.5;
+        if (r === 1) {
+          cr += heather * 0.035;
+          cb += heather * 0.03;
+        }
+
+        pos.push(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
+        col.push(clamp(cr * facet, 0, 1), clamp(cg * facet, 0, 1), clamp(cb * facet, 0, 1));
+        uv.push(frac, vFrac);
+      }
+    }
+
+    var stride = segs + 1;
+    for (var rr = 0; rr < rows - 1; rr++) {
+      for (var ss = 0; ss < segs; ss++) {
+        var a = rr * stride + ss;
+        var b = a + 1;
+        var c = (rr + 1) * stride + ss;
+        var d = c + 1;
+        idx.push(a, c, b, b, c, d);
+      }
+    }
+
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    return geo;
+  }
+
+  function buildMountainShader(uniforms) {
+    return new THREE.ShaderMaterial({
+      uniforms: uniforms,
+      vertexColors: true,
+      fog: false,
+      side: THREE.DoubleSide,
+      depthWrite: true,
+      transparent: false,
+      vertexShader: [
+        'varying vec3 vCol;',
+        'varying vec2 vUv;',
+        'varying vec3 vDir;',
+        'void main() {',
+        '  vCol = color;',
+        '  vUv = uv;',
+        '  vDir = normalize(vec3(position.x, 0.0, position.z));',
+        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'uniform vec3 uTint;',
+        'uniform vec3 uFogCol;',
+        'uniform vec3 uGoldCol;',
+        'uniform vec3 uSunDir;',
+        'uniform float uHazeBase;',
+        'uniform float uHazeTop;',
+        'uniform float uGoldK;',
+        'varying vec3 vCol;',
+        'varying vec2 vUv;',
+        'varying vec3 vDir;',
+        'void main() {',
+        '  vec3 base = vCol * uTint;',
+        '  float sunDot = max(0.0, dot(normalize(vDir), normalize(vec3(uSunDir.x, 0.0, uSunDir.z))));',
+        '  float rim = pow(sunDot, 3.0) * smoothstep(0.45, 1.0, vUv.y) * uGoldK;',
+        '  base += uGoldCol * rim * 0.42;',
+        '  float hz = mix(uHazeBase, uHazeTop, smoothstep(0.08, 0.96, vUv.y));',
+        '  vec3 outCol = mix(base, uFogCol, clamp(hz, 0.0, 0.95));',
+        '  gl_FragColor = vec4(outCol, 1.0);',
+        '}'
+      ].join('\n')
+    });
+  }
+
+  /* ---------------- Golden-Hour Glen Horizon Glow Band ---------------- */
+  function buildGlowBandGeo(segs) {
+    var pos = [];
+    var uv = [];
+    var idx = [];
+    var yBot = -10.0;
+    var yTop = 44.0;
+    for (var r = 0; r < 2; r++) {
+      var y = r === 0 ? yBot : yTop;
+      for (var s = 0; s <= segs; s++) {
+        var frac = s / segs;
+        var ang = frac * Math.PI * 2;
+        pos.push(Math.cos(ang), y, Math.sin(ang));
+        uv.push(frac, r);
+      }
+    }
+    var stride = segs + 1;
+    for (var ss = 0; ss < segs; ss++) {
+      var a = ss, b = ss + 1, c = stride + ss, d = stride + ss + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    return geo;
+  }
+
+  function buildGlowBandMat(uniforms) {
+    return new THREE.ShaderMaterial({
+      uniforms: uniforms,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      vertexShader: [
+        'varying vec2 vUv;',
+        'varying vec3 vDir;',
+        'void main() {',
+        '  vUv = uv;',
+        '  vDir = normalize(vec3(position.x, 0.0, position.z));',
+        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'uniform vec3 uSunDir;',
+        'uniform vec3 uWarmCol;',
+        'uniform vec3 uRoseCol;',
+        'uniform float uGoldK;',
+        'varying vec2 vUv;',
+        'varying vec3 vDir;',
+        'void main() {',
+        '  float d = max(0.0, dot(normalize(vDir), normalize(vec3(uSunDir.x, 0.0, uSunDir.z))));',
+        '  float az = pow(d, 2.2) * 0.85 + pow(d, 8.0) * 0.65 + 0.10;',
+        '  float v = vUv.y;',
+        '  float vBand = smoothstep(0.0, 0.24, v) * (1.0 - smoothstep(0.30, 0.96, v));',
+        '  vec3 col = mix(uWarmCol, uRoseCol, smoothstep(0.18, 0.78, v));',
+        '  float alpha = az * vBand * uGoldK * 0.56;',
+        '  gl_FragColor = vec4(col, alpha);',
+        '}'
+      ].join('\n')
+    });
+  }
+
+  /* ---------------- Scene Objects & Reusable Scratch Variables (0 per-frame alloc) ---------------- */
+  var root = null;
+  var horizonGroup = null;
+  var outerMesh = null, innerMesh = null, glowMesh = null, shoreMesh = null;
+  var outerU = null, innerU = null, glowU = null;
+  var shoreMat = null, shoreTex = null;
+  var hooked = false;
+  var lastTickMs = 0;
+
+  var C_TINT_DAY_OUT = null, C_TINT_GOLD_OUT = null, C_TINT_NIGHT_OUT = null;
+  var C_TINT_DAY_IN = null, C_TINT_GOLD_IN = null, C_TINT_NIGHT_IN = null;
+  var C_SHORE_DAY = null, C_SHORE_GOLD = null, C_SHORE_NIGHT = null;
+  var C_TMP_FOG = null, C_TMP_SUN = null;
+
+  function initColors() {
+    if (C_TINT_DAY_OUT) return;
+    C_TINT_DAY_OUT = new THREE.Color(0x8ea8c6);
+    C_TINT_GOLD_OUT = new THREE.Color(0x8a5b62);
+    C_TINT_NIGHT_OUT = new THREE.Color(0x182238);
+
+    C_TINT_DAY_IN = new THREE.Color(0x7c9698);
+    C_TINT_GOLD_IN = new THREE.Color(0x6e4a52);
+    C_TINT_NIGHT_IN = new THREE.Color(0x121b2c);
+
+    C_SHORE_DAY = new THREE.Color(0xeef8ff);
+    C_SHORE_GOLD = new THREE.Color(0xffe0b8);
+    C_SHORE_NIGHT = new THREE.Color(0x7d9cc0);
+
+    C_TMP_FOG = new THREE.Color(0xb9c6c9);
+    C_TMP_SUN = new THREE.Vector3(0.8, 0.4, 0.4);
+  }
+
+  /* ---------------- Loch Shoreline Scan & InstancedMesh Population ---------------- */
+  var MAX_SHORE = 120;
+
+  function populateShoreStrips() {
+    if (!shoreMesh) return;
+    var wArr = getWorldArr();
+    var dims = getDims();
+    if (!wArr || dims.w < 16 || dims.d < 16 || dims.h < 16) {
+      shoreMesh.count = 0;
+      shoreMesh.visible = false;
+      STATE.shoreStripCount = 0;
+      return;
+    }
+
+    var sea = getSea();
+    var waterId = getWaterId();
+    var cs = readCastles();
+    var W0 = dims.w, H0 = dims.h, D0 = dims.d;
+    var idxAt = function (x, y, z) { return (x * H0 + y) * D0 + z; };
+
+    /* Collect candidate natural shoreline edge tiles across the world (step 2 for clean spacing) */
+    var dirs = [
+      [1, 0, Math.PI * 0.5],
+      [-1, 0, -Math.PI * 0.5],
+      [0, 1, 0],
+      [0, -1, Math.PI]
+    ];
+
+    var cands = [];
+    var margin = 4;
+    for (var x = margin; x < W0 - margin; x += 2) {
+      for (var z = margin; z < D0 - margin; z += 2) {
+        if (sea < 2 || sea >= H0 - 1) continue;
+        if (wArr[idxAt(x, sea - 1, z)] !== waterId) continue;
+        if (wArr[idxAt(x, sea, z)] !== 0) continue;
+        if (nearCastle(cs, x + 0.5, z + 0.5)) continue;
+
+        for (var k = 0; k < 4; k++) {
+          var nx = x + dirs[k][0], nz = z + dirs[k][1];
+          var nb = wArr[idxAt(nx, sea - 1, nz)];
+          if (isNaturalBank(nb, waterId)) {
+            cands.push({
+              x: x + 0.5 + dirs[k][0] * 0.30,
+              z: z + 0.5 + dirs[k][1] * 0.30,
+              ry: dirs[k][2],
+              h: hsh(x, z, 351)
+            });
+            break;
+          }
+        }
+      }
+    }
+
+    /* Prioritize strips nearest world center / player spawn while spreading evenly across lochs */
+    var pl = getPlayer();
+    var refX = (pl && isFinite(pl.x)) ? pl.x : W0 * 0.5;
+    var refZ = (pl && isFinite(pl.z)) ? pl.z : D0 * 0.5;
+    cands.sort(function (a, b) {
+      var da = (a.x - refX) * (a.x - refX) + (a.z - refZ) * (a.z - refZ);
+      var db = (b.x - refX) * (b.x - refX) + (b.z - refZ) * (b.z - refZ);
+      return da - db;
+    });
+
+    var count = Math.min(MAX_SHORE, cands.length);
+    var m4 = new THREE.Matrix4();
+    var q4 = new THREE.Quaternion();
+    var e3 = new THREE.Euler(0, 0, 0, 'YXZ');
+    var v3 = new THREE.Vector3();
+    var s3 = new THREE.Vector3();
+    var yPos = sea - 0.06;
+
+    for (var i = 0; i < count; i++) {
+      var c = cands[i];
+      v3.set(c.x, yPos, c.z);
+      e3.set(-Math.PI * 0.5, c.ry, 0);
+      q4.setFromEuler(e3);
+      var sw = 1.15 + c.h * 0.75;
+      var sd = 0.78 + hsh(i, 7, 351) * 0.42;
+      s3.set(sw, sd, 1.0);
+      m4.compose(v3, q4, s3);
+      shoreMesh.setMatrixAt(i, m4);
+    }
+
+    shoreMesh.count = count;
+    shoreMesh.instanceMatrix.needsUpdate = true;
+    shoreMesh.visible = count > 0;
+    STATE.shoreStripCount = count;
+  }
+
+  /* ---------------- Build Scene Graph (<= 4 draw calls total) ---------------- */
+  function buildAll() {
+    var sc = getScene();
+    if (!sc || typeof THREE === 'undefined' || !THREE) return false;
+    if (root) {
+      if (root.parent !== sc) sc.add(root);
+      return true;
+    }
+
+    try {
+      initColors();
+      root = new THREE.Group();
+      root.name = 'glxHighlandSkyWater351';
+
+      horizonGroup = new THREE.Group();
+      horizonGroup.name = 'glxHorizonRings351';
+      root.add(horizonGroup);
+
+      /* 1) Outer Scottish Munro / Ben Horizon Ring (1 draw call) */
+      outerU = {
+        uTint: { value: C_TINT_DAY_OUT.clone() },
+        uFogCol: { value: new THREE.Color(0xb9c6c9) },
+        uGoldCol: { value: new THREE.Color(0xff9b4a) },
+        uSunDir: { value: new THREE.Vector3(0.8, 0.3, 0.4) },
+        uHazeBase: { value: 0.84 },
+        uHazeTop: { value: 0.30 },
+        uGoldK: { value: 0.0 }
+      };
+      var outerGeo = buildMountainRingGeo({
+        segs: 144,
+        phase: 0.35,
+        minH: 13.0,
+        maxH: 31.0,
+        skirtY: -28.0,
+        northDip: 0.24,
+        snow: true,
+        cSkirt: [0.24, 0.28, 0.32],
+        cBase: [0.25, 0.31, 0.26],
+        cMid: [0.33, 0.39, 0.47],
+        cPeak: [0.43, 0.48, 0.56],
+        cSnow: [0.76, 0.80, 0.85]
+      });
+      outerMesh = new THREE.Mesh(outerGeo, buildMountainShader(outerU));
+      outerMesh.name = 'glxOuterMunros351';
+      outerMesh.frustumCulled = false;
+      outerMesh.renderOrder = -7;
+      horizonGroup.add(outerMesh);
+
+      /* 2) Inner Nearer Foothills & Glens Ring (1 draw call) */
+      innerU = {
+        uTint: { value: C_TINT_DAY_IN.clone() },
+        uFogCol: { value: new THREE.Color(0xb9c6c9) },
+        uGoldCol: { value: new THREE.Color(0xf58a42) },
+        uSunDir: { value: new THREE.Vector3(0.8, 0.3, 0.4) },
+        uHazeBase: { value: 0.78 },
+        uHazeTop: { value: 0.16 },
+        uGoldK: { value: 0.0 }
+      };
+      var innerGeo = buildMountainRingGeo({
+        segs: 120,
+        phase: 2.15,
+        minH: 5.5,
+        maxH: 16.5,
+        skirtY: -24.0,
+        northDip: 0.18,
+        snow: false,
+        cSkirt: [0.19, 0.24, 0.20],
+        cBase: [0.20, 0.27, 0.21],
+        cMid: [0.28, 0.31, 0.33],
+        cPeak: [0.34, 0.36, 0.40],
+        cSnow: [0.40, 0.42, 0.46]
+      });
+      innerMesh = new THREE.Mesh(innerGeo, buildMountainShader(innerU));
+      innerMesh.name = 'glxInnerFoothills351';
+      innerMesh.frustumCulled = false;
+      innerMesh.renderOrder = -6;
+      horizonGroup.add(innerMesh);
+
+      /* 3) Golden-Hour Glen Horizon Glow Band (1 draw call) */
+      glowU = {
+        uSunDir: { value: new THREE.Vector3(0.8, 0.2, 0.4) },
+        uWarmCol: { value: new THREE.Color(0xff9c42) },
+        uRoseCol: { value: new THREE.Color(0xd96b7c) },
+        uGoldK: { value: 0.0 }
+      };
+      var glowGeo = buildGlowBandGeo(72);
+      glowMesh = new THREE.Mesh(glowGeo, buildGlowBandMat(glowU));
+      glowMesh.name = 'glxGoldenGlow351';
+      glowMesh.frustumCulled = false;
+      glowMesh.renderOrder = -8;
+      glowMesh.visible = false;
+      horizonGroup.add(glowMesh);
+
+      /* 4) Loch Shoreline Ripple/Foam Edge (1 InstancedMesh draw call) */
+      shoreTex = buildShoreTexture();
+      var shoreGeo = new THREE.PlaneGeometry(1.0, 0.46);
+      shoreMat = new THREE.MeshBasicMaterial({
+        color: 0xeef8ff,
+        map: shoreTex || null,
+        transparent: true,
+        opacity: 0.56,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+        fog: true
+      });
+      shoreMesh = new THREE.InstancedMesh(shoreGeo, shoreMat, MAX_SHORE);
+      shoreMesh.name = 'glxShoreFoam351';
+      shoreMesh.count = 0;
+      shoreMesh.frustumCulled = false;
+      shoreMesh.castShadow = false;
+      shoreMesh.receiveShadow = false;
+      shoreMesh.renderOrder = 2;
+      shoreMesh.visible = false;
+      root.add(shoreMesh);
+
+      sc.add(root);
+      STATE.built = 1;
+      populateShoreStrips();
+      updateEnvironment(true);
+      return true;
+    } catch (e) {
+      ERR('buildAll', e);
+      return false;
+    }
+  }
+
+  /* ---------------- Read Live Time-of-Day & Sun Direction (0 allocations) ---------------- */
+  function readSunAndDay() {
+    var dl = 1.0, sy = 0.55, sx = 0.72, sz = 0.32, wd = 0.0;
+    try { if (typeof daylight === 'number' && isFinite(daylight)) dl = daylight; } catch (_) {}
+    try { if (typeof WIN.daylight === 'number' && isFinite(WIN.daylight)) dl = WIN.daylight; } catch (_) {}
+    try { if (typeof weather !== 'undefined' && weather && isFinite(weather.dark)) wd = weather.dark; } catch (_) {}
+    try {
+      var su = (typeof skyUniforms !== 'undefined' && skyUniforms) || WIN.skyUniforms;
+      if (su && su.sunDir && su.sunDir.value) {
+        var v = su.sunDir.value;
+        var len = Math.hypot(v.x, v.y, v.z);
+        if (len > 1e-4) {
+          sx = v.x / len; sy = v.y / len; sz = v.z / len;
+        }
+      }
+    } catch (_) {}
+
+    if (STATE.previewMode === 'day') {
+      dl = 1.0; sy = 0.62; sx = 0.68; sz = 0.36; wd = 0.0;
+    } else if (STATE.previewMode === 'golden' || STATE.previewMode === 'sunset' || STATE.previewMode === 'dawn') {
+      dl = 0.42; sy = 0.06; sx = 0.94; sz = 0.32; wd = 0.0;
+    } else if (STATE.previewMode === 'night') {
+      dl = 0.02; sy = -0.45; sx = -0.75; sz = 0.32; wd = 0.0;
+    }
+
+    C_TMP_SUN.set(sx, sy, sz);
+    var gold = clamp(1.0 - Math.abs(sy - 0.06) / 0.24, 0.0, 1.0) * (1.0 - clamp(wd * 0.85, 0.0, 0.85));
+    var night = clamp((0.36 - dl) / 0.34, 0.0, 1.0);
+    return { dl: clamp(dl, 0, 1), sy: sy, gold: gold, night: night, wd: clamp(wd, 0, 1) };
+  }
+
+  /* ---------------- Fast Position Follow + Throttled Atmosphere Update ---------------- */
+  function updatePositionOnly() {
+    if (!horizonGroup) return;
+    var pl = getPlayer();
+    var cam = getCamera();
+    var px = (pl && isFinite(pl.x)) ? pl.x : (cam && cam.position ? cam.position.x : 0);
+    var pz = (pl && isFinite(pl.z)) ? pl.z : (cam && cam.position ? cam.position.z : 0);
+    horizonGroup.position.set(px, getSea() - 6.0, pz);
+  }
+
+  function updateEnvironment(force) {
+    if (!root) return;
+    if (isOff()) {
+      STATE.enabled = 0;
+      STATE.visible = false;
+      STATE.mode = 'hidden';
+      STATE.drawCalls = 0;
+      root.visible = false;
+      return;
+    }
+    STATE.enabled = 1;
+
+    var now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    if (!force && (now - lastTickMs) < 220) return;
+    lastTickMs = now;
+
+    var show = isOverworldVisible();
+    root.visible = show;
+    STATE.visible = show;
+
+    if (!show) {
+      STATE.mode = 'hidden';
+      STATE.drawCalls = 0;
+      return;
+    }
+
+    updatePositionOnly();
+
+    /* Dynamically fit horizon rings cleanly inside camera.far and skyDome (radius <= min(130, far*0.8)) */
+    var cam = getCamera();
+    var camFar = (cam && isFinite(cam.far) && cam.far > 40) ? cam.far : 130;
+    var outerR = Math.max(46, Math.min(camFar * 0.76, 120));
+    var innerR = outerR * 0.84;
+    var glowR = Math.min(outerR * 1.03, camFar * 0.79, 124);
+    var yScale = clamp(outerR / 96.0, 0.74, 1.18);
+
+    outerMesh.scale.set(outerR, yScale, outerR);
+    innerMesh.scale.set(innerR, yScale, innerR);
+    glowMesh.scale.set(glowR, yScale, glowR);
+    STATE.outerRadius = Math.round(outerR * 10) / 10;
+    STATE.innerRadius = Math.round(innerR * 10) / 10;
+
+    /* Sync fog color */
+    var sc = getScene();
+    if (sc && sc.fog && sc.fog.color) {
+      C_TMP_FOG.copy(sc.fog.color);
+    } else {
+      C_TMP_FOG.setHex(0xb9c6c9);
+    }
+
+    var env = readSunAndDay();
+    STATE.sunElev = Math.round(env.sy * 1000) / 1000;
+    STATE.goldK = Math.round(env.gold * 1000) / 1000;
+
+    if (STATE.previewMode === 'golden' || STATE.previewMode === 'sunset' || STATE.previewMode === 'dawn') {
+      C_TMP_FOG.setHex(0xc98b6b);
+    } else if (STATE.previewMode === 'night') {
+      C_TMP_FOG.setHex(0x101829);
+    }
+
+    /* Blend day -> golden -> night tints without allocating new Color objects */
+    outerU.uTint.value.copy(C_TINT_DAY_OUT).lerp(C_TINT_NIGHT_OUT, env.night).lerp(C_TINT_GOLD_OUT, env.gold * 0.72);
+    innerU.uTint.value.copy(C_TINT_DAY_IN).lerp(C_TINT_NIGHT_IN, env.night).lerp(C_TINT_GOLD_IN, env.gold * 0.65);
+
+    outerU.uFogCol.value.copy(C_TMP_FOG);
+    innerU.uFogCol.value.copy(C_TMP_FOG);
+    outerU.uSunDir.value.copy(C_TMP_SUN);
+    innerU.uSunDir.value.copy(C_TMP_SUN);
+    outerU.uGoldK.value = env.gold;
+    innerU.uGoldK.value = env.gold * 0.75;
+
+    var rainHaze = env.wd * 0.14;
+    outerU.uHazeBase.value = clamp(0.84 + rainHaze - env.night * 0.12, 0.55, 0.94);
+    outerU.uHazeTop.value = clamp(0.28 + rainHaze - env.night * 0.14, 0.10, 0.60);
+    innerU.uHazeBase.value = clamp(0.76 + rainHaze - env.night * 0.14, 0.48, 0.90);
+    innerU.uHazeTop.value = clamp(0.15 + rainHaze - env.night * 0.08, 0.06, 0.45);
+
+    /* Golden-hour horizon glow band */
+    glowU.uSunDir.value.copy(C_TMP_SUN);
+    glowU.uGoldK.value = env.gold;
+    var showGlow = env.gold > 0.02;
+    glowMesh.visible = showGlow;
+
+    /* Shoreline foam shimmer & time-of-day tint */
+    var showShore = false;
+    if (shoreMesh && shoreMesh.count > 0 && shoreMat) {
+      showShore = true;
+      shoreMesh.visible = true;
+      shoreMat.color.copy(C_SHORE_DAY).lerp(C_SHORE_NIGHT, env.night).lerp(C_SHORE_GOLD, env.gold * 0.65);
+      var wave = 0.5 + 0.5 * Math.sin(now * 0.0022);
+      shoreMat.opacity = (0.42 + 0.18 * wave) * (1.0 - env.night * 0.35);
+      if (shoreTex) {
+        shoreTex.offset.x = (now * 0.00004) % 1.0;
+      }
+    }
+
+    if (env.night > 0.55) STATE.mode = 'night';
+    else if (env.gold > 0.25) STATE.mode = 'golden';
+    else STATE.mode = 'day';
+
+    STATE.drawCalls = 2 + (showGlow ? 1 : 0) + (showShore ? 1 : 0);
+  }
+
+  /* ---------------- Hook scene.onBeforeRender (0 extra rAF loops) ---------------- */
+  function attachHook() {
+    if (hooked) return;
+    var sc = getScene();
+    if (!sc) return;
+    var prev = sc.onBeforeRender;
+    sc.onBeforeRender = function () {
+      if (typeof prev === 'function') prev.apply(this, arguments);
+      try {
+        if (root && root.visible) updatePositionOnly();
+        updateEnvironment(false);
+      } catch (e) {
+        ERR('onBeforeRender', e);
+      }
+    };
+    hooked = true;
+  }
+
+  function checkWorldAndBoot() {
+    if (isOff()) {
+      STATE.enabled = 0;
+      if (root) root.visible = false;
+      STATE.visible = false;
+      STATE.mode = 'hidden';
+      STATE.drawCalls = 0;
+      return;
+    }
+    if (!isStarted()) return;
+    if (!root) {
+      if (!buildAll()) return;
+    }
+    attachHook();
+    /* Re-scan shoreline if world dimensions or seed changed */
+    var dims = getDims();
+    var wArr = getWorldArr();
+    var wk = dims.w + 'x' + dims.h + 'x' + dims.d + ':' + (wArr ? wArr.length : 0);
+    if (wk !== STATE.worldKey) {
+      STATE.worldKey = wk;
+      populateShoreStrips();
+      updateEnvironment(true);
+    }
+  }
+
+  /* Lightweight 1s poller only for startup/world-change detection (0 rAF) */
+  var bootTimer = setInterval(function () {
+    try { checkWorldAndBoot(); } catch (e) { ERR('boot', e); }
+  }, 1000);
+
+  /* QA Instrumentation API */
+  WIN.__skyWater351 = {
+    stats: function () {
+      return {
+        ver: STATE.ver,
+        enabled: STATE.enabled,
+        built: STATE.built,
+        drawCalls: STATE.drawCalls,
+        visible: STATE.visible,
+        mode: STATE.mode,
+        shoreStripCount: STATE.shoreStripCount,
+        outerRadius: STATE.outerRadius,
+        innerRadius: STATE.innerRadius,
+        sunElev: STATE.sunElev,
+        goldK: STATE.goldK,
+        err: STATE.err
+      };
+    },
+    setTimePreview: function (t) {
+      STATE.previewMode = t ? String(t).toLowerCase() : null;
+      if (!root) checkWorldAndBoot();
+      updateEnvironment(true);
+      return WIN.__skyWater351.stats();
+    },
+    tick: function (force) {
+      if (!root) checkWorldAndBoot();
+      updateEnvironment(force !== false);
+      return WIN.__skyWater351.stats();
+    },
+    rescanShore: function () {
+      populateShoreStrips();
+      updateEnvironment(true);
+      return WIN.__skyWater351.stats();
+    },
+    dispose: function () {
+      clearInterval(bootTimer);
+      if (root && root.parent) root.parent.remove(root);
+    }
+  };
+
+  /* Attempt immediate boot if scene is already live */
+  try { checkWorldAndBoot(); } catch (e) { ERR('init', e); }
 })();
 </script>
 </html>
