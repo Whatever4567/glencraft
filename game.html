@@ -2140,7 +2140,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.357';
+const GAME_VERSION = '1.2.358';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -3823,16 +3823,29 @@ function updateTreeman(a, dt, dist, dpx, dpz, dy) {
   return spd;
 }
 function updateMobs(dt) {
+  if (typeof SET !== 'undefined' && SET && SET.noMobs) return;
   const day = daylight > 0.55;
+  const _isMobPhone = (typeof QUALITY !== 'undefined' && QUALITY === 'phone') || (typeof touchMode !== 'undefined' && touchMode);
+  const _mobCullD = _isMobPhone ? 34 : 48;
   for (let i = mobs.length - 1; i >= 0; i--) {
     const a = mobs[i], pos = a.g.position;
     const dpx = P.x - pos.x, dpz = P.z - pos.z, dist = Math.hypot(dpx, dpz), dy = P.y - pos.y;
+    if (a.g && a.kind !== 'popstar') {
+      const _shouldVis = dist <= _mobCullD;
+      if (a.g.visible !== _shouldVis) a.g.visible = _shouldVis;
+      if (!_shouldVis && a.kind !== 'treeman' && !a.burning && !(a.fire > 0)) {
+        a.lodT = (a.lodT || 0) + dt;
+        if (a.lodT < 0.8) continue;
+        a.lodT = 0;
+        continue;
+      }
+    }
     a.biteCd = Math.max(0, a.biteCd - dt); a.timer -= dt;
     if (a.flee > 0) a.flee -= dt;
     if (a.angry > 0) a.angry -= dt;
     let spd = 0;
     // GLX-B6: far mobs only think a couple of times a second
-    if (dist > (PERF ? 16 : 30) && a.kind !== 'treeman' && !a.burning && !(a.fire > 0)) { a.lodT = (a.lodT || 0) + dt; if (a.lodT < 0.5) continue; a.lodT = 0; }
+    if (dist > (_isMobPhone ? 16 : (PERF ? 16 : 30)) && a.kind !== 'treeman' && !a.burning && !(a.fire > 0)) { a.lodT = (a.lodT || 0) + dt; if (a.lodT < 0.5) continue; a.lodT = 0; }
 
     if (a.hostile && day && !a.burning && a.kind !== 'creeper' && a.kind !== 'guardian' && a.kind !== 'blackskel' && !a.shaded) a.burning = 1.8;
     if (a.burning) {
@@ -7852,7 +7865,7 @@ var torchCap = 99;
 })();
 
 /* ===================== PERF B6: mob caps, despawning, night director ===================== */
-const MOB_CAP = {passive: 5, hostile: 4, spider: 1, total: 12}, PASSIVE_KINDS = new Set(['sheep', 'haggis', 'duck', 'puffer']);
+const _mobPhoneCap = (typeof QUALITY !== 'undefined' && QUALITY === 'phone') || (typeof touchMode !== 'undefined' && touchMode); const MOB_CAP = _mobPhoneCap ? {passive: 4, hostile: 3, spider: 1, total: 7} : {passive: 5, hostile: 4, spider: 1, total: 12}, PASSIVE_KINDS = new Set(['sheep', 'haggis', 'duck', 'puffer']);
 const countGroup = g => mobs.filter(a => g === 'passive' ? PASSIVE_KINDS.has(a.kind) : g === 'hostile' ? a.hostile : a.kind === g).length;
 const spawnMobBase = spawnMob;
 spawnMob = function (kind) {
@@ -9335,12 +9348,15 @@ toggleCamera = function () {
   if (!worldModel) { worldModel = buildPlayerModel(false); scene.add(worldModel); dressModel(worldModel); heldId = -1; }
   toast(['First person view', 'Third person (behind)', 'Third person (front)'][camMode]);
 };
+let _cam3pDist = 4, _cam3pMode = 0;
 placeCamera = function (bx, by, rx, rz) {
   const ex = P.x + rx * bx, ey = P.y + EYE + by + landDip, ez = P.z + rz * bx;
-  if (camMode === 0) { camera.position.set(ex, ey, ez); return; }
+  if (camMode === 0) { _cam3pMode = 0; _cam3pDist = 4; camera.position.set(ex, ey, ez); return; }
   const d = lookDir(), sgn = camMode === 2 ? -1 : 1; let dist = 4;
-  for (let t = 0.3; t < 4; t += 0.1) if (solid(Math.floor(ex - sgn * d[0] * t), Math.floor(ey - sgn * d[1] * t), Math.floor(ez - sgn * d[2] * t))) { dist = Math.max(0.4, t - 0.3); break; }
-  camera.position.set(ex - sgn * d[0] * dist, ey - sgn * d[1] * dist + 0.2, ez - sgn * d[2] * dist);
+  for (let t = 0.3; t < 4; t += 0.15) if (solid(Math.floor(ex - sgn * d[0] * t), Math.floor(ey - sgn * d[1] * t), Math.floor(ez - sgn * d[2] * t))) { dist = Math.max(0.45, t - 0.3); break; }
+  if (_cam3pMode !== camMode) { _cam3pMode = camMode; _cam3pDist = dist; }
+  else _cam3pDist = dist < _cam3pDist ? dist : _cam3pDist + (dist - _cam3pDist) * 0.22;
+  camera.position.set(ex - sgn * d[0] * _cam3pDist, ey - sgn * d[1] * _cam3pDist + 0.2, ez - sgn * d[2] * _cam3pDist);
   if (camMode === 2) camera.lookAt(ex, ey, ez);
 };
 (function navPolish() {
@@ -15178,6 +15194,7 @@ function disposeObj(o) {   // free GPU memory of a removed object (geometries + 
   const FLOWERS = new Set([T.HEATHER, T.DANDELION, T.DAFFODIL, T.BLUEBELL, T.THISTLE].filter(v => v !== undefined));
   const bees = () => mobs.filter(a => a.kind === 'bee');
   function newBee(x, y, z, home) {
+    if ((typeof SET !== 'undefined' && SET && SET.noMobs) || (!window.__eggSpot && mobs.length >= (typeof MOB_CAP !== 'undefined' ? MOB_CAP.total : 12))) return null;
     const a = makeBee(); Object.assign(a, {kind: 'bee', flee: 0, angry: 0, biteCd: 0, moving: true, ang: Math.random() * 6.28, timer: 0, flash: 0, kbx: 0, kbz: 0, vy: 0, onGround: false, burning: 0, fire: 0, fireTick: 0, walk: 0, sndT: 3, home, tgt: null, st: 'wander', stT: 0, ph: Math.random() * 6, named: true, beeHp: 3, stung: false});
     a.g.position.set(x, y, z); scene.add(a.g); mobs.push(a); return a; }
   window.newBee = newBee;
@@ -16122,7 +16139,7 @@ var GFX = SET.gfx || (PERF ? 'fast' : 'fancy');
   const giants = () => mobs.filter(a => a.giant);
   function roomAt(x, y, z) { for (let dy = 1; dy <= 4; dy++) if (!isA(Math.floor(x), Math.floor(y + dy), Math.floor(z))) return false; return true; }
   function room2(x, y, z) { for (let dy = 1; dy <= 2; dy++) if (!isA(Math.floor(x), Math.floor(y + dy), Math.floor(z))) return false; return true; }
-  function newGiant(cv, x, z) { const y = floorY(x, z, cv[1]); if (y == null || !roomAt(x, y, z)) return null; const a = makeGiant();
+  function newGiant(cv, x, z) { if ((typeof SET !== 'undefined' && SET && SET.noMobs) || mobs.length >= (typeof MOB_CAP !== 'undefined' ? MOB_CAP.total : 12)) return null; const y = floorY(x, z, cv[1]); if (y == null || !roomAt(x, y, z)) return null; const a = makeGiant();
     Object.assign(a, {kind: 'spider', giant: true, hostile: true, named: true, cave: cv, flee: 0, timer: 0, flash: 0, kbx: 0, kbz: 0, vy: 0, onGround: true, burning: 0, ang: Math.random() * 6.28, walk: 0, state: 'idle', st: 1, biteCd: 0, tgt: null, spd: 0, raise: 0, egg: true});
     a.g.position.set(x, y, z); a.g.rotation.y = a.ang; scene.add(a.g); mobs.push(a); return a; }
   window.__newGiant = newGiant;
@@ -20066,7 +20083,7 @@ const CLIPS = {"RUN":[0.26,-1.18,-0.12,-1.4,0.12,-0.07,-0.17,-0.41,0.17,-0.26,-0
   const roomy = (x, y, z) => { if (solid(x, y + 2, z)) return false; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = 0; c <= 1; c++) if (solid(x + a, y + c, z + b)) return false; return true; };
   const near = (x, y, z, r, id) => { for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let c = -r; c <= r; c++) if (getB(x + a, y + b, z + c) === id) return true; return false; };
   U.spawnAt = (...q) => spawnAt(...q);
-  function spawnAt(x, y, z, cave) { const m = makeNightSpider();
+  function spawnAt(x, y, z, cave) { if ((typeof SET !== 'undefined' && SET && SET.noMobs) || (!window.__eggSpot && mobs.length >= (typeof MOB_CAP !== 'undefined' ? MOB_CAP.total : 12))) return null; const m = makeNightSpider();
     const a = Object.assign(m, {kind: 'nspider', cave: !!cave, flee: 0, timer: 0, flash: 0, kbx: 0, kbz: 0, vy: 0, onGround: true, burning: 0, ang: Math.random() * 6.28, yawVis: 0, walk: 0, biteCd: 0, leapCd: 1, sndT: 2 + Math.random() * 4, aggro: 0, climb: false, climbK: 0});
     a.gs = 3; a.g.scale.setScalar(a.gs); a.hitR = 0.8 * a.gs * 0.9; a.hitY = 0.45 * a.gs; a.tall = 2;   // v0.9.91: giant (body ~2.5 blocks wide), squeezes through 2-high gaps
     a.yawVis = a.ang; a.g.position.set(x + 0.5, y, z + 0.5); a.g.rotation.y = a.ang; scene.add(a.g); mobs.push(a); U.spawned++; return a; }
@@ -25161,7 +25178,7 @@ window.__seaCol = () => [42, 98, 186]; /* v1.1.52: one sea colour for the whole 
       if (b.bolt) { b.life -= dt; if (b.life <= 0) { for (const o of [b.ring, b.bolt]) { scene.remove(o); o.geometry.dispose(); o.material.dispose(); } BOLTS.splice(i, 1); } } } }
   function clearFx() { for (const s of PR) { scene.remove(s.m); s.m.geometry.dispose(); s.m.material.dispose(); } PR.length = 0; for (const b of BOLTS) for (const o of [b.ring, b.bolt]) if (o) { scene.remove(o); o.geometry.dispose(); o.material.dispose(); } BOLTS.length = 0; slowT = 0; poisonT = 0; }
   // ---- spawning ----
-  function spawnKind(kind, x, y, z, o) { const def = DEF[kind], m = build(def);
+  function spawnKind(kind, x, y, z, o) { if ((typeof SET !== 'undefined' && SET && SET.noMobs) || (!window.__eggSpot && mobs.length >= (typeof MOB_CAP !== 'undefined' ? MOB_CAP.total : 12))) return null; const def = DEF[kind], m = build(def);
     const a = Object.assign(m, {kind, def, flash: 0, kbx: 0, kbz: 0, vy: 0, onGround: true, burning: 0, ang: Math.random() * 6.28, yawVis: 0, walk: 0, cd: 1 + Math.random(), cd2: 2 + Math.random() * 2, sndT: 1 + Math.random() * 3, timer: 0, fade: 0, t: Math.random() * 10, pit: 0.9 + Math.random() * 0.2}, o || {});
     a.yawVis = a.ang; a.g.position.set(x + 0.5, y, z + 0.5); a.g.rotation.y = a.ang; scene.add(a.g); mobs.push(a); U.spawned++; U.kinds[kind] = (U.kinds[kind] || 0) + 1; return a; }
   U.spawnKind = spawnKind;
@@ -55680,22 +55697,25 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
     }
     state.sync=function(model){
       const u=model.userData,p=u.pilot;if(!p)return;
+      const far=O.distance?O.distance(model)>16:false;
+      p.farActive=far;p.near.root.visible=!far;p.far.root.visible=far;
       pose(model,p.near);
-      // Exact same native rest rig in both frozen exports; copy local poses, not geometry indices.
-      for(const n in p.far.bones){const a=p.near.bones[n],b=p.far.bones[n];if(a){b.position.copy(a.position);b.quaternion.copy(a.quaternion);b.scale.copy(a.scale);}}
-      const far=O.distance?O.distance(model)>16:false;p.farActive=far;p.near.root.visible=!far;p.far.root.visible=far;
-      visibility(model,p.near);visibility(model,p.far);model.updateMatrixWorld(true);
+      if(far){
+        for(const n in p.far.bones){const a=p.near.bones[n],b=p.far.bones[n];if(a){b.position.copy(a.position);b.quaternion.copy(a.quaternion);b.scale.copy(a.scale);}}
+      }
+      visibility(model,far?p.far:p.near);
+      const sockRoot=far?p.far.root:p.near.root;
       for(let slot=0;slot<2;slot++){
-        const grip=u.arms[slot].userData.grip,socket=find(p.near.root,'weapon_grip_slot'+(1-slot));
-        if(grip&&grip.parent){grip.parent.updateWorldMatrix(true,false);grip.position.copy(grip.parent.worldToLocal(socket.getWorldPosition(V())));}
+        const grip=u.arms[slot].userData.grip,socket=find(sockRoot,'weapon_grip_slot'+(1-slot))||find(p.near.root,'weapon_grip_slot'+(1-slot));
+        if(grip&&grip.parent&&socket){grip.parent.updateWorldMatrix(true,false);grip.position.copy(grip.parent.worldToLocal(socket.getWorldPosition(V())));}
       }
       for(let i=0;i<p.flames.length;i++){
-        const f=p.flames[i],nozzle=find(p.near.root,'nozzle_mouth_slot'+(i%2));if(!f.parent)continue;
+        const f=p.flames[i],nozzle=find(sockRoot,'nozzle_mouth_slot'+(i%2))||find(p.near.root,'nozzle_mouth_slot'+(i%2));if(!f.parent||!nozzle)continue;
         const point=nozzle.getWorldPosition(V()).add(new T.Vector3(0,-.35,0));f.position.copy(f.parent.worldToLocal(point));
       }
       model.updateMatrixWorld(true);
     };
-    state.syncAll=function(){for(const m of instances){if(m.parent)state.sync(m);}};
+    state.syncAll=function(){for(const m of instances){if(m.parent&&m.visible)state.sync(m);}};
     state.nozzleWorld=function(model,slot){const p=model&&model.userData.pilot;return p?find(p.near.root,'nozzle_mouth_slot'+slot).getWorldPosition(V()):null;};
     state.stats=function(model){const p=model.userData.pilot;const count=r=>{let triangles=0,draws=0;const materials=new Set();r.root.traverse(o=>{if(!o.isMesh)return;for(let a=o;a&&a!==r.root.parent;a=a.parent)if(!a.visible)return;triangles+=(o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count)/3;draws++;materials.add(o.material);});return{triangles,draws,materials:materials.size};};return{near:count(p.near),far:count(p.far),farActive:p.farActive};};
     return state;
@@ -72417,6 +72437,7 @@ try {
   }
 
   function placeAnimal(a, x, y, z) {
+    if (!a.tamed && !a.named && ((typeof SET !== 'undefined' && SET && SET.noMobs) || (typeof mobs !== 'undefined' && mobs && mobs.length >= (typeof MOB_CAP !== 'undefined' ? MOB_CAP.total : 12)))) return null;
     a.g.position.set(x, y, z);
     try { if (typeof scene !== 'undefined' && scene) scene.add(a.g); } catch (_) {}
     try { if (typeof mobs !== 'undefined' && mobs) mobs.push(a); } catch (_) {}
@@ -128463,22 +128484,33 @@ uniform float uMdlNAO, uMdlNCav;
   var SPECIES_BY_KIND = Object.create(null);
   for (var si = 0; si < SPECIES.length; si++) SPECIES_BY_KIND[SPECIES[si].kind] = SPECIES[si];
 
-  var CAPS = {
-    total: 20,
-    cave: 3,          // strict low cap so caves never overload
-    peaks: 4,
-    forest: 5,
-    glen: 4,
-    skel_castle: 3,
-    clansman: 3,
-    black_castle: 3,
-    beach: 3
+  var _wPhone = (typeof QUALITY !== 'undefined' && QUALITY === 'phone') || (typeof touchMode !== 'undefined' && touchMode);
+  var CAPS = _wPhone ? {
+    total: 4,
+    cave: 1,
+    peaks: 2,
+    forest: 2,
+    glen: 2,
+    skel_castle: 1,
+    clansman: 1,
+    black_castle: 1,
+    beach: 1
+  } : {
+    total: 10,
+    cave: 2,
+    peaks: 3,
+    forest: 3,
+    glen: 3,
+    skel_castle: 2,
+    clansman: 2,
+    black_castle: 2,
+    beach: 2
   };
 
-  var SURFACE_INTERVAL_MS = 1600; // max 1 surface creature per 1.6s
-  var CAVE_BAT_INTERVAL_MS = 3200; // slow trickle: max 1 cave bat every 3.2s at first sight
-  var DESPAWN_DIST = 66;
-  var CAVE_DESPAWN_DIST = 34;
+  var SURFACE_INTERVAL_MS = _wPhone ? 5000 : 2500;
+  var CAVE_BAT_INTERVAL_MS = 6000;
+  var DESPAWN_DIST = _wPhone ? 44 : 60;
+  var CAVE_DESPAWN_DIST = 30;
 
   /* ---------- Lightweight Vertex-Coloured Geometry Helpers (v2 Sculpted) ---------- */
   var sharedMat = null;
@@ -129624,28 +129656,39 @@ uniform float uMdlNAO, uMdlNCav;
     rafId = WIN.requestAnimationFrame(tick);
     if (isOff()) { despawnAll(); return; }
     if (!hasWorld()) return;
+    if (typeof SET !== 'undefined' && SET && SET.noMobs) {
+      for (var h = 0; h < active.length; h++) {
+        if (active[h] && active[h].group && active[h].group.visible) active[h].group.visible = false;
+      }
+      return;
+    }
     if (!lastTickMs) { lastTickMs = nowMs; return; }
-    if (nowMs - lastTickMs < 32) return; // 30Hz wildlife animation
+    if (nowMs - lastTickMs < (_wPhone ? 45 : 32)) return;
     var dt = Math.min(0.08, Math.max(0.001, (nowMs - lastTickMs) / 1000));
     lastTickMs = nowMs;
     stats.ticks++;
 
-    // Despawn far creatures cleanly
+    // Despawn & distance-cull far creatures cleanly
     var px = P.x, py = P.y, pz = P.z;
+    var cullD = _wPhone ? 34 : 48;
     for (var i = active.length - 1; i >= 0; i--) {
       var rec = active[i];
       var d = Math.hypot(rec.group.position.x - px, rec.group.position.z - pz);
       var maxD = rec.cave ? CAVE_DESPAWN_DIST : DESPAWN_DIST;
       if (d > maxD || Math.abs(rec.group.position.y - py) > (rec.cave ? 20 : 48)) {
         removeCreatureAt(i);
-      } else if (d < 22 || (d < 44 && (stats.ticks % 3) === 0)) {
-        animateCreature(rec, dt);
+      } else {
+        var shouldVis = d <= cullD;
+        if (rec.group.visible !== shouldVis) rec.group.visible = shouldVis;
+        if (shouldVis && (d < 22 || (stats.ticks % 3) === 0)) {
+          animateCreature(rec, dt);
+        }
       }
     }
 
-    if (nowMs - _lastSpawnTry > 3000) {
+    if (nowMs - _lastSpawnTry > (_wPhone ? 5000 : 3000)) {
       _lastSpawnTry = nowMs;
-      trySpawnStep(nowMs);
+      if (active.length < CAPS.total) trySpawnStep(nowMs);
     }
   }
 
@@ -148757,8 +148800,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     scanCoreMobs();
   }
 
-  tick();
-  if (typeof WIN.setInterval === 'function') WIN.setInterval(tick, 300);
+  // Superseded by glx-mobs-4k-uhd-deep (v1.2.358: removed redundant 300ms timer churn)
 })(typeof window !== 'undefined' ? window : this);
 </script>
 
@@ -157135,13 +157177,10 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     if (!COATS[key]) return;
     var g = a.g;
 
+    if (g.userData.__mobs4kDeepDone === key) return;
     var rec = g.userData.__mobs4kDeepCoreRec;
     if (rec && rec.key === key && rec.added.length > 0 && rec.added[0].parent) {
-      hideRawAndOldCore(a, rec);
-      g.userData.__mobs347CoreRec = rec;
-      g.userData.__hdMatchCoreRec = rec;
-      g.userData.__core4kRec = { stamp: g.children.length };
-      g.userData.__uhd338 = 1;
+      g.userData.__mobs4kDeepDone = key;
       return;
     }
 
@@ -157200,6 +157239,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     g.userData.__core4kRec = { stamp: g.children.length };
     g.userData.__core4k = 1;
     g.userData.__uhd338 = 1;
+    g.userData.__mobs4kDeepDone = key;
     U.coreUpgraded++;
     U.byKind[key] = (U.byKind[key] || 0) + 1;
     U.drawCalls[key] = rec.added.length;
@@ -157311,13 +157351,14 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   };
 
   function tick() {
+    if (typeof SET !== 'undefined' && SET && SET.noMobs) return;
     hookC135();
     hookWildlife();
     scanCoreMobs();
   }
 
   tick();
-  if (typeof WIN.setInterval === 'function') WIN.setInterval(tick, 320);
+  if (typeof WIN.setInterval === 'function') WIN.setInterval(tick, 1200);
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-night-ufo-drones">
@@ -161729,16 +161770,22 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
         }
       } catch (_) {}
 
-      // 2. Hide all Scottish wildlife records (including 4K UHD deep wildlife)
+      // 2. Hide all Scottish wildlife records (including 4K UHD deep wildlife) & block spawns while OFF
       try {
         var sw = W.__scottishWildlife335;
+        if (sw && typeof sw.spawn === 'function' && !sw.spawn.__glxNoMobs349) {
+          var _origSwSpawn = sw.spawn;
+          sw.spawn = function () { if (isNoMobs()) return null; return _origSwSpawn.apply(this, arguments); };
+          sw.spawn.__glxNoMobs349 = 1;
+        }
         if (sw && Array.isArray(sw.active)) {
           for (var i = 0; i < sw.active.length; i++) {
             var rec = sw.active[i];
-            if (rec && rec.g) {
-              if (rec.g.visible) {
-                rec.g.visible = false;
-                rec.g.__hiddenByNoMobs349 = true;
+            var rg = rec && (rec.group || rec.g);
+            if (rg) {
+              if (rg.visible) {
+                rg.visible = false;
+                rg.__hiddenByNoMobs349 = true;
               }
               hidden++;
             }
@@ -161775,9 +161822,10 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
         if (sw2 && Array.isArray(sw2.active)) {
           for (var k = 0; k < sw2.active.length; k++) {
             var r2 = sw2.active[k];
-            if (r2 && r2.g && r2.g.__hiddenByNoMobs349) {
-              r2.g.visible = true;
-              r2.g.__hiddenByNoMobs349 = false;
+            var rg2 = r2 && (r2.group || r2.g);
+            if (rg2 && rg2.__hiddenByNoMobs349) {
+              rg2.visible = true;
+              rg2.__hiddenByNoMobs349 = false;
             }
           }
         }
@@ -161812,7 +161860,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     }
   } catch (_) {}
 
-  setInterval(enforce, 350);
+  setInterval(enforce, 700);
 })(typeof window !== 'undefined' ? window : this);
 
 </script>
