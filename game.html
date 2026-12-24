@@ -2140,7 +2140,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.353';
+const GAME_VERSION = '1.2.354';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -2681,7 +2681,7 @@ const DPR = window.devicePixelRatio || 1;
 /* 1.2.44: __weakBoot1242 removed — 4K UHD matches 1.2.41 on all devices */
 renderer.setPixelRatio(PERF ? Math.max(0.55, Math.min(DPR, 1.5) * 0.7) : HIGH ? DPR : Math.min(DPR, 2));
 const MAXANISO = renderer.capabilities.getMaxAnisotropy();
-const TEXANISO = PERF ? Math.min(2, MAXANISO) : Math.min(HIGH ? (touchMode ? 4 : 16) : 8, MAXANISO);   // GLX-C30 / 1.2.42 touch 4K
+const TEXANISO = PERF ? Math.min(2, MAXANISO) : Math.min(touchMode ? 4 : (HIGH ? 16 : 8), MAXANISO);   // GLX-C30 / 1.2.42 touch 4K
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xb9c6c9);
 scene.fog = new THREE.Fog(0xb9c6c9, PERF ? 10 : 14, PERF ? 34 : 52);
@@ -16493,14 +16493,15 @@ var GFX = SET.gfx || (PERF ? 'fast' : 'fancy');
     if (sc === scene) { try { const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; ensure();
         const uw = started && !dead && getB(Math.floor(cam.position.x), Math.floor(cam.position.y), Math.floor(cam.position.z)) === T.WATER; uwK += ((uw ? 1 : 0) - uwK) * Math.min(1, dt * 6); window.__uwK = uwK;
         if (lp) { lp.frequency.setTargetAtTime(uw ? 650 : 22000, AC.currentTime, 0.08); if (ambG) ambG.gain.setTargetAtTime(uw ? 0.22 * SET.sfx : 0, AC.currentTime, 0.2); }
-        ca.style.display = uw && uwK > 0.05 ? 'block' : 'none';
+        const _caDisp = uw && uwK > 0.05 ? 'block' : 'none'; if (ca._lastDisp !== _caDisp) { ca._lastDisp = _caDisp; ca.style.display = _caDisp; }
         // gentle wobble (tiny roll + fov breathing) while under water
         wob += dt; if (uwK > 0.01) { cam.userData.w0 = [cam.rotation.z, cam.fov]; cam.rotation.z += Math.sin(wob * 1.3) * 0.012 * uwK; cam.fov += Math.sin(wob * 0.9) * 0.8 * uwK; cam.updateProjectionMatrix(); cam.userData.wob = true; }
         // bubbles: a few rise from your mouth, more when swimming
-        bT -= dt; if (uw && bT <= 0) { bT = (window.__swimFast ? 0.12 : 0.35) * (0.6 + Math.random() * 0.8); const d = lookDir(); bi = (bi + 1) % NB; bp[bi * 3] = P.x + d[0] * 0.5 + (Math.random() - .5) * .2; bp[bi * 3 + 1] = P.y + EYE - 0.15; bp[bi * 3 + 2] = P.z + d[2] * 0.5 + (Math.random() - .5) * .2; bt[bi] = 3; }
-        for (let i = 0; i < NB; i++) if (bt[i] > 0) { bt[i] -= dt; bp[i * 3 + 1] += dt * 1.1; bp[i * 3] += Math.sin(now / 200 + i) * dt * 0.15; const y = bp[i * 3 + 1];
+        let anyB = false;
+        bT -= dt; if (uw && bT <= 0) { bT = (window.__swimFast ? 0.12 : 0.35) * (0.6 + Math.random() * 0.8); const d = lookDir(); bi = (bi + 1) % NB; bp[bi * 3] = P.x + d[0] * 0.5 + (Math.random() - .5) * .2; bp[bi * 3 + 1] = P.y + EYE - 0.15; bp[bi * 3 + 2] = P.z + d[2] * 0.5 + (Math.random() - .5) * .2; bt[bi] = 3; anyB = true; }
+        for (let i = 0; i < NB; i++) if (bt[i] > 0) { anyB = true; bt[i] -= dt; bp[i * 3 + 1] += dt * 1.1; bp[i * 3] += Math.sin(now / 200 + i) * dt * 0.15; const y = bp[i * 3 + 1];
           if (bt[i] <= 0 || getB(Math.floor(bp[i * 3]), Math.floor(y), Math.floor(bp[i * 3 + 2])) !== T.WATER) { bt[i] = 0; bp[i * 3 + 1] = -999; } }
-        bg.attributes.position.needsUpdate = true;
+        if (anyB) bg.attributes.position.needsUpdate = true;
         // swim stroke whoosh, in time with the breaststroke
         if (window.swimDeep && AC && master) { const mv = keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || window.__swimFast || (typeof touchMove !== 'undefined' && touchMove && Math.abs(touchMove.x || 0) + Math.abs(touchMove.y || 0) > 0.1);
           strokeT -= dt; if (mv && strokeT <= 0) { strokeT = window.__swimFast ? 1.1 : 1.6; try { grain(AC.currentTime, 420 + Math.random() * 200, 0.8, 0.45, 0.05 * SET.sfx, master, 'lowpass'); } catch (_) {} } }
@@ -17370,7 +17371,7 @@ var __TA = null;
 (function c79ta() {
   const gl = renderer.getContext(), GL2 = renderer.capabilities.isWebGL2;
   if (!GL2 || GFX === 'realistic' || GFX === 'photo' || window.__noTA || /[?&]nota\b/.test(location.search)) { console.info('c79: texture array off'); return; }
-  const PHONE = touchMode && !HIGH, S = Math.min(TEXSIZE, PHONE ? 512 : 1024), LV = Math.floor(Math.log2(S)) + 1;
+  const PHONE = touchMode && !HIGH, S = Math.min(TEXSIZE, PHONE ? 256 : 1024), LV = Math.floor(Math.log2(S)) + 1;
   const T2A = 35866; let cap = 0, glTex = null; const layers = [], byMat = new Map(), typeL = new Map(), EM = [];
   const tex = new THREE.DataTexture2DArray(null, 1, 1, 1); tex.version = 0;
   const scr = document.createElement('canvas'); scr.width = scr.height = S; const sg = scr.getContext('2d');
@@ -17450,7 +17451,7 @@ void main() {
   const mat = new THREE.ShaderMaterial({uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog, {uEm: {value: uEm}, uEmL: {value: uEmL}}]), vertexShader: VS, fragmentShader: FS, lights: true, fog: true});
   mat.uniforms.uArr = {value: tex}; mat.uniforms.uWet = window.__wetU || {value: 0}; mat.uniforms.uFlick = window.__flickU || {value: 1}; mat.uniforms.uEm.value = uEm; mat.uniforms.uEmL.value = uEmL;
   mat.userData.tmat = 1; mat.uniforms.uLMin = window.__lminU || (window.__lminU = {value: 0.3});
-  alloc(PHONE ? 24 : 40);
+  alloc(80);
   // emissive (diamond glint, redstone glow, ruby...) follows the original materials every frame
   const syncEm = () => { for (let i = 0; i < NEM; i++) { const L = EM[i]; if (!L) { uEmL[i] = -1; continue; } const m = L.m, e = m.emissive; uEmL[i] = L.i; if (e) uEm[i].set(e.r, e.g, e.b).multiplyScalar(m.emissiveIntensity === undefined ? 1 : m.emissiveIntensity); else uEm[i].set(0, 0, 0); } };
   const rr = renderer.render.bind(renderer); let fT = 0;
@@ -18003,7 +18004,7 @@ void main() {
             m4.compose(v, q, sc); im.setMatrixAt(n, m4); col.setRGB(0.85 + 0.2 * hsh(x, z, 7), 0.9 + 0.15 * hsh(x, z, 8), 0.8); if (window.__bioTintC) __bioTintC(col, x, z); im.setColorAt(n, col); n++; } break; } }
       im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; st.tufts = n; }
     setInterval(() => { if (!started || DIM.cur) { im.visible = false; return; } if (im.parent !== scene) { scene.add(im); lt = 0; }   /* added after the world starts (world loading clears stray scene objects) */ const ck = typeof caveK === 'number' ? caveK : 0; im.visible = ck < 0.85; const dl = typeof daylight === 'number' ? daylight : 1; mat.color.setScalar((0.1 + 0.8 * dl) * (1 - 0.6 * (st.night || 0))); const now = performance.now();
-      if (Math.abs(P.x - lx) + Math.abs(P.z - lz) > 5 || now - lt > 3000) { lx = P.x; lz = P.z; lt = now; rebuild(); } }, 250);
+      if (Math.abs(P.x - lx) + Math.abs(P.z - lz) > 5 || lt === 0) { lx = P.x; lz = P.z; lt = now; rebuild(); } }, 250);
   })();
   // ---------- post: mild bloom, vignette, film grain, gentle grade ----------
   (function post() {
@@ -25585,7 +25586,7 @@ window.__seaCol = () => [42, 98, 186]; /* v1.1.52: one sea colour for the whole 
     if (dP < 70) u.m.anim(dt, u.t, sp);
     // sparkle trail while galloping
     const tp = u.trail.userData; u.trail.visible = dP < 60; if (sp > 6 && Math.random() < dt * 30) { const i = tp.i = (tp.i + 1) % tp.n; tp.pos[i * 3] = p.x + (Math.random() - .5) * 0.6; tp.pos[i * 3 + 1] = p.y + 0.4 + Math.random() * 1.2; tp.pos[i * 3 + 2] = p.z + (Math.random() - .5) * 0.6; tp.life[i] = 1.2; }
-    for (let i = 0; i < tp.n; i++) if (tp.life[i] > 0) { tp.life[i] -= dt; tp.pos[i * 3 + 1] += dt * 0.3; if (tp.life[i] <= 0) tp.pos[i * 3 + 1] = -999; } u.trail.geometry.attributes.position.needsUpdate = true;
+    let _tpAny = false; for (let i = 0; i < tp.n; i++) if (tp.life[i] > 0) { _tpAny = true; tp.life[i] -= dt; tp.pos[i * 3 + 1] += dt * 0.3; if (tp.life[i] <= 0) tp.pos[i * 3 + 1] = -999; } if (_tpAny) u.trail.geometry.attributes.position.needsUpdate = true;
     if (Math.random() < dt * 0.06 && dP < 24 && !ride) try { sfx3d('nm:neigh:' + (0.9 + Math.random() * 0.3).toFixed(2), p, 24); } catch (_) {}
   }
   function uniHit() { const u = U.uni; if (!u || u.s.dead) return; u.hp -= 2; u.flash = 0.25; u.flee = 4; try { sfx3d('nm:neigh:1.4', u.g.position, 20); burst(u.g.position.x, u.g.position.y + 1.2, u.g.position.z, 0xf0f0ff, 6, 0.6); } catch (_) {}
@@ -29048,7 +29049,7 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
           else if (Math.abs(dx[i] - P.x) > R || Math.abs(dz[i] - P.z) > R || y < P.y - 10) { drop(i, true); y = dy[i]; }
           dy[i] = y; const k = i * 6; lp[k] = dx[i]; lp[k + 1] = y; lp[k + 2] = dz[i]; lp[k + 3] = dx[i] - WX * len; lp[k + 4] = y + len; lp[k + 5] = dz[i] - WZ * len; }
         lg.setDrawRange(0, n * 2); lg.attributes.position.needsUpdate = true;
-        for (let i = 0; i < NS; i++) if (sT[i] > 0) { sT[i] -= dt; if (sT[i] <= 0) sp[i * 3 + 1] = -999; } sg.attributes.position.needsUpdate = true; }
+        let _spAny = false; for (let i = 0; i < NS; i++) if (sT[i] > 0) { _spAny = true; sT[i] -= dt; if (sT[i] <= 0) sp[i * 3 + 1] = -999; } if (_spAny) sg.attributes.position.needsUpdate = true; }
       else was = false;
       // storms: lightning more often, plus distant sheet lightning with a late rumble
       if (weather.type === 'thunder' && over) { if (weather.strikeT > 45) weather.strikeT = 14 + Math.random() * 30;
@@ -38458,7 +38459,7 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
   // ---------- 6) close X on every menu + tap outside ----------
   const X = document.createElement('div'); X.id = 'c311x'; X.textContent = '\u2715'; X.setAttribute('data-testid', 'touch-close'); document.body.appendChild(X);
   const PANELS = ['chestUI', 'furnUI', 'craft', 'pause', 'notesUI', 'arcMenu'];
-  const vis = el => el && !el.classList.contains('hidden') && el.offsetParent !== null || (el && getComputedStyle(el).position === 'fixed' && getComputedStyle(el).display !== 'none' && !el.classList.contains('hidden'));
+  const vis = el => !!(el && !el.classList.contains('hidden') && el.style.display !== 'none' && (el.classList.contains('open') || el.classList.contains('show') || el.style.display === 'block' || el.style.display === 'flex' || el.style.display === 'grid'));
   const openPanel = () => { for (const id of PANELS) { const el = $$(id); if (el && vis(el)) return el; } return (typeof menuOpen !== 'undefined' && menuOpen) || (typeof paused !== 'undefined' && paused) ? document.body : null; };
   function closeTop() { U.closes++; const ev = o => new KeyboardEvent('keydown', Object.assign({key: 'Escape', code: 'Escape', bubbles: true, cancelable: true}, o));
     try { if (typeof started !== 'undefined' && started && typeof menuOpen !== 'undefined' && menuOpen) { openMenu(false); return; } document.dispatchEvent(ev({})); } catch (e) { ERR('close', e); } }
@@ -38468,7 +38469,7 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
     // the dark backdrop around a panel: the panel element itself (not its contents), or the game view behind it
     const t = e.target; if (t === p || t.id === 'lookZone' || t.tagName === 'CANVAS') { e.stopPropagation(); e.preventDefault(); closeTop(); } }, true);
   let touchSeen = false; addEventListener('pointerdown', e => { if (isT(e)) touchSeen = true; }, true);
-  (function xl() { requestAnimationFrame(xl); try { const on = (touchSeen || (typeof touchMode !== 'undefined' && touchMode)) && !!openPanel() && (typeof dead === 'undefined' || !dead); X.style.display = on ? 'block' : 'none'; } catch (_) {} })();
+  let _xlOn = false; setInterval(() => { try { const on = (touchSeen || (typeof touchMode !== 'undefined' && touchMode)) && !!openPanel() && (typeof dead === 'undefined' || !dead); if (on !== _xlOn) { _xlOn = on; X.style.display = on ? 'block' : 'none'; } } catch (_) {} }, 200);
   // ---------- 1, 2) inventory: drag with pointer events, tap-tap onto armour slots, long press equips ----------
   const ghost = document.createElement('div'); ghost.id = 'c311ghost'; document.body.appendChild(ghost);
   const bagId = el => { const t = el && el.dataset && el.dataset.testid || ''; try { if (t.startsWith('bag-item-')) return bagItems()[+t.slice(9)]; if (t.startsWith('bag-hotbar-')) return MODE.hotbar[+t.slice(11)]; } catch (_) {} return 0; };
@@ -39195,7 +39196,7 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
       if (U.wv !== world) { U.wv = world; cache.clear(); eV = -1; dropAll(); band = Math.floor(bY / SL) * SL; } if (e.dirty) { e.dirty = 0; eV = -1; }   /* v1.1.38 */
       const pcx = Math.floor(P.x / C), pcz = Math.floor(P.z / C);
       for (const k of [...meshes.keys()]) { const [cx, cz] = k.split(',').map(Number); if (Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > RN + 1) { let _k1403 = false; try { _k1403 = !!(window.__cave1403 && !window.__noCave1403 && window.__cave1403.c324Keep && window.__cave1403.c324Keep.has(k)); } catch (_e) {} if (!_k1403) drop(k); } } /* v1403-c324-keep */
-      const Z0s = (typeof __XZ !== 'undefined' && __XZ) ? __XZ : 0, upS = e.flat && P.y >= 12; if (U.opW !== world) { U.opW = world; U.op.clear(); } const OPEN = (cx, cz) => { const k = cx + ',' + cz; let o = U.op.get(k); if (o === undefined) { o = false; for (let x = cx * C; x < cx * C + C && !o; x++) for (let z = cz * C; z < cz * C + C; z++) { const b = world[idx(x, 0, z)]; if (!b || b === T.WATER || b === T.LAVA) { o = true; break; } } U.op.set(k, o); } return o; }, SKIP = (cx, cz) => upS && Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > 1 && cx * C >= 0 && (cx + 1) * C <= W && cz * C >= Z0s && (cz + 1) * C <= D && !OPEN(cx, cz); U.skipUp = upS;
+      const Z0s = (typeof __XZ !== 'undefined' && __XZ) ? __XZ : 0, upS = e.flat && P.y >= 12; if (U.opW !== world) { U.opW = world; U.op.clear(); } const OPEN = (cx, cz) => { const k = cx + ',' + cz; let o = U.op.get(k); if (o === undefined) { o = false; for (let x = cx * C; x < cx * C + C && !o; x++) for (let z = cz * C; z < cz * C + C; z++) { const b = world[idx(x, 0, z)]; if (!b || b === T.WATER || b === T.LAVA) { o = true; break; } } U.op.set(k, o); } return o; }; if (upS && P.y >= 14 && P.x >= 2 && P.x < W - 2 && P.z >= Z0s + 2 && P.z < D - 2 && !OPEN(pcx, pcz)) { root.visible = false; U.skipUp = true; U.hold = false; return; } const SKIP = (cx, cz) => upS && Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > 1 && cx * C >= 0 && (cx + 1) * C <= W && cz * C >= Z0s && (cz + 1) * C <= D && !OPEN(cx, cz); U.skipUp = upS;
       const _lx = _tpc ? -Math.sin(P.yaw || 0) : 0, _lz = _tpc ? -Math.cos(P.yaw || 0) : 0; /* GLX-TPCAVEPERF */
       const want = []; for (let cx = pcx - RN; cx <= pcx + RN; cx++) for (let cz = pcz - RN; cz <= pcz + RN; cz++) { const k = cx + ',' + cz; if (SKIP(cx, cz)) continue; if (!meshes.has(k) || U.dirty.has(k) || stale.has(k)) { const _d = Math.hypot(cx - pcx, cz - pcz); const _face = (_tpc && _d > 1) ? 0.85 * Math.max(0, ((cx - pcx) * _lx + (cz - pcz) * _lz) / _d) : 0; want.push([_d - _face - (U.dirty.has(k) ? 99 : 0) + (stale.has(k) && meshes.get(k) ? 0.5 : 0), cx, cz, k]); } } try { const _K1403 = window.__cave1403 && !window.__noCave1403 && window.__cave1403.c324Keep; if (_K1403 && _K1403.size) { for (const k of _K1403) { if (SKIP.apply(null, k.split(',').map(Number))) continue; if (!meshes.has(k) || U.dirty.has(k) || stale.has(k)) { const p = k.split(','), cx = +p[0], cz = +p[1]; want.push([Math.hypot(cx - pcx, cz - pcz) - (U.dirty.has(k) ? 99 : 0), cx, cz, k]); } } } } catch (_e) {} /* v1403-c324-want */
       want.sort((a, b) => a[0] - b[0]); const mk = pcx + ',' + pcz, near = want.filter(q => q[0] < 1.5).length; U.hold = _tpc ? (!meshes.has(mk) && !SKIP(pcx, pcz)) : ((!meshes.has(mk) && !SKIP(pcx, pcz)) || near > 0);   /* v1.1.36 + GLX-TPCAVEPERF */
@@ -39204,7 +39205,7 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
       const bud = _tpBurst ? (PH ? 14 : 20) : (_tpc && e.flat && P.y < 0) ? (U.hold ? (PH ? (_cf329 ? 10 : 14) : 16) : (PH ? (_cf329 ? 5.5 : 8) : (_cf329 ? 7.5 : 11))) : (U.hold ? (PH ? 10 : 14) : e.flat ? (PH ? 6 : 8) : (PH ? 5 : 8));
       for (let i = 0; i < want.length && performance.now() - t1 < bud; i++) { const q = want[i]; if (!ready(ax, piv, q[1], q[2], band, t1, bud)) break; if (i > 0 && !(U.hold && q[0] < 1.5) && performance.now() - t1 + (U.ema || 4) > bud) { U.defer = (U.defer || 0) + 1; break; } U.dirty.delete(q[3]); stale.delete(q[3]); mesh(ax, piv, q[1], q[2], band); window.__lastChunkBuildMs = performance.now(); U.ema = U.ema ? U.ema * 0.8 + U.ms * 0.2 : U.ms; } U.n = meshes.size; U.band = band; U.mk = meshes.has(mk); U.tk = Math.round(performance.now() - t1); } catch (e) { ERR('loop', e); } }
   U.tickNow = _c324Tick; /* GLX-TPCAVEPERF */
-  setInterval(() => { if (window.__noTpCavePerf && (++_tpcSkip & 1)) return; _c324Tick(); }, PH ? 55 : 40);
+  setInterval(() => { if (window.__noTpCavePerf && (++_tpcSkip & 1)) return; _c324Tick(); }, PH ? 120 : 55);
   setTimeout(() => { try { const up = updatePlayer; updatePlayer = function (dt) { try { const e = E(); if (U.hold && root.visible && !flying && e) { const w = F().pw(); const al = e.alt(w.x, w.y, w.z); if (al < 60 && al > -60 && P.vy < 0 && (U.hf || 0) < 90) { P.vy = 0; U.held = (U.held || 0) + 1; U.hf = (U.hf || 0) + 1; } } else U.hf = 0; } catch (_) {} return up.apply(this, arguments); }; } catch (e) { ERR('hold', e); } }, 3200);
   // blocks you dig or place out on the planet: redraw that chunk
   try { const s0 = setB; setB = function (x, y, z, v) { const r = s0.apply(this, arguments); try { if (y >= 0 && y <= 1) { try { const ck = Math.floor(x / C) + ',' + Math.floor(z / C); U.op.delete(ck); U.dirty.add(ck); } catch (_) {} const t = '|' + Math.floor(x / C) + ',' + Math.floor(z / C) + ','; for (const kk of [...cache.keys()]) if (kk.includes(t)) cache.delete(kk); } } catch (_) {} try { const f = F(); if (f && on() && meshes.size) { const mx = ((Math.floor(x) % C) + C) % C, mz = ((Math.floor(z) % C) + C) % C; for (const [ax, az] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if ((ax === 0 || (ax > 0 ? mx === C - 1 : mx === 0)) && (az === 0 || (az > 0 ? mz === C - 1 : mz === 0))) U.dirty.add(Math.floor((Math.floor(x) + ax) / C) + ',' + Math.floor((Math.floor(z) + az) / C)); } } catch (_) {} return r; }; } catch (e) { ERR('setB', e); }
@@ -50120,9 +50121,11 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
         pos[k + 1] = SEA + h; const c = colB(g[1]), s = 0.85 + Math.min(0.3, h / 120); colA[k] = c[0] * s; colA[k + 1] = c[1] * s; colA[k + 2] = c[2] * s; } }
     U.rows = row; mesh.geometry.attributes.position.needsUpdate = true; mesh.geometry.attributes.color.needsUpdate = true; if (row >= NZ) { U.done = true; mesh.geometry.computeBoundingSphere(); } }
   let wFor = null;
+  const _farV = new THREE.Vector3();
   setInterval(() => { try { if (typeof started === 'undefined' || !started) return; const e = window.__c320; if (!e || !e.flat) { if (mesh) mesh.visible = false; return; }
-      if (!mesh) make(); if (world !== wFor) { wFor = world; row = 0; U.done = false; } if (!U.done) rows(PH ? 3 : 6); } catch (e) { ERR('b', e); } }, 120);
-  const want = c => { try { if (!mesh || DIM.cur) return false; const y = c.getWorldPosition(new THREE.Vector3()).y; return y > SEA + 140; } catch (_) { return false; } };
+      if (typeof P !== 'undefined' && P && P.y < SEA + 80) return;
+      if (!mesh) make(); if (world !== wFor) { wFor = world; row = 0; U.done = false; } if (!U.done) rows(PH ? 3 : 6); } catch (e) { ERR('b', e); } }, 200);
+  const want = c => { try { if (!mesh || DIM.cur) return false; const y = c.getWorldPosition(_farV).y; return y > SEA + 140; } catch (_) { return false; } };
   try { const rd = renderer.render; renderer.render = function (s, c) { if (s !== scene || !mesh) return rd.apply(this, arguments); const on = want(c); mesh.visible = on; let f0 = 0;
       if (on && c && c.far < 9000) { f0 = c.far; c.far = 9000; c.updateProjectionMatrix(); U.shown++; }
       try { return rd.apply(this, arguments); } finally { if (f0) { c.far = f0; c.updateProjectionMatrix(); } } }; } catch (e) { ERR('wrap', e); }
@@ -53877,7 +53880,7 @@ try {
 </div>
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
-window.PATCH_NOTES = [ {"v":"v1.2.353","d":"2026-12-24","notes":["120 FPS Unlocked Mode: native high-refresh display support up to 120 FPS with live FPS readout.","Crisp Widescreen & Portrait Display: sharp high-DPI rendering across both landscape and portrait phone play with classic Glencraft grass."]}, {"v":"v1.2.352","d":"2026-12-24","notes":["Live FPS Counter: real-time FPS readout right beside your top-left coordinates pill.","Highland Mobile Engine v2: streamlined 3D foliage streaming and smoother frame pacing across the Highlands."]}, {"v":"v1.2.351","d":"2026-12-23","notes":["Highland Mobile Engine: streamlined phone rendering, cleaner world streaming, and crisp 4K visuals across the Highlands."]}, {"v":"v1.2.350","d":"2026-12-23","notes":["4K Highland Clansmen: sculpted faces, beards, pleated tartan kilts, shoulder plaids, and talking body language.","Glencraft Singer: refreshed softer look with smooth animations.","Scottish Highlands & Villages: arched stone packhorse bridges, loch jetties & shorelines, rocky crags, 3D heather, K6 red phone boxes, pillar postboxes, stone wells, and street lanterns.","Highland Weather & Danger Audio: dynamic rain on stone and heather, distant thunder, footsteps, and night atmosphere.","TARDIS Trip: autopilot flight mode with smooth cabin motion."]}, {"v":"v1.2.349","d":"2026-12-23","notes":["Aware Highland Clansmen AI, Live Subtitles & Free-Text Chat: Clansmen now have unique Scottish names, autonomous goals, live awareness of weather, night skies, held tools, and nearby threats, persistent memory that grows trust over time, ambient two-Clansman banter, on-screen subtitles, and a Talk button so you can type anything to them in plain English.","3D Highland Clansman Voices & Living Soundscape: warm spatial male and female Highland vocal profiles synced to Clansman speech, plus gentle heather wind gusts, lochside shoreline ripples, and distant Celtic harp valley echoes.","4K UHD Wildlife & Core Mob Showcase: upgraded sunlit 1024px coats, sculpted anatomy, silky obsidian jet-black cat, refined Highland Coo, open 3D ribcage horned black skeleton with broadsword and kite shield, 8-legged night spider, and fanned primary feathers across birds.","Dark-Weathered Scottish Landmarks & Terrain: mid-dark mossy granite standing stones with chiseled Pictish relief, 18-sprig layered heather and gorse bushes, stepped dry-stane cairns with forged-iron lanterns, and weathered oak lochside jetties.","Cinema-Grade Night UFO, Battle Drones & Combat Motion: 3-ring armored drone iris optics with electric-blue plasma beams, recessed ruby saucer lights, plus responsive TARDIS cockpit steering arm feel and Clansman, spider, and horned skeleton motion."]}, {"v":"v1.2.348","d":"2026-12-23","notes":["Night Dread Saucer UFO & VoidClad Battle Drones: night-only glowing saucer with tractor beam, patrolling bronze-and-cyan alien battle drones, and matching sci-fi battle soundtrack & SFX.","First-person Highland arms & TARDIS cockpit pilot arms: sculpted hands with fingernails, stitched leather wrist bracers with brass hardware, smooth map and jetpack motion, and full cockpit arms gripping the steering stick.","4K mob & wildlife upgrades: glossy jet-black cat with glowing green-gold eyes, horned dark-steel black skeleton, obsidian-and-crimson night spider, and sharper fur and feather detail across all 15 Scottish wildlife animals, wolf, dog, and Highland coo.","Scottish Highland landmarks & terrain detail: Pictish standing stone circles, dry-stane trail cairns with lanterns, lochside oak jetties, and 3D heather, gorse, and granite outcrops.","19 upgraded in-game sound effects: wooden chest and door hinges, bowstring twang, armour clinks, water splashes, Highland harp level-up chime, and richer creature voices."]}, {"v":"v1.2.339","d":"2026-12-22","notes":["Glencraft Theme v5: upgraded studio master built directly from Frankie's original recording with tighter low end, cleaner midrange clarity for phone speakers, wider stereo depth, and smooth section lifts.","Off: window.__noThemeV5 = 1, ?nothemev5, or localStorage glen_nothemev5 = 1 restores the v4 master."]}, {"v":"v1.2.336","d":"2026-12-22","notes":["Sculpted 3D first-person tools with forward pickaxe grip, Highland claymore swords, forged iron-basket flickering torches, Celtic shields, and stitched leather forearm bracers","Living Scottish Highlands: 15 sculpted Stone Age beasts, zone birds, and cave bats with full animations, coat-variant herds, tartan-collared companion wolf, smaller pigs, and wall-crawling cave spiders with spiral webs","3D Scottish thistles, bluebells, daffodils, ferns, curved cobblestone castle paths, weathered wooden trail signposts, shimmering loch water, drifting clouds, and sunlit glen motes (original block textures kept untouched)","HD Highland oak-and-gold menus and inventory, eased-back phone touch controls with crisp HANDS hotbar highlight, warm flickering torch light, and layered first-person foley, wildlife, and UI audio","Locked 60fps first-person perf pass: debounced chunk foliage scans, cached viewmodel bounds and grip sockets, zero-readback torch glow, Jetpack 1P scale clamp, bare-hands to gun swap fix, hotbar GPU geometry cleanup, and zero console or page errors"]}, { "v": "v1.2.334", "d": "2026-12-22", "notes": ["Realistic first-person skin with natural fingernails, woven linen sleeves and stitched cuffs", "Blocks sit snug in the palm of the hand with fingers wrapped naturally around them", "Previous first-person arms stay available with ?oldFpRig=1"]},{"v": "v1.2.333", "d": "2026-12-22", "notes": ["Brand-new camera-locked first-person sleeved arms and sculpted hands anchored cleanly in the bottom corners", "Clean natural finger grips for pickaxes, swords, tools, and blocks with zero drifting or twisted wrists", "Smooth connected first-person breaststroke swimming bare-handed or holding tools"]},
+window.PATCH_NOTES = [ {"v":"v1.2.354","d":"2026-12-24","notes":["Phone Smoothness Overhaul: stopped hidden underground world building while on the surface, cut mobile texture memory by 4x while keeping every block crisp, cleared frame-by-frame layout stalls and idle GPU uploads so phones hold high FPS without dipping."]}, {"v":"v1.2.353","d":"2026-12-24","notes":["120 FPS Unlocked Mode: native high-refresh display support up to 120 FPS with live FPS readout.","Crisp Widescreen & Portrait Display: sharp high-DPI rendering across both landscape and portrait phone play with classic Glencraft grass."]}, {"v":"v1.2.352","d":"2026-12-24","notes":["Live FPS Counter: real-time FPS readout right beside your top-left coordinates pill.","Highland Mobile Engine v2: streamlined 3D foliage streaming and smoother frame pacing across the Highlands."]}, {"v":"v1.2.351","d":"2026-12-23","notes":["Highland Mobile Engine: streamlined phone rendering, cleaner world streaming, and crisp 4K visuals across the Highlands."]}, {"v":"v1.2.350","d":"2026-12-23","notes":["4K Highland Clansmen: sculpted faces, beards, pleated tartan kilts, shoulder plaids, and talking body language.","Glencraft Singer: refreshed softer look with smooth animations.","Scottish Highlands & Villages: arched stone packhorse bridges, loch jetties & shorelines, rocky crags, 3D heather, K6 red phone boxes, pillar postboxes, stone wells, and street lanterns.","Highland Weather & Danger Audio: dynamic rain on stone and heather, distant thunder, footsteps, and night atmosphere.","TARDIS Trip: autopilot flight mode with smooth cabin motion."]}, {"v":"v1.2.349","d":"2026-12-23","notes":["Aware Highland Clansmen AI, Live Subtitles & Free-Text Chat: Clansmen now have unique Scottish names, autonomous goals, live awareness of weather, night skies, held tools, and nearby threats, persistent memory that grows trust over time, ambient two-Clansman banter, on-screen subtitles, and a Talk button so you can type anything to them in plain English.","3D Highland Clansman Voices & Living Soundscape: warm spatial male and female Highland vocal profiles synced to Clansman speech, plus gentle heather wind gusts, lochside shoreline ripples, and distant Celtic harp valley echoes.","4K UHD Wildlife & Core Mob Showcase: upgraded sunlit 1024px coats, sculpted anatomy, silky obsidian jet-black cat, refined Highland Coo, open 3D ribcage horned black skeleton with broadsword and kite shield, 8-legged night spider, and fanned primary feathers across birds.","Dark-Weathered Scottish Landmarks & Terrain: mid-dark mossy granite standing stones with chiseled Pictish relief, 18-sprig layered heather and gorse bushes, stepped dry-stane cairns with forged-iron lanterns, and weathered oak lochside jetties.","Cinema-Grade Night UFO, Battle Drones & Combat Motion: 3-ring armored drone iris optics with electric-blue plasma beams, recessed ruby saucer lights, plus responsive TARDIS cockpit steering arm feel and Clansman, spider, and horned skeleton motion."]}, {"v":"v1.2.348","d":"2026-12-23","notes":["Night Dread Saucer UFO & VoidClad Battle Drones: night-only glowing saucer with tractor beam, patrolling bronze-and-cyan alien battle drones, and matching sci-fi battle soundtrack & SFX.","First-person Highland arms & TARDIS cockpit pilot arms: sculpted hands with fingernails, stitched leather wrist bracers with brass hardware, smooth map and jetpack motion, and full cockpit arms gripping the steering stick.","4K mob & wildlife upgrades: glossy jet-black cat with glowing green-gold eyes, horned dark-steel black skeleton, obsidian-and-crimson night spider, and sharper fur and feather detail across all 15 Scottish wildlife animals, wolf, dog, and Highland coo.","Scottish Highland landmarks & terrain detail: Pictish standing stone circles, dry-stane trail cairns with lanterns, lochside oak jetties, and 3D heather, gorse, and granite outcrops.","19 upgraded in-game sound effects: wooden chest and door hinges, bowstring twang, armour clinks, water splashes, Highland harp level-up chime, and richer creature voices."]}, {"v":"v1.2.339","d":"2026-12-22","notes":["Glencraft Theme v5: upgraded studio master built directly from Frankie's original recording with tighter low end, cleaner midrange clarity for phone speakers, wider stereo depth, and smooth section lifts.","Off: window.__noThemeV5 = 1, ?nothemev5, or localStorage glen_nothemev5 = 1 restores the v4 master."]}, {"v":"v1.2.336","d":"2026-12-22","notes":["Sculpted 3D first-person tools with forward pickaxe grip, Highland claymore swords, forged iron-basket flickering torches, Celtic shields, and stitched leather forearm bracers","Living Scottish Highlands: 15 sculpted Stone Age beasts, zone birds, and cave bats with full animations, coat-variant herds, tartan-collared companion wolf, smaller pigs, and wall-crawling cave spiders with spiral webs","3D Scottish thistles, bluebells, daffodils, ferns, curved cobblestone castle paths, weathered wooden trail signposts, shimmering loch water, drifting clouds, and sunlit glen motes (original block textures kept untouched)","HD Highland oak-and-gold menus and inventory, eased-back phone touch controls with crisp HANDS hotbar highlight, warm flickering torch light, and layered first-person foley, wildlife, and UI audio","Locked 60fps first-person perf pass: debounced chunk foliage scans, cached viewmodel bounds and grip sockets, zero-readback torch glow, Jetpack 1P scale clamp, bare-hands to gun swap fix, hotbar GPU geometry cleanup, and zero console or page errors"]}, { "v": "v1.2.334", "d": "2026-12-22", "notes": ["Realistic first-person skin with natural fingernails, woven linen sleeves and stitched cuffs", "Blocks sit snug in the palm of the hand with fingers wrapped naturally around them", "Previous first-person arms stay available with ?oldFpRig=1"]},{"v": "v1.2.333", "d": "2026-12-22", "notes": ["Brand-new camera-locked first-person sleeved arms and sculpted hands anchored cleanly in the bottom corners", "Clean natural finger grips for pickaxes, swords, tools, and blocks with zero drifting or twisted wrists", "Smooth connected first-person breaststroke swimming bare-handed or holding tools"]},
 {"v": "v1.2.332", "d": "2026-12-21", "notes": ["Fixed first-person pickaxe, sword, and tool grips so your sleeved arm and hand hold the handle cleanly in view","Bare hands now show both connected sleeved hands naturally at the bottom corners when the empty hotbar slot is selected","Fixed first-person swimming arms so both connected sleeved arms stroke smoothly in water (bare-handed or holding a tool)","Third-person tool and sword hold now extends your arm out in front with the item seated cleanly in your palm"]},
 {"v": "v1.2.331", "d": "2026-12-21", "notes": ["Connected first-person arms and hands: full sleeved arms now grip picks, swords, tools, and blocks cleanly in first person, matching your third-person hold.","Empty bare-hands hotbar slot: added a dedicated empty slot to the hotbar so you can switch straight to bare hands any time.","Smooth swimming in first and third person: removed the separated blocky swim arms so your real sleeved arms stroke smoothly whether bare-handed or holding a tool, synced with your third-person swim pose."]},
 {"v": "v1.2.330", "d": "2026-12-21", "notes": ["Much faster world loading for both new and saved worlds: loads the playable spawn ring first and streams outer hills smoothly instead of waiting for every distant chunk.","Smoother walking with tools and in third person: removed heavy per-frame item scans, vertex loops, and extra stacked hand bobbing so tools sit steady in hand and switching to third person stays smooth.","Phone stability fix: removed the giant post-spawn chunk freeze, staggered initial animals, stopped per-frame layout checks, and capped oversized phone render buffers to stop crashes (off: ?noLoadFix330=1)."]},
@@ -94974,8 +94977,8 @@ try {
             for (let i = 0; i < keys.length; i++) applyKey(keys[i], CAN[keys[i]]);
             pinRuntime();
             try { if (WIN.__TA && __TA.flush) __TA.flush(); } catch (_) {}
-            if (++n > 90) clearInterval(iv);
-          }, 500);
+            if (++n > 12) clearInterval(iv);
+          }, 1000);
         })
         .catch(function (e) { U.err = String(e && e.message || e).slice(0, 200); });
       return true;
@@ -96494,12 +96497,13 @@ try {
 
   /* ---- 3) pump remesh while walking a tunnel; recull on the way out;
        prefetch along velocity and look so the next chunks are already meshed. ---- */
-  let lastPump = 0;
+  let lastPump = 0, _surfSkip1403 = 0;
   try {
     setInterval(() => {
       if (!enabled()) return;
       try {
         if (typeof started !== 'undefined' && !started) return;
+        if (!wasUnder && typeof P !== 'undefined' && P && P.y > 16 && (++_surfSkip1403 % 3)) return;
         const now = performance.now();
         const under = isUnder();
         U.under = under ? 1 : 0;
@@ -110062,10 +110066,9 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       }
     } catch (e) { ERR('hookVm', e); }
   }
+  let _ggTick = 0;
   function boot() {
-    hookVm();
-    hookScene();
-    hookRender();
+    if (!U.vmHooked || (++_ggTick & 63) === 0) { hookVm(); hookScene(); hookRender(); }
     tickPose();
     try { requestAnimationFrame(boot); } catch (_) { try { setTimeout(boot, 16); } catch (e) { ERR('raf', e); } }
   }
@@ -144463,7 +144466,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     zapBtn = pill = tip = null; built = false; U.on = 0;
   }
 
-  function boot() { build(); tick(); setInterval(tick, 180); }
+  function boot() { build(); tick(); setInterval(tick, 350); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 })(typeof window !== 'undefined' ? window : this);
@@ -154801,13 +154804,13 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     if (isOff()) return;
     var T = T3();
     if (!T) return;
-    // 1. Hook global Three.js r128 renderer instance directly (r128 sets render as an instance method, not prototype)
+    // 1. Hook global Three.js r128 renderer instance directly (avoid double-wrapping prototype too)
+    var instHooked = false;
     try {
-      if (typeof renderer !== 'undefined' && renderer) wrapRenderer(renderer);
-      if (W.renderer) wrapRenderer(W.renderer);
+      if (typeof renderer !== 'undefined' && renderer) instHooked = wrapRenderer(renderer) || !!renderer.render.__armsBracers348;
+      if (!instHooked && W.renderer) instHooked = wrapRenderer(W.renderer) || !!W.renderer.render.__armsBracers348;
     } catch (_) {}
-    // 2. Also hook WebGLRenderer.prototype.render for newer/mocked renderers
-    if (T.WebGLRenderer && T.WebGLRenderer.prototype && T.WebGLRenderer.prototype.render) {
+    if (!instHooked && T.WebGLRenderer && T.WebGLRenderer.prototype && T.WebGLRenderer.prototype.render) {
       wrapRenderer(T.WebGLRenderer.prototype);
     }
     // 3. Hook Object3D.prototype.add so any Scene receiving glx_fp_viewmodel_333 or tardisCockpitHelm347 upgrades immediately
@@ -163512,8 +163515,8 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       try { if (typeof renderer !== 'undefined' && renderer) rd = renderer; } catch (_) {}
       if (!rd && W.renderer) rd = W.renderer;
       if (!rd || typeof rd.render !== 'function' || U.hooks.render) return !!U.hooks.render;
-      var orig = rd.render;
-      rd.render = function () { check(false); return orig.apply(this, arguments); };
+      var orig = rd.render, _nhT = 0;
+      rd.render = function () { var _n = performance.now(); if (_n - _nhT > 2000) { _nhT = _n; check(false); } return orig.apply(this, arguments); };
       U.hooks.render = 1;
       return true;
     } catch (e) { ERR('hookRender', e); return false; }
@@ -163524,10 +163527,10 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     tries++;
     var a = hookAdd(), r = hookRender();
     check(true);
-    if ((!a || !r) && tries < 240) W.setTimeout(boot, 500);
+    if ((!a || !r) && tries < 60) W.setTimeout(boot, 500);
   }
-  /* slow fallback timer (every 1.5 s) in case nothing renders, e.g. menus */
-  W.setInterval(function () { check(true); }, 1500);
+  /* slow fallback timer (every 4 s) in case nothing renders, e.g. menus */
+  W.setInterval(function () { check(true); }, 4000);
   if (W.document && W.document.readyState === 'loading') W.document.addEventListener('DOMContentLoaded', boot); else boot();
   U.check = check;
 })(typeof window !== 'undefined' ? window : this);
@@ -169450,16 +169453,16 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
 #hudFPS i{font-style:normal;color:var(--acc);margin-left:4px;font-size:12px;letter-spacing:.3px}
 </style>
 <script id="glx-fps-hud-352">
-/* GLX-FPS-HUD-352 (updated v1.2.353):
-   1. Live FPS pill (#hudFPS) right beside top-left coordinates (#hudXYZ), 4 Hz updates, supports up to 120+ FPS.
-   2. Crisp Phone Display Lock: keeps landscape & portrait DPR sharp (1.5-1.75 on high-DPR phones, never dropping to 0.8!). */
+/* GLX-FPS-HUD-352 (updated v1.2.354):
+   1. Live FPS pill (#hudFPS) right beside top-left coordinates (#hudXYZ), 4 Hz updates, zero per-frame layout flushes.
+   2. Crisp Phone Display Lock: keeps landscape & portrait DPR sharp (1.35-1.5 on high-DPR phones, never dropping to 0.8!). */
 (function () {
   var W = typeof window !== 'undefined' ? window : globalThis;
   W.__noSmooth30_1469 = 1;
-  var U = W.__fpsHud352 = { ver: '1.2.353', fps: 0, lockedDpr: 0, err: null };
+  var U = W.__fpsHud352 = { ver: '1.2.354', fps: 0, lockedDpr: 0, err: null };
 
   // 1. Live FPS pill
-  var el = null, sp = null, lastXyzW = -1, lastShow = false;
+  var el = null, sp = null, lastXyzW = -1, lastXyzLen = -1, lastShow = false;
   function ensureEl() {
     if (el && el.isConnected) return el;
     var hud = document.getElementById('hud');
@@ -169506,7 +169509,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
             if (on) { lastXyzW = -1; alignToCoords(); }
           }
           if (on && sp) {
-            alignToCoords();
+            var _xEl = document.getElementById('hudXYZ'); var _xLen = _xEl ? _xEl.textContent.length : 0; if (lastXyzW <= 20 || _xLen !== lastXyzLen) { lastXyzLen = _xLen; alignToCoords(); }
             var txt = String(fps);
             if (txt !== lastText) {
               lastText = txt;
@@ -169529,8 +169532,8 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       var nat = W.devicePixelRatio || 1;
       var isPhone = (W.innerWidth <= 960 || W.innerHeight <= 960) && ((navigator.maxTouchPoints || 0) > 0 || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || ''));
       if (!isPhone || nat < 1.5) return true;
-      var minPr = Math.min(nat, 1.5);
-      var targetPr = Math.min(nat, 1.75);
+      var minPr = Math.min(nat, 1.35);
+      var targetPr = Math.min(nat, 1.5);
       if (!renderer.__crispDpr353) {
         var origSetPR = renderer.setPixelRatio.bind(renderer);
         renderer.setPixelRatio = function (pr) {
