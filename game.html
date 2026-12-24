@@ -2140,7 +2140,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.359';
+const GAME_VERSION = '1.2.360';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -7630,6 +7630,11 @@ function render() {
         if (typeof moonHalo !== 'undefined' && moonHalo) { moonHalo.position.x += _sdx; moonHalo.position.y += _sdy; moonHalo.position.z += _sdz; moonHalo.lookAt(camera.position); }
       }
     }
+  } catch (_) {}
+  try {
+    const _glxNow = performance.now();
+    if (window.__nightUfo && typeof window.__nightUfo.tickFrame === 'function') window.__nightUfo.tickFrame(scene, camera, _glxNow);
+    if (window.__spawnSaucer357 && typeof window.__spawnSaucer357.tickFrame === 'function') window.__spawnSaucer357.tickFrame(_glxNow);
   } catch (_) {}
   updateWorldModel(0, 0);
   renderer.render(scene, camera);
@@ -157422,7 +157427,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     ufo: null,
     drones: [],
     bolts: [],
-    spawnCooldown: 18,
+    spawnCooldown: 8,
     wasNight: false,
     lastMs: 0,
     totalSpawns: 0,
@@ -158575,6 +158580,13 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     return !!g.started && !g.paused;
   }
 
+  function isNoMobs() {
+    var g = getGLEN();
+    if (g && g.SET && g.SET.noMobs) return true;
+    try { if (typeof SET !== 'undefined' && SET && SET.noMobs) return true; } catch (_) {}
+    return false;
+  }
+
   function getPlayerPos() {
     var g = getGLEN();
     if (g && g.P && typeof g.P.x === 'number') return g.P;
@@ -158817,6 +158829,9 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       state.bolts[j].active = false;
       state.bolts[j].mesh.visible = false;
     }
+    try {
+      if (WIN.__nightUfoAudio && typeof WIN.__nightUfoAudio.stopTheme === 'function') WIN.__nightUfoAudio.stopTheme();
+    } catch (_) {}
   }
 
   /* ===================== SONIC SCREWDRIVER & PLAYER ATTACK INTEGRATION ===================== */
@@ -158896,6 +158911,18 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var night = isNightNow();
     var playing = isPlaying();
     var P = getPlayerPos();
+
+    // Respect Disable mobs setting cleanly
+    if (isNoMobs()) {
+      if (state.ufo || state.drones.length > 0) despawnAll('noMobs');
+      state.wasNight = night;
+      return;
+    }
+
+    // Fast reliable arrival (~8-12s) when night falls
+    if (night && !state.wasNight && state.spawnCooldown > 12) {
+      state.spawnCooldown = 8 + Math.random() * 4;
+    }
 
     // Dawn cleanup for non-forced night UFOs
     if (!night && state.wasNight && state.ufo && !state.ufo.forced && state.ufo.state !== 'depart') {
@@ -159110,32 +159137,8 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       state.scene = WIN.scene;
     }
 
-    var proto = T.WebGLRenderer.prototype;
-    if (!window.__glxNightUfoHooked && proto.render && !proto.render.__glxNightUfoWrapped) { window.__glxNightUfoHooked = 1;
-      var prevRender = proto.render;
-      var wrappedRender = function (sc, cam) {
-        try {
-          if (sc && sc.isScene && cam && cam.isPerspectiveCamera && sc.children && sc.children.length > 5) {
-            if (!state.scene) state.scene = sc;
-            if (sc === state.scene) {
-              state.camera = cam;
-              var now = (typeof WIN.performance !== 'undefined' && WIN.performance.now) ? WIN.performance.now() : Date.now();
-              if (!state.lastMs) state.lastMs = now;
-              var dt = Math.min(0.05, Math.max(0, (now - state.lastMs) * 0.001));
-              if (dt > 0.0005) {
-                state.lastMs = now;
-                step(dt, now);
-              }
-            }
-          }
-        } catch (e) {
-          state.err = String(e).slice(0, 120);
-        }
-        return prevRender.apply(this, arguments);
-      };
-      wrappedRender.__glxNightUfoWrapped = true;
-      proto.render = wrappedRender;
-    }
+    // v1.2.360: stepped directly per-frame from main render() via WIN.__nightUfo.tickFrame (no dead proto.render wrapper)
+    window.__glxNightUfoHooked = 1;
 
     try {
       if (typeof WIN.addEventListener === 'function') {
@@ -159183,6 +159186,22 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       d.flashT = 0.22;
       if (d.hp <= 0) { defeatDrone(idx); return true; }
       return false;
+    },
+    tickFrame: function (sc, cam, nowMs) {
+      try {
+        if (sc && sc.isScene) state.scene = sc;
+        if (cam) state.camera = cam;
+        if (!state.scene) return;
+        var now = typeof nowMs === 'number' ? nowMs : ((typeof WIN.performance !== 'undefined' && WIN.performance.now) ? WIN.performance.now() : Date.now());
+        if (!state.lastMs) state.lastMs = now;
+        var dt = Math.min(0.1, Math.max(0, (now - state.lastMs) * 0.001));
+        if (dt > 0.0005) {
+          state.lastMs = now;
+          step(dt, now);
+        }
+      } catch (e) {
+        state.err = String(e).slice(0, 120);
+      }
     },
     stepForTest: step,
     buildUfoMesh: buildUfoMesh,
@@ -169952,14 +169971,19 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     scene.add(g);
     anchor = [sp[0], sp[1]]; target = null;
     U.placed = true; U.spawn = anchor.slice(); U.pos = { x: w.x, y: w.y, z: w.z }; U.group = g;
-    var t0 = performance.now();
-    setInterval(function () {
+    var t0 = performance.now(), lastMs = t0, lastAnchorMs = t0, yieldY = 0;
+    U.tickFrame = function (nowMs) {
       try {
-        if (!g.parent) return;
-        if (typeof paused !== 'undefined' && paused) return;
-        var t = (performance.now() - t0) * 0.001;
+        if (!g || !g.parent) return;
+        if (typeof paused !== 'undefined' && paused) { lastMs = nowMs || performance.now(); return; }
+        var now = typeof nowMs === 'number' ? nowMs : performance.now();
+        var dt = Math.min(0.05, Math.max(0, (now - lastMs) * 0.001));
+        lastMs = now;
+        var t = (now - t0) * 0.001;
+        U.tick = (U.tick || 0) + 1;
         // re-anchor if the world spawn later settles somewhere else (cheap check, twice a second)
-        if ((U.tick = (U.tick || 0) + 1) % 5 === 0 && !target) {
+        if (now - lastAnchorMs >= 500 && !target) {
+          lastAnchorMs = now;
           try {
             if (typeof g9spawn !== 'undefined' && g9spawn && g9spawn.length && g9spawn[0] > 32 && g9spawn[2] > 32 &&
                 Math.hypot(g9spawn[0] - anchor[0], g9spawn[2] - anchor[1]) > 40) {
@@ -169968,18 +169992,29 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
           } catch (_) {}
         }
         if (target) {
-          U.pos.x += (target.x - U.pos.x) * 0.2; U.pos.z += (target.z - U.pos.z) * 0.2; U.pos.y += (target.y - U.pos.y) * 0.2;
+          var k = 1 - Math.exp(-dt * 2.2);
+          U.pos.x += (target.x - U.pos.x) * k; U.pos.z += (target.z - U.pos.z) * k; U.pos.y += (target.y - U.pos.y) * k;
           if (Math.abs(target.x - U.pos.x) < 0.05 && Math.abs(target.z - U.pos.z) < 0.05) { U.pos.x = target.x; U.pos.z = target.z; U.pos.y = target.y; target = null; }
           g.position.x = U.pos.x; g.position.z = U.pos.z;
         }
+        // Yield cleanly upward & hide while active night battle saucer is overhead (no twin-saucer collision)
+        var nightUfoOn = false;
+        try {
+          var nu = WIN.__nightUfo;
+          if (nu && typeof nu.stats === 'function') nightUfoOn = !!nu.stats().ufoActive;
+        } catch (_) {}
+        var wantYield = nightUfoOn ? 46 : 0;
+        yieldY += (wantYield - yieldY) * (1 - Math.exp(-dt * 3.0));
+        g.visible = yieldY < 38;
+        if (!g.visible) return;
         g.rotation.y = t * 0.45;
-        g.position.y = U.pos.y + Math.sin(t * 0.8) * 0.35;
+        g.position.y = U.pos.y + Math.sin(t * 0.8) * 0.35 + yieldY;
         g.updateMatrix();
         var pulse = 0.76 + 0.24 * Math.sin(t * 7);
         if (beacon && beacon.color) beacon.color.setRGB(pulse, pulse, pulse);
         if (core && core.color) core.color.setRGB(0.82 + 0.18 * pulse, 0.92 + 0.08 * pulse, 1.0);
       } catch (e) { U.err = String(e).slice(0, 120); }
-    }, 100);
+    };
     return true;
   }
   var tries = 0;
