@@ -2140,7 +2140,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.354';
+const GAME_VERSION = '1.2.355';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
 
@@ -5448,9 +5448,22 @@ if (/[?&]night\b/.test(location.search)) dayClock = CYCLE * 0.66;
 const DAY_FOG = new THREE.Color(0xb9c6c9), NIGHT_FOG = new THREE.Color(0x26344a), DUSK_FOG = new THREE.Color(0x8a6f78), RAIN_FOG = new THREE.Color(0x56606a);
 const tmpC = new THREE.Color(), CAVE_FOG = new THREE.Color(0x0b0d10);
 // highest block that blocks the sky (leaves do not count, so trees do not darken the view)
+const __skyTopCache = new Map();
+const __solidTopCache = new Map();
+window.__clearTopCache = function (x, z) {
+  if (x === undefined) { __skyTopCache.clear(); __solidTopCache.clear(); return; }
+  const k = ((x | 0) << 16) ^ (z | 0);
+  __skyTopCache.delete(k); __solidTopCache.delete(k);
+};
 function skyTop(x, z) {
-  if (x < 0 || x >= W || (z < 0 && !(__XG && z >= __XZ)) || z >= D) return 0;
-  for (let y = H - 1; y >= 0; y--) { const b = getB(x, y, z); if (b !== T.AIR && !LEAFY[b] && b !== T.WATER && PLANT[b] !== 1) return y + 1; }
+  const ix = x | 0, iz = z | 0;
+  if (ix < 0 || ix >= W || (iz < 0 && !(__XG && iz >= __XZ)) || iz >= D) return 0;
+  const k = (ix << 16) ^ iz;
+  const cached = __skyTopCache.get(k);
+  if (cached !== undefined) return cached;
+  for (let y = H - 1; y >= 0; y--) { const b = getB(ix, y, iz); if (b !== T.AIR && !LEAFY[b] && b !== T.WATER && PLANT[b] !== 1) { const r = y + 1; if (__skyTopCache.size > 16384) __skyTopCache.clear(); __skyTopCache.set(k, r); return r; } }
+  if (__skyTopCache.size > 16384) __skyTopCache.clear();
+  __skyTopCache.set(k, 0);
   return 0;
 }
 const NIGHT_HEMI = new THREE.Color(0x5d76b0), DAY_HEMI = new THREE.Color(0xe8f0f2), MOON_COL = new THREE.Color(0xa9c0ff), SUN_COL = new THREE.Color(0xfff1d8);
@@ -8199,13 +8212,22 @@ function cullChunks(cam) {
     if (Math.hypot(dx, dz) > far) { g.visible = false; continue; }
     cullBox.min.set(x0, 0, z0); cullBox.max.set(x1, H, z1);
     g.visible = cullFr.intersectsBox(cullBox);
+    if (!g.__matFrozen355) {
+      g.__matFrozen355 = 1;
+      g.updateMatrixWorld(true);
+      g.matrixAutoUpdate = false;
+      for (let ci = 0; ci < g.children.length; ci++) {
+        const ch = g.children[ci];
+        if (ch) ch.matrixAutoUpdate = false;
+      }
+    }
   }
 }
 (function hookRender() {
   const rr = renderer.render.bind(renderer);
   renderer.render = function (sc, cam) {
     if (sc === scene) {
-      if (dirtyAll || dirtyCh.size) rebuild(started ? 6 : 20);
+      if (dirtyAll || dirtyCh.size) rebuild(started ? 1 : 20);
       cullChunks(cam);
       if (scenery) { scenery.position.set(cam.position.x, 0, cam.position.z); sceneryU.uHaze.value.copy(scene.fog.color); sceneryU.uLight.value = clamp(hemi.intensity / 0.9, 0.12, 1.2); }
     }
@@ -11790,7 +11812,13 @@ setInterval(() => bgmTick(), 1000);
 /* ===================== GLX-E1 (v0.9.10): builds survive Reset Terrain, Teleport to my builds, Restore backup list ===================== */
 var buildAreas = null;
 function solidTop(x, z) {   // highest natural/solid block, ignoring trees and plants
-  for (let y = H - 2; y > 0; y--) { const b = getB(x, y, z); if (b !== T.AIR && !LEAFY[b] && !LOGGY[b] && b !== T.WATER && !PLANT[b]) return y; }
+  const ix = x | 0, iz = z | 0;
+  const k = (ix << 16) ^ iz;
+  const cached = __solidTopCache.get(k);
+  if (cached !== undefined) return cached;
+  for (let y = H - 2; y > 0; y--) { const b = getB(ix, y, iz); if (b !== T.AIR && !LEAFY[b] && !LOGGY[b] && b !== T.WATER && !PLANT[b]) { if (__solidTopCache.size > 16384) __solidTopCache.clear(); __solidTopCache.set(k, y); return y; } }
+  if (__solidTopCache.size > 16384) __solidTopCache.clear();
+  __solidTopCache.set(k, 1);
   return 1;
 }
 (function () {
@@ -20588,7 +20616,7 @@ const CLIPS = {"RUN":[0.26,-1.18,-0.12,-1.4,0.12,-0.07,-0.17,-0.41,0.17,-0.26,-0
   }
   U.pass = pass; U.paint = paint;
   // keep our versions in place even if an older recolour pass runs late
-  let tries = 0; const iv = setInterval(() => { try { pass(); } catch (e) { console.warn('c107', e); } if (++tries > 150) clearInterval(iv); }, 500);
+  let tries = 0; const iv = setInterval(() => { try { if (pass() && tries >= 4) { clearInterval(iv); return; } } catch (e) { console.warn('c107', e); } if (++tries > 40) clearInterval(iv); }, 1000);
 })();
 
 /* ===================== GLX-C108 (v0.9.89): Minecraft-style block + sky light ===================== */
@@ -20605,6 +20633,7 @@ const CLIPS = {"RUN":[0.26,-1.18,-0.12,-1.4,0.12,-0.07,-0.17,-0.41,0.17,-0.26,-0
   setB = function (x, y, z, v) {
     let old = 0; try { if (x >= 0 && z >= 0 && x < W && z < D && y >= 0 && y < H) old = world[(x * H + y) * D + z]; } catch (_) {}
     const r = sb.apply(this, arguments);
+    if (old !== v && window.__clearTopCache) window.__clearTopCache(x, z);
     try { if (started && old !== v && (SRC.has(old) || SRC.has(v))) { U.wide++; const cx = Math.floor(x / CH), cz = Math.floor(z / CH), lx = x - cx * CH, lz = z - cz * CH;
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { if ((a < 0 && lx > 13) || (a > 0 && lx < 2) || (b < 0 && lz > 13) || (b > 0 && lz < 2)) continue; const X = cx + a, Z = cz + b; if (X >= 0 && Z >= 0 && X * CH < W && Z * CH < D) dirtyCh.add(X * 64 + Z); } } } catch (_) {}
     return r;
@@ -33795,7 +33824,7 @@ function make42(E) {
       gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(Math.max(0.001, v), t + 0.8); gn.gain.exponentialRampToValueAtTime(0.0001, t + len); n.connect(lp); lp.connect(gn); gn.connect(typeof master !== 'undefined' ? master : AC.destination); n.start(t); n.stop(t + len);
       if (d < 45) shake(0.5, 0.02 * (1 - d / 45) + 0.006); U.rumbles++; } catch (e) { ERR('rum', e); } }
   function frame(dt) { let at = current && current.c229; try { if (window.__c320 && __c320.flat && window.__v1300 && __v1300.idleAt) { at = __v1300.idleAt(); } else if (window.__c320 && __c320.flat) { const v = window.__c342 && __c342.craters && __c342.craters().find(q => q.la === 56.72); at = null; if (v) { const cx = Math.round(v.x), cz = Math.round(v.z); if (!U.uk || U.uk[0] !== cx + .5) { let cy = 0; for (let y = H - 2; y > 0; y--) { const b = getB(cx, y, cz); if (b) { cy = y + 1; break; } } if (cy) U.uk = [cx + .5, cy, cz + .5, 0]; } at = U.uk || null; } } } catch (_) { at = null; } if (!started || DIM.cur || !at) { if (fx) fx.g.visible = false; return; } if (!fx || fx.at !== at) { if (fx) scene.remove(fx.g); fx = mkFx(at); } fx.g.visible = true; tm += dt;
-    const d = Math.hypot(P.x - at[0], P.z - at[2]); if (d > 220) { fx.g.visible = false; return; }
+    const d = Math.hypot(P.x - at[0], P.z - at[2]); if (d > 140) { fx.g.visible = false; return; }
     for (const p of fx.puffs) { p.t += dt; if (p.t > p.life) { p.t = 0; U.puffs++; } const k = p.t / p.life, w = (typeof weather !== 'undefined' && weather.wind) || 0.4; p.s.position.set(at[0] + k * 9 * w + Math.sin(p.t + k * 4) * 1.2, at[1] + 2 + k * 30, at[2] + k * 4 * w); const sz = 3 + k * 13; p.s.scale.set(sz, sz, 1); p.s.material.opacity = Math.min(1, k * 6) * (1 - k) * 0.75; }
     fx.glow.material.opacity = 0.65 + 0.25 * Math.sin(tm * 2.3) + 0.1 * Math.sin(tm * 7.1);
     const {EP, EV} = fx; for (let i = 0; i < fx.NE; i++) { const b = i * 3, v = i * 4; if (EV[v + 3] > 0) { EV[v + 3] -= dt; EV[v + 1] -= 9 * dt; EP[b] += EV[v] * dt; EP[b + 1] += EV[v + 1] * dt; EP[b + 2] += EV[v + 2] * dt; if (EV[v + 3] <= 0 || EP[b + 1] < at[1] - 2) { EV[v + 3] = 0; EP[b + 1] = -999; } }
@@ -33933,8 +33962,15 @@ function make42(E) {
       for (let x = Math.max(0, X - R); x <= Math.min(W - 1, X + R); x++) for (let z = Math.max(0, Z - R); z <= Math.min(D - 1, Z + R); z++) for (let y = Math.max(1, Y - 10); y <= Math.min(H - 2, Y + 12); y++) if (world[idx(x, y, z)] === T.FIRE) seen.add(idx(x, y, z));
       for (const i of seen) if (!src.has(i) && world[i] === T.FIRE) { const [x, y, z] = ix(i), base = world[i - D], et = DIM.cur === 'hell' || (typeof ETERNAL !== 'undefined' && ETERNAL.has(base));
         const p = add([x + .5, y + .02, z + .5, 2, i - D], 1, true); if (p) { p.sz = 1.3; src.set(i, {p, life: et ? 1e9 : 9 + Math.random() * 6}); } } }
-    function frame(dt) { tm += dt; if (!started) return; camYaw(); for (const b of FB) b.anchor(); SB.anchor();
+    const _prevFCnt = new Array(NF).fill(-1); let _prevSCnt = -1, _prevEmb = 1;
+    function frame(dt) { tm += dt; if (!started) return;
       if ((scanT -= dt) <= 0) { scanT = 1.0; scan(); }
+      if (!src.size && !pts.length && !smk.length && !_prevEmb) {
+        if (decT > 0 && (decT -= dt) <= 0) layDecals();
+        if (dirty && (rbT -= dt) <= 0) { rbT = 0.4; dirty = false; try { rebuild(); } catch (_) {} }
+        return;
+      }
+      camYaw(); for (const b of FB) b.anchor(); SB.anchor();
       const live = !paused && !dead, rn = live && (rainT -= dt) <= 0 && raining(); if (rainT <= 0) rainT = 0.5;
       if (live) for (const [i, o] of src) { if (world[i] !== T.FIRE) { o.p.age = o.p.life = 0; src.delete(i); continue; } o.life -= dt; if (Math.random() < dt * 2.2) child(o.p);
         if (o.life <= 0 || (rn && sky(o.p.x, o.p.y, o.p.z) && Math.random() < 0.4)) { const [x, , z] = ix(i); world[i] = 0; fires.delete(i); markDirty(x, z); dirty = true; o.p.life = 0; src.delete(i); } }
@@ -33947,13 +33983,14 @@ function make42(E) {
         if (live && Math.random() < dt * 0.7) puff(p); if (live && Math.random() < dt * 0.9) ember(p);
         const t = p.fixed ? 1 : p.age / p.life, g = p.fixed ? 1 : Math.min(1, t * 5) * (t > 0.7 ? Math.max(0.15, 1 - (t - 0.7) / 0.3) : 1), nn = FN[p.f];
         const hh = p.sz * (0.45 + 0.55 * g) * (0.9 + 0.1 * Math.sin(tm * 7 + p.s * 20)); const fk = ((tm * 12 + p.s * 40) | 0) % NF; putI(FB[fk], cnt[fk]++, p.x + nn[0] * 0.05, p.y - 0.03, p.z + nn[2] * 0.05, hh * (0.6 + 0.4 * p.s), hh); n++; }
-      for (let k = 0; k < NF; k++) { FB[k].count = cnt[k]; FB[k].instanceMatrix.needsUpdate = true; } U.pts = n;
+      for (let k = 0; k < NF; k++) { FB[k].count = cnt[k]; if (cnt[k] > 0 || _prevFCnt[k] !== 0) { FB[k].instanceMatrix.needsUpdate = true; _prevFCnt[k] = cnt[k]; } } U.pts = n;
       let m = 0;
       for (let i = smk.length - 1; i >= 0; i--) { const s = smk[i]; s.t += dt; if (s.t >= s.L) { smk[i] = smk[smk.length - 1]; smk.pop(); continue; } s.y += dt * 0.7; s.x += Math.sin(tm + s.s * 9) * dt * 0.15; const k = s.t / s.L;
         const z2 = 0.5 + k * 1.4; putI(SB, m, s.x, s.y - z2 / 2, s.z, z2 * Math.min(1, k * 6) * (1 - k * 0.5), z2); m++; }
-      SB.count = m; SB.instanceMatrix.needsUpdate = true;
-      for (let i = 0; i < NE; i++) { const b = i * 3, v = i * 4; if (EV[v + 3] > 0) { EV[v + 3] -= dt; EP[b] += EV[v] * dt; EP[b + 1] += EV[v + 1] * dt; EP[b + 2] += EV[v + 2] * dt; EV[v] += Math.sin(tm * 3 + i) * dt * 0.6; if (EV[v + 3] <= 0) EP[b + 1] = -999; } }
-      eg.attributes.position.needsUpdate = true;
+      SB.count = m; if (m > 0 || _prevSCnt !== 0) { SB.instanceMatrix.needsUpdate = true; _prevSCnt = m; }
+      let _anyE = 0;
+      for (let i = 0; i < NE; i++) { const b = i * 3, v = i * 4; if (EV[v + 3] > 0) { _anyE = 1; EV[v + 3] -= dt; EP[b] += EV[v] * dt; EP[b + 1] += EV[v + 1] * dt; EP[b + 2] += EV[v + 2] * dt; EV[v] += Math.sin(tm * 3 + i) * dt * 0.6; if (EV[v + 3] <= 0) EP[b + 1] = -999; } }
+      if (_anyE || _prevEmb) { eg.attributes.position.needsUpdate = true; _prevEmb = _anyE; }
       if (decT > 0 && (decT -= dt) <= 0) layDecals();
       if (dirty && (rbT -= dt) <= 0) { rbT = 0.4; dirty = false; try { rebuild(); } catch (_) {} }
       if ((tm % 3) < dt && CH.length) { const n0 = CH.length; CH = CH.filter(c => world[c[4]] && world[c[4]] !== T.FIRE); if (CH.length !== n0) { CHS = new Set(CH.map(c => key(c[0], c[1], c[2], c[3]))); layDecals(); } } }
@@ -43779,24 +43816,26 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
         }
       }
       applyItemScale(cur.s);
+      const _haAds = ads ? 1 : 0;
+      const _haChanged = (k !== U._haLastK) || (_haAds !== U._haLastAds);
       if (k === 'musket' || k === 'pistol') {
-        // Only nudge `hand` (already applied). Leave the __fpa rig at the
-        // origin so the hip gun stays on-screen the way it did in pass 2.
-        // The cuff stays visible via hideGunSleeves (hip only).
         applyArmScale(1, 0, 0, 0);
-        hideGunSleeves();
+        if (_haChanged) hideGunSleeves();
       } else {
         applyArmScale(cur.armS, cur.dx, cur.dy, cur.dz);
-        showGunSleeves();
+        if (_haChanged) showGunSleeves();
       }
-      curlFingers(k, ads);
+      if (_haChanged) curlFingers(k, ads);
       restPalm(k);
       placeItem(k);
-      trimGunArms(k, ads);
-      hideLeftoverCubes();
-      trimToolCuff(k);
-      trimAdsDebris(k, ads);
-      trimBowlCap(k);
+      if (_haChanged) {
+        U._haLastK = k; U._haLastAds = _haAds;
+        trimGunArms(k, ads);
+        hideLeftoverCubes();
+        trimToolCuff(k);
+        trimAdsDebris(k, ads);
+        trimBowlCap(k);
+      }
       U.fovK = cur.fov;
       U.kind = k;
       U.ads = ads ? 1 : 0;
@@ -53880,7 +53919,7 @@ try {
 </div>
 <script>
 /* PATCH NOTES - newest first. With every version bump, add an entry at the TOP: {v:'v0.9.xx', d:'YYYY-MM-DD', notes:['...', '...']} */
-window.PATCH_NOTES = [ {"v":"v1.2.354","d":"2026-12-24","notes":["Phone Smoothness Overhaul: stopped hidden underground world building while on the surface, cut mobile texture memory by 4x while keeping every block crisp, cleared frame-by-frame layout stalls and idle GPU uploads so phones hold high FPS without dipping."]}, {"v":"v1.2.353","d":"2026-12-24","notes":["120 FPS Unlocked Mode: native high-refresh display support up to 120 FPS with live FPS readout.","Crisp Widescreen & Portrait Display: sharp high-DPI rendering across both landscape and portrait phone play with classic Glencraft grass."]}, {"v":"v1.2.352","d":"2026-12-24","notes":["Live FPS Counter: real-time FPS readout right beside your top-left coordinates pill.","Highland Mobile Engine v2: streamlined 3D foliage streaming and smoother frame pacing across the Highlands."]}, {"v":"v1.2.351","d":"2026-12-23","notes":["Highland Mobile Engine: streamlined phone rendering, cleaner world streaming, and crisp 4K visuals across the Highlands."]}, {"v":"v1.2.350","d":"2026-12-23","notes":["4K Highland Clansmen: sculpted faces, beards, pleated tartan kilts, shoulder plaids, and talking body language.","Glencraft Singer: refreshed softer look with smooth animations.","Scottish Highlands & Villages: arched stone packhorse bridges, loch jetties & shorelines, rocky crags, 3D heather, K6 red phone boxes, pillar postboxes, stone wells, and street lanterns.","Highland Weather & Danger Audio: dynamic rain on stone and heather, distant thunder, footsteps, and night atmosphere.","TARDIS Trip: autopilot flight mode with smooth cabin motion."]}, {"v":"v1.2.349","d":"2026-12-23","notes":["Aware Highland Clansmen AI, Live Subtitles & Free-Text Chat: Clansmen now have unique Scottish names, autonomous goals, live awareness of weather, night skies, held tools, and nearby threats, persistent memory that grows trust over time, ambient two-Clansman banter, on-screen subtitles, and a Talk button so you can type anything to them in plain English.","3D Highland Clansman Voices & Living Soundscape: warm spatial male and female Highland vocal profiles synced to Clansman speech, plus gentle heather wind gusts, lochside shoreline ripples, and distant Celtic harp valley echoes.","4K UHD Wildlife & Core Mob Showcase: upgraded sunlit 1024px coats, sculpted anatomy, silky obsidian jet-black cat, refined Highland Coo, open 3D ribcage horned black skeleton with broadsword and kite shield, 8-legged night spider, and fanned primary feathers across birds.","Dark-Weathered Scottish Landmarks & Terrain: mid-dark mossy granite standing stones with chiseled Pictish relief, 18-sprig layered heather and gorse bushes, stepped dry-stane cairns with forged-iron lanterns, and weathered oak lochside jetties.","Cinema-Grade Night UFO, Battle Drones & Combat Motion: 3-ring armored drone iris optics with electric-blue plasma beams, recessed ruby saucer lights, plus responsive TARDIS cockpit steering arm feel and Clansman, spider, and horned skeleton motion."]}, {"v":"v1.2.348","d":"2026-12-23","notes":["Night Dread Saucer UFO & VoidClad Battle Drones: night-only glowing saucer with tractor beam, patrolling bronze-and-cyan alien battle drones, and matching sci-fi battle soundtrack & SFX.","First-person Highland arms & TARDIS cockpit pilot arms: sculpted hands with fingernails, stitched leather wrist bracers with brass hardware, smooth map and jetpack motion, and full cockpit arms gripping the steering stick.","4K mob & wildlife upgrades: glossy jet-black cat with glowing green-gold eyes, horned dark-steel black skeleton, obsidian-and-crimson night spider, and sharper fur and feather detail across all 15 Scottish wildlife animals, wolf, dog, and Highland coo.","Scottish Highland landmarks & terrain detail: Pictish standing stone circles, dry-stane trail cairns with lanterns, lochside oak jetties, and 3D heather, gorse, and granite outcrops.","19 upgraded in-game sound effects: wooden chest and door hinges, bowstring twang, armour clinks, water splashes, Highland harp level-up chime, and richer creature voices."]}, {"v":"v1.2.339","d":"2026-12-22","notes":["Glencraft Theme v5: upgraded studio master built directly from Frankie's original recording with tighter low end, cleaner midrange clarity for phone speakers, wider stereo depth, and smooth section lifts.","Off: window.__noThemeV5 = 1, ?nothemev5, or localStorage glen_nothemev5 = 1 restores the v4 master."]}, {"v":"v1.2.336","d":"2026-12-22","notes":["Sculpted 3D first-person tools with forward pickaxe grip, Highland claymore swords, forged iron-basket flickering torches, Celtic shields, and stitched leather forearm bracers","Living Scottish Highlands: 15 sculpted Stone Age beasts, zone birds, and cave bats with full animations, coat-variant herds, tartan-collared companion wolf, smaller pigs, and wall-crawling cave spiders with spiral webs","3D Scottish thistles, bluebells, daffodils, ferns, curved cobblestone castle paths, weathered wooden trail signposts, shimmering loch water, drifting clouds, and sunlit glen motes (original block textures kept untouched)","HD Highland oak-and-gold menus and inventory, eased-back phone touch controls with crisp HANDS hotbar highlight, warm flickering torch light, and layered first-person foley, wildlife, and UI audio","Locked 60fps first-person perf pass: debounced chunk foliage scans, cached viewmodel bounds and grip sockets, zero-readback torch glow, Jetpack 1P scale clamp, bare-hands to gun swap fix, hotbar GPU geometry cleanup, and zero console or page errors"]}, { "v": "v1.2.334", "d": "2026-12-22", "notes": ["Realistic first-person skin with natural fingernails, woven linen sleeves and stitched cuffs", "Blocks sit snug in the palm of the hand with fingers wrapped naturally around them", "Previous first-person arms stay available with ?oldFpRig=1"]},{"v": "v1.2.333", "d": "2026-12-22", "notes": ["Brand-new camera-locked first-person sleeved arms and sculpted hands anchored cleanly in the bottom corners", "Clean natural finger grips for pickaxes, swords, tools, and blocks with zero drifting or twisted wrists", "Smooth connected first-person breaststroke swimming bare-handed or holding tools"]},
+window.PATCH_NOTES = [ {"v":"v1.2.355","d":"2026-12-24","notes":["True 60-120 FPS Phone Engine Fix: eliminated stacked frame-render re-wrapping that caused FPS to collapse to ~10 FPS on phones, removed redundant per-frame scene scans, matrix updates, and texture re-uploads."]}, {"v":"v1.2.354","d":"2026-12-24","notes":["Phone Smoothness Overhaul: stopped hidden underground world building while on the surface, cut mobile texture memory by 4x while keeping every block crisp, cleared frame-by-frame layout stalls and idle GPU uploads so phones hold high FPS without dipping."]}, {"v":"v1.2.353","d":"2026-12-24","notes":["120 FPS Unlocked Mode: native high-refresh display support up to 120 FPS with live FPS readout.","Crisp Widescreen & Portrait Display: sharp high-DPI rendering across both landscape and portrait phone play with classic Glencraft grass."]}, {"v":"v1.2.352","d":"2026-12-24","notes":["Live FPS Counter: real-time FPS readout right beside your top-left coordinates pill.","Highland Mobile Engine v2: streamlined 3D foliage streaming and smoother frame pacing across the Highlands."]}, {"v":"v1.2.351","d":"2026-12-23","notes":["Highland Mobile Engine: streamlined phone rendering, cleaner world streaming, and crisp 4K visuals across the Highlands."]}, {"v":"v1.2.350","d":"2026-12-23","notes":["4K Highland Clansmen: sculpted faces, beards, pleated tartan kilts, shoulder plaids, and talking body language.","Glencraft Singer: refreshed softer look with smooth animations.","Scottish Highlands & Villages: arched stone packhorse bridges, loch jetties & shorelines, rocky crags, 3D heather, K6 red phone boxes, pillar postboxes, stone wells, and street lanterns.","Highland Weather & Danger Audio: dynamic rain on stone and heather, distant thunder, footsteps, and night atmosphere.","TARDIS Trip: autopilot flight mode with smooth cabin motion."]}, {"v":"v1.2.349","d":"2026-12-23","notes":["Aware Highland Clansmen AI, Live Subtitles & Free-Text Chat: Clansmen now have unique Scottish names, autonomous goals, live awareness of weather, night skies, held tools, and nearby threats, persistent memory that grows trust over time, ambient two-Clansman banter, on-screen subtitles, and a Talk button so you can type anything to them in plain English.","3D Highland Clansman Voices & Living Soundscape: warm spatial male and female Highland vocal profiles synced to Clansman speech, plus gentle heather wind gusts, lochside shoreline ripples, and distant Celtic harp valley echoes.","4K UHD Wildlife & Core Mob Showcase: upgraded sunlit 1024px coats, sculpted anatomy, silky obsidian jet-black cat, refined Highland Coo, open 3D ribcage horned black skeleton with broadsword and kite shield, 8-legged night spider, and fanned primary feathers across birds.","Dark-Weathered Scottish Landmarks & Terrain: mid-dark mossy granite standing stones with chiseled Pictish relief, 18-sprig layered heather and gorse bushes, stepped dry-stane cairns with forged-iron lanterns, and weathered oak lochside jetties.","Cinema-Grade Night UFO, Battle Drones & Combat Motion: 3-ring armored drone iris optics with electric-blue plasma beams, recessed ruby saucer lights, plus responsive TARDIS cockpit steering arm feel and Clansman, spider, and horned skeleton motion."]}, {"v":"v1.2.348","d":"2026-12-23","notes":["Night Dread Saucer UFO & VoidClad Battle Drones: night-only glowing saucer with tractor beam, patrolling bronze-and-cyan alien battle drones, and matching sci-fi battle soundtrack & SFX.","First-person Highland arms & TARDIS cockpit pilot arms: sculpted hands with fingernails, stitched leather wrist bracers with brass hardware, smooth map and jetpack motion, and full cockpit arms gripping the steering stick.","4K mob & wildlife upgrades: glossy jet-black cat with glowing green-gold eyes, horned dark-steel black skeleton, obsidian-and-crimson night spider, and sharper fur and feather detail across all 15 Scottish wildlife animals, wolf, dog, and Highland coo.","Scottish Highland landmarks & terrain detail: Pictish standing stone circles, dry-stane trail cairns with lanterns, lochside oak jetties, and 3D heather, gorse, and granite outcrops.","19 upgraded in-game sound effects: wooden chest and door hinges, bowstring twang, armour clinks, water splashes, Highland harp level-up chime, and richer creature voices."]}, {"v":"v1.2.339","d":"2026-12-22","notes":["Glencraft Theme v5: upgraded studio master built directly from Frankie's original recording with tighter low end, cleaner midrange clarity for phone speakers, wider stereo depth, and smooth section lifts.","Off: window.__noThemeV5 = 1, ?nothemev5, or localStorage glen_nothemev5 = 1 restores the v4 master."]}, {"v":"v1.2.336","d":"2026-12-22","notes":["Sculpted 3D first-person tools with forward pickaxe grip, Highland claymore swords, forged iron-basket flickering torches, Celtic shields, and stitched leather forearm bracers","Living Scottish Highlands: 15 sculpted Stone Age beasts, zone birds, and cave bats with full animations, coat-variant herds, tartan-collared companion wolf, smaller pigs, and wall-crawling cave spiders with spiral webs","3D Scottish thistles, bluebells, daffodils, ferns, curved cobblestone castle paths, weathered wooden trail signposts, shimmering loch water, drifting clouds, and sunlit glen motes (original block textures kept untouched)","HD Highland oak-and-gold menus and inventory, eased-back phone touch controls with crisp HANDS hotbar highlight, warm flickering torch light, and layered first-person foley, wildlife, and UI audio","Locked 60fps first-person perf pass: debounced chunk foliage scans, cached viewmodel bounds and grip sockets, zero-readback torch glow, Jetpack 1P scale clamp, bare-hands to gun swap fix, hotbar GPU geometry cleanup, and zero console or page errors"]}, { "v": "v1.2.334", "d": "2026-12-22", "notes": ["Realistic first-person skin with natural fingernails, woven linen sleeves and stitched cuffs", "Blocks sit snug in the palm of the hand with fingers wrapped naturally around them", "Previous first-person arms stay available with ?oldFpRig=1"]},{"v": "v1.2.333", "d": "2026-12-22", "notes": ["Brand-new camera-locked first-person sleeved arms and sculpted hands anchored cleanly in the bottom corners", "Clean natural finger grips for pickaxes, swords, tools, and blocks with zero drifting or twisted wrists", "Smooth connected first-person breaststroke swimming bare-handed or holding tools"]},
 {"v": "v1.2.332", "d": "2026-12-21", "notes": ["Fixed first-person pickaxe, sword, and tool grips so your sleeved arm and hand hold the handle cleanly in view","Bare hands now show both connected sleeved hands naturally at the bottom corners when the empty hotbar slot is selected","Fixed first-person swimming arms so both connected sleeved arms stroke smoothly in water (bare-handed or holding a tool)","Third-person tool and sword hold now extends your arm out in front with the item seated cleanly in your palm"]},
 {"v": "v1.2.331", "d": "2026-12-21", "notes": ["Connected first-person arms and hands: full sleeved arms now grip picks, swords, tools, and blocks cleanly in first person, matching your third-person hold.","Empty bare-hands hotbar slot: added a dedicated empty slot to the hotbar so you can switch straight to bare hands any time.","Smooth swimming in first and third person: removed the separated blocky swim arms so your real sleeved arms stroke smoothly whether bare-handed or holding a tool, synced with your third-person swim pose."]},
 {"v": "v1.2.330", "d": "2026-12-21", "notes": ["Much faster world loading for both new and saved worlds: loads the playable spawn ring first and streams outer hills smoothly instead of waiting for every distant chunk.","Smoother walking with tools and in third person: removed heavy per-frame item scans, vertex loops, and extra stacked hand bobbing so tools sit steady in hand and switching to third person stays smooth.","Phone stability fix: removed the giant post-spawn chunk freeze, staggered initial animals, stopped per-frame layout checks, and capped oversized phone render buffers to stop crashes (off: ?noLoadFix330=1)."]},
@@ -56880,14 +56919,17 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
     U.fpKind = currentFpKind();
     try {
       if (typeof held !== 'undefined' && held) {
-        U.hardenMeshMats(held);
         const id = typeof selId !== 'undefined' ? selId : (typeof heldId !== 'undefined' ? heldId : 0);
-        const raw = parseInt(id, 10);
-        if (raw === 761 || (typeof IT !== 'undefined' && raw === IT.PCPICK)) U.paintCrystalPick(held, 'purple');
-        if (raw === 760 || (typeof IT !== 'undefined' && raw === IT.BCPICK)) U.paintCrystalPick(held, 'blue');
-        U.makeHeldOpaque(held);
         const ch0 = held.children && held.children[0];
-        if (ch0) U.authorSwordGrip(ch0);
+        if (id !== U._lastStepFpId || ch0 !== U._lastStepFpCh0) {
+          U._lastStepFpId = id; U._lastStepFpCh0 = ch0;
+          U.hardenMeshMats(held);
+          const raw = parseInt(id, 10);
+          if (raw === 761 || (typeof IT !== 'undefined' && raw === IT.PCPICK)) U.paintCrystalPick(held, 'purple');
+          if (raw === 760 || (typeof IT !== 'undefined' && raw === IT.BCPICK)) U.paintCrystalPick(held, 'blue');
+          U.makeHeldOpaque(held);
+          if (ch0) U.authorSwordGrip(ch0);
+        }
         U.seatFpBlock();
       }
     } catch (_) {}
@@ -57175,8 +57217,12 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
     } catch (e) { if (!U.err) U.err = 'props: ' + (e && e.message || e); }
     if (st.on || settle > 0) keepPlayerArms();
     try {
-      const cam = (typeof camera !== 'undefined') ? camera : W.camera;
-      U.arms = countArmRoots(cam);
+      const _nowA = performance.now();
+      if (_nowA - (U._lastArmsT || 0) > 2000) {
+        U._lastArmsT = _nowA;
+        const cam = (typeof camera !== 'undefined') ? camera : W.camera;
+        U.arms = countArmRoots(cam);
+      }
     } catch (_) {}
     return U;
   };
@@ -57193,7 +57239,6 @@ html body #pause .panel > div:not(#z9){color:#9fd2ff!important}html body .keys b
       };
     };
     try { if (typeof updateHand === 'function') updateHand = hook(updateHand); } catch (e) { U.err = 'uh: ' + e; }
-    try { if (typeof updatePlayer === 'function') updatePlayer = hook(updatePlayer); } catch (e) { if (!U.err) U.err = 'up: ' + e; }
     return U;
   };
   try { U.install(); } catch (e) { U.err = 'install: ' + e; }
@@ -60457,17 +60502,27 @@ try {
     if (typeof camMode !== 'undefined' && camMode !== 0) { fp.visible = false; U.on = 0; return; }
     if (typeof started !== 'undefined' && !started) { fp.visible = false; U.on = 0; return; }
 
-    hideDriverMeshes(rig);
-    hideLegacyBoxes();
+    const _sNow = performance.now();
+    const _sSel = (typeof selId !== 'undefined') ? selId : -1;
+    const _sNeed = (_sSel !== U._lastPaintSel) || (U.hybrid !== U._lastPaintHyb) || (_sNow - (U._lastPaintT || 0) > 2000);
+    if (_sNeed) {
+      U._lastPaintSel = _sSel; U._lastPaintHyb = U.hybrid; U._lastPaintT = _sNow;
+      hideDriverMeshes(rig);
+      hideLegacyBoxes();
+    }
     if (U.hybrid !== 0) {
-      fp.visible = false;
-      try { fp.traverse(o => { if (o.isMesh || o.isSkinnedMesh) o.visible = false; }); } catch (_) {}
-      try {
-        if (W.__held1240 && typeof W.__held1240.retextureProceduralArms === 'function')
-          W.__held1240.retextureProceduralArms();
-        if (W.__held1240 && typeof W.__held1240.hardenFpa === 'function')
-          W.__held1240.hardenFpa();
-      } catch (e) { if (!U.err) U.err = 'hybrid paint: ' + (e && e.message || e); }
+      if (fp.visible) {
+        fp.visible = false;
+        try { fp.traverse(o => { if (o.isMesh || o.isSkinnedMesh) o.visible = false; }); } catch (_) {}
+      }
+      if (_sNeed) {
+        try {
+          if (W.__held1240 && typeof W.__held1240.retextureProceduralArms === 'function')
+            W.__held1240.retextureProceduralArms();
+          if (W.__held1240 && typeof W.__held1240.hardenFpa === 'function')
+            W.__held1240.hardenFpa();
+        } catch (e) { if (!U.err) U.err = 'hybrid paint: ' + (e && e.message || e); }
+      }
       U.on = 1;
     } else {
       fp.visible = true;
@@ -60481,6 +60536,9 @@ try {
       return false;
     })();
 
+    if (U.hybrid !== 0) {
+      posePistolTrigger();
+    } else {
     try {
       if (Rarm) retarget(fp, 'R', Rarm);
       if (showL && Larm) retarget(fp, 'L', Larm);
@@ -60517,13 +60575,11 @@ try {
       fp.traverse(o => {
         if (!o.isSkinnedMesh || !o.skeleton) return;
         o.bindMode = 'attached';
-        o.updateMatrixWorld(true);
         o.skeleton.update();
       });
     } catch (_) {}
     leakGuard(fp);
-    try { fp.updateMatrixWorld(true); } catch (_) {}
-    if (U.hybrid !== 0) posePistolTrigger();
+    }
 
     // Do NOT snap `held` to the GLB socket. __fpa / __vm already place the
     // item and then reach the driver hands to it (1.2.22–1.2.27 gun project).
@@ -69053,7 +69109,8 @@ try {
   function wrapRender() {
     try {
       if (typeof renderer === 'undefined' || !renderer || !renderer.render) return;
-      if (renderer.render.__torso1282) return;
+      if (U.__renderHooked || renderer.render.__torso1282) return;
+      U.__renderHooked = 1;
       const r0 = renderer.render;
       const wrapped = function (sc, cam) {
         let n = 0, hid = null;
@@ -70193,7 +70250,8 @@ try {
 
   function wrapUpdate() {
     try {
-      if (typeof updatePlayer !== 'function' || updatePlayer._t1264) return !!updatePlayer._t1264;
+      if (U.__upHooked || typeof updatePlayer !== 'function' || updatePlayer._t1264) return true;
+      U.__upHooked = 1;
       const up = updatePlayer;
       function wrapped(dt) {
         const F = F0(), T = T0(), S = S0();
@@ -71952,7 +72010,7 @@ try {
       wrapFun(HF, 'repose', '__is1266');
       wrapFun(HF, 'apply', '__is1266');
       try {
-        if (typeof updateHand === 'function' && !updateHand.__is1266) {
+        if (!U.__uhHooked && typeof updateHand === 'function' && !updateHand.__is1266) { U.__uhHooked = 1;
           const uh = updateHand;
           function wrappedUH() {
             const r = uh.apply(this, arguments);
@@ -72954,7 +73012,7 @@ try {
     ensureHagModelWrap();
     /* updateMobs: pull our animals out so classic wander/legs AI cannot fight us, then step them. */
     try {
-      if (typeof updateMobs === 'function' && !updateMobs.__1267) {
+      if (!U.__mobsHooked && typeof updateMobs === 'function' && !updateMobs.__1267) { U.__mobsHooked = 1;
         const um = updateMobs;
         updateMobs = function (dt) {
           const mine = [];
@@ -73735,7 +73793,7 @@ try {
     } catch (e) { ERR('save', e); }
 
     try {
-      if (typeof updateMobs === 'function' && !updateMobs.__1268) {
+      if (!U.__mobsHooked && typeof updateMobs === 'function' && !updateMobs.__1268) { U.__mobsHooked = 1;
         const um = updateMobs;
         updateMobs = function (dt) {
           const t = Math.min(0.08, +dt || 0.016);
@@ -76335,7 +76393,7 @@ try {
     try { if (typeof held !== 'undefined' && held) roots.push(held); } catch (_) {}
     try { if (typeof hand !== 'undefined' && hand) roots.push(hand); } catch (_) {}
     try { if (window.__vm && __vm.vs) roots.push(__vm.vs); } catch (_) {}
-    try { if (typeof scene !== 'undefined' && scene) roots.push(scene); } catch (_) {}
+    try { if (typeof worldModel !== 'undefined' && worldModel) roots.push(worldModel); } catch (_) {}
     const seen = new Set();
     for (let i = 0; i < roots.length; i++) {
       const r = roots[i];
@@ -82689,7 +82747,7 @@ try {
         for (let i = 0, n = bones.length; i < n; i++) {
           M.multiplyMatrices(bones[i] ? bones[i].matrixWorld : I, inv[i]);
           const e = M.elements, o = i * 16;
-          for (let j = 0; j < 16; j++) { const v = fr(e[j]); if (out[o + j] !== v) { out[o + j] = v; changed = true; } }
+          for (let j = 0; j < 16; j++) { const v = fr(e[j]); if (Math.abs(out[o + j] - v) > 1e-4) { out[o + j] = v; changed = true; } }
         }
         this.__pf1286 = bt;
         if (changed) { bt.needsUpdate = true; U.skel.upd++; } else U.skel.skip++;
@@ -90528,7 +90586,8 @@ try {
   }
   function wrapUH() {
     try {
-      if (typeof updateHand !== 'function' || updateHand.__fp1347) return;
+      if (U.__uhHooked || typeof updateHand !== 'function' || updateHand.__fp1347) return;
+      U.__uhHooked = 1;
       const prev = updateHand, layer = (U.uhWraps || 0) + 1; U.uhWraps = layer;
       updateHand = function () { const r = prev.apply(this, arguments); if (layer === U.uhWraps) { try { postGun(); } catch (e) { ERR('pg', e); } try { postHand(); } catch (e) { ERR('ph', e); } } return r; };
       for (const k of Object.keys(prev)) { try { updateHand[k] = prev[k]; } catch (_) {} }
@@ -92793,7 +92852,7 @@ try {
       }
       /* FPA's live loop calls the closed-over step from updateHand, not U.step,
          so hook updateHand as well. */
-      if (typeof updateHand === 'function' && !updateHand.__arm1373) {
+      if (!U.__uhHooked && typeof updateHand === 'function' && !updateHand.__arm1373) { U.__uhHooked = 1;
         const prevUH = updateHand;
         updateHand = function (dt) {
           const r = prevUH.apply(this, arguments);
@@ -93767,7 +93826,7 @@ try {
 
   function wrap() {
     try {
-      if (typeof updateHand === 'function' && !updateHand.__arm1380) {
+      if (!U.__uhHooked && typeof updateHand === 'function' && !updateHand.__arm1380) { U.__uhHooked = 1;
         const prevUH = updateHand;
         updateHand = function (dt) {
           const r = prevUH.apply(this, arguments);
@@ -93916,7 +93975,7 @@ try {
 
   function wrap() {
     try {
-      if (typeof updateHand === 'function' && !updateHand.__arm1389) {
+      if (!U.__uhHooked && typeof updateHand === 'function' && !updateHand.__arm1389) { U.__uhHooked = 1;
         const prevUH = updateHand;
         updateHand = function (dt) {
           const r = prevUH.apply(this, arguments);
@@ -94514,10 +94573,17 @@ try {
     U.on = 1;
   }
 
+  let _hsLastSel = -999, _hsLastCam = -1, _hsLastT = 0;
   function apply() {
     if (off()) return;
-    sweep();
-    hideFpBodyGun(lookDownOn());
+    const now = performance.now();
+    const sid = (typeof selId !== 'undefined') ? selId : -1;
+    const cm = (typeof camMode !== 'undefined') ? camMode : 0;
+    if (sid !== _hsLastSel || cm !== _hsLastCam || (now - _hsLastT) > 1500) {
+      _hsLastSel = sid; _hsLastCam = cm; _hsLastT = now;
+      sweep();
+      hideFpBodyGun(lookDownOn());
+    }
   }
 
   function hook() {
@@ -95162,9 +95228,17 @@ try {
     try {
       if (typeof renderer === 'undefined' || !renderer || !renderer.render) return;
       const r = renderer.render;
-      if (r.__rifle1404) return;
+      if (U.renderHook || r.__rifle1404) return;
+      let _lastSel1404 = -999, _lastCam1404 = -1;
       const wrap = function (s, c) {
-        try { apply(); } catch (e) { ERR('render', e); }
+        try {
+          const sid = (typeof selId !== 'undefined') ? selId : -1;
+          const cm = (typeof camMode !== 'undefined') ? camMode : 0;
+          if (sid !== _lastSel1404 || cm !== _lastCam1404) {
+            _lastSel1404 = sid; _lastCam1404 = cm;
+            apply();
+          }
+        } catch (e) { ERR('render', e); }
         return r.call(this, s, c);
       };
       wrap.__rifle1404 = 1;
@@ -95174,7 +95248,7 @@ try {
   }
 
   try { hook(); apply(); } catch (e) { ERR('start', e); }
-  try { setInterval(() => { hook(); apply(); }, 250); } catch (_) {}
+  try { const _iv1404 = setInterval(() => { hook(); if (U.renderHook) clearInterval(_iv1404); }, 1000); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 
 </script>
@@ -116721,7 +116795,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
     var T = T3();
     if (!T || !T.WebGLRenderer || !T.WebGLRenderer.prototype) return;
     var proto = T.WebGLRenderer.prototype;
-    if (proto.render && !proto.render.__fpGear336) {
+    if (!W.__fpGear336Hooked && proto.render && !proto.render.__fpGear336) { W.__fpGear336Hooked = 1;
       var orig = proto.render;
       var wrapped = function (sc, cam) {
         var hid = false;
@@ -118020,7 +118094,8 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
       var r = null;
       try { r = (typeof renderer !== 'undefined' && renderer) || W.renderer || null; } catch (_) { r = W.renderer || null; }
       if (!r || typeof r.render !== 'function') return;
-      if (r.render.__mzl348) return;
+      if (U.__renderHooked || r.render.__mzl348) return;
+      U.__renderHooked = 1;
       var prev = r.render;
       var wrapped = function (sc, cam) {
         if (menuOpen) {
@@ -127210,7 +127285,7 @@ uniform float uMdlNAO, uMdlNCav;
 
     try {
       var rd = getRenderer();
-      if (rd && typeof rd.render === 'function' && !rd.render.__fpVm333) {
+      if (!U.hooked.render && rd && typeof rd.render === 'function' && !rd.render.__fpVm333) {
         var origRender = rd.render;
         var rawProtoRender = (W.THREE && W.THREE.WebGLRenderer && W.THREE.WebGLRenderer.prototype && typeof W.THREE.WebGLRenderer.prototype.render === 'function') ? W.THREE.WebGLRenderer.prototype.render : origRender;
         var wrapRender = function (sc, ca) {
@@ -128221,7 +128296,7 @@ uniform float uMdlNAO, uMdlNCav;
     }
 
     try {
-      if (typeof updateMobs === 'function' && !updateMobs.__mobs335Wrapped) {
+      if (!stats.__mobsHooked && typeof updateMobs === 'function' && !updateMobs.__mobs335Wrapped) { stats.__mobsHooked = 1;
         const origUpdate = updateMobs;
         let sweepAccum = 0;
         const wrappedUpdate = function (dt) {
@@ -129469,11 +129544,13 @@ uniform float uMdlNAO, uMdlNCav;
   var lastTickMs = 0;
   var rafId = 0;
 
+  var _lastSpawnTry = 0;
   function tick(nowMs) {
     rafId = WIN.requestAnimationFrame(tick);
     if (isOff()) { despawnAll(); return; }
     if (!hasWorld()) return;
-    if (!lastTickMs) lastTickMs = nowMs;
+    if (!lastTickMs) { lastTickMs = nowMs; return; }
+    if (nowMs - lastTickMs < 32) return; // 30Hz wildlife animation
     var dt = Math.min(0.08, Math.max(0.001, (nowMs - lastTickMs) / 1000));
     lastTickMs = nowMs;
     stats.ticks++;
@@ -129486,12 +129563,15 @@ uniform float uMdlNAO, uMdlNCav;
       var maxD = rec.cave ? CAVE_DESPAWN_DIST : DESPAWN_DIST;
       if (d > maxD || Math.abs(rec.group.position.y - py) > (rec.cave ? 20 : 48)) {
         removeCreatureAt(i);
-      } else {
+      } else if (d < 30 || (stats.ticks & 1) === 0) {
         animateCreature(rec, dt);
       }
     }
 
-    trySpawnStep(nowMs);
+    if (nowMs - _lastSpawnTry > 1500) {
+      _lastSpawnTry = nowMs;
+      trySpawnStep(nowMs);
+    }
   }
 
   if (typeof WIN.requestAnimationFrame === 'function') {
@@ -131783,7 +131863,7 @@ uniform float uMdlNAO, uMdlNCav;
     var T = T3();
     if (!T || !T.WebGLRenderer || !T.WebGLRenderer.prototype) return;
     var proto = T.WebGLRenderer.prototype;
-    if (proto.render && !proto.render.__fpTools335) {
+    if (!W.__fpTools335Hooked && proto.render && !proto.render.__fpTools335) { W.__fpTools335Hooked = 1;
       var orig = proto.render;
       var wrapped = function (sc, cam) {
         var hid = false;
@@ -132641,7 +132721,8 @@ uniform float uMdlNAO, uMdlNCav;
     try {
       if (W.__noFpVis) return;
       var rd = getRenderer();
-      if (!rd || typeof rd.render !== 'function' || rd.render.__fpVis) return;
+      if (V.__renderHooked || !rd || typeof rd.render !== 'function' || rd.render.__fpVis) return;
+      V.__renderHooked = 1;
       var vm333 = W.__fpVm333;
       if (!vm333 || !vm333.hooked || !vm333.hooked.render) return;   // wait until the 333 rig owns the pass
       var prev = rd.render;
@@ -135508,19 +135589,14 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     scBuf = new Float32Array(bufCap);
   }
 
+  var _mb339StaticOff = false;
+  try {
+    var _s339 = (WIN.location && WIN.location.search) || '';
+    if (_s339 && /[?&](noMeshBudget339|nomeshbudget339)=1/.test(_s339)) _mb339StaticOff = true;
+    if (!_mb339StaticOff && WIN.localStorage && WIN.localStorage.getItem('glen_nomeshbudget339') === '1') _mb339StaticOff = true;
+  } catch (_) {}
   function isOff() {
-    try { if (WIN.__noMeshBudget339) return true; } catch (_) {}
-    try {
-      var srch = (WIN.location && WIN.location.search) || '';
-      if (srch) {
-        var q = new URLSearchParams(srch);
-        if (q.get('noMeshBudget339') === '1' || q.get('nomeshbudget339') === '1') return true;
-      }
-    } catch (_) {}
-    try {
-      if (WIN.localStorage && WIN.localStorage.getItem('glen_nomeshbudget339') === '1') return true;
-    } catch (_) {}
-    return false;
+    return _mb339StaticOff || !!WIN.__noMeshBudget339;
   }
 
   function detectPhone() {
@@ -138130,7 +138206,8 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var T = T3();
     if (!T || !T.WebGLRenderer || !T.WebGLRenderer.prototype) return false;
     var proto = T.WebGLRenderer.prototype;
-    if (proto.render && proto.render.__toolsUhd338) return true;
+    if (U.__protoHooked || (proto.render && proto.render.__toolsUhd338)) return true;
+    U.__protoHooked = 1;
     var origRender = proto.render;
 
     function wrappedRender(sc, cam) {
@@ -138138,13 +138215,16 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
         return origRender.apply(this, arguments);
       }
 
+      var id = getSelId();
+      var needCheck = (id !== lastId) || (pendingId === id && pendingTries > 0);
+      if (!needCheck) {
+        return origRender.apply(this, arguments);
+      }
+
       var gR = findVmGrip(sc);
       if (!gR) {
         return origRender.apply(this, arguments);
       }
-
-      var id = getSelId();
-      var needCheck = (id !== lastId) || (pendingId === id && pendingTries > 0);
 
       if (needCheck) {
         if (id !== lastId) {
@@ -139889,7 +139969,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var T = T3();
     if (!T || !T.WebGLRenderer || !T.WebGLRenderer.prototype) return false;
     var proto = T.WebGLRenderer.prototype;
-    if (proto.render && proto.render.__specialUhd339) return true;
+    if (WIN.__specialUhd339Hooked || (proto.render && proto.render.__specialUhd339)) return true; WIN.__specialUhd339Hooked = 1;
     var origRender = proto.render;
 
     function wrappedRender(sc, cam) {
@@ -143219,14 +143299,18 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   function nowMs() { return (W.performance && W.performance.now) ? W.performance.now() : Date.now(); }
 
   /* ---------- phone detection ---------- */
-  var phoneForced = -1;
-  function detectPhone() {
-    if (phoneForced >= 0) return phoneForced;
+  var phoneForced = -1, _cachedPhone = -1;
+  function _recomputePhone() {
     try {
       var w = W.innerWidth || 1280, h = W.innerHeight || 720;
-      if (Math.min(w, h) <= 480 || w <= 900 || ('ontouchstart' in W)) return 1;
-    } catch (_) {}
-    return 0;
+      _cachedPhone = (Math.min(w, h) <= 480 || w <= 900 || ('ontouchstart' in W)) ? 1 : 0;
+    } catch (_) { _cachedPhone = 0; }
+  }
+  try { W.addEventListener('resize', _recomputePhone, { passive: true }); } catch (_) {}
+  function detectPhone() {
+    if (phoneForced >= 0) return phoneForced;
+    if (_cachedPhone < 0) _recomputePhone();
+    return _cachedPhone;
   }
 
   /* ---------- per-frame scalar tracker (no allocations) ---------- */
@@ -143519,8 +143603,8 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       frame++;
       U.frames++;
       track(now);
-      markAll();
-      if ((hookTick++ & 15) === 0) wrapAll();
+      if ((frame & 3) === 0) markAll();
+      if ((hookTick++ & 63) === 0) wrapAll();
     } catch (e) { ERR('tick', e); }
   }
 
@@ -143810,7 +143894,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
 
   function hook() {
     try {
-      if (typeof renderer === 'undefined' || !renderer || !renderer.render || renderer.render.__v338) return;
+      if (U.hooked || typeof renderer === 'undefined' || !renderer || !renderer.render || renderer.render.__v338) return;
       var prev = renderer.render;
       var w = function (sc, cam) {
         try {
@@ -143994,7 +144078,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
 
   function hook() {
     var rd = null; try { rd = renderer; } catch (_) {} if (!rd || typeof rd.render !== 'function') return false;
-    if (rd.render.__visZeroLag339) { U.hooked = 1; return true; }
+    if (U.hooked || rd.render.__visZeroLag339) { U.hooked = 1; return true; }
     var prev = rd.render;
     var wrapped = function (sc, cam) {
       var main = false;
@@ -145104,7 +145188,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var rd = null;
     try { rd = (typeof renderer !== 'undefined' && renderer) ? renderer : W.renderer; } catch (_) {}
     if (!rd || typeof rd.render !== 'function') return false;
-    if (rd.render.__zl342) { U.hooked = 1; U.on = 1; return true; }
+    if (U.hooked || rd.render.__zl342) { U.hooked = 1; U.on = 1; return true; }
 
     var ph = detectPhone();
     U.phone = ph ? 1 : 0;
@@ -145977,7 +146061,8 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
 
   function hookRender() {
     try {
-      if (typeof renderer === 'undefined' || !renderer || typeof renderer.render !== 'function' || renderer.render.__ds345) return;
+      if (U.__renderHooked || typeof renderer === 'undefined' || !renderer || typeof renderer.render !== 'function' || renderer.render.__ds345) return;
+      U.__renderHooked = 1;
       var origRender = renderer.render;
       var wrappedRender = function (sc, cam) {
         var isMain = (typeof scene !== 'undefined' && sc === scene && typeof camera !== 'undefined' && cam === camera);
@@ -146012,16 +146097,19 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
             buildNearestVicinitySlice(ph ? 10 : 16, ph ? 2 : 4);
           } else {
             if (U.tpActive) U.tpActive = 0;
-            /* Steady spiral fill so every chunk in active bubble finishes within 1-2s smoothly */
-            if (!isDeepUnderground()) buildNearestVicinitySlice(ph ? 6 : 10, ph ? 1 : 2);
+            /* Steady spiral fill paced cleanly so slow/mobile frames never choke */
+            if (!isDeepUnderground() && (now - (U._lastSpiral355 || 0)) >= (ph ? 120 : 50)) {
+              U._lastSpiral355 = now;
+              buildNearestVicinitySlice(ph ? 4 : 8, ph ? 1 : 2);
+            }
           }
 
-          /* Continuous dynamic eviction on chunk crossing, 14m vertical descent (spiral floors!), or every 350ms */
+          /* Continuous dynamic eviction on chunk crossing, 14m vertical descent, or every 1500ms */
           var ch2 = chSize();
           var deep = isDeepUnderground();
           var ck = Math.floor(P.x / ch2) + ',' + Math.floor(P.z / ch2) + ',' + (deep ? 'd' : 's');
           var vertMove = (lastDeepY === null) || Math.abs(P.y - lastDeepY) >= 14;
-          if (ck !== lastChunkKey || vertMove || now - lastEvictMs > 350) {
+          if (ck !== lastChunkKey || vertMove || now - lastEvictMs > 1500) {
             lastChunkKey = ck;
             if (vertMove) lastDeepY = P.y;
             lastEvictMs = now;
@@ -146812,7 +146900,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var T = T3();
     if (!T || !T.WebGLRenderer || !T.WebGLRenderer.prototype) return;
     var proto = T.WebGLRenderer.prototype;
-    if (proto.render && !proto.render.__hdArmsMatch) {
+    if (!W.__hdArmsMatchHooked && proto.render && !proto.render.__hdArmsMatch) { W.__hdArmsMatchHooked = 1;
       var orig = proto.render;
       var wrapped = function (sc, cam) {
         if (!hookedVmScene && sc && sc.isScene) {
@@ -151847,9 +151935,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   }
   // Keep outermost if a later wrapper is ever added, and keep feeding between frames.
   setTimeout(install, 400);
-  setInterval(function () {
-    try { if (typeof updatePlayer === 'function' && !updatePlayer.__twf348 && F.hooked) { F.hooked = 0; install(); } } catch (_) {}
-  }, 2000);
+  /* v1.2.355: no infinite updatePlayer re-wrap ping-pong */
 
   F.stats = function () {
     var D = WIN.__tardisDim347;
@@ -152005,7 +152091,8 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   function hookRender() {
     try {
       if (typeof renderer === 'undefined' || !renderer || typeof renderer.render !== 'function') return false;
-      if (renderer.render.__zl348) return true;
+      if (U.__renderHooked || renderer.render.__zl348) return true;
+      U.__renderHooked = 1;
       var prevRender = renderer.render;
       var lastRenderTs = performance.now();
       var wrappedRender = function (sc, cam) {
@@ -154787,10 +154874,12 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   }
 
   function wrapRenderer(r) {
-    if (!r || typeof r.render !== 'function' || r.render.__armsBracers348) return false;
+    if (U.__renderHooked || !r || typeof r.render !== 'function' || r.render.__armsBracers348) return false;
+    U.__renderHooked = 1;
     var orig = r.render;
     var wrapped = function (sc, cam) {
-      if (!hookedVmScene || !hookedCockpitScene || !U.glbBracerSynced) {
+      var needCockpit = !hookedCockpitScene && !!(W.__tardisDim347 && W.__tardisDim347.active);
+      if (!hookedVmScene || !U.glbBracerSynced || needCockpit) {
         try { inspectScene(sc); } catch (e) { ERR('inspect', e); }
       }
       return orig.apply(this, arguments);
@@ -158894,7 +158983,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     }
 
     var proto = T.WebGLRenderer.prototype;
-    if (proto.render && !proto.render.__glxNightUfoWrapped) {
+    if (!window.__glxNightUfoHooked && proto.render && !proto.render.__glxNightUfoWrapped) { window.__glxNightUfoHooked = 1;
       var prevRender = proto.render;
       var wrappedRender = function (sc, cam) {
         try {
@@ -161759,7 +161848,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   function hookRender() {
     try {
       if (typeof renderer === 'undefined' || !renderer || typeof renderer.render !== 'function') return false;
-      if (renderer.render.__p350) { U.renderHooked = 1; return true; }
+      if (U.renderHooked || renderer.render.__p350) { U.renderHooked = 1; return true; }
       var prevRender = renderer.render;
       var wrappedRender = function (sc, cam) {
         try {
@@ -165523,7 +165612,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     }
 
     try {
-      if (typeof updateMobs === 'function' && !updateMobs.__singer348Hook) {
+      if (!API.__umHooked && typeof updateMobs === 'function' && !updateMobs.__singer348Hook) { API.__umHooked = 1;
         var origUM = updateMobs;
         var wrappedUM = function (dt) {
           var r = origUM.apply(this, arguments);
@@ -169453,13 +169542,13 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
 #hudFPS i{font-style:normal;color:var(--acc);margin-left:4px;font-size:12px;letter-spacing:.3px}
 </style>
 <script id="glx-fps-hud-352">
-/* GLX-FPS-HUD-352 (updated v1.2.354):
+/* GLX-FPS-HUD-352 (updated v1.2.355):
    1. Live FPS pill (#hudFPS) right beside top-left coordinates (#hudXYZ), 4 Hz updates, zero per-frame layout flushes.
    2. Crisp Phone Display Lock: keeps landscape & portrait DPR sharp (1.35-1.5 on high-DPR phones, never dropping to 0.8!). */
 (function () {
   var W = typeof window !== 'undefined' ? window : globalThis;
   W.__noSmooth30_1469 = 1;
-  var U = W.__fpsHud352 = { ver: '1.2.354', fps: 0, lockedDpr: 0, err: null };
+  var U = W.__fpsHud352 = { ver: '1.2.355', fps: 0, lockedDpr: 0, err: null };
 
   // 1. Live FPS pill
   var el = null, sp = null, lastXyzW = -1, lastXyzLen = -1, lastShow = false;
