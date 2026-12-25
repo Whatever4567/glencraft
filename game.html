@@ -2745,7 +2745,7 @@ for (const id in FACES) {
 (function diamondGlint() {
   const m = BLOCK_MATS[69]; if (!m || !m.emissive) return;
   m.emissive.setHex(0x1a6f78); m.emissiveMap = m.map; m.needsUpdate = true;
-  setInterval(() => { const t = performance.now() / 1000; m.emissiveIntensity = 0.35 + 0.3 * Math.max(0, Math.sin(t * 2.3)) + 0.25 * Math.max(0, Math.sin(t * 7.1 + 1)) ** 8; }, 60);
+  setInterval(() => { if (typeof started === 'undefined' || !started || (typeof paused !== 'undefined' && paused)) return; const t = performance.now() / 1000; m.emissiveIntensity = 0.35 + 0.3 * Math.max(0, Math.sin(t * 2.3)) + 0.25 * Math.max(0, Math.sin(t * 7.1 + 1)) ** 8; }, 250);
 })();
 function blockColor(id) { const f = FACES[id]; const k = Array.isArray(f) ? f[0] : f; return AVG[k] || 0x777777; }
 
@@ -7460,7 +7460,7 @@ function finishBoot() {
   if (!window.__noGTA1524 && !lobbyGlen && document.getElementById('scr-pick')) { showScreen('pick'); return; }
   showScreen('title'); playMusic();
 }
-setInterval(finishBoot, 200);
+const _fbIv = setInterval(() => { finishBoot(); if (screen !== 'boot' && !window.__lobbyGta) clearInterval(_fbIv); }, 200);
 
 /* menu controller / keyboard navigation */
 let menuFocus = 0;
@@ -9676,8 +9676,8 @@ body.inmenu #hotbar,body.inmenu #touch,body.inmenu #crosshair,body.inmenu #fsBtn
   #chestGrid,#chestInv{max-height:none;flex:1 1 0}
 }`;
   document.head.appendChild(st);
-  const tick = () => { document.body.classList.toggle('inmenu', !!menuOpen); requestAnimationFrame(tick); };
-  requestAnimationFrame(tick);
+  let _lastInMenu = null;
+  setInterval(() => { const on = !!menuOpen; if (on !== _lastInMenu) { _lastInMenu = on; document.body.classList.toggle('inmenu', on); } }, 250);
 })();
 
 
@@ -9753,7 +9753,7 @@ placeCamera = function (bx, by, rx, rz) {
   const fix = () => document.querySelectorAll('.padhint,#craft .panel > div:last-child span, #craft .panel > div:last-child .sub').forEach(e => {
     if (/LB \/ RB|LT \/ RT/.test(e.textContent)) e.innerHTML = '<span class="padok">\u2705</span>';
   });
-  setInterval(fix, 1000);
+  setInterval(() => { if (typeof menuOpen !== 'undefined' && menuOpen) fix(); }, 2000);
 })();
 
 /* ===================== GLX-B9c: HD held items (wood grain, engraved axe, staved bucket) + gripping hand ===================== */
@@ -11087,7 +11087,7 @@ Object.assign(T, {KERB: 158, MARKW: 159, LPOST: 160, LAMP: 161, FENCE: 162, RAIL
     if (typeof CREATIVE_ALL !== 'undefined' && Array.isArray(CREATIVE_ALL) && !CREATIVE_ALL.includes(id)) CREATIVE_ALL.push(id);
   }
 })();
-setInterval(() => { if (chunkST && chunkST[162] !== 3) { chunkST[162] = 3; chunkST[163] = 3; chunkST[161] = 0; } }, 200);
+const _st162Iv = setInterval(() => { if (chunkST) { chunkST[162] = 3; chunkST[163] = 3; chunkST[161] = 0; clearInterval(_st162Iv); } }, 200);
 var GEN11 = 11, C1 = null, C1_LOADING = null, C1W = 390, C1H = 176, c1O = [0, 0], c1Edits = new Map(), c1Gen = false, c1Park = new Map(), c1Pending = null, c1Want = false, c1Place = '';
 function c1Load() {
   if (C1) return Promise.resolve(C1);
@@ -11546,7 +11546,7 @@ IT.COPPERDOOR = 170;
   ICONS[IT.COPPERDOOR] = drawIcon(g => { g.fillStyle = '#c8703f'; g.strokeStyle = '#4a2410'; g.lineWidth = 2; g.fillRect(-14, -28, 28, 56); g.strokeRect(-14, -28, 28, 56);
     g.fillStyle = '#e8a070'; g.fillRect(-10, -24, 9, 20); g.fillRect(1, -24, 9, 20); g.fillStyle = '#9a4a24'; g.fillRect(-10, 2, 20, 22); g.fillStyle = '#2a1a10'; g.fillRect(6, -2, 4, 4); });
 })();
-setInterval(() => { if (chunkST) for (const k in STAIRS) chunkST[+k] = 1; }, 300);
+const _stStairsIv = setInterval(() => { if (chunkST) { for (const k in STAIRS) chunkST[+k] = 1; clearInterval(_stStairsIv); } }, 300);
 // ---------- shapes for collision: stairs (half step + back half) and doors (a 3/16 slab on one edge) ----------
 function stairFace(x, y, z) { const m = entMeta.get(keyOf(x, y, z)); return m ? m.face : 0; }
 function toLocal(px, pz, x, z, f) { const a = f * Math.PI / 2, c = Math.cos(a), s = Math.sin(a), wx = px - x - 0.5, wz = pz - z - 0.5; return [wx * c - wz * s, wx * s + wz * c]; }
@@ -11612,7 +11612,7 @@ collides = function (x, y, z) {
         { const qm = +k !== 145 && window.__stQ ? __stQ(x, y, z) : 0; if (qm) { for (let qb = 0; qb < 4; qb++) if (qm >> qb & 1) { const qx = x + (qb & 1) * 0.5, qz = z + (qb >> 1) * 0.5; box(A, qx, y + 0.5, qz, qx + 0.5, y + 1, qz + 0.5); } } else if (+k !== 145) box(A, q[0], y + 0.5, q[1], q[2], y + 1, q[3]); }
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(A.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(A.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(A.uv, 2)); g.setIndex(A.ind);
-      const mm = window.__stMat ? __stMat(wv, +k) : BLOCK_MATS[k]; if (Array.isArray(mm)) { let s0 = 0; for (const d of A.grp) { g.addGroup(s0, 6, d); s0 += 6; } }
+      const mm = window.__stMat ? __stMat(wv, +k) : BLOCK_MATS[k]; if (Array.isArray(mm)) { const bk = [[], [], [], [], [], []]; for (let f = 0; f < A.grp.length; f++) { const d = A.grp[f] | 0; (bk[d] || (bk[d] = [])).push(f); } const ind = []; for (let d = 0; d < bk.length; d++) { const B = bk[d]; if (!B || !B.length) continue; const s0 = ind.length; for (const f of B) { const b = f * 6; ind.push(A.ind[b], A.ind[b + 1], A.ind[b + 2], A.ind[b + 3], A.ind[b + 4], A.ind[b + 5]); } g.addGroup(s0, ind.length - s0, d); } g.setIndex(ind); }
       g.computeBoundingSphere(); grp.add(new THREE.Mesh(g, mm));
     }
     return r;
@@ -23852,7 +23852,7 @@ window.__seaCol = () => [42, 98, 186]; /* v1.1.52: one sea colour for the whole 
         NAMES[id] = W.n + ' ' + {stairs: 'stairs', slab: 'slab', door: 'door', fence: 'fence', gate: 'fence gate', boat: 'boat'}[KIND[b]];
         if (!ORDER.includes(id)) ORDER.push(id); if (typeof CREATIVE_ALL !== 'undefined' && !CREATIVE_ALL.includes(id)) CREATIVE_ALL.push(id); if (FUEL && FUEL[BASES[b]]) FUEL[id] = FUEL[BASES[b]]; } }
     const om = matOf; matOf = function (b) { if (b === SLAB || PLIDS.includes(b)) return 'wood'; return om.apply(this, arguments); };
-    setInterval(() => { if (!chunkST) return; chunkST[SLAB] = 1; for (const w of [1, 2, 3, 4, 5, 7]) chunkST[WOODS[w].pl] = 0; }, 300);
+    const _stSlabIv = setInterval(() => { if (!chunkST) return; chunkST[SLAB] = 1; for (const w of [1, 2, 3, 4, 5, 7]) chunkST[WOODS[w].pl] = 0; clearInterval(_stSlabIv); }, 300);
   } catch (e) { warn('wood-blocks', e); }
   // recipes
   function woodRecipes() {
@@ -28346,7 +28346,7 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
       im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; U.st.inst += n; } U.st.chunks++; }
   const bc = buildChunk; buildChunk = function (cx, cz) { const r = bc.apply(this, arguments); try { if (U.ok) dress(cx, cz); } catch (e) { U.err = 'dress ' + e.message; } return r; };
   // the atlas arrives a moment after boot: re-mesh once it is in
-  let had = false; setInterval(() => { if (!had && atlas && M.map === atlas) { had = true; try { dirtyAll = true; } catch (_) {} } }, 1000);
+  let had = false; const _hadIv = setInterval(() => { if (!had && atlas && M.map === atlas) { had = true; try { dirtyAll = true; } catch (_) {} clearInterval(_hadIv); } }, 1000);
   // ---------- new worlds: thicker undergrowth per biome (only air above soil, never on anything built) ----------
   const DENS = {oak: 0.01, pine: 0.05, birch: 0.06, rowan: 0.07, alder: 0.07, yew: 0.03, juniper: 0.08, hawthorn: 0.05, blackthorn: 0.05};
   const elig = () => { try { return !!(current && current.g24 && current.mode !== 'creative' && genVer === GEN9 && !cityGen && !DIM.cur && W > 100 && window.__bio && __bio.info.on); } catch (_) { return false; } };
@@ -32376,7 +32376,7 @@ body.inmenu #tplHint,body.inmenu #itemName{visibility:hidden!important}`;
         A.uv.push(0, 0, 1, 0, 1, 1, 0, 1); A.ind.push(b, b + 1, b + 2, b, b + 2, b + 3); A.grp.push(d); } }
     for (const [v, A] of per) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(A.pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(A.nor, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(A.uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(A.col, 3)); geo.setIndex(A.ind);
-      const mm = BLOCK_MATS[v === 162 ? T.PLANKS : v]; if (Array.isArray(mm)) { let s0 = 0; for (const d of A.grp) { geo.addGroup(s0, 6, d); s0 += 6; } } geo.computeBoundingSphere();
+      const mm = BLOCK_MATS[v === 162 ? T.PLANKS : v]; if (Array.isArray(mm)) { const bk = [[], [], [], [], [], []]; for (let f = 0; f < A.grp.length; f++) { const d = A.grp[f] | 0; (bk[d] || (bk[d] = [])).push(f); } const ind = []; for (let d = 0; d < bk.length; d++) { const B = bk[d]; if (!B || !B.length) continue; const s0 = ind.length; for (const f of B) { const b = f * 6; ind.push(A.ind[b], A.ind[b + 1], A.ind[b + 2], A.ind[b + 3], A.ind[b + 4], A.ind[b + 5]); } geo.addGroup(s0, ind.length - s0, d); } geo.setIndex(ind); } geo.computeBoundingSphere();
       const m = new THREE.Mesh(geo, mm); m.frustumCulled = false; inner.add(m); }
     g.userData.oars = [new THREE.Object3D(), new THREE.Object3D()]; U.built++; return g; }
   // ship forward is local +x (the prow); world forward for yaw is (-sin yaw, -cos yaw) as for rowing boats
@@ -34254,7 +34254,7 @@ function make42(E) {
   try { if (!localStorage.getItem('glx_c236_clean')) { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.indexOf('glx_sunny_') === 0) localStorage.removeItem(k); }
       try { indexedDB.deleteDatabase('glencraft_kernel'); } catch (_) {} localStorage.setItem('glx_c236_clean', '1'); } } catch (_) {}
   try { const st = document.createElement('style'); st.textContent = '#padBadge{display:none!important}'; document.head.appendChild(st);
-    const kill = () => { const b = document.getElementById('padBadge'); if (b) b.remove(); }; kill(); setInterval(kill, 1000); } catch (_) {}
+    const kill = () => { const b = document.getElementById('padBadge'); if (b) b.remove(); }; kill(); const _kbIv = setInterval(kill, 1000); setTimeout(() => clearInterval(_kbIv), 10000); } catch (_) {}
 })();
 
 /* ===================== GLX-C237 (v1.0.54): REAL FIRE - replaces the v1.0.50 fire. Fire is a moving front of little flames that sit on surfaces
@@ -40401,7 +40401,7 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
   let L = null, dark = 0, last = performance.now(), scan = 0; const MINE = new Set();
   const find = () => { L = []; scene.traverse(o => { if (o.isPointLight && (o.visible || MINE.has(o))) L.push(o); }); U.n = L.length; };
   try { const rd = renderer.render; renderer.render = function (s) { try { if (s === scene) { const now = performance.now(), dt = now - last; last = now;
-        if (!L || (scan += dt) > 3000) { scan = 0; find(); }
+        if (!L || ((scan += dt) > 30000 && scene.children.length !== U._scN)) { scan = 0; U._scN = scene.children.length; find(); }
         let lit = false; for (const o of L) if (o.intensity > 0.001) { lit = true; break; }
         if (lit) { dark = 0; if (U.off) { U.off = 0; for (const o of MINE) o.visible = true; MINE.clear(); } }
         else if (!U.off && (dark += dt) > 2000) { U.off = 1; for (const o of L) if (o.visible) { o.visible = false; MINE.add(o); } } } } catch (e) { if (!U.err) U.err = String(e).slice(0, 200); }
@@ -68463,7 +68463,7 @@ try {
       wrapFlyToggle();
       wireDoors();
       { let n = 0; const iv = setInterval(() => { hideExtraPads(); if (U._padLocked || ++n > 40) clearInterval(iv); }, 400); }
-      setInterval(tickRotor, 50);
+      setInterval(tickRotor, 150);
       setInterval(() => {
         try {
           const T = window.__tbox, S = T && T.S, sh = U._shell;
@@ -69034,7 +69034,7 @@ try {
         try { if (prev) prev.apply(this, arguments); } catch (_) {}
         try {
           U.frames++;
-          hideLeftovers();
+          if (U.frames <= 5 || (U.frames % 120) === 0) hideLeftovers();
           hideDoorwaySlab();
           applyLeaves();
         } catch (e) { ERR('br', e); }
@@ -70812,7 +70812,7 @@ try {
   function boot() {
     try { injectCSS(); } catch (e) { ERR('css', e); }
     try { ensureSpinDefault(); } catch (_) {}
-    try { patchTerrainMats(); } catch (e) { ERR('bcb', e); }
+    try { if (!U._pmBoot) { U._pmBoot = 1; patchTerrainMats(); } } catch (e) { ERR('bcb', e); }
     try { wrapUpdate(); } catch (e) { ERR('upb', e); }
     try { bindSticks(); } catch (_) {}
     try { injectSpinSlider(); } catch (_) {}
@@ -70823,7 +70823,7 @@ try {
   boot();
   let n = 0;
   const iv = setInterval(() => {
-    try { if (!(U.floorBuilt && U.scrMoved && U._wrapped && U.slider) && ++n <= 40) boot(); tick(); } catch (e) { ERR('boot', e); }
+    try { if (!(U.floorBuilt && U.scrMoved && U._wrapped && U.slider) && ++n <= 40) boot(); else clearInterval(iv); tick(); } catch (e) { ERR('boot', e); }
   }, 1000);
   try {
     if (typeof scene !== 'undefined' && scene && !scene._t1264br) {
@@ -70835,7 +70835,6 @@ try {
       scene._t1264br = 1;
     }
   } catch (_) {}
-  setInterval(() => { try { tick(); } catch (e) { ERR('iv', e); } }, 250);
 })();
 
 /* GLX-HANDS1265 (v1.2.65): further pixel-sculpt detail on the classic
@@ -77188,11 +77187,10 @@ try {
     }, 50);
   } catch (_) {}
   try {
-    const loop = function () {
+    setInterval(function () {
+      if (typeof started === 'undefined' || !started || (typeof paused !== 'undefined' && paused)) return;
       try { connectToolArm(); tickMph(); var _rn352 = performance.now(); if (_rn352 - (window.__rgT352 || 0) > 1500) { window.__rgT352 = _rn352; repairGuns(); } hookMine(bMine()); } catch (_) {}
-      requestAnimationFrame(loop);
-    };
-    requestAnimationFrame(loop);
+    }, 150);
   } catch (_) {}
 })();
 
@@ -77659,11 +77657,10 @@ try {
     }, 50);
   } catch (_) {}
   try {
-    const loop = function () {
+    setInterval(function () {
+      if (typeof started === 'undefined' || !started || (typeof paused !== 'undefined' && paused)) return;
       try { tick(); } catch (_) {}
-      requestAnimationFrame(loop);
-    };
-    requestAnimationFrame(loop);
+    }, 200);
   } catch (_) {}
 })();
 
@@ -77984,12 +77981,12 @@ try {
 
   /* v1.2.77: no bootTerrain, no cave wrap, no LOD, no adaptive rdist. */
   function loop() {
+    if (typeof started === 'undefined' || !started || (typeof paused !== 'undefined' && paused)) return;
     try { tickMap(); } catch (e) { ERR('map', e); }
-    try { requestAnimationFrame(loop); } catch (_) {}
   }
   function start() {
     try { tickMap(); } catch (e) { ERR('bootM', e); }
-    try { requestAnimationFrame(loop); } catch (e) { ERR('raf', e); }
+    try { setInterval(loop, 200); } catch (e) { ERR('raf', e); }
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () { setTimeout(start, 0); });
@@ -78614,7 +78611,7 @@ try {
   }
   U.install = install;
   try { install(); } catch (e) { ERR('install', e); }
-  setInterval(function () { try { install(); } catch (e) { ERR('tick', e); } }, 1000);
+  { let _n = 0; const _iv = setInterval(function () { try { install(); } catch (e) { ERR('tick', e); } if (++_n >= 20) clearInterval(_iv); }, 1000); }
 })();
 /* GLX-SCULPT1280 (local WIP): Incremental first-person hand sculpt on 1.2.79.
 
@@ -78957,7 +78954,7 @@ try {
   }
   U.install = install;
   try { install(); } catch (e) { ERR('install', e); }
-  setInterval(function () { try { install(); } catch (e) { ERR('tick', e); } }, 1000);
+  { let _n = 0; const _iv = setInterval(function () { try { install(); } catch (e) { ERR('tick', e); } if (++_n >= 20) clearInterval(_iv); }, 1000); }
 })();
 /* GLX-SCULPT1281 (v1.2.81, perf-gated in 1.2.82): First-person pickaxe grip and slant on 1.2.80.
 
@@ -79472,10 +79469,10 @@ try {
      in hideArtefacts walks every mesh on the camera, so it now runs at
      most once per frame (or when the held kind changes). Later calls in
      the same frame only re-apply the cheap hide flags it already set. */
-  let FRAME = 0;
-  (function tickFrame() { FRAME++; try { requestAnimationFrame(tickFrame); } catch (_) {} })();
+  const _curFrame = () => (performance.now() * 0.06) | 0;
   let lastScanFrame = -1, lastScanOn = null;
   function hideArtefactsOnce(on) {
+    const FRAME = _curFrame();
     if (lastScanFrame === FRAME && lastScanOn === on) {
       if (on && U._hidList) {
         for (let i = 0; i < U._hidList.length; i++) { const o = U._hidList[i]; if (o && o.visible) o.visible = false; }
@@ -79581,7 +79578,7 @@ try {
   }
   U.install = install;
   try { install(); } catch (e) { ERR('boot', e); }
-  setInterval(function () { try { install(); } catch (e) { ERR('tick', e); } }, 1000);
+  { let _n = 0; const _iv = setInterval(function () { try { install(); } catch (e) { ERR('tick', e); } if (++_n >= 20) clearInterval(_iv); }, 1000); }
 })();
 /* GLX-SCULPT1282 (local WIP): Post-1.2.81 first-person grip pass.
 
@@ -79753,7 +79750,7 @@ try {
   }
   U.install = install;
   try { install(); } catch (e) { ERR('boot', e); }
-  setInterval(function () { try { install(); } catch (e) { ERR('tick', e); } }, 1000);
+  { let _n = 0; const _iv = setInterval(function () { try { install(); } catch (e) { ERR('tick', e); } if (++_n >= 20) clearInterval(_iv); }, 1000); }
 })();
 /* GLX-HANDSTP1282 (local WIP, t1201/t1202): third-person hand finish.
 
@@ -79976,7 +79973,7 @@ try {
   }
   U.tick = tick;
   [500, 1500, 4000, 8000].forEach(t => setTimeout(tick, t));
-  setInterval(tick, 1500);
+  setInterval(() => { if (typeof started === 'undefined' || !started || (typeof paused !== 'undefined' && paused)) return; tick(); }, 6000);
 })();
 /* GLX-HANDSFP1285 (v1.2.85): first-person uses the actual third-person
    GLOVE hand mesh (HeadSkin, 1.2.83 crease/knuckle/nail shading) attached
@@ -83772,9 +83769,7 @@ try {
   [200, 800, 2000, 5000, 12000, 30000, 70000].forEach(function (t) {
     try { setTimeout(install, t); } catch (_) {}
   });
-  try {
-    setInterval(function () { try { install(); } catch (e) { ERR('int', e); } }, 1000);
-  } catch (_) {}
+  /* redundant 1000ms install() poll removed: boot timeouts + loop cover it */
   (function loop() {
     try { if (U.on) { install(); tick(); } } catch (e) { ERR('raf', e); }
     try { requestAnimationFrame(loop); } catch (_) {}
@@ -91739,7 +91734,7 @@ try {
   }
   U.sync = sync;
   let tries = 0;
-  const iv = setInterval(() => { try { sync(); U.n++; } catch (e) { ERR('sync', e); } if (++tries > 100000) clearInterval(iv); }, 500);
+  const iv = setInterval(() => { try { sync(); U.n++; } catch (e) { ERR('sync', e); } if (++tries > 40) clearInterval(iv); }, 500);
   try { sync(); } catch (e) { ERR('sync0', e); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
@@ -93304,7 +93299,7 @@ try {
   wrap();
   U.tick = tick;
   U.wrap = wrap;
-  try { setInterval(wrap, 1000); } catch (_) {}
+  try { let _n = 0; const _iv = setInterval(() => { wrap(); if (++_n >= 25) clearInterval(_iv); }, 1000); } catch (_) {}
 })();
 </script>
 <script id="glx-erupt1379">
@@ -94280,7 +94275,7 @@ try {
   U.tick = tick;
   U.wrap = wrap;
   U.applyTrim = applyTrim;
-  try { setInterval(wrap, 1000); } catch (_) {}
+  try { let _n = 0; const _iv = setInterval(() => { wrap(); if (++_n >= 25) clearInterval(_iv); }, 1000); } catch (_) {}
 })();
 </script>
 <script id="glx-arm1389">
@@ -94427,7 +94422,7 @@ try {
   wrap();
   U.tick = tick;
   U.wrap = wrap;
-  try { setInterval(wrap, 1000); } catch (_) {}
+  try { let _n = 0; const _iv = setInterval(() => { wrap(); if (++_n >= 25) clearInterval(_iv); }, 1000); } catch (_) {}
 })();
 </script>
 <script id="glx-arm1390">
@@ -94563,7 +94558,7 @@ try {
   }
 
   try { start(); } catch (e) { ERR('start', e); }
-  try { setInterval(function () { hook(); if (pos.R && U._want && U.applied < 1) applyAll(); }, 1000); } catch (_) {}
+  try { let _n = 0; const _iv = setInterval(function () { hook(); if (pos.R && U._want && U.applied < 1) applyAll(); if (U.applied >= 1 || ++_n >= 30) clearInterval(_iv); }, 1000); } catch (_) {}
 })();
 </script>
 
@@ -95046,7 +95041,7 @@ try {
   }
 
   try { hook(); apply(); } catch (e) { ERR('start', e); }
-  try { setInterval(() => { hook(); apply(); }, 500); } catch (_) {}
+  try { let _n = 0; const _iv = setInterval(() => { hook(); apply(); if (++_n >= 50) clearInterval(_iv); }, 500); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 
 </script>
@@ -106479,7 +106474,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
   }
   try {
     if (W.__noMdlHand === true) U.skipped = 1; else loadTex();
-    setInterval(sync, 250); sync();
+    let _mhn = 0; const _mhIv = setInterval(() => { sync(); if (meshes.length >= 2 && ++_mhn >= 16) { clearInterval(_mhIv); setInterval(sync, 2000); } }, 250); sync();
   } catch (e) { ERR('install', e); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
@@ -106710,7 +106705,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       U.on = !off && meshes.length ? 1 : 0;
     } catch (e) { ERR('sync', e); }
   }
-  try { setInterval(sync, 500); } catch (e) { ERR('install', e); }
+  try { let _n = 0; const _iv = setInterval(() => { sync(); if (U.built >= 1 || ++_n >= 60) clearInterval(_iv); }, 500); } catch (e) { ERR('install', e); }
 })(typeof window !== 'undefined' ? window : this);
 
 </script>
@@ -107452,7 +107447,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       U.on = !off && arms.length ? 1 : 0;
     } catch (e) { ERR('sync', e); }
   }
-  try { setInterval(sync, 500); } catch (e) { ERR('install', e); }
+  try { let _n = 0; const _iv = setInterval(() => { sync(); if (U.on || ++_n >= 60) clearInterval(_iv); }, 500); } catch (e) { ERR('install', e); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-mdlsleeve">
@@ -107545,7 +107540,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       if (sl) { sl.visible = allowed(); U.sleeveOn = sl.visible ? 1 : 0; }
     } catch (e) { ERR('sync', e); }
   }
-  try { setInterval(sync, 250); } catch (e) { ERR('install', e); }
+  try { setInterval(sync, 1000); } catch (e) { ERR('install', e); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-mdlshade">
@@ -107611,7 +107606,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
         const m = o.material; if (m && /_mdlhand$/.test(m.name || '') && m.onBeforeCompile && m.onBeforeCompile.__mdlHand) hook(m); });
     } catch (e) { ERR('sync', e); }
   }
-  try { setInterval(sync, 250); } catch (e) { ERR('install', e); }
+  try { let _n = 0; const _iv = setInterval(() => { sync(); if (++_n >= 80) clearInterval(_iv); }, 250); } catch (e) { ERR('install', e); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-mdljag">
@@ -107654,7 +107649,7 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
         const m = o.material; if (m && /_mdlhand$/.test(m.name || '') && m.onBeforeCompile && m.onBeforeCompile.__mdlHand) hook(m); });
     } catch (e) { ERR('sync', e); }
   }
-  try { setInterval(sync, 250); } catch (e) { ERR('install', e); }
+  try { let _n = 0; const _iv = setInterval(() => { sync(); if (++_n >= 80) clearInterval(_iv); }, 250); } catch (e) { ERR('install', e); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-ani-state">
@@ -121522,7 +121517,7 @@ uniform float uMdlNAO, uMdlNCav;
       U.on = !off && meshes.length ? 1 : 0;
     } catch (e) { ERR('sync', e); }
   }
-  try { setInterval(sync, 500); } catch (e) { ERR('install', e); }
+  try { let _n = 0; const _iv = setInterval(() => { sync(); if (U.on || ++_n >= 60) clearInterval(_iv); }, 500); } catch (e) { ERR('install', e); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-ani-gunpose">
@@ -122170,9 +122165,9 @@ uniform float uMdlNAO, uMdlNCav;
         }
       }
     } catch (e) { G.err = String(e); }
-    try { W.requestAnimationFrame(frame); } catch (_) {}
+    try { setTimeout(frame, (G.singers || G.giant) ? 60 : 500); } catch (_) {}
   }
-  try { W.requestAnimationFrame(frame); } catch (_) {}
+  try { setTimeout(frame, 500); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-flipbtn">
@@ -122235,7 +122230,7 @@ uniform float uMdlNAO, uMdlNCav;
     try { document.documentElement.classList.remove('glen-portrait-lock'); } catch (_) {}
   }
   // The early landscape script listens with its own local sync, so keep clearing its cover while upright is chosen.
-  (function keep() { try { if (F.allowPortrait) release(); } catch (_) {} try { W.requestAnimationFrame(keep); } catch (_) {} })();
+  try { const _rel = () => { try { if (F.allowPortrait) release(); } catch (_) {} }; W.addEventListener('resize', _rel); W.addEventListener('orientationchange', _rel); } catch (_) {}
   function tap(e) {
     try { if (e) { e.stopPropagation(); e.preventDefault(); } } catch (_) {}
     F.taps++;
@@ -122455,9 +122450,9 @@ uniform float uMdlNAO, uMdlNCav;
       U.muted = muted;
     } catch (_) {}
   }
-  setInterval(function () {
-    try { setMute(!gtaMode() && !U.done && !U.locked && loadingShown() && (!U.t0 || performance.now() - U.t0 < 6 * MAX_MS)); } catch (_) {}
-  }, 50);
+  var _muteIv = setInterval(function () {
+    try { if (U.done || U.locked) { setMute(false); clearInterval(_muteIv); _muteIv = 0; return; } setMute(!gtaMode() && loadingShown() && (!U.t0 || performance.now() - U.t0 < 6 * MAX_MS)); } catch (_) {}
+  }, 100);
   function tick() {
     try {
       if (gtaMode()) return;
@@ -122515,8 +122510,9 @@ uniform float uMdlNAO, uMdlNCav;
       enterWorld = ewN; try { WIN.enterWorld = ewN; } catch (_) {}
     }
   } catch (_) {}
-  setInterval(tick, 50);
-  try { new MutationObserver(tick).observe(document.documentElement, {attributes: true, subtree: true, attributeFilter: ['class'] }); } catch (_) {}
+  var _loadMO = null;
+  var _loadIv = setInterval(function () { tick(); if (U.done || U.locked) { clearInterval(_loadIv); _loadIv = 0; if (_loadMO) { try { _loadMO.disconnect(); } catch (_) {} _loadMO = null; } } }, 100);
+  try { _loadMO = new MutationObserver(tick); _loadMO.observe(document.documentElement, {attributes: true, subtree: true, attributeFilter: ['class'] }); } catch (_) {}
 })(window);
 </script>
 <script id="glx-ani-hold3p">
@@ -131739,12 +131735,12 @@ uniform float uMdlNAO, uMdlNCav;
   }
 
   function loop() {
+    if (typeof started === 'undefined' || !started || (typeof paused !== 'undefined' && paused)) return;
     tick();
-    W.requestAnimationFrame(loop);
   }
   function start() {
     hookAdd();
-    if (!W.__fpPropsLoop) { W.__fpPropsLoop = 1; W.requestAnimationFrame(loop); }
+    if (!W.__fpPropsLoop) { W.__fpPropsLoop = 1; setInterval(loop, 150); }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
@@ -146651,7 +146647,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     hookRender();
   }
   init();
-  setInterval(init, 600);
+  { let _n = 0; const _iv = setInterval(() => { init(); if (++_n >= 40) clearInterval(_iv); }, 600); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-hd-arms-match">
@@ -182510,6 +182506,211 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
 
   /* occasional pass: one lightweight sweep every 2.5 s (never per frame). No new requestAnimationFrame loop. */
   setInterval(function () { if (!isOff()) { try { pass(); } catch (e) { U.err = String(e).slice(0, 120); } } }, 2500);
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="glx-tardis-trip-fix-357">
+/* ======================================================================================
+   GLX-TARDIS-TRIP-FIX-357 (Bugz) - mid-trip "Stop / Land" fix for glx-tardis-trip-348.
+   Strictly additive: wraps the 348 public cancel() and listens (capture phase) on the
+   existing [Stop / Land] pill button. No 348 code is removed or edited.
+   When Stop / Land is tapped mid-trip (any phase, incl. space trips) the autopilot is
+   cancelled at once and the TARDIS gently descends straight down onto the ground
+   directly below its CURRENT mid-air (x, z) - it never snaps to the trip destination.
+   Off-switch: ?noTardisTrip=1 | window.__noTardisTrip = 1 | localStorage.glen_notardistrip = '1'
+               (also ?noTardisTripFix=1 to disable only this fix)
+   ====================================================================================== */
+(function glxTardisTripFix357(WIN) {
+  'use strict';
+  if (!WIN || WIN.__tardisTripFix357) return;
+  function q(n) { try { return new URLSearchParams((WIN.location && WIN.location.search) || '').get(n); } catch (_) { return null; } }
+  function truthy(v) { return v !== null && v !== '0' && v !== 'false'; }
+  function isOff() {
+    try { if (WIN.__noTardisTrip || WIN.__noTardisTripFix) return true; } catch (_) {}
+    if (truthy(q('noTardisTrip')) || truthy(q('notardistrip')) || truthy(q('noTardisTripFix'))) return true;
+    try { if (WIN.localStorage && WIN.localStorage.getItem('glen_notardistrip') === '1') return true; } catch (_) {}
+    return false;
+  }
+  var F = WIN.__tardisTripFix357 = { v: 357, on: 0, off: 0, landings: 0, landed: 0, land: null, last: null, log: [], err: null };
+  if (isOff()) { F.off = 1; return; }
+
+  function DIM() { return WIN.__tardisDim347 || null; }
+  function TB() { return WIN.__tbox || null; }
+  function S8() { return WIN.__tardisTrip348 || null; }
+  function say(msg) { try { var f = WIN['toa' + 'st']; if (typeof f === 'function') f(msg); } catch (_) {} }
+  function r1(v) { return Math.round(v * 10) / 10; }
+  function gTop(x, z) {
+    try { if (typeof groundTop === 'function') { var g = groundTop(Math.floor(x), Math.floor(z)); if (isFinite(g)) return g; } } catch (_) {}
+    return null;
+  }
+  function snapshot() {
+    var T = TB();
+    if (T && T.S && T.S.on) return { x: T.S.x, y: T.S.y, z: T.S.z };
+    return null;
+  }
+  function placeAt(x, y, z, playerInFlight) {
+    var T = TB(), U = DIM();
+    try {
+      if (T && T.S) T.place(x, y, z);
+      if (U && U.extPos) { U.extPos.x = x; U.extPos.y = y; U.extPos.z = z; }
+      if (playerInFlight && typeof P !== 'undefined') { P.x = x; P.y = y + 1.4; P.z = z; P.vx = P.vy = P.vz = 0; P.fallTop = null; }
+    } catch (e) { F.err = 'placeAt: ' + String(e); }
+  }
+
+  // Called right after the original cancel('land') ran. Restores the mid-air spot the
+  // Stop tap happened at (undoing any snap) and starts a gentle vertical descent there.
+  function beginLandHere(snap, dest, phase) {
+    var U = DIM(), T = TB();
+    if (!snap || !T || !T.S || !T.S.on) return false;
+    var g = gTop(snap.x, snap.z);
+    var ly = (g !== null) ? g + 1 : snap.y;
+    if (ly > snap.y) ly = snap.y; // never lift up
+    F.landings++;
+    F.last = { cancel: [r1(snap.x), r1(snap.y), r1(snap.z)], groundY: r1(ly), dest: dest ? [r1(dest.x), r1(dest.z)] : null, phase: phase || null, landed: null };
+    F.log.push({ ev: 'stopLandHere', at: F.last.cancel, groundY: F.last.groundY, dest: F.last.dest });
+    placeAt(snap.x, snap.y, snap.z, true);
+    try { if (T.parts && T.parts.all) T.parts.all.visible = (U ? U.flyView !== 'cockpit' : true); } catch (_) {}
+    if (snap.y - ly < 0.3) { F.land = { x: snap.x, z: snap.z, y: ly, ly: ly, t: 0 }; finishLand(); return true; }
+    try { if (U) { U.flying = true; U.flySpeed = 0; } } catch (_) {}
+    F.land = { x: snap.x, z: snap.z, y: snap.y, y0: snap.y, ly: ly, t: 0 };
+    say('Stopping - landing right here!');
+    return true;
+  }
+
+  function finishLand() {
+    var L = F.land; F.land = null;
+    if (!L) return;
+    var U = DIM(), T = TB();
+    placeAt(L.x, L.ly, L.z, false);
+    try {
+      if (U) {
+        U.flying = true; // let 347 settle the landing (player steps out in front of the doors, audio, HUD)
+        if (typeof U.stopFly === 'function') U.stopFly(true);
+        U.flying = false; U.spinning = false;
+      }
+    } catch (e) { F.err = 'finishLand: ' + String(e); }
+    // pin the exact spot again (347 only settles when within 18 of the ground)
+    placeAt(L.x, L.ly, L.z, false);
+    try {
+      if (typeof P !== 'undefined') { P.x = L.x + 1.8; P.y = L.ly + 0.05; P.z = L.z + 3.8; P.vx = P.vy = P.vz = 0; P.fallTop = null; }
+      if (T && T.parts && T.parts.all) { T.parts.all.visible = true; T.parts.all.rotation.set(0, 0, 0); }
+      var hud = document.getElementById('tardisFlyHud347'); if (hud) hud.style.display = 'none';
+    } catch (_) {}
+    F.landed++;
+    if (F.last) F.last.landed = T && T.S ? [r1(T.S.x), r1(T.S.y), r1(T.S.z)] : null;
+    F.log.push({ ev: 'landedHere', at: F.last && F.last.landed });
+    try { var au = WIN.__tardisAudio347; if (au && typeof au.playMaterialize === 'function') au.playMaterialize(); } catch (_) {}
+    say('TARDIS landed right here!');
+  }
+
+  function stepLand(dt) {
+    var L = F.land, U = DIM(), T = TB();
+    if (!L) return;
+    if (!T || !T.S || !T.S.on) { F.land = null; return; }
+    L.t += dt;
+    var dist = L.y - L.ly;
+    var speed = Math.max(7, Math.min(34, dist * 1.3));
+    if (L.t < 0.25) speed *= Math.max(0.25, L.t / 0.25); // ease in
+    L.y = Math.max(L.ly, L.y - speed * dt);
+    try { if (U) U.flying = true; } catch (_) {}
+    placeAt(L.x, L.y, L.z, true);
+    try {
+      if (T.parts && T.parts.all) {
+        var s = WIN.__tardisTrip348; var a = (s && typeof s.spinAngle === 'number') ? s.spinAngle : T.parts.all.rotation.y;
+        T.parts.all.rotation.set(0, a, 0);
+      }
+    } catch (_) {}
+    if (L.y - L.ly < 0.15 || L.t > 25) finishLand();
+  }
+
+  // ---- wrap the 348 cancel so every Stop / Land (button or API) lands at the current spot
+  var wrapped = false, origCancel = null;
+  function wrapCancel() {
+    var S = S8();
+    if (wrapped || !S || typeof S.cancel !== 'function') return wrapped;
+    origCancel = S.cancel;
+    S.cancel = function (kind) {
+      var snap = null, dest = null, phase = null;
+      var isLand = (kind === undefined || kind === 'land');
+      try { if (isLand && S.trip) { snap = snapshot(); dest = S.trip.dest; phase = S.trip.phase; } } catch (_) {}
+      var r = origCancel.apply(this, arguments);
+      try { if (snap) beginLandHere(snap, dest, phase); } catch (e) { F.err = 'cancel: ' + String(e); }
+      return r;
+    };
+    S.cancel.__fix357 = 1;
+    wrapped = true;
+    return true;
+  }
+
+  // ---- frame hook: drive the gentle descent, hold still otherwise
+  var hooked = false, lastMs = 0, hookFn = null;
+  function hookFrame() {
+    if (typeof updatePlayer !== 'function') return;
+    // Stay the OUTERMOST updatePlayer wrapper: glx-tardis-trip-348 returns early from its own
+    // wrapper during flight (stepManual), so if 348 (or anything else) wraps after us, our
+    // descent would never be stepped and the TARDIS would hang in mid-air.
+    if (hookFn && updatePlayer === hookFn) { hooked = true; return; }
+    hooked = true;
+    var prev = updatePlayer;
+    var mine = function (dt) {
+      if (F.land) {
+        try {
+          var now = performance.now();
+          var real = lastMs ? (now - lastMs) / 1000 : (dt || 0.016);
+          lastMs = now;
+          stepLand(Math.min(0.25, Math.max(0.001, real)));
+          return;
+        } catch (e) { F.err = 'frame: ' + String(e); F.land = null; }
+      } else lastMs = 0;
+      return prev.apply(this, arguments);
+    };
+    mine.__fix357hook = 1;
+    hookFn = mine;
+    updatePlayer = mine;
+    try { if (WIN.updatePlayer === prev) WIN.updatePlayer = mine; } catch (_) {}
+    F.rehooks = (F.rehooks || 0) + 1;
+  }
+
+  // The pill button calls the private cancelTrip directly, so also catch its tap in the
+  // capture phase (snapshot the mid-air spot BEFORE the tap is handled) and correct
+  // right after the original handler ran.
+  document.addEventListener('click', function (e) {
+    try {
+      var t = e.target;
+      var b = t && t.closest ? t.closest('[data-testid="tardis-trip-stop"]') : null;
+      if (!b) return;
+      var S = S8();
+      if (!S || !S.trip || F.land) return;
+      var snap = snapshot(); if (!snap) return;
+      var dest = S.trip.dest, phase = S.trip.phase, n0 = F.landings;
+      setTimeout(function () {
+        try { if (F.landings === n0 && !S.trip) beginLandHere(snap, dest, phase); } catch (er) { F.err = 'tap: ' + String(er); }
+      }, 0);
+    } catch (er) { F.err = 'tapCapture: ' + String(er); }
+  }, true);
+
+  // player grabs the stick / flight keys during the descent: hand over to manual flight right there
+  function manualInput() {
+    try {
+      var jx = (typeof tjx !== 'undefined') ? tjx : 0, jy = (typeof tjy !== 'undefined') ? tjy : 0;
+      if (Math.abs(jx) > 0.35 || Math.abs(jy) > 0.35) return true;
+    } catch (_) {}
+    return false;
+  }
+  setInterval(function () { try { if (F.land && manualInput()) { var L = F.land; F.land = null; placeAt(L.x, L.y, L.z, true); var U = DIM(); if (U) U.flying = true; } } catch (_) {} }, 120);
+
+  var tries = 0;
+  (function boot() {
+    wrapCancel(); hookFrame();
+    if (wrapped && hooked) {
+      F.on = 1;
+      // keep outermost for the lifetime of the page (only re-wraps if something wrapped after us)
+      setInterval(function () { try { hookFrame(); } catch (e) { F.err = 'rehook: ' + String(e); } }, 250);
+      return;
+    }
+    if (tries++ < 400) setTimeout(boot, 150);
+  })();
+
+  F.state = function () { return { rehooks: F.rehooks || 0, outer: hookFn === updatePlayer, on: F.on, off: F.off, landings: F.landings, landed: F.landed, landing: !!F.land, last: F.last, log: F.log.slice(-8), err: F.err }; };
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </html>
