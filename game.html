@@ -2179,7 +2179,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.382';
+const GAME_VERSION = '1.2.383';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF || isIOS) TEXSIZE = 256;   // GLX-C30 / v1.2.372: keep smaller tiles on Performance mode & iOS
 
@@ -10315,7 +10315,7 @@ rebuild = function (budget) {
      The 14 ms floor is desktop only. Edits (no budget) still build everything. Off: window.__noPhoneCap = 1. */
   let phoneOne = false;
   { let ph = false, cov = false; try { ph = typeof touchMode !== 'undefined' && touchMode && !(typeof HIGH !== 'undefined' && HIGH) && !window.__noPhoneCap; const l = document.getElementById('scr-loading'); cov = !!(l && l.classList.contains('on')); } catch (_) {}
-    if (started && budget && !cov) { if (ph) { if (budget > 4) budget = 4; phoneOne = true; } else if (budget < 14 && ids.length && dist(ids[0]) <= 2.3) budget = 14; } }
+    if (started && budget && !cov) { const _pg = window.__glxPerfGuard383; const _slow = _pg && _pg.slow(); if (_slow) { budget = Math.min(budget, 2); phoneOne = true; } else if (ph) { budget = Math.min(Math.max(budget, 5.5), 6.5); phoneOne = false; } else if (budget < 10 && ids.length && dist(ids[0]) <= 2.5) budget = 10; } }
   const _editCap = (!budget && started && ids.length > 4) ? 14 : 0;
   let _builtN = 0;
   const tB = performance.now();
@@ -40011,21 +40011,22 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
       const w = f.pw(); if (w.y - SEA > 1400 || (window.__c309 && __c309.on)) { root.visible = false; if (meshes.size) dropAll(); band = null; return; } root.visible = true;
       const ax = f.ax, piv = ax === 2 ? [0, 0, 0] : f.piv.slice(), pk = ax + ':' + piv.join();
       if (pk !== fPiv) { dropAll(); fPiv = pk; fAx = ax; band = null; root.position.set(piv[0], piv[1], piv[2]); root.quaternion.copy(QS[ax]); root.updateMatrixWorld(true); }
-      { const vd = (typeof vf === 'function' ? vf() : 96), hh = Math.max(0, P.y - SEA - 30); RN = e.flat ? Math.min(PH ? 7 : 16, Math.max(RN0, Math.ceil(Math.max(vd, (scene.fog && scene.fog.far < 1e5 ? scene.fog.far : 0), (window.__c346 && __c346.R) || 0) / C) + 1)) : RN0; if (e.flat && P.y < SEA - 30) { RN = Math.min(RN, PH ? 3 : 5); if (_tpc) RN = Math.min(RN, PH ? Math.min(3, Math.max(2, Math.ceil(vd / C))) : Math.min(4, Math.max(3, Math.ceil(vd / C)))); } }   /* v1.1.81 + GLX-TPCAVEPERF */
+      { const _rd = (typeof SET !== 'undefined' && typeof SET.rdist === 'number') ? Math.max(4, Math.min(16, SET.rdist)) : (PH ? 6 : 8); const vd = _rd * 16; RN = e.flat ? Math.min(PH ? 8 : 14, Math.max(PH ? 4 : 5, Math.ceil(vd / C) + 1)) : RN0; if (e.flat && P.y < SEA - 30) { RN = Math.min(RN, PH ? 3 : 5); if (_tpc) RN = Math.min(RN, PH ? Math.min(3, Math.max(2, Math.ceil(vd / C))) : Math.min(4, Math.max(3, Math.ceil(vd / C)))); } }   /* v1.2.383: decouple chunk radius from endless horizon fog */
       const bY = e.flat ? Math.min(SEA - 12, P.y - 40) : P.y - 40; const _bTol = (_tpc && e.flat && P.y < 0) ? 22 : 14;   /* v1.1.91 + GLX-TPCAVEPERF */ if (band === null || Math.abs(bY + 40 - (band + 40)) > _bTol) { const nb = Math.floor(bY / SL) * SL; if (band === null) dropAll(); else for (const k of meshes.keys()) stale.add(k); band = nb; }   /* v1.1.38 */
       if (U.wv !== world) { U.wv = world; cache.clear(); eV = -1; dropAll(); band = Math.floor(bY / SL) * SL; } if (e.dirty) { e.dirty = 0; eV = -1; }   /* v1.1.38 */
       const pcx = Math.floor(P.x / C), pcz = Math.floor(P.z / C);
-      for (const k of [...meshes.keys()]) { const [cx, cz] = k.split(',').map(Number); if (Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > RN + 1) { let _k1403 = false; try { _k1403 = !!(window.__cave1403 && !window.__noCave1403 && window.__cave1403.c324Keep && window.__cave1403.c324Keep.has(k)); } catch (_e) {} if (!_k1403) drop(k); } } /* v1403-c324-keep */
+      { const _pg = window.__glxPerfGuard383; if (!(_pg && _pg.slow())) { let _evN = 0; for (const k of [...meshes.keys()]) { const [cx, cz] = k.split(',').map(Number); if (Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > RN + 1) { let _k1403 = false; try { _k1403 = !!(window.__cave1403 && !window.__noCave1403 && window.__cave1403.c324Keep && window.__cave1403.c324Keep.has(k)); } catch (_e) {} if (!_k1403) { drop(k); if (++_evN >= 4) break; } } } } } /* v1.2.383 time-sliced eviction */
       const Z0s = (typeof __XZ !== 'undefined' && __XZ) ? __XZ : 0, upS = e.flat && P.y >= 12; if (U.opW !== world) { U.opW = world; U.op.clear(); } const OPEN = (cx, cz) => { const k = cx + ',' + cz; let o = U.op.get(k); if (o === undefined) { o = false; for (let x = cx * C; x < cx * C + C && !o; x++) for (let z = cz * C; z < cz * C + C; z++) { const b = world[idx(x, 0, z)]; if (!b || b === T.WATER || b === T.LAVA) { o = true; break; } } U.op.set(k, o); } return o; }; if (upS && P.y >= 14 && P.x >= 2 && P.x < W - 2 && P.z >= Z0s + 2 && P.z < D - 2 && !OPEN(pcx, pcz)) { root.visible = false; U.skipUp = true; U.hold = false; return; } const SKIP = (cx, cz) => upS && Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > 1 && cx * C >= 0 && (cx + 1) * C <= W && cz * C >= Z0s && (cz + 1) * C <= D && !OPEN(cx, cz); U.skipUp = upS;
       const _lx = _tpc ? -Math.sin(P.yaw || 0) : 0, _lz = _tpc ? -Math.cos(P.yaw || 0) : 0; /* GLX-TPCAVEPERF */
-      const want = []; for (let cx = pcx - RN; cx <= pcx + RN; cx++) for (let cz = pcz - RN; cz <= pcz + RN; cz++) { const k = cx + ',' + cz; if (SKIP(cx, cz)) continue; if (!meshes.has(k) || U.dirty.has(k) || stale.has(k)) { const _d = Math.hypot(cx - pcx, cz - pcz); const _face = (_tpc && _d > 1) ? 0.85 * Math.max(0, ((cx - pcx) * _lx + (cz - pcz) * _lz) / _d) : 0; want.push([_d - _face - (U.dirty.has(k) ? 99 : 0) + (stale.has(k) && meshes.get(k) ? 0.5 : 0), cx, cz, k]); } } try { const _K1403 = window.__cave1403 && !window.__noCave1403 && window.__cave1403.c324Keep; if (_K1403 && _K1403.size) { for (const k of _K1403) { if (SKIP.apply(null, k.split(',').map(Number))) continue; if (!meshes.has(k) || U.dirty.has(k) || stale.has(k)) { const p = k.split(','), cx = +p[0], cz = +p[1]; want.push([Math.hypot(cx - pcx, cz - pcz) - (U.dirty.has(k) ? 99 : 0), cx, cz, k]); } } } } catch (_e) {} /* v1403-c324-want */
-      want.sort((a, b) => a[0] - b[0]); const mk = pcx + ',' + pcz, near = want.filter(q => q[0] < 1.5).length; U.hold = _tpc ? (!meshes.has(mk) && !SKIP(pcx, pcz)) : ((!meshes.has(mk) && !SKIP(pcx, pcz)) || near > 0);   /* v1.1.36 + GLX-TPCAVEPERF */
+      const want = []; for (let cx = pcx - RN; cx <= pcx + RN; cx++) for (let cz = pcz - RN; cz <= pcz + RN; cz++) { const k = cx + ',' + cz; if (SKIP(cx, cz)) continue; if (!meshes.has(k) || U.dirty.has(k) || stale.has(k)) { const _d = Math.hypot(cx - pcx, cz - pcz); const _face = (_tpc && _d > 2.1) ? 0.45 * Math.max(0, ((cx - pcx) * _lx + (cz - pcz) * _lz) / _d) : 0; want.push([_d - _face - (U.dirty.has(k) ? 99 : 0) + (stale.has(k) && meshes.get(k) ? 0.5 : 0), cx, cz, k]); } } try { const _K1403 = window.__cave1403 && !window.__noCave1403 && window.__cave1403.c324Keep; if (_K1403 && _K1403.size) { for (const k of _K1403) { if (SKIP.apply(null, k.split(',').map(Number))) continue; if (!meshes.has(k) || U.dirty.has(k) || stale.has(k)) { const p = k.split(','), cx = +p[0], cz = +p[1]; want.push([Math.hypot(cx - pcx, cz - pcz) - (U.dirty.has(k) ? 99 : 0), cx, cz, k]); } } } } catch (_e) {} /* v1.2.383: 360-deg immediate ring priority */
+      want.sort((a, b) => a[0] - b[0]); const mk = pcx + ',' + pcz, near = want.filter(q => q[0] < 1.5).length; U.hold = _tpc ? (!meshes.has(mk) && !SKIP(pcx, pcz)) : ((!meshes.has(mk) && !SKIP(pcx, pcz)) || near > 0);
       const t1 = performance.now(), _tpBurst = _tpc && window.__tpCavePerf && window.__tpCavePerf.burstUntil > t1;
-      const _cf329 = !window.__noCaveFix329;
-      const bud = _tpBurst ? (PH ? 14 : 20) : (_tpc && e.flat && P.y < 0) ? (U.hold ? (PH ? (_cf329 ? 10 : 14) : 16) : (PH ? (_cf329 ? 5.5 : 8) : (_cf329 ? 7.5 : 11))) : (U.hold ? (PH ? 10 : 14) : e.flat ? (PH ? 6 : 8) : (PH ? 5 : 8));
-      for (let i = 0; i < want.length && performance.now() - t1 < bud; i++) { const q = want[i]; if (!ready(ax, piv, q[1], q[2], band, t1, bud)) break; if (i > 0 && !(U.hold && q[0] < 1.5) && performance.now() - t1 + (U.ema || 4) > bud) { U.defer = (U.defer || 0) + 1; break; } U.dirty.delete(q[3]); stale.delete(q[3]); mesh(ax, piv, q[1], q[2], band); window.__lastChunkBuildMs = performance.now(); U.ema = U.ema ? U.ema * 0.8 + U.ms * 0.2 : U.ms; } U.n = meshes.size; U.band = band; U.mk = meshes.has(mk); U.tk = Math.round(performance.now() - t1); } catch (e) { ERR('loop', e); } }
-  U.tickNow = _c324Tick; /* GLX-TPCAVEPERF */
-  setInterval(() => { if (window.__noTpCavePerf && (++_tpcSkip & 1)) return; _c324Tick(); }, PH ? 120 : 55);
+      const _pg = window.__glxPerfGuard383;
+      let bud = _tpBurst ? (PH ? 9 : 14) : (U.hold ? (PH ? 7 : 11) : (PH ? 5.2 : 7.5));
+      if (_pg) { bud = _pg.budget(bud, U.hold); if (bud <= 0) { U.n = meshes.size; U.band = band; U.mk = meshes.has(mk); U.tk = 0; return; } }
+      for (let i = 0; i < want.length && performance.now() - t1 < bud; i++) { const q = want[i]; if (!ready(ax, piv, q[1], q[2], band, t1, bud)) break; if (i > 0 && !(U.hold && q[0] < 1.5) && performance.now() - t1 + (U.ema || 3.5) > bud) { U.defer = (U.defer || 0) + 1; break; } U.dirty.delete(q[3]); stale.delete(q[3]); mesh(ax, piv, q[1], q[2], band); window.__lastChunkBuildMs = performance.now(); U.ema = U.ema ? U.ema * 0.8 + U.ms * 0.2 : U.ms; } U.n = meshes.size; U.band = band; U.mk = meshes.has(mk); U.tk = Math.round(performance.now() - t1); } catch (e) { ERR('loop', e); } }
+  U.tickNow = _c324Tick; U.RN = () => RN; /* v1.2.383: rAF-driven via __glxPerfGuard383, fallback timer only if guard inactive */
+  setInterval(() => { if (window.__glxPerfGuard383 && window.__glxPerfGuard383.active) return; if (window.__noTpCavePerf && (++_tpcSkip & 1)) return; _c324Tick(); }, PH ? 120 : 55);
   setTimeout(() => { try { const up = updatePlayer; updatePlayer = function (dt) { try { const e = E(); if (U.hold && root.visible && !flying && e) { const w = F().pw(); const al = e.alt(w.x, w.y, w.z); if (al < 60 && al > -60 && P.vy < 0 && (U.hf || 0) < 90) { P.vy = 0; U.held = (U.held || 0) + 1; U.hf = (U.hf || 0) + 1; } } else U.hf = 0; } catch (_) {} return up.apply(this, arguments); }; } catch (e) { ERR('hold', e); } }, 3200);
   // blocks you dig or place out on the planet: redraw that chunk
   try { const s0 = setB; setB = function (x, y, z, v) { const r = s0.apply(this, arguments); try { if (y >= 0 && y <= 1) { try { const ck = Math.floor(x / C) + ',' + Math.floor(z / C); U.op.delete(ck); U.dirty.add(ck); } catch (_) {} const t = '|' + Math.floor(x / C) + ',' + Math.floor(z / C) + ','; for (const kk of [...cache.keys()]) if (kk.includes(t)) cache.delete(kk); } } catch (_) {} try { const f = F(); if (f && on() && meshes.size) { const mx = ((Math.floor(x) % C) + C) % C, mz = ((Math.floor(z) % C) + C) % C; for (const [ax, az] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if ((ax === 0 || (ax > 0 ? mx === C - 1 : mx === 0)) && (az === 0 || (az > 0 ? mz === C - 1 : mz === 0))) U.dirty.add(Math.floor((Math.floor(x) + ax) / C) + ',' + Math.floor((Math.floor(z) + az) / C)); } } catch (_) {} return r; }; } catch (e) { ERR('setB', e); }
@@ -120501,6 +120502,7 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
   }
   function showHeldMap(){
     try {
+      if (window.__glxHeldMap383 && window.__glxHeldMap383.active) return;
       if (!mapHeld()) return;
       if (typeof started !== 'undefined' && !started) return;
       if (typeof camMode !== 'undefined' && camMode !== 0) return;
@@ -128731,9 +128733,17 @@ uniform float uMdlNAO, uMdlNCav;
       } else if (kind === 'pick' || kind === 'axe' || kind === 'shovel' || kind === 'hoe') {
         fitScale = 0.46 / maxDim;
         var tGripY = boxTmp.min.y + vSize.y * (gripFixOn() ? 0.22 : 0.18);
-        fitPos.x = -cxUse * fitScale;
-        fitPos.y = -tGripY * fitScale;
-        fitPos.z = -czUse * fitScale;
+        if (kind === 'axe') {
+          /* v1.2.383: turn bearded axe +90 deg around Y so blade points straight forward (-Z) away from player */
+          fitRot.y = Math.PI / 2;
+          fitPos.x = -czUse * fitScale;
+          fitPos.y = -tGripY * fitScale;
+          fitPos.z = cxUse * fitScale;
+        } else {
+          fitPos.x = -cxUse * fitScale;
+          fitPos.y = -tGripY * fitScale;
+          fitPos.z = -czUse * fitScale;
+        }
       } else if (kind === 'torch') {
         fitScale = 0.34 / maxDim;
         var lGripY = boxTmp.min.y + vSize.y * 0.22;
@@ -128922,6 +128932,7 @@ uniform float uMdlNAO, uMdlNCav;
     } else {
       fitHeldItem(h, kind);
     }
+    try { if (W.__glxVm383Hook) W.__glxVm383Hook(vmArmR, id, kind, h, setHandPose); } catch (_) {}
 
     if (swim) {
       U.swimFrames++;
@@ -133670,6 +133681,10 @@ uniform float uMdlNAO, uMdlNCav;
     if (info.kind === 'pick' && !aniFixed) {
       holder.position.set(-0.004, 0.004, 0.022);
       holder.rotation.set(0.14, 0.38, -0.08);
+    } else if (info.kind === 'axe') {
+      /* v1.2.383: flip bearded axe 180 deg around Y so cutting edge faces forward away from player */
+      holder.position.set(0.0, 0.0, 0.0);
+      holder.rotation.set(0.0, Math.PI, 0.0);
     } else {
       holder.position.set(0, 0, 0);
       holder.rotation.set(0, 0, 0);
@@ -185890,6 +185905,8 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       S.swaps++;
     }
     mesh.visible = true;
+    /* v1.2.383: turn 4K Highland Arsenal axe +90 deg around Y so the cutting blade faces forward (-Z) away from player */
+    holder.rotation.y = (info.kind === 'axe') ? (Math.PI / 2) : 0;
     S.active = 1; S.activeKind = info.kind; S.activeTier = info.tier; S.activeId = id;
     suppressOld(info);
     return 1;
@@ -195137,16 +195154,58 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       if (depth <= 2 && sm.h < 4.5) return false;
       return true;
     }
-    /* Spacious underground caverns */
-    if (y > 4 && depth >= 4) {
+    /* Symbiotic classic Glencraft arched gallery tunnels + spacious underground caverns */
+    if (y >= 4 && depth >= 4) {
       var cav = fbm(x * 0.022 + y * 0.031, z * 0.022 - y * 0.024);
-      if (cav > 0.74) return true;
+      if (cav > 0.71) return true;
+      /* Classic walkable cave corridors with undulating floor/vaulted ceiling */
+      var gal = fbm(x * 0.029 + 11.4, z * 0.029 - 8.7);
+      if (Math.abs(gal - 0.5) < 0.044) {
+        var gy = 11 + Math.floor(14 * vn(x * 0.017 + 3.1, z * 0.017 - 5.2));
+        if (y >= gy && y <= gy + 4 && y < top - 3) return true;
+      }
     }
     /* Descending cave-mouth throat right under hillside openings */
     if (depth <= 4 && sm.h >= 4.5 && Math.abs(n1 - 0.5) < 0.064 && Math.abs(n2 - 0.5) < 0.082) return true;
     return false;
   }
   U.naturalCave = naturalCave;
+
+  /* v1.2.383: O(1) symbiotic classic Glencraft ore veins + cave wall accents */
+  function hs3(x, y, z) {
+    var s = Math.sin(x * 127.1 + y * 269.5 + z * 311.7 + 37.2) * 43758.5453;
+    return s - Math.floor(s);
+  }
+  function veinHit(x, y, z, cellShift, thresh, seed) {
+    var cx = x >> cellShift, cy = y >> cellShift, cz = z >> cellShift;
+    var r = hs3(cx + seed, cy * 1.37 - seed, cz + seed * 0.5);
+    if (r >= thresh) return false;
+    var ox = (cx << cellShift) + 1 + Math.floor(hs3(cx, cy, cz + seed) * ((1 << cellShift) - 2));
+    var oy = (cy << cellShift) + 1 + Math.floor(hs3(cx + seed, cy, cz) * ((1 << cellShift) - 2));
+    var oz = (cz << cellShift) + 1 + Math.floor(hs3(cx, cy + seed, cz) * ((1 << cellShift) - 2));
+    var d2 = (x - ox) * (x - ox) + (y - oy) * (y - oy) + (z - oz) * (z - oz);
+    return d2 <= (cellShift >= 3 ? 4 : 2);
+  }
+  function symbioticOreAt(x, y, z, sm, top) {
+    if (y < 2 || y > top - 2) return 0;
+    var sea = SEA0();
+    /* Deep Diamond veins (y 2..15) */
+    if (y <= 15 && T.DIAMONDORE && veinHit(x, y, z, 3, 0.055, 11)) return T.DIAMONDORE;
+    /* Deep Redstone veins (y 2..sea-7) */
+    if (y <= sea - 7 && T.REDORE && veinHit(x, y, z, 3, 0.085, 23)) return T.REDORE;
+    /* Gold veins (y 2..sea-3) */
+    if (y <= sea - 3 && T.GOLDORE && veinHit(x, y, z, 3, 0.075, 37)) return T.GOLDORE;
+    /* Iron veins (y 3..top-2) */
+    if (y >= 3 && T.IRONORE && veinHit(x, y, z, 2, 0.072, 53)) return T.IRONORE;
+    /* Copper veins (y 5..top-2) */
+    if (y >= 5 && T.COPPERORE && veinHit(x, y, z, 2, 0.068, 71)) return T.COPPERORE;
+    /* Coal veins (y 4..top-2, visible even near hillside cave mouths!) */
+    if (y >= 4 && T.COALORE && veinHit(x, y, z, 2, 0.088, 89)) return T.COALORE;
+    /* Subtle classic cave gravel & damp moss accents */
+    if (y >= 5 && y <= top - 4 && T.GRAVEL && veinHit(x, y, z, 3, 0.05, 107)) return T.GRAVEL;
+    return 0;
+  }
+  U.symbioticOreAt = symbioticOreAt;
 
 
   /* v1.2.377: Oak Woods spawn valley, sculpted once into one flat grid and read straight from blockAt. */
@@ -195439,6 +195498,10 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
             if (y < _vt - 5 || (!_inVillage && y <= _vt)) {
               if (naturalCave(x, y, z, sm, _vt)) return 0;
             }
+            if (_vb === T.STONE && y <= _vt - 3) {
+              var _vo = symbioticOreAt(x, y, z, sm, _vt);
+              if (_vo) return _vo;
+            }
           }
         }
         return _vb;
@@ -195485,8 +195548,11 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       return sm.top === T.SAND ? T.SAND : (sm.top === T.STONE ? T.STONE : T.DIRT);
     }
     if (y < 2) return T.DEEPSLATE || T.STONE;
-    if (sm.region === 'hawthorn_scrub' || sm.region === 'snowdonia') return ((y & 3) === 0) ? (T.SLATE || 152) : (T.DEEPSLATE || T.STONE);
     if (sm.region === 'ice_wall' && y > SEA0() + 4) return (T.PACKSNOW || T.SNOW || 255);
+    var _ore = symbioticOreAt(x, y, z, sm, top);
+    if (_ore) return _ore;
+    if (sm.region === 'hawthorn_scrub' || sm.region === 'snowdonia') return ((y & 3) === 0) ? (T.SLATE || 152) : (T.DEEPSLATE || T.STONE);
+    if (y < 9 && T.DEEPSLATE) return T.DEEPSLATE;
     return T.STONE;
   }
   U.blockAt = blockAt;
@@ -255421,6 +255487,606 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
   listen();
   attachScene();
   attachVm();
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script id="glx-horizon-lod-383">
+/* ===================== GLX-HORIZON-LOD-383 (v1.2.383):
+   1) 30 FPS floor anti-stall frame-budget guard (keeps 120 FPS unlocked at the top!) + rAF-synced chunk streaming.
+   2) Endless 360-degree Distant Terrain Horizon LOD (3 concentric vertex-colored rings stretching 4,400+ blocks)
+      with pushed-out camera.far (5600) and gentle far atmospheric horizon haze (replacing the 60-block fog wall).
+   3) Compact, crisp, non-flickering right-hand Held Map mounted cleanly inside glx-fp-viewmodel-333 (vm333_gripR).
+===================== */
+(function glxHorizonLod383(WIN) {
+  'use strict';
+  if (!WIN || WIN.__glxHorizonLod383) return;
+  var U = WIN.__glxHorizonLod383 = {
+    ver: '1.2.383', active: 1, rings: 0, ringTris: 0, ringBuilds: 0,
+    fogNear: 0, fogFar: 0, camFar: 0,
+    emaMs: 16.6, lastMs: 16.6, maxFrameMs: 0, slowFrames: 0, c324Ticks: 0,
+    mapDraws: 0, err: null
+  };
+  function ERR(w, e) { if (!U.err) U.err = w + ': ' + String((e && (e.stack || e.message)) || e).slice(0, 220); }
+  function T3() { return (typeof THREE !== 'undefined' && THREE) || WIN.THREE || null; }
+
+  /* ---- 1. Default phone render distance bump (4 -> 6) so full-detail ring is comfortable while LOD handles endless horizon ---- */
+  try {
+    if (typeof SET !== 'undefined' && SET && typeof SET.rdist === 'number' && SET.rdist <= 4 && !WIN.localStorage.getItem('glen_rd383_set')) {
+      SET.rdist = 6;
+      try { if (typeof saveSet === 'function') saveSet(); } catch (_) {}
+      try { WIN.localStorage.setItem('glen_rd383_set', '1'); } catch (_) {}
+    }
+  } catch (_) {}
+
+  /* ---- 2. 30 FPS Floor Anti-Stall Frame-Budget Guard (120 FPS unlocked!) ---- */
+  var lastFrameT = 0;
+  var PG = WIN.__glxPerfGuard383 = {
+    active: 1,
+    emaMs: 16.6,
+    lastMs: 16.6,
+    slow: function () { return PG.emaMs >= 28 || PG.lastMs >= 32; },
+    budget: function (baseMs, urgent) {
+      if (PG.lastMs >= 65 && !urgent) return 1.5;
+      if (PG.emaMs >= 28 || PG.lastMs >= 32) return urgent ? 3.5 : 2.2;
+      if (PG.emaMs >= 22) return Math.min(baseMs, urgent ? 5.0 : 3.5);
+      return baseMs;
+    },
+    lodBudget: function (isInit) {
+      if (isInit) return 6.0;
+      if (PG.emaMs >= 28 || PG.lastMs >= 34) return 0.6;
+      if (PG.emaMs >= 20) return 1.2;
+      return 2.4;
+    }
+  };
+
+  /* ---- 3. 360-Degree Endless Distant Terrain Horizon LOD ---- */
+  var lodRoot = null;
+  var RINGS_CFG = [
+    { name: 'lodRing1', step: 20,  halfN: 26, innerPad: 0,    outerR: 520  },
+    { name: 'lodRing2', step: 60,  halfN: 26, innerPad: 480,  outerR: 1560 },
+    { name: 'lodRing3', step: 150, halfN: 26, innerPad: 1480, outerR: 3900 }
+  ];
+  var rings = [];
+
+  function biomeColor(sm, sea, outRGB) {
+    var r = 0.28, g = 0.50, b = 0.22;
+    var h = sm.h || 0;
+    var reg = sm.region || '';
+    if (sm.lava) { r = 0.92; g = 0.30; b = 0.06; }
+    else if (sm.river) { r = 0.14; g = 0.38; b = 0.54; }
+    else if (h < 0) {
+      var dep = Math.min(1, -h / 18);
+      r = 0.13 - dep * 0.07; g = 0.34 - dep * 0.15; b = 0.49 - dep * 0.16;
+    } else if (reg === 'ice_wall') {
+      r = 0.84; g = 0.92; b = 0.97;
+    } else if (reg === 'hawthorn_scrub') {
+      if (h > 14) { r = 0.20; g = 0.18; b = 0.20; }
+      else { r = 0.15; g = 0.14; b = 0.16; }
+    } else if (reg === 'snowdonia') {
+      if (h > 25) { r = 0.91; g = 0.94; b = 0.97; }
+      else if (h > 14) { r = 0.28; g = 0.31; b = 0.35; }
+      else { r = 0.24; g = 0.36; b = 0.22; }
+    } else if (reg === 'heather_moor') {
+      if (h > 24) { r = 0.88; g = 0.92; b = 0.95; }
+      else if (h > 10) { r = 0.48; g = 0.34; b = 0.44; }
+      else { r = 0.64; g = 0.42; b = 0.54; }
+    } else if (reg === 'scots_pine' || reg === 'outer_realms') {
+      if (h > 27) { r = 0.92; g = 0.95; b = 0.98; }
+      else if (h > 18) { r = 0.44; g = 0.46; b = 0.48; }
+      else { r = 0.19; g = 0.37; b = 0.21; }
+    } else if (reg === 'yew_woods') {
+      r = 0.17; g = 0.33; b = 0.18;
+    } else if (reg === 'alder_fens') {
+      r = 0.24; g = 0.40; b = 0.24;
+    } else if (reg === 'birch_woods') {
+      r = 0.34; g = 0.54; b = 0.24;
+    } else if (reg === 'ocean') {
+      r = 0.78; g = 0.72; b = 0.54;
+    } else {
+      if (h > 26) { r = 0.90; g = 0.94; b = 0.97; }
+      else if (h > 17) { r = 0.45; g = 0.47; b = 0.49; }
+      else { r = 0.27; g = 0.50; b = 0.23; }
+    }
+    var shade = 0.90 + Math.min(0.18, Math.max(-0.08, h * 0.005));
+    outRGB[0] = Math.min(1, r * shade);
+    outRGB[1] = Math.min(1, g * shade);
+    outRGB[2] = Math.min(1, b * shade);
+  }
+
+  function fullDetailRadius() {
+    /* Start Ring 1 close (18m) and recess it -0.65m underneath loaded full-detail chunks so there is NEVER a black void gap while traveling! */
+    return 18;
+  }
+
+  function initRings() {
+    if (lodRoot) return true;
+    var T = T3();
+    if (!T || typeof scene === 'undefined' || !scene) return false;
+    lodRoot = new T.Group();
+    lodRoot.name = 'glx_horizon_lod_383';
+    lodRoot.frustumCulled = false;
+    scene.add(lodRoot);
+
+    var mat = new T.MeshLambertMaterial({
+      vertexColors: true,
+      flatShading: true,
+      fog: true,
+      side: T.FrontSide
+    });
+    if (mat.userData) mat.userData.__mcSkip = 1;
+
+    for (var ri = 0; ri < RINGS_CFG.length; ri++) {
+      var cfg = RINGS_CFG[ri];
+      var G = cfg.halfN * 2 + 1;
+      var vCount = G * G;
+      var maxIdx = (G - 1) * (G - 1) * 6;
+      var pos = new Float32Array(vCount * 3);
+      var col = new Float32Array(vCount * 3);
+      var idx = new Uint32Array(maxIdx);
+      var geo = new T.BufferGeometry();
+      geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+      geo.setAttribute('color', new T.BufferAttribute(col, 3));
+      geo.setIndex(new T.BufferAttribute(idx, 1));
+      geo.setDrawRange(0, 0);
+      var mesh = new T.Mesh(geo, mat);
+      mesh.name = cfg.name;
+      mesh.frustumCulled = false;
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      mesh.renderOrder = -1;
+      lodRoot.add(mesh);
+
+      rings.push({
+        cfg: cfg, G: G, geo: geo, mesh: mesh,
+        pos: pos, col: col, idx: idx,
+        voidMask: new Uint8Array(vCount),
+        cx: 1e9, cz: 1e9,
+        building: false, row: 0, targetCx: 0, targetCz: 0,
+        innerR: 0, triCount: 0
+      });
+    }
+    U.rings = rings.length;
+    return true;
+  }
+
+  var _rgb = [0, 0, 0];
+  function stepRingBuild(rg, dm, sea, t0, budMs) {
+    var G = rg.G, halfN = rg.cfg.halfN, step = rg.cfg.step;
+    var pos = rg.pos, col = rg.col, vm = rg.voidMask;
+    var tcx = rg.targetCx, tcz = rg.targetCz;
+    var innerR = rg.innerR, outerR = rg.cfg.outerR;
+
+    while (rg.row < G) {
+      var gz = rg.row;
+      var wz = tcz + (gz - halfN) * step;
+      var dz = wz - tcz;
+      for (var gx = 0; gx < G; gx++) {
+        var wx = tcx + (gx - halfN) * step;
+        var vi = gz * G + gx;
+        var dx = wx - tcx;
+        var dist = Math.hypot(dx, dz);
+        var sm = dm.sample(wx, wz);
+        if (sm.void || dist > outerR + step * 1.4) {
+          vm[vi] = 1;
+          pos[vi * 3] = wx; pos[vi * 3 + 1] = sea - 40; pos[vi * 3 + 2] = wz;
+          col[vi * 3] = 0.05; col[vi * 3 + 1] = 0.06; col[vi * 3 + 2] = 0.10;
+          continue;
+        }
+        vm[vi] = 0;
+        var wy = sm.h < 0 ? (sea - 0.15) : (sea + sm.h);
+        /* Recess Ring 1 cleanly beneath full-detail voxel chunks so loaded blocks sit on top with zero z-fighting and unloaded areas show terrain instead of black void */
+        if (rg.cfg.innerPad === 0 && dist < 155) wy -= 0.72;
+        else if (rg.cfg.innerPad > 0 && dist < rg.cfg.innerPad + step * 1.2) wy -= 0.35;
+        pos[vi * 3] = wx;
+        pos[vi * 3 + 1] = wy;
+        pos[vi * 3 + 2] = wz;
+        biomeColor(sm, sea, _rgb);
+        col[vi * 3] = _rgb[0];
+        col[vi * 3 + 1] = _rgb[1];
+        col[vi * 3 + 2] = _rgb[2];
+      }
+      rg.row++;
+      if (performance.now() - t0 >= budMs) return false;
+    }
+
+    /* Finalize index buffer skipping inner full-detail hole & outer void */
+    var idx = rg.idx, ptr = 0;
+    var inCut = Math.max(0, innerR - step * 0.45);
+    var outCut = outerR + step * 0.6;
+    for (var z = 0; z < G - 1; z++) {
+      var czm = (z + 0.5 - halfN) * step;
+      for (var x = 0; x < G - 1; x++) {
+        var cxm = (x + 0.5 - halfN) * step;
+        var cd = Math.hypot(cxm, czm);
+        if (cd < inCut || cd > outCut) continue;
+        var i00 = z * G + x, i10 = i00 + 1, i01 = i00 + G, i11 = i01 + 1;
+        if (vm[i00] || vm[i10] || vm[i01] || vm[i11]) continue;
+        idx[ptr++] = i00; idx[ptr++] = i01; idx[ptr++] = i10;
+        idx[ptr++] = i10; idx[ptr++] = i01; idx[ptr++] = i11;
+      }
+    }
+    rg.geo.attributes.position.needsUpdate = true;
+    rg.geo.attributes.color.needsUpdate = true;
+    rg.geo.index.needsUpdate = true;
+    rg.geo.setDrawRange(0, ptr);
+    rg.geo.computeVertexNormals();
+    rg.triCount = (ptr / 3) | 0;
+    rg.cx = tcx; rg.cz = tcz;
+    rg.building = false;
+    U.ringBuilds++;
+    return true;
+  }
+
+  function updateHorizonLod() {
+    var dm = WIN.__discMap364;
+    if (!dm || typeof dm.sample !== 'function') return;
+    if (typeof started !== 'undefined' && !started) return;
+    var hide = false;
+    try {
+      if (typeof DIM !== 'undefined' && DIM && DIM.cur) hide = true;
+      if (WIN.__cv1417 && typeof WIN.__cv1417.owns === 'function' && WIN.__cv1417.owns()) hide = true;
+      if (WIN.__c309 && WIN.__c309.on) hide = true;
+      if (typeof P !== 'undefined' && P && P.y < ((typeof SEA === 'number' ? SEA : 31) - 24)) hide = true;
+    } catch (_) {}
+    if (!initRings()) return;
+    lodRoot.visible = !hide;
+    if (hide) return;
+
+    var anyUnbuilt = rings.some(function (r) { return r.cx > 1e8; });
+    var bud = PG.lodBudget(anyUnbuilt);
+    if (bud <= 0) return;
+    try { if (typeof scenery !== 'undefined' && scenery) scenery.visible = false; } catch (_) {}
+    var t0 = performance.now();
+    var sea = (typeof SEA === 'number') ? SEA : 31;
+    var px = (typeof P !== 'undefined' && P) ? P.x : 0;
+    var pz = (typeof P !== 'undefined' && P) ? P.z : 0;
+    var fdr = fullDetailRadius();
+    var totalTris = 0;
+
+    for (var i = 0; i < rings.length; i++) {
+      var rg = rings[i];
+      totalTris += rg.triCount;
+      var step = rg.cfg.step;
+      var snapX = Math.round(px / step) * step;
+      var snapZ = Math.round(pz / step) * step;
+      var wantInner = i === 0 ? fdr : rg.cfg.innerPad;
+      if (!rg.building) {
+        var moved = Math.hypot(snapX - rg.cx, snapZ - rg.cz);
+        var innerChanged = Math.abs(wantInner - rg.innerR) > 18;
+        if (rg.cx > 1e8 || moved >= step * 1.9 || innerChanged) {
+          rg.building = true;
+          rg.row = 0;
+          rg.targetCx = snapX;
+          rg.targetCz = snapZ;
+          rg.innerR = wantInner;
+        }
+      }
+      if (rg.building) {
+        var rem = bud - (performance.now() - t0);
+        if (rem <= 0.15) break;
+        stepRingBuild(rg, dm, sea, t0, bud);
+      }
+    }
+    U.ringTris = totalTris;
+  }
+
+  /* ---- 4. Endless Atmospheric Horizon Fog & Pushed-Out camera.far ---- */
+  function hookSky() {
+    try {
+      if (typeof updateSky !== 'function' || updateSky.__glxHorizon383) return;
+      var prev = updateSky;
+      var wrapped = function () {
+        var r = prev.apply(this, arguments);
+        try {
+          if (typeof DIM !== 'undefined' && DIM && DIM.cur) return r;
+          if (WIN.__cv1417 && typeof WIN.__cv1417.owns === 'function' && WIN.__cv1417.owns()) return r;
+          if (typeof scene === 'undefined' || !scene || !scene.fog) return r;
+          /* Preserve underwater / lava / space fog */
+          if (scene.fog.far <= 24) return r;
+          var wd = (typeof weather !== 'undefined' && weather && typeof weather.dark === 'number') ? weather.dark : 0;
+          var dl = (typeof daylight === 'number') ? daylight : 1;
+          var farBase = 3200 * (0.78 + 0.22 * dl) * (1 - wd * 0.40);
+          var nearBase = farBase * 0.20;
+          scene.fog.near = Math.max(340, nearBase);
+          scene.fog.far = Math.max(1500, farBase);
+          U.fogNear = Math.round(scene.fog.near);
+          U.fogFar = Math.round(scene.fog.far);
+          if (typeof camera !== 'undefined' && camera) {
+            var wantFar = 5600;
+            if (Math.abs(camera.far - wantFar) > 20) {
+              camera.far = wantFar;
+              camera.updateProjectionMatrix();
+            }
+            U.camFar = Math.round(camera.far);
+          }
+        } catch (e) { ERR('sky', e); }
+        return r;
+      };
+      wrapped.__glxHorizon383 = 1;
+      updateSky = wrapped;
+    } catch (e) { ERR('hookSky', e); }
+  }
+
+  /* ---- 5. Compact, Crisp, Bug-Free Right-Hand Held Map (glx-fp-viewmodel-333) ---- */
+  var HM = WIN.__glxHeldMap383 = { active: 1, attached: 0, draws: 0 };
+  var mapCard = null, mapTex = null, mapCv = null, mapCtx = null;
+  var mapVmScene = null, mapGripR = null, mapLastX = 1e9, mapLastZ = 1e9, mapLastYaw = 1e9, mapLastT = 0;
+  var mapHiddenHeld = null, mapPrevVis = true;
+
+  function isMapSelected() {
+    try {
+      var id = (typeof IT !== 'undefined' && IT.MAP) || 410;
+      return typeof selId !== 'undefined' && (selId === id || selId === 410);
+    } catch (_) { return false; }
+  }
+
+  function ensureMapCard(sc) {
+    if (sc === mapVmScene && mapCard && mapGripR) return true;
+    var T = T3();
+    if (!T || !sc || !sc.isScene) return false;
+    var rig = null;
+    for (var i = 0; i < sc.children.length; i++) {
+      if (sc.children[i] && sc.children[i].name === 'glx_fp_viewmodel_333') { rig = sc.children[i]; break; }
+    }
+    if (!rig) return false;
+    var gR = rig.getObjectByName('vm333_gripR');
+    if (!gR) return false;
+
+    mapCv = document.createElement('canvas');
+    mapCv.width = 192; mapCv.height = 192;
+    mapCtx = mapCv.getContext('2d');
+    mapTex = new T.CanvasTexture(mapCv);
+    mapTex.minFilter = T.LinearFilter;
+    mapTex.magFilter = T.LinearFilter;
+
+    mapCard = new T.Group();
+    mapCard.name = 'glx_held_map_card_383';
+    mapCard.frustumCulled = false;
+
+    /* Thin warm parchment backing + dark wood scroll rods top & bottom (compact 0.21 x 0.21) */
+    var backMat = new T.MeshLambertMaterial({ color: 0xcab386 });
+    var woodMat = new T.MeshLambertMaterial({ color: 0x5c3c22 });
+    var faceMat = new T.MeshBasicMaterial({ map: mapTex, toneMapped: false });
+    if (backMat.userData) backMat.userData.__mcSkip = 1;
+    if (woodMat.userData) woodMat.userData.__mcSkip = 1;
+    if (faceMat.userData) faceMat.userData.__mcSkip = 1;
+
+    var back = new T.Mesh(new T.BoxGeometry(0.215, 0.215, 0.006), backMat);
+    back.frustumCulled = false;
+    mapCard.add(back);
+
+    var face = new T.Mesh(new T.PlaneGeometry(0.195, 0.195), faceMat);
+    face.position.set(0, 0, 0.0038);
+    face.frustumCulled = false;
+    mapCard.add(face);
+
+    var rodGeo = new T.CylinderGeometry(0.007, 0.007, 0.232, 8);
+    rodGeo.rotateZ(Math.PI / 2);
+    var rodTop = new T.Mesh(rodGeo, woodMat); rodTop.position.set(0, 0.109, 0); rodTop.frustumCulled = false;
+    var rodBot = new T.Mesh(rodGeo, woodMat); rodBot.position.set(0, -0.109, 0); rodBot.frustumCulled = false;
+    mapCard.add(rodTop); mapCard.add(rodBot);
+
+    /* Seated cleanly in the right hand, compact & facing the player without blocking center view */
+    mapCard.position.set(-0.015, 0.11, 0.025);
+    mapCard.rotation.set(-0.15, -0.35, -0.18);
+    mapCard.visible = false;
+
+    gR.add(mapCard);
+    mapVmScene = sc;
+    mapGripR = gR;
+    HM.attached = 1;
+    return true;
+  }
+
+  function redrawMapCanvas(force) {
+    if (!mapCtx || !mapTex) return;
+    var now = performance.now();
+    var px = (typeof P !== 'undefined' && P) ? P.x : 0;
+    var pz = (typeof P !== 'undefined' && P) ? P.z : 0;
+    var yaw = (typeof P !== 'undefined' && P) ? (P.yaw || 0) : 0;
+    if (!force && now - mapLastT < 220) return;
+    if (!force && Math.hypot(px - mapLastX, pz - mapLastZ) < 2.5 && Math.abs(yaw - mapLastYaw) < 0.08) return;
+    mapLastT = now; mapLastX = px; mapLastZ = pz; mapLastYaw = yaw;
+
+    var ctx = mapCtx, Wc = 192, Hc = 192;
+    ctx.fillStyle = '#d8c59d';
+    ctx.fillRect(0, 0, Wc, Hc);
+
+    var dm = WIN.__discMap364;
+    var cell = 4, N = 44, pad = 8, span = 420;
+    var step = span / N;
+    var sea = (typeof SEA === 'number') ? SEA : 31;
+    var rgb = [0, 0, 0];
+
+    if (dm && typeof dm.sample === 'function') {
+      for (var gz = 0; gz < N; gz++) {
+        var wz = pz + (gz - N * 0.5) * step;
+        for (var gx = 0; gx < N; gx++) {
+          var wx = px + (gx - N * 0.5) * step;
+          var sm = dm.sample(wx, wz);
+          if (sm.void) { ctx.fillStyle = '#141824'; }
+          else {
+            biomeColor(sm, sea, rgb);
+            ctx.fillStyle = 'rgb(' + ((rgb[0] * 255) | 0) + ',' + ((rgb[1] * 255) | 0) + ',' + ((rgb[2] * 255) | 0) + ')';
+          }
+          ctx.fillRect(pad + gx * cell, pad + gz * cell, cell, cell);
+        }
+      }
+    }
+
+    /* Crisp parchment border + N compass label */
+    ctx.strokeStyle = '#6e4e2a';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(pad - 1, pad - 1, N * cell + 2, N * cell + 2);
+    ctx.fillStyle = '#2e1d0d';
+    ctx.font = 'bold 14px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('N', Wc * 0.5, 22);
+
+    /* Player direction arrow in center */
+    ctx.save();
+    ctx.translate(Wc * 0.5, Hc * 0.5);
+    ctx.rotate(-yaw);
+    ctx.fillStyle = '#ff3b2f';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(7, 8);
+    ctx.lineTo(0, 4);
+    ctx.lineTo(-7, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    mapTex.needsUpdate = true;
+    HM.draws++;
+    U.mapDraws = HM.draws;
+  }
+
+  /* Direct hook called from glx-fp-viewmodel-333 every 1P frame for compact right-hand Map & forward-facing Axe */
+  WIN.__glxVm383Hook = function (armR, id, kind, h, setPose) {
+    try {
+      if (!armR || !armR.gripSocket) return;
+      var T = T3();
+      if (!T) return;
+      var gR = armR.gripSocket;
+      if (!mapCard || mapCard.parent !== gR) {
+        if (!mapCv) {
+          mapCv = document.createElement('canvas');
+          mapCv.width = 192; mapCv.height = 192;
+          mapCtx = mapCv.getContext('2d');
+          mapTex = new T.CanvasTexture(mapCv);
+          mapTex.minFilter = T.LinearFilter;
+          mapTex.magFilter = T.LinearFilter;
+          mapCard = new T.Group();
+          mapCard.name = 'glx_held_map_card_383';
+          mapCard.frustumCulled = false;
+          var backMat = new T.MeshLambertMaterial({ color: 0xcab386 });
+          var woodMat = new T.MeshLambertMaterial({ color: 0x5c3c22 });
+          var faceMat = new T.MeshBasicMaterial({ map: mapTex, toneMapped: false });
+          if (backMat.userData) backMat.userData.__mcSkip = 1;
+          if (woodMat.userData) woodMat.userData.__mcSkip = 1;
+          if (faceMat.userData) faceMat.userData.__mcSkip = 1;
+          var back = new T.Mesh(new T.BoxGeometry(0.195, 0.195, 0.006), backMat);
+          back.frustumCulled = false; mapCard.add(back);
+          var face = new T.Mesh(new T.PlaneGeometry(0.178, 0.178), faceMat);
+          face.position.set(0, 0, 0.0038); face.frustumCulled = false; mapCard.add(face);
+          var rodGeo = new T.CylinderGeometry(0.0065, 0.0065, 0.212, 8);
+          rodGeo.rotateZ(Math.PI / 2);
+          var rodTop = new T.Mesh(rodGeo, woodMat); rodTop.position.set(0, 0.099, 0); rodTop.frustumCulled = false;
+          var rodBot = new T.Mesh(rodGeo, woodMat); rodBot.position.set(0, -0.099, 0); rodBot.frustumCulled = false;
+          mapCard.add(rodTop); mapCard.add(rodBot);
+          mapCard.position.set(-0.025, 0.105, 0.03);
+          mapCard.rotation.set(-0.18, -0.45, -0.15);
+          mapCard.visible = false;
+        }
+        gR.add(mapCard);
+        mapGripR = gR;
+        HM.attached = 1;
+      }
+
+      var isMap = (id === 410 || (typeof IT !== 'undefined' && IT && id === IT.MAP));
+      var showMap = isMap && !(WIN.__map1357 && WIN.__map1357.open);
+      mapCard.visible = showMap;
+      if (showMap) {
+        redrawMapCanvas(HM.draws === 0);
+        if (h) h.visible = false;
+        if (typeof setPose === 'function') setPose(armR, 'cup');
+      } else if (kind === 'axe' && h && h.visible) {
+        /* Turn held axe +90 deg around Y so the bearded cutting blade points straight forward (-Z) away from player */
+        h.rotation.y = Math.PI / 2;
+      }
+    } catch (e) { ERR('vm383', e); }
+  };
+
+  /* ---- 6. Single Render Hook: Frame-Time Guard + rAF Chunk Tick + Horizon LOD + Held Map ---- */
+  function installRenderHook() {
+    if (typeof renderer === 'undefined' || !renderer || typeof renderer.render !== 'function') return;
+    if (renderer.render.__glxHorizon383) return;
+    var orig = renderer.render.bind(renderer);
+    var wrapped = function (sc, cam) {
+      var isMain = (typeof scene !== 'undefined' && sc === scene);
+      var isVm = (sc && sc.isScene && !isMain && sc.children && sc.children.some(function (c) { return c && c.name === 'glx_fp_viewmodel_333'; }));
+      var mapHid = false;
+
+      if (isMain && (typeof camera === 'undefined' || cam === camera)) {
+        var now = performance.now();
+        var isNewFrame = (lastFrameT === 0 || (now - lastFrameT) >= 8);
+        if (isNewFrame) {
+          if (lastFrameT > 0) {
+            var dt = now - lastFrameT;
+            if (dt > 0 && dt < 2000) {
+              PG.lastMs = dt;
+              PG.emaMs = PG.emaMs * 0.85 + dt * 0.15;
+              U.lastMs = +dt.toFixed(1);
+              U.emaMs = +PG.emaMs.toFixed(1);
+              if (dt > U.maxFrameMs) U.maxFrameMs = +dt.toFixed(1);
+              if (dt >= 33) U.slowFrames++;
+            }
+          }
+          lastFrameT = now;
+
+          /* Drive off-grid Firmament chunk streaming smoothly once per main frame inside rAF budget */
+          try {
+            if (WIN.__c324 && typeof WIN.__c324.tickNow === 'function') {
+              WIN.__c324.tickNow();
+              U.c324Ticks++;
+            }
+          } catch (e) { ERR('c324', e); }
+
+          /* Time-sliced 360-degree Horizon LOD update */
+          try { updateHorizonLod(); } catch (e) { ERR('lod', e); }
+        }
+
+        /* Hide legacy hand/map sheet when holding map in 1P */
+        try {
+          if (isMapSelected() && typeof camMode !== 'undefined' && camMode === 0) {
+            if (typeof hand !== 'undefined' && hand) hand.visible = false;
+            var rigL = WIN.__fpa && typeof WIN.__fpa.rig === 'function' ? WIN.__fpa.rig() : null;
+            if (rigL) rigL.visible = false;
+            var c112 = WIN.__c112;
+            if (c112 && c112._sheet1274) c112._sheet1274.visible = false;
+          }
+        } catch (_) {}
+      } else if (isVm) {
+        try {
+          if (ensureMapCard(sc)) {
+            var show = isMapSelected() && !(WIN.__map1357 && WIN.__map1357.open);
+            mapCard.visible = show;
+            if (show) {
+              redrawMapCanvas(HM.draws === 0);
+              var h = (typeof held !== 'undefined') ? held : WIN.held;
+              if (h && h.parent === mapGripR && h.visible) {
+                mapPrevVis = h.visible;
+                mapHiddenHeld = h;
+                h.visible = false;
+                mapHid = true;
+              }
+            }
+          }
+        } catch (e) { ERR('map', e); }
+      }
+
+      try {
+        return orig.apply(this, arguments);
+      } finally {
+        if (mapHid && mapHiddenHeld) {
+          mapHiddenHeld.visible = mapPrevVis;
+          mapHiddenHeld = null;
+        }
+      }
+    };
+    wrapped.__glxHorizon383 = 1;
+    renderer.render = wrapped;
+  }
+
+  hookSky();
+  installRenderHook();
+  setTimeout(hookSky, 1200);
+  setTimeout(hookSky, 3500);
+  setTimeout(installRenderHook, 1500);
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 </html>
