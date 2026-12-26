@@ -2179,7 +2179,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.379';
+const GAME_VERSION = '1.2.380';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF || isIOS) TEXSIZE = 256;   // GLX-C30 / v1.2.372: keep smaller tiles on Performance mode & iOS
 
@@ -16279,7 +16279,7 @@ var chestSel = -1;
   window.autosaveAsync = function () { if (busy || !started) return; busy = true; const a = world, parts = []; let i = 0;
     const step = () => { try { if (!started || a !== world) { busy = false; return; } const t0 = performance.now(); while (i < a.length && performance.now() - t0 < 6) { const e = Math.min(a.length, i + STEP / 4); parts.push(rleRange(a, i, e)); i = e; }
         if (i < a.length) return setTimeout(step, 0);
-        pre = toB64(parts,a.BYTES_PER_ELEMENT===2); window.__autoSave = true; try { saveWorld(); } finally { window.__autoSave = false; pre = null; busy = false; } } catch (e) { busy = false; pre = null; console.warn('autosave', e); } };
+        pre = toB64(parts,a.BYTES_PER_ELEMENT===2); parts.length = 0; window.__autoSave = true; try { saveWorld(); } finally { window.__autoSave = false; pre = null; busy = false; } } catch (e) { busy = false; pre = null; console.warn('autosave', e); } };
     setTimeout(step, 0); };
 })();
 
@@ -33235,7 +33235,7 @@ body.inmenu #tplHint,body.inmenu #itemName{visibility:hidden!important}`;
   function tick() {
     if (!ok()) return; const t0 = performance.now();
     if (scanQ) scanStep();
-    if (capsPend && !(window.__c105 && __c105.phase)) { if (!capAt) capAt = t0 + 5000; else if (t0 > capAt) { capsPend = false; try { makeCaps(); } catch (e) { warn('caps', e); } } }
+    if (capsPend && !(window.__c105 && __c105.phase)) { if (window.__discMap364 && __discMap364.on) { capsPend = false; } else if (!capAt) capAt = t0 + 5000; else if (t0 > capAt) { capsPend = false; try { makeCaps(); } catch (e) { warn('caps', e); } } }
     let dd = lastGD === null ? 0 : ((dayClock - lastGD + CYCLE) % CYCLE) / CYCLE; if (dd > 0.5) dd = 0; lastGD = dayClock; U.gd += dd;
     const snowing = !!window.__snowing && !(window.__c105 && __c105.phase);
     if (snowing) { U.lastSnow = U.gd; const force = !!window.__forceSnow, minY = (window.__snowY || SEA + 30) - 14, R = 40, px = P.x, pz = P.z; let put0 = 0;
@@ -110389,35 +110389,44 @@ vec3 mdlTri(vec3 p, vec3 w) { return texture2D(uMdlTex, p.yz).rgb * w.x + textur
       if (typeof scene === 'undefined' || !scene) return;
       if (trappedScene === scene && scene.__aniGunGripTrap) return;
       obrPrev = scene.onBeforeRender;
+      let inObr = false;
       const ours = function () {
-        try { if (obrPrev && obrPrev !== ours) obrPrev.apply(this, arguments); } catch (_) {}
+        if (inObr) return;
+        inObr = true;
         try {
-          if (U.vmHooked && W.__vm && W.__vm.on && W.__vm.vs) return;
-          wrapRig();
-          if (!active) pre();
-          if (active && rigObj && lastSeatGen !== seatGen + 1) { seat(rigObj); lastSeatGen = seatGen + 1; }
-        } catch (e) { ERR('seat', e); }
-        try { if (lastTpGen !== lastSeatGen) { tpStep(); lastTpGen = lastSeatGen; } } catch (e) { ERR('tp', e); }
+          try { if (obrPrev && obrPrev !== ours) obrPrev.apply(this, arguments); } catch (_) {}
+          try {
+            if (U.vmHooked && W.__vm && W.__vm.on && W.__vm.vs) return;
+            wrapRig();
+            if (!active) pre();
+            if (active && rigObj && lastSeatGen !== seatGen + 1) { seat(rigObj); lastSeatGen = seatGen + 1; }
+          } catch (e) { ERR('seat', e); }
+          try { if (lastTpGen !== lastSeatGen) { tpStep(); lastTpGen = lastSeatGen; } } catch (e) { ERR('tp', e); }
+        } finally { inObr = false; }
       };
       ours.__aniGunGrip = 1;
-      let oarPrev = scene.onAfterRender;
+      let oarPrev = scene.onAfterRender, oarTop = null, inOar = false;
       const after = function () {
-        try { if (oarPrev && oarPrev !== after) oarPrev.apply(this, arguments); } catch (_) {}
-        if (wrapLive) return;
-        try { if (active && U.onDraw) U.onDraw(); } catch (_) {}
-        try { restore(); } catch (e) { ERR('oar', e); }
+        if (inOar) return;
+        inOar = true;
+        try {
+          try { if (oarPrev && oarPrev !== after) oarPrev.apply(this, arguments); } catch (_) {}
+          if (wrapLive) return;
+          try { if (active && U.onDraw) U.onDraw(); } catch (_) {}
+          try { restore(); } catch (e) { ERR('oar', e); }
+        } finally { inOar = false; }
       };
       after.__aniGunGrip = 1;
       try {
         Object.defineProperty(scene, 'onBeforeRender', {
           configurable: true, enumerable: true,
           get: function () { return ours; },
-          set: function (fn) { if (fn !== ours) obrPrev = fn; }
+          set: function (fn) { if (fn && fn !== ours && !fn.__aniGunGrip) obrPrev = fn; }
         });
         Object.defineProperty(scene, 'onAfterRender', {
           configurable: true, enumerable: true,
-          get: function () { return after; },
-          set: function (fn) { if (fn !== after) oarPrev = fn; }
+          get: function () { return oarTop || after; },
+          set: function (fn) { if (!fn || fn === after || fn === oarTop || fn.__aniGunGrip) return; oarTop = fn; }
         });
         scene.__aniGunGripTrap = 1;
         trappedScene = scene;
@@ -195484,14 +195493,20 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     } catch (e) { ERR('wrap', e); }
   }
 
-  function castleSpots() {
+  var _cSpotsCache = null, _cSpotsT = 0, _cSpotsN = -1, _cSpotsBm = -1;
+  function castleSpots(force) {
+    var now = performance.now();
+    var gLen = (typeof g9castles !== 'undefined' && g9castles) ? g9castles.length : 0;
+    var bm = U.blackMoved ? 1 : 0;
+    if (!force && _cSpotsCache && gLen === _cSpotsN && bm === _cSpotsBm && (now - _cSpotsT) < 2000) return _cSpotsCache;
     var L = [];
     try { if (typeof g9castles !== 'undefined' && g9castles) for (var i = 0; i < g9castles.length; i++) if (g9castles[i]) L.push(g9castles[i]); } catch (_) {}
     try { var bc = WIN.__gb6 && __gb6.blackC && __gb6.blackC(); if (bc) L.push(bc); } catch (_) {}
+    _cSpotsCache = L; _cSpotsT = now; _cSpotsN = gLen; _cSpotsBm = bm;
     return L;
   }
   function nearCastle(x, z, spots) {
-    var L = spots || castleSpots();
+    var L = spots || castleSpots(false);
     for (var i = 0; i < L.length; i++) {
       if (L[i][0] === 'black' && U.blackMoved) continue;
       var dx = x - L[i][1], dz = z - L[i][2];
@@ -196232,6 +196247,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     if (typeof SET !== 'undefined' && SET && SET.noMobs) return;
     var c = center(), s = scale();
     var x = Math.round(c[0] + 50 * s), z = Math.round(c[1] + 700 * s);
+    if (typeof P !== 'undefined' && P && Math.hypot(P.x - x, P.z - z) > 280) return;
     var a = makeBossMesh();
     a.kind = 'treeman';
     a.boss = 1;
@@ -196858,6 +196874,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     if (typeof SET !== 'undefined' && SET && SET.noMobs) return;
     var at = U.blackAt;
     if (!at) return;
+    if (typeof P !== 'undefined' && P && Math.hypot(P.x - at[0], P.z - at[1]) > 280) return;
     var a = makeBlackBossMesh();
     a.kind = 'blackskel';
     a.boss = 1;
@@ -197212,7 +197229,9 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
         spawnTries++;
         placeSpawn(false);
       }
-      rewriteSlice();
+      if (typeof P !== 'undefined' && P && P.x > -320 && P.x < W + 320 && P.z > -320 && P.z < D + 320) {
+        rewriteSlice();
+      }
       restampSpawnIfLost376();
       // Stagger heavy one-time builders across separate ticks (max 1 per tick = zero freeze!)
       if (!iceMesh) { buildIce(); }
@@ -197221,11 +197240,13 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
         if (_bStep === 0) { _bStep = 1; buildVillage(); }
         else if (_bStep === 1) { _bStep = 2; buildSnowdonia(); }
         else if (_bStep === 2) { _bStep = 3; buildJuniper(); }
-        else if (_bStep === 3) { _bStep = 4; spawnBoss(); }
+        else if (_bStep === 3) { _bStep = 4; }
         else if (_bStep === 4 && U.built) { _bStep = 5; moveBlackCastle(); }
         else if (_bStep === 5 && U.built) { _bStep = 6; moveSkeletonCastles(); }
         else if (_bStep === 6 && U.built) { _bStep = 7; settleCastles366(); }
-        else if (_bStep === 7 && U.built) { _bStep = 8; spawnBlackBoss(); }
+        else if (_bStep === 7 && U.built) { _bStep = 8; }
+        if (!bossSpawned && !bossDefeated) spawnBoss();
+        if (U.built && U.blackMoved && !blackBossSpawned && !blackBossDefeated) spawnBlackBoss();
       }
       hideOldWalls();
       migrateSpawn366();
