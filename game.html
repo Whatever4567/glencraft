@@ -120565,6 +120565,56 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
   }, 400);
 })(window);
 </script>
+
+<script id="glx-held-map-show-376">
+/* v1.2.376: the held Firmament map sheet sits on the first-person hand rig.
+   Later view-model code leaves that rig hidden while the map is selected, so the sheet never draws.
+   Keep the hand rig visible only while the map is held in first person. */
+(function(){
+  function mapHeld(){
+    try {
+      var id = (typeof IT !== 'undefined' && IT.MAP) || 410;
+      return typeof selId !== 'undefined' && (selId === id || selId === 410);
+    } catch (_) { return false; }
+  }
+  function showHeldMap(){
+    try {
+      if (!mapHeld()) return;
+      if (typeof started !== 'undefined' && !started) return;
+      if (typeof camMode !== 'undefined' && camMode !== 0) return;
+      if (window.__map1357 && window.__map1357.open) return;
+      if (typeof hand !== 'undefined' && hand) hand.visible = true;
+      var rig = window.__fpa && typeof __fpa.rig === 'function' ? __fpa.rig() : null;
+      if (rig) rig.visible = true;
+      var C = window.__c112;
+      var sheet = C && C._sheet1274;
+      if (sheet) {
+        sheet.visible = true;
+        var n = sheet.parent, guard = 0;
+        while (n && guard++ < 6) {
+          if (n === rig || n === hand) n.visible = true;
+          n = n.parent;
+        }
+      }
+    } catch (_) {}
+  }
+  function hook(){
+    try {
+      if (typeof renderer === 'undefined' || !renderer || !renderer.render || renderer.render.__heldMap376) return;
+      var rd = renderer.render;
+      var wrapped = function(sc, cam){
+        showHeldMap();
+        return rd.apply(this, arguments);
+      };
+      wrapped.__heldMap376 = 1;
+      renderer.render = wrapped;
+    } catch (_) {}
+  }
+  hook();
+  setTimeout(hook, 1500);
+  setTimeout(hook, 4000);
+})();
+</script>
 </body>
 
 <script id="glx-ani-place">
@@ -206894,8 +206944,11 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   function uvToScreen(u, v) { var L = layout(); return [L.left + u * L.size, L.top + v * L.size]; }
 
   function build() {
+    var ov = document.getElementById('map1357');
+    if (built && cv && ov && cv.parentNode === ov) return;
+    if (built && cv && ov && cv.parentNode !== ov) { ov.appendChild(cv); if (bar && bar.parentNode !== ov) ov.appendChild(bar); return; }
     if (built) return;
-    var ov = document.getElementById('map1357'); if (!ov) return;
+    if (!ov) return;
     built = 1;
     var st = document.createElement('style');
     st.textContent = '#discMap366{position:absolute;inset:0;width:100%;height:100%;z-index:10!important;display:none;touch-action:none;pointer-events:auto!important;cursor:crosshair;background:radial-gradient(ellipse at center,#070b14,#010204)}' +
