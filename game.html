@@ -2121,6 +2121,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* ---------- quality ---------- */
 const touchMode = ('ontouchstart' in window) || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
+const _uaBoot = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+const isIOS = /iPhone|iPad|iPod/i.test(_uaBoot) || (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+window.__isIOS = isIOS;
 let QUALITY = '4k';
 try { QUALITY = localStorage.getItem('glen_q') || '4k'; } catch (_) { QUALITY = '4k'; }
 // GLX-TERR1441: phones and TVs default to Phone quality when the player has not picked one.
@@ -2140,9 +2143,9 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.371';
+const GAME_VERSION = '1.2.372';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
-if (PERF) TEXSIZE = 256;   // GLX-C30: Performance mode keeps smaller tiles
+if (PERF || isIOS) TEXSIZE = 256;   // GLX-C30 / v1.2.372: keep smaller tiles on Performance mode & iOS
 
 /* ---------- constants ---------- */
 // BASE = 25 extra layers of underground below the old world floor
@@ -2679,7 +2682,7 @@ const renderer = new THREE.WebGLRenderer({canvas, antialias: HIGH && !PERF && !(
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 const DPR = window.devicePixelRatio || 1;
 /* 1.2.44: __weakBoot1242 removed — 4K UHD matches 1.2.41 on all devices */
-renderer.setPixelRatio(PERF ? Math.max(0.55, Math.min(DPR, 1.5) * 0.7) : HIGH ? DPR : Math.min(DPR, 2));
+renderer.setPixelRatio(isIOS ? Math.min(DPR, 1.25) : PERF ? Math.max(0.55, Math.min(DPR, 1.5) * 0.7) : HIGH ? DPR : Math.min(DPR, 2));
 const MAXANISO = renderer.capabilities.getMaxAnisotropy();
 const TEXANISO = PERF ? Math.min(2, MAXANISO) : Math.min(touchMode ? 4 : (HIGH ? 16 : 8), MAXANISO);   // GLX-C30 / 1.2.42 touch 4K
 const scene = new THREE.Scene();
@@ -2698,6 +2701,7 @@ scene.add(sunDisc, moonDisc);
 
 /* ---------- textures ---------- */
 const texCache = {}, texImg = {}, AVG = {};
+const _avgC = document.createElement('canvas'); _avgC.width = _avgC.height = 1; const _avgG = _avgC.getContext('2d');
 let texTotal = 0, texDone = 0;
 function tex(key) {
   if (texCache[key]) return texCache[key];
@@ -2713,9 +2717,8 @@ function tex(key) {
     const c = document.createElement('canvas');
     c.width = c.height = Math.min(TEXSIZE, img.width);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const s = document.createElement('canvas'); s.width = s.height = 1;
-    const sg = s.getContext('2d'); sg.drawImage(img, 0, 0, 1, 1);
-    const d = sg.getImageData(0, 0, 1, 1).data;
+    _avgG.clearRect(0, 0, 1, 1); _avgG.drawImage(img, 0, 0, 1, 1);
+    const d = _avgG.getImageData(0, 0, 1, 1).data;
     AVG[key] = (d[0] << 16) | (d[1] << 8) | d[2];
     texImg[key] = c;
     t.image = c; t.needsUpdate = true;
@@ -3329,10 +3332,11 @@ let faceTex = {};
 function buildFaces() {
   for (const kind of ['zombie', 'skeleton']) {
     const src = texImg[kind === 'zombie' ? 'zombie_skin' : 'bone_skin'];
-    const c = document.createElement('canvas'); c.width = c.height = 1024;
+    const _fs = isIOS ? 256 : (HIGH ? 1024 : 512);
+    const c = document.createElement('canvas'); c.width = c.height = _fs;
     const g = c.getContext('2d');
-    if (src) g.drawImage(src, 0, 0, 1024, 1024); else { g.fillStyle = '#555'; g.fillRect(0, 0, 1024, 1024); }
-    g.scale(4, 4);
+    if (src) g.drawImage(src, 0, 0, _fs, _fs); else { g.fillStyle = '#555'; g.fillRect(0, 0, _fs, _fs); }
+    g.scale(_fs / 256, _fs / 256);
     if (kind === 'zombie') {
       g.fillStyle = '#e4e2d4'; g.fillRect(44, 96, 64, 40); g.fillRect(148, 96, 64, 40);
       g.fillStyle = '#151515'; g.fillRect(68, 104, 22, 26); g.fillRect(166, 104, 22, 26);
@@ -4584,7 +4588,7 @@ function updateArmourSlots() {
 function initChar() {
   if (charR) return;
   const cv = $('charCv');
-  try { charR = new THREE.WebGLRenderer({canvas: cv, antialias: true, alpha: true}); } catch (_) { return; }
+  try { charR = new THREE.WebGLRenderer({canvas: cv, antialias: !isIOS && !touchMode, alpha: true}); } catch (_) { return; }
   charR.setPixelRatio(Math.min(2, DPR));
   charR.outputEncoding = THREE.sRGBEncoding;
   charR.toneMapping = THREE.ACESFilmicToneMapping; charR.toneMappingExposure = 0.9;
@@ -7442,7 +7446,7 @@ function enterWorld(save) {
     if (ready && (window.__glenLoad ? __glenLoad.shown > 99.5 : shown > 98.5)) {
       clearInterval(tick);
       // v1.2.282 GLX-LOADFULL: pre-compile shaders and upload GPU buffers behind the loading screen before it lifts.
-      try { if (renderer && renderer.compile) renderer.compile(scene, camera); } catch (_) {}
+      try { if (!isIOS && !touchMode && renderer && renderer.compile) renderer.compile(scene, camera); } catch (_) {}
       try { if (renderer) { renderer.render(scene, camera); renderer.render(scene, camera); } } catch (e) { loadErr('warm render', e); }
       showScreen('none');
       started = true; lastAutosave = performance.now();
@@ -13854,7 +13858,7 @@ const TEX30 = {"red_sandstone": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQAB
   const css = [], st = document.createElement('style'); document.head.appendChild(st);
   const mine = {};
   const fit = img => { // high-quality downscale (halving steps) to TEXSIZE
-    let c = img, w = img.width; while (w / 2 >= TEXSIZE) { const n = document.createElement('canvas'); n.width = n.height = w / 2; const g = n.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, w / 2, w / 2); c = n; w /= 2; }
+    let c = img, w = img.width; while (w / 2 >= TEXSIZE) { const n = document.createElement('canvas'); n.width = n.height = w / 2; const g = n.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, w / 2, w / 2); if (c !== img) { c.width = c.height = 0; } c = n; w /= 2; }
     if (c === img) { const n = document.createElement('canvas'); n.width = n.height = Math.min(TEXSIZE, w); n.getContext('2d').drawImage(img, 0, 0, n.width, n.height); c = n; } return c; };
   const apply = k => { const c = mine[k], t = texCache[k]; if (!c || !t) return false; if (t.image !== c) { t.image = c; t.anisotropy = TEXANISO; t.needsUpdate = true; } return true; };
   for (const k in TEX30) {
@@ -21488,7 +21492,7 @@ window.__seaCol = () => [42, 98, 186]; /* v1.1.52: one sea colour for the whole 
   function makeIcons() {
     const ids = Object.keys(TOOL).map(Number).filter(id => KINDS.has(TOOL[id][0]) && !GONE.has(id) && id !== IT.CLAYMORE);
     if (!ids.length) return; const S = 256;
-    const r2 = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true}); r2.setPixelRatio(1); r2.setSize(S, S, false); r2.setClearColor(0x000000, 0);
+    const r2 = new THREE.WebGLRenderer({antialias: !window.__isIOS && !(typeof touchMode !== 'undefined' && touchMode), alpha: true, preserveDrawingBuffer: true}); r2.setPixelRatio(1); r2.setSize(S, S, false); r2.setClearColor(0x000000, 0);
     try { if ('outputColorSpace' in renderer) r2.outputColorSpace = renderer.outputColorSpace; else if ('outputEncoding' in renderer) r2.outputEncoding = renderer.outputEncoding; } catch (_) {}
     const sc = new THREE.Scene(); sc.add(new THREE.AmbientLight(0xffffff, 0.55)); const dl = new THREE.DirectionalLight(0xffffff, 0.95); dl.position.set(-1, 2, 3); sc.add(dl); const d2 = new THREE.DirectionalLight(0xbfd8ff, 0.35); d2.position.set(2, -1, 1); sc.add(d2);
     const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -10, 10); const bb = new THREE.Box3(), sz = new THREE.Vector3(), ctr = new THREE.Vector3();
@@ -22083,7 +22087,7 @@ window.__seaCol = () => [42, 98, 186]; /* v1.1.52: one sea colour for the whole 
   }
   function make() {
     const id = IT.JETPACK; if (!id) return; const S = 256;
-    const r2 = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true}); r2.setPixelRatio(1); r2.setSize(S, S, false); r2.setClearColor(0x000000, 0);
+    const r2 = new THREE.WebGLRenderer({antialias: !window.__isIOS && !(typeof touchMode !== 'undefined' && touchMode), alpha: true, preserveDrawingBuffer: true}); r2.setPixelRatio(1); r2.setSize(S, S, false); r2.setClearColor(0x000000, 0);
     try { if ('outputColorSpace' in renderer) r2.outputColorSpace = renderer.outputColorSpace; else if ('outputEncoding' in renderer) r2.outputEncoding = renderer.outputEncoding; } catch (_) {}
     const sc = new THREE.Scene(); sc.add(new THREE.AmbientLight(0xffffff, 0.3)); const dl = new THREE.DirectionalLight(0xffffff, 0.75); dl.position.set(-1.5, 2, 3); sc.add(dl); const d2 = new THREE.DirectionalLight(0xbfd8ff, 0.4); d2.position.set(2, -1, 1); sc.add(d2);
     const g = model(); g.rotation.set(0.25, 0.6, 0); sc.add(g); g.updateMatrixWorld(true);
@@ -23295,7 +23299,7 @@ window.__seaCol = () => [42, 98, 186]; /* v1.1.52: one sea colour for the whole 
 
   // ---------------- HD icons rendered from the models ----------------
   function makeIcons() { const S = 256;
-    const r2 = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true}); r2.setPixelRatio(1); r2.setSize(S, S, false); r2.setClearColor(0x000000, 0);
+    const r2 = new THREE.WebGLRenderer({antialias: !window.__isIOS && !(typeof touchMode !== 'undefined' && touchMode), alpha: true, preserveDrawingBuffer: true}); r2.setPixelRatio(1); r2.setSize(S, S, false); r2.setClearColor(0x000000, 0);
     try { if ('outputColorSpace' in renderer) r2.outputColorSpace = renderer.outputColorSpace; else if ('outputEncoding' in renderer) r2.outputEncoding = renderer.outputEncoding; } catch (_) {}
     const sc = new THREE.Scene(); sc.add(new THREE.AmbientLight(0xffffff, 0.55)); const dl = new THREE.DirectionalLight(0xffffff, 0.95); dl.position.set(-1, 2, 3); sc.add(dl); const d2 = new THREE.DirectionalLight(0xbfd8ff, 0.35); d2.position.set(2, -1, 1); sc.add(d2);
     const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -10, 10), bb = new THREE.Box3(), sz = new THREE.Vector3(), ctr = new THREE.Vector3();
@@ -24348,7 +24352,7 @@ window.__seaCol = () => [42, 98, 186]; /* v1.1.52: one sea colour for the whole 
   function handSetup() { if (HO.r || HO.err) return !!HO.r; try { const main = renderer.domElement, c = document.createElement('canvas'); c.id = 'c121hand'; c.dataset.testid = 'hand-hd';
       const zi = getComputedStyle(main).zIndex; Object.assign(c.style, {position: 'fixed', pointerEvents: 'none', left: '0px', top: '0px', zIndex: zi && zi !== 'auto' ? zi : '0'});
       main.parentNode.insertBefore(c, main.nextSibling);
-      const r = new THREE.WebGLRenderer({canvas: c, alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: !!window.__handKeep}); r.setClearColor(0x000000, 0);
+      const r = new THREE.WebGLRenderer({canvas: c, alpha: true, antialias: !window.__isIOS && !(typeof touchMode !== 'undefined' && touchMode), premultipliedAlpha: true, preserveDrawingBuffer: !!window.__handKeep}); r.setClearColor(0x000000, 0);
       r.outputEncoding = renderer.outputEncoding; r.toneMapping = renderer.toneMapping; r.toneMappingExposure = renderer.toneMappingExposure; try { r.physicallyCorrectLights = renderer.physicallyCorrectLights; } catch (_) {} r.shadowMap.enabled = false;
       HO.r = r; HO.c = c; return true; } catch (e) { HO.err = String(e && e.message || e); return false; } }
   let rcC = null, rcT = 0; function sizeHand() { const main = renderer.domElement, now9 = performance.now(); if (!rcC || now9 - rcT > 500) { rcC = main.getBoundingClientRect(); rcT = now9; } const rc = rcC,   /* v1.1.38: the canvas size is read twice a second, not every frame (it forced a page layout each frame) */ pr = PHN ? Math.min(DPR, 1.5) : Math.min(DPR, 2), top = HO.top;
@@ -24801,21 +24805,22 @@ window.__seaCol = () => [42, 98, 186]; /* v1.1.52: one sea colour for the whole 
             g.remove(s); g.add(c); g.userData.c122card = true; } } } catch (e) { warn('held', e); }
       return g; }; } catch (e) { warn('miwrap', e); }
   /* ---------- 4) sharper block textures: everything below the target size is re-sampled up and given fine detail; max anisotropy ---------- */
-  const TGT = PERF ? 512 : PHN ? 512 : 1024; U.target = TGT;
-  let ANI = 1; try { ANI = Math.min(PHN ? 8 : 16, renderer.capabilities.getMaxAnisotropy()); } catch (_) {}
+  const TGT = (window.__isIOS || PERF) ? 256 : PHN ? 512 : 1024; U.target = TGT;
+  let ANI = 1; try { ANI = Math.min(window.__isIOS ? 4 : (PHN ? 8 : 16), renderer.capabilities.getMaxAnisotropy()); } catch (_) {}
   U.aniso = ANI;
   function upscale() { let n = 0; try {
     for (const k in texCache) { const t = texCache[k], c = t.image; if (!c || !c.width || c.width !== c.height || c.width >= TGT || !(c instanceof HTMLCanvasElement)) continue; if (/^(br_|keep_|portal|water|lava)/.test(k)) continue;
       const d = cv(TGT), g = d.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-      /* step up in two passes so the edges stay crisp, then a fine grain that only lands on opaque pixels */
       const mid = cv(Math.min(TGT, c.width * 2)), mg = mid.getContext('2d'); mg.imageSmoothingQuality = 'high'; mg.drawImage(c, 0, 0, mid.width, mid.width);
-      g.drawImage(mid, 0, 0, TGT, TGT); g.globalCompositeOperation = 'source-atop'; const R = rng(k.length * 97 + c.width);
+      g.drawImage(mid, 0, 0, TGT, TGT); mid.width = mid.height = 0; g.globalCompositeOperation = 'source-atop'; const R = rng(k.length * 97 + c.width);
       for (let i = 0; i < TGT * 6; i++) { g.fillStyle = R() < .5 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.06)'; const s = 1 + R() * 2; g.fillRect(R() * TGT, R() * TGT, s, s); }
       g.globalCompositeOperation = 'source-over';
-      texImg[k] = d; t.image = d; t.anisotropy = ANI; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; n++; }
+      const _oldC = c;
+      texImg[k] = d; t.image = d; t.anisotropy = ANI; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+      n++; }
     for (const k in texCache) { const t = texCache[k]; if (t.anisotropy < ANI) { t.anisotropy = ANI; t.needsUpdate = true; } }
   } catch (e) { warn('upscale', e); } U.up = (U.up || 0) + n; return n; }
-  let upT = 0; const upIv = setInterval(() => { if (!texReady()) return; upscale(); if (++upT >= 3) clearInterval(upIv); }, 4000);
+  let upT = 0; const upIv = setInterval(() => { if (!texReady()) return; upscale(); if (++upT >= 1) clearInterval(upIv); }, 4000);
   /* ---------- 5) HUD: glass panels, glossy hearts + drumsticks, gold selection, richer XP bar; no clock banner ---------- */
   function heart(kind) { return url(paint(g => { const pth = () => { g.beginPath(); g.moveTo(50, 88); g.bezierCurveTo(14, 64, 4, 40, 14, 24); g.bezierCurveTo(24, 8, 44, 10, 50, 26); g.bezierCurveTo(56, 10, 76, 8, 86, 24); g.bezierCurveTo(96, 40, 86, 64, 50, 88); g.closePath(); };
     pth(); g.fillStyle = 'rgba(30,6,10,.85)'; g.fill(); g.lineWidth = 7; g.strokeStyle = '#1a0406'; g.stroke();
@@ -32201,8 +32206,9 @@ body.inmenu #tplHint,body.inmenu #itemName{visibility:hidden!important}`;
     document.head.appendChild(st); } catch (e) { warn('css', e); }
   /* ---------- 2) iso icon kit (same projection and shading as the HD block icons) ---------- */
   const cv = n => { const c = document.createElement('canvas'); c.width = c.height = n; return c; };
-  const small = {}; const tex = key => { const s = typeof key === 'string' ? texImg[key] : key; if (!s || !s.width) return null; const k = typeof key === 'string' ? key : null; if (k && small[k] && small[k].s === s) return small[k].c;
-    let c = s; while (c.width > 256) { const n = cv(c.width / 2), g = n.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, n.width, n.width); c = n; } if (k) small[k] = {s, c}; return c; };
+  const small = {}; const _clearSmall = () => { for (const k in small) { try { if (small[k].c && small[k].c !== small[k].s) { small[k].c.width = small[k].c.height = 0; } } catch (_) {} delete small[k]; } };
+  const tex = key => { const s = typeof key === 'string' ? texImg[key] : key; if (!s || !s.width) return null; const k = typeof key === 'string' ? key : null; if (k && small[k] && small[k].s === s) return small[k].c;
+    let c = s; while (c.width > 256) { const n = cv(c.width / 2), g = n.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, n.width, n.width); if (c !== s) { c.width = c.height = 0; } c = n; } if (k) small[k] = {s, c}; return c; };
   const ISO = 256, PJ = (x, y, z) => [ISO * (.5 + (x - z) * .44), ISO * (.04 + (x + z) * .22 + (1 - y) * .5)];
   function face(g, img, O, Ua, Va, u0, u1, v0, v1, dark) { const w = img.width, sx = u0 * w, sy = v0 * w, sw = Math.max(1, (u1 - u0) * w), sh = Math.max(1, (v1 - v0) * w);
     const path = () => { g.beginPath(); g.moveTo(O[0], O[1]); g.lineTo(Ua[0], Ua[1]); g.lineTo(Ua[0] + Va[0] - O[0], Ua[1] + Va[1] - O[1]); g.lineTo(Va[0], Va[1]); g.closePath(); };
@@ -32219,9 +32225,10 @@ body.inmenu #tplHint,body.inmenu #itemName{visibility:hidden!important}`;
     pane: [[.06, 0, .44, .94, 1, .56]], board: [[.04, .06, .8, .96, .94, .92]],
     post: [[.4, 0, .4, .6, 1, .6]], lamp: [[.42, 0, .42, .58, .72, .58], [.28, .72, .28, .72, 1, .72]],
     rail: [[.05, 0, .44, .17, .95, .56], [.83, 0, .44, .95, .95, .56], [.05, .78, .46, .95, .88, .54], [.05, .38, .46, .95, .48, .54]]};
-  function isoIcon(F, shape) { const c = cv(ISO), g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
-    g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(ISO / 2, ISO * .93, ISO * .34, ISO * .06, 0, 0, 7); g.fill();
-    for (const b of SHAPES[shape] || SHAPES.cube) box(g, F, ...b); return c.toDataURL(); }
+  const _isoC = cv(ISO), _isoG = _isoC.getContext('2d');
+  function isoIcon(F, shape) { _isoG.setTransform(1,0,0,1,0,0); _isoG.clearRect(0, 0, ISO, ISO); _isoG.imageSmoothingQuality = 'high';
+    _isoG.fillStyle = 'rgba(0,0,0,.28)'; _isoG.beginPath(); _isoG.ellipse(ISO / 2, ISO * .93, ISO * .34, ISO * .06, 0, 0, 7); _isoG.fill();
+    for (const b of SHAPES[shape] || SHAPES.cube) box(_isoG, F, ...b); return _isoC.toDataURL(); }
   const facesOf = id => { let f = FACES[id]; if (!f) return null; if (!Array.isArray(f)) f = [f, f, f, f, f, f]; const t = tex(f[2]), fr = tex(f[4]), r = tex(f[0]); return t && fr && r ? [t, fr, r] : null; };
   const shapeOf = (id, n) => /inner corner stairs/.test(n) ? 'inner' : /corner stairs/.test(n) ? 'corner' : /carpet/.test(n) ? 'carpet' : /slab/.test(n) ? 'slab' : /panel/.test(n) ? 'panel' : /pane\b/.test(n) ? 'pane' : /stairs/.test(n) || (IS_STAIR[id] && id !== 145) ? 'stairs'
     : /painting/.test(n) ? 'board' : /lamp post/.test(n) ? 'post' : /street lamp|lantern/.test(n) ? 'lamp' : /railing/.test(n) ? 'rail' : 'cube';
@@ -32269,7 +32276,7 @@ body.inmenu #tplHint,body.inmenu #itemName{visibility:hidden!important}`;
       else if (id === 700) { const gl = tex('glass'); if (gl) { const c = cv(gl.width), g = c.getContext('2d'); g.drawImage(gl, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(235,60,20,.7)'; g.fillRect(0, 0, c.width, c.width); const t2 = cv(gl.width), g2 = t2.getContext('2d'); g2.fillStyle = 'rgba(200,40,14,.55)'; g2.fillRect(0, 0, c.width, c.width); g2.drawImage(c, 0, 0); F = [t2, t2, t2]; } sh = 'pane'; }
       else if (!ICONS[id] && id < 256 && FACES[id] && !SKIPN.test(nm)) { F = facesOf(id); sh = shapeOf(id, nm.toLowerCase()); }
       if (!F) continue; try { setIc(id, isoIcon(F, sh)); n++; } catch (e) { warn('ic' + id, e); } }
-    U.iso += n; return n; }
+    U.iso += n; _clearSmall(); return n; }
   let tries = 0; const go = () => { const ready = typeof texDone !== 'undefined' && texDone >= texTotal && texImg.stone && (!window.__c122 || __c122.ready || tries > 12);
     if (!ready && tries++ < 80) return setTimeout(go, 500); try { icons(); renderHotbar(); } catch (e) { warn('icons', e); } };
   setTimeout(go, 600);
@@ -41776,8 +41783,10 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
   }
 
   function tex(w, h, fn) {
-    const c = document.createElement('canvas'); c.width = w; c.height = h || w;
-    const g = c.getContext('2d'); fn(g, c);
+    const _cap = window.__isIOS ? 256 : ((typeof touchMode !== 'undefined' && touchMode) ? 512 : 1024);
+    const _w0 = w, _h0 = h || w, _sc = Math.min(1, _cap / Math.max(_w0, _h0));
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(_w0 * _sc)); c.height = Math.max(1, Math.round(_h0 * _sc));
+    const g = c.getContext('2d'); if (_sc < 1) { g.save(); g.scale(_sc, _sc); fn(g, {width: _w0, height: _h0}); g.restore(); } else fn(g, c);
     const t = new T.CanvasTexture(c);
     t.wrapS = t.wrapT = T.RepeatWrapping;
     t.generateMipmaps = true;
@@ -53721,7 +53730,7 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
   try { const di = dropItem; dropItem = function (id, n) { const last = drops[drops.length - 1]; const r = di.apply(this, arguments); try { const d = drops[drops.length - 1]; if (id === JET && n && d && d !== last && d.id === JET && d.m && !d.m.userData.jp1222) { const g = U.model(); g.scale.setScalar(0.7); g.userData.jp1222 = 1; g.position.copy(d.m.position); scene.remove(d.m); scene.add(g); d.m = g; U.dropped++; } } catch (e) { ERR('drop', e); } return r; }; } catch (e) { ERR('diw', e); }
   // icon: after the old icon and the gold tint made from it are done, so the Golden Jetpack icon stays exactly as before
   U.renderIcon = () => { kit(); const S = U.iconRes; let r2 = null;
-    try { r2 = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true}); r2.setPixelRatio(1); r2.setSize(S, S, false); r2.setClearColor(0x000000, 0);
+    try { r2 = new THREE.WebGLRenderer({antialias: !window.__isIOS && !(typeof touchMode !== 'undefined' && touchMode), alpha: true, preserveDrawingBuffer: true}); r2.setPixelRatio(1); r2.setSize(S, S, false); r2.setClearColor(0x000000, 0);
       try { if ('outputColorSpace' in renderer) r2.outputColorSpace = renderer.outputColorSpace; } catch (_) {}
       const sc = new THREE.Scene(); sc.add(new THREE.AmbientLight(0xffffff, 0.45)); const dl = new THREE.DirectionalLight(0xffffff, 0.8); dl.position.set(-1.5, 2, -3); sc.add(dl); const d2 = new THREE.DirectionalLight(0xbfd8ff, 0.35); d2.position.set(2, -1, -1); sc.add(d2);
       const g = U.model(); g.rotation.set(0.25, Math.PI - 0.6, 0); sc.add(g); g.updateMatrixWorld(true);
@@ -66778,8 +66787,10 @@ try {
   const NAVY = 0x0a1638, NAVY_D = 0x071028, NAVY_P = 0x0d1d48, FRAME = 0x091022;
   const WARM = 0xffe1a8, BRASS = 0xc9a84a, BLUE_LAMP = 0x4a8cff;
   const cv = (w, h, fn) => {
-    const c = document.createElement('canvas'); c.width = w; c.height = h;
-    fn(c.getContext('2d'), w, h);
+    const _cap = window.__isIOS ? 256 : ((typeof touchMode !== 'undefined' && touchMode) ? 512 : 2048);
+    const _sc = Math.min(1, _cap / Math.max(w, h));
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * _sc)); c.height = Math.max(1, Math.round(h * _sc));
+    const _g = c.getContext('2d'); if (_sc < 1) { _g.save(); _g.scale(_sc, _sc); fn(_g, w, h); _g.restore(); } else fn(_g, w, h);
     const t = new THREE.CanvasTexture(c);
     t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
     t.generateMipmaps = true; t.anisotropy = 8;
@@ -86820,7 +86831,7 @@ try {
   try {
     const qa = () => { try { return /(?:\?|&)qa=/.test(location.search || ''); } catch (_) { return false; } };
     const btn = document.getElementById('createGo');
-    if (btn) btn.addEventListener('click', () => { try { if (!qa()) U.want = 1; } catch (_) {} }, true);
+    if (btn) btn.addEventListener('click', () => { try { if (!qa() && !window.__isIOS) U.want = 1; } catch (_) {} }, true);
   } catch (e) { ERR('btn', e); }
   try { applyProj(); } catch (e) { ERR('boot', e); }
   try {
@@ -95362,14 +95373,7 @@ try {
   const U = WIN.__tex1403 = {on: 0, keys: [], err: null, restored: 0, applied: 0};
   U.active = function () { return !WIN.__noTex1403; };
   const MAP = {
-    stone: 'assets/tex/stone-1403.webp',
-    sand: 'assets/tex/sand-1403.webp',
-    sandstone: 'assets/tex/sandstone-1403.webp',
-    peat: 'assets/tex/peat-1403.webp',
-    cobblestone: 'assets/tex/cobblestone-1403.webp',
-    stone_bricks: 'assets/tex/stone_bricks-1403.webp',
-    gold_ore: 'assets/tex/gold_ore-1403.webp',
-    deepslate: 'assets/tex/deepslate-1403.webp'
+    gold_ore: 'assets/tex/gold_ore-1403.webp'
   };
   const OLD = {};
   const CAN = {};
@@ -98210,16 +98214,19 @@ try {
     } catch (_) {
       for (let y = 0; y < S; y += Math.max(1, bh)) for (let x = 0; x < S; x += Math.max(1, bw)) g.drawImage(band, x, y);
     }
+    const patch = document.createElement('canvas'); patch.width = patch.height = P;
+    const pg = patch.getContext('2d');
+    const t = document.createElement('canvas'); t.width = t.height = P;
+    const tg = t.getContext('2d');
     for (let i = 0; i < 320; i++) {
       const sx = (rnd() * Math.max(1, bw - P)) | 0;
       const sy = (rnd() * Math.max(1, bh - P)) | 0;
-      const patch = document.createElement('canvas'); patch.width = patch.height = P;
-      const pg = patch.getContext('2d');
+      pg.clearRect(0, 0, P, P);
       pg.drawImage(band, sx, sy, P, P, 0, 0, P, P);
       const rot = ((rnd() * 4) | 0) * 90;
       if (rot) {
-        const t = document.createElement('canvas'); t.width = t.height = P;
-        const tg = t.getContext('2d'); tg.translate(P / 2, P / 2); tg.rotate(rot * Math.PI / 180); tg.drawImage(patch, -P / 2, -P / 2);
+        tg.setTransform(1, 0, 0, 1, 0, 0); tg.clearRect(0, 0, P, P);
+        tg.translate(P / 2, P / 2); tg.rotate(rot * Math.PI / 180); tg.drawImage(patch, -P / 2, -P / 2);
         pg.clearRect(0, 0, P, P); pg.drawImage(t, 0, 0);
       }
       const dx = (rnd() * (S + P) - P / 2) | 0;
@@ -98230,6 +98237,7 @@ try {
       g.drawImage(patch, dx, dy);
       g.restore();
     }
+    patch.width = patch.height = t.width = t.height = 0;
     /* wrap-blend seams */
     const W = 32, img = g.getImageData(0, 0, S, S), p = img.data;
     const mix = (a, b, t) => (a + (b - a) * t) | 0;
@@ -100643,7 +100651,7 @@ try {
   const ua = (WIN.navigator && WIN.navigator.userAgent) || '';
   const TV = /SMART-TV|SmartTV|SmartTv|AppleTV|BRAVIA|WebOS|webOS|Tizen|\bTV Safari\b|CrKey|AFT[A-Z0-9]|Android TV|AndroidTV|GoogleTV|HbbTV|Roku/i.test(ua);
   const LOW = !!((typeof touchMode !== 'undefined' && touchMode) || TV || /Android|iPhone|iPad|Mobile/i.test(ua));
-  const CAP = LOW ? 512 : 1024;
+  const CAP = WIN.__isIOS ? 256 : (LOW ? 512 : 1024);
   U.size = CAP; U.low = LOW ? 1 : 0;
   /* stone_bricks is gated out at 1.2.171 (Frankie: the castle brick is already handled by GLX-BRICK1459 and the castle work), so the
      castle stone brick renders exactly as before. Its map, assets/tex/stone_bricks-1470.webp, stays in the tree, unused.
@@ -100709,7 +100717,7 @@ try {
     if (cur.__tp1470) return true;
     if (cur.getContext && (cur.width | 0) >= 8) {
       /* in place: keep a copy of what was there, shrink to the device cap, write the polished map */
-      if (!BAK.has(cur)) {
+      if (!LOW && !WIN.__isIOS && !BAK.has(cur)) {
         const b = document.createElement('canvas'); b.width = cur.width; b.height = cur.height;
         b.getContext('2d').drawImage(cur, 0, 0);
         BAK.set(cur, {w: cur.width, h: cur.height, px: b, b1459: cur.__b1459 ? 1 : 0});
@@ -100875,7 +100883,7 @@ try {
   const ua = (WIN.navigator && WIN.navigator.userAgent) || '';
   const TV = /SMART-TV|SmartTV|SmartTv|AppleTV|BRAVIA|WebOS|webOS|Tizen|\bTV Safari\b|CrKey|AFT[A-Z0-9]|Android TV|AndroidTV|GoogleTV|HbbTV|Roku/i.test(ua);
   const LOW = !!((typeof touchMode !== 'undefined' && touchMode) || TV || /Android|iPhone|iPad|Mobile/i.test(ua));
-  const CAP = LOW ? 512 : 1024;
+  const CAP = WIN.__isIOS ? 256 : (LOW ? 512 : 1024);
   U.size = CAP; U.low = LOW ? 1 : 0;
   /* phase-2 blocks. The four ores share one polished stone; their ore pieces come from GLX-C107 (see ORE below). */
   const FILE = {coal_ore: 'orebase', iron_ore: 'orebase', copper_ore: 'orebase', diamond_ore: 'orebase',
@@ -100959,7 +100967,7 @@ try {
     if (cur.__tp1472) return true;
     if (cur.getContext && (cur.width | 0) >= 8) {
       /* in place: keep a copy of what was there, shrink to the device cap, write the polished map */
-      if (!BAK.has(cur)) {
+      if (!LOW && !WIN.__isIOS && !BAK.has(cur)) {
         const b = document.createElement('canvas'); b.width = cur.width; b.height = cur.height;
         b.getContext('2d').drawImage(cur, 0, 0);
         BAK.set(cur, {w: cur.width, h: cur.height, px: b, b1459: cur.__b1459 ? 1 : 0});
@@ -101105,7 +101113,7 @@ try {
   const ua = (WIN.navigator && WIN.navigator.userAgent) || '';
   const TV = /SMART-TV|SmartTV|SmartTv|AppleTV|BRAVIA|WebOS|webOS|Tizen|\bTV Safari\b|CrKey|AFT[A-Z0-9]|Android TV|AndroidTV|GoogleTV|HbbTV|Roku/i.test(ua);
   const LOW = !!((typeof touchMode !== 'undefined' && touchMode) || TV || /Android|iPhone|iPad|Mobile/i.test(ua));
-  const CAP = LOW ? 512 : 1024;
+  const CAP = WIN.__isIOS ? 256 : (LOW ? 512 : 1024);
   U.size = CAP; U.low = LOW ? 1 : 0;
   const FILE = {moss_block: 'moss_block', cobblestone: 'cobblestone', house_brick: 'house_brick', stone_bricks: 'stone_bricks', blackstone: 'blackstone', gravel: 'gravel', dirt: 'dirt', heather: 'heather', lava: 'lava', magma: 'magma', flowstone: 'flowstone', hmoss: 'hmoss', hellrock: 'hellrock'};
   /* never ours, whatever is added above later (castle brick, clan cobble, wood, grass, leaves, glass) */
@@ -101176,7 +101184,7 @@ try {
     let cur = current(key); if (!cur) return false;
     if (isOurs(cur, key)) return true;
     if (cur.getContext && (cur.width | 0) >= 8) {
-      if (!BAK.has(cur)) {
+      if (!LOW && !WIN.__isIOS && !BAK.has(cur)) {
         const b = document.createElement('canvas'); b.width = cur.width; b.height = cur.height;
         b.getContext('2d').drawImage(cur, 0, 0);
         BAK.set(cur, {w: cur.width, h: cur.height, px: b, b1459: cur.__b1459 ? 1 : 0, k: key});
@@ -101836,7 +101844,7 @@ try {
   const ua = (WIN.navigator && WIN.navigator.userAgent) || '';
   const TV = /SMART-TV|SmartTV|SmartTv|AppleTV|BRAVIA|WebOS|webOS|Tizen|\bTV Safari\b|CrKey|AFT[A-Z0-9]|Android TV|AndroidTV|GoogleTV|HbbTV|Roku/i.test(ua);
   const LOW = !!((typeof touchMode !== 'undefined' && touchMode) || TV || /Android|iPhone|iPad|Mobile/i.test(ua) || (typeof PERF !== 'undefined' && PERF));
-  const CAP = LOW ? 512 : 1024;
+  const CAP = WIN.__isIOS ? 256 : (LOW ? 512 : 1024);
   U.size = CAP; U.low = LOW ? 1 : 0;
   if (offAll()) { U.off = 1; return; }
   const IMG = {}, BAK = new Map(), SWP = {}, SIG = {}, CHK = {}, ORIG = {};
@@ -101905,9 +101913,9 @@ try {
     const src = IMG[key]; if (!src) return false;
     const cur = current(key); if (!cur) return false;
     if (isOurs(cur, key)) return true;
-    if (!ORIG[key]) { try { ORIG[key] = copyOf(cur); } catch (e) { ERR('orig', e); } }
+    if (!LOW && !WIN.__isIOS && !ORIG[key]) { try { ORIG[key] = copyOf(cur); } catch (e) { ERR('orig', e); } }
     if (cur.getContext && (cur.width | 0) >= 8) {
-      if (!BAK.has(cur)) {
+      if (!LOW && !WIN.__isIOS && !BAK.has(cur)) {
         const ca = avg1(cur), mine = SIG[key] != null && ca != null && [16, 8, 0].every(function (sh) { return Math.abs(((ca >> sh) & 255) - ((SIG[key] >> sh) & 255)) <= 3; });
         const b = mine && ORIG[key] ? ORIG[key] : copyOf(cur);
         if (mine) U.copies = (U.copies || 0) + 1;
@@ -102041,7 +102049,7 @@ try {
   const ua = (WIN.navigator && WIN.navigator.userAgent) || '';
   const TV = /SMART-TV|SmartTV|SmartTv|AppleTV|BRAVIA|WebOS|webOS|Tizen|\bTV Safari\b|CrKey|AFT[A-Z0-9]|Android TV|AndroidTV|GoogleTV|HbbTV|Roku/i.test(ua);
   const LOW = !!((typeof touchMode !== 'undefined' && touchMode) || TV || /Android|iPhone|iPad|Mobile/i.test(ua) || (typeof PERF !== 'undefined' && PERF));
-  const CAP = LOW ? 512 : 1024;
+  const CAP = WIN.__isIOS ? 256 : (LOW ? 512 : 1024);
   U.size = CAP; U.low = LOW ? 1 : 0;
   if (offAll()) { U.off = 1; return; }
   const IMG = {}, BAK = new Map(), SWP = {}, SIG = {}, CHK = {}, ORIG = {};
@@ -102110,9 +102118,9 @@ try {
     const src = IMG[key]; if (!src) return false;
     const cur = current(key); if (!cur) return false;
     if (isOurs(cur, key)) return true;
-    if (!ORIG[key]) { try { ORIG[key] = copyOf(cur); } catch (e) { ERR('orig', e); } }
+    if (!LOW && !WIN.__isIOS && !ORIG[key]) { try { ORIG[key] = copyOf(cur); } catch (e) { ERR('orig', e); } }
     if (cur.getContext && (cur.width | 0) >= 8) {
-      if (!BAK.has(cur)) {
+      if (!LOW && !WIN.__isIOS && !BAK.has(cur)) {
         const ca = avg1(cur), mine = SIG[key] != null && ca != null && [16, 8, 0].every(function (sh) { return Math.abs(((ca >> sh) & 255) - ((SIG[key] >> sh) & 255)) <= 3; });
         const b = mine && ORIG[key] ? ORIG[key] : copyOf(cur);
         if (mine) U.copies = (U.copies || 0) + 1;
@@ -102247,7 +102255,7 @@ try {
   const ua = (WIN.navigator && WIN.navigator.userAgent) || '';
   const TV = /SMART-TV|SmartTV|SmartTv|AppleTV|BRAVIA|WebOS|webOS|Tizen|\bTV Safari\b|CrKey|AFT[A-Z0-9]|Android TV|AndroidTV|GoogleTV|HbbTV|Roku/i.test(ua);
   const LOW = !!((typeof touchMode !== 'undefined' && touchMode) || TV || /Android|iPhone|iPad|Mobile/i.test(ua) || (typeof PERF !== 'undefined' && PERF));
-  const CAP = LOW ? 512 : 1024;
+  const CAP = WIN.__isIOS ? 256 : (LOW ? 512 : 1024);
   U.size = CAP; U.low = LOW ? 1 : 0;
   if (offAll()) { U.off = 1; return; }
   const IMG = {}, BAK = new Map(), SWP = {}, SIG = {}, CHK = {}, ORIG = {};
@@ -102316,9 +102324,9 @@ try {
     const src = IMG[key]; if (!src) return false;
     const cur = current(key); if (!cur) return false;
     if (isOurs(cur, key)) return true;
-    if (!ORIG[key]) { try { ORIG[key] = copyOf(cur); } catch (e) { ERR('orig', e); } }
+    if (!LOW && !WIN.__isIOS && !ORIG[key]) { try { ORIG[key] = copyOf(cur); } catch (e) { ERR('orig', e); } }
     if (cur.getContext && (cur.width | 0) >= 8) {
-      if (!BAK.has(cur)) {
+      if (!LOW && !WIN.__isIOS && !BAK.has(cur)) {
         const ca = avg1(cur), mine = SIG[key] != null && ca != null && [16, 8, 0].every(function (sh) { return Math.abs(((ca >> sh) & 255) - ((SIG[key] >> sh) & 255)) <= 3; });
         const b = mine && ORIG[key] ? ORIG[key] : copyOf(cur);
         if (mine) U.copies = (U.copies || 0) + 1;
@@ -167830,9 +167838,11 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   /* ===================== 3. 1024x1024 HIGHLAND FACE ATLAS ===================== */
   function makeFaceTexture(T, pal, mood) {
     var W0 = 1024, H0 = 1024;
-    var c = mkCanvas(W0, H0);
+    var _sc = window.__isIOS ? 0.25 : ((typeof touchMode !== 'undefined' && touchMode) ? 0.5 : 1);
+    var c = mkCanvas(Math.round(W0 * _sc), Math.round(H0 * _sc));
     if (!c) return null;
     var g = c.getContext('2d');
+    if (_sc < 1) g.scale(_sc, _sc);
     var rnd = prng(pal.beardStyle * 97 + 1337);
 
     // Base warm Highland skin fill
@@ -168220,11 +168230,13 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   /* ===================== 5. 1024x1024 AUTHENTIC WOVEN SCOTTISH TARTAN ===================== */
   function makeTartanTextures(T, pal) {
     var sz = 1024;
-    var c = mkCanvas(sz, sz);
-    var b = mkCanvas(512, 512);
+    var _sc = window.__isIOS ? 0.25 : ((typeof touchMode !== 'undefined' && touchMode) ? 0.5 : 1);
+    var c = mkCanvas(Math.round(sz * _sc), Math.round(sz * _sc));
+    var b = mkCanvas(Math.round(512 * _sc), Math.round(512 * _sc));
     if (!c || !b) return { map: null, bump: null };
     var g = c.getContext('2d');
     var bg = b.getContext('2d');
+    if (_sc < 1) { g.scale(_sc, _sc); bg.scale(_sc, _sc); }
     var t = pal.tartan;
 
     g.fillStyle = t.bg;
@@ -171679,8 +171691,8 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       var nat = W.devicePixelRatio || 1;
       var isPhone = (W.innerWidth <= 960 || W.innerHeight <= 960) && ((navigator.maxTouchPoints || 0) > 0 || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || ''));
       if (!isPhone || nat < 1.5) return true;
-      var minPr = Math.min(nat, 1.35);
-      var targetPr = Math.min(nat, 1.5);
+      var minPr = Math.min(nat, W.__isIOS ? 1.0 : 1.35);
+      var targetPr = Math.min(nat, W.__isIOS ? 1.25 : 1.5);
       if (!renderer.__crispDpr353) {
         var origSetPR = renderer.setPixelRatio.bind(renderer);
         renderer.setPixelRatio = function (pr) {
@@ -184373,7 +184385,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     tries++;
     boot();
     reassertPR();
-    if (tries > 400) clearInterval(iv);
+    if ((hooked && tries >= 12) || tries > 80) clearInterval(iv);
   }, 500);
   boot();
 })();
@@ -194872,7 +194884,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     if (rewriteX >= W) return;
     var t0 = performance.now();
     var spots = castleSpots();
-    while (rewriteX < W && performance.now() - t0 < 8) {
+    while (rewriteX < W && performance.now() - t0 < 14) {
       var x = rewriteX++;
       for (var z = 0; z < D; z++) {
         if (nearCastle(x, z, spots)) continue;
@@ -196298,34 +196310,39 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
 
   var last = performance.now();
   var spawnTries = 0;
+  var _bStep = 0;
+  var _tickN = 0;
   function tick() {
     try {
       if (!home()) return;
+      _tickN++;
+      // Once built, run at ~10 Hz instead of 33 Hz to cut background CPU
+      if (U.built && (_tickN % 3 !== 0)) return;
       unlockBarrier();
       wrapEarth();
       hookGetB();
       rewriteSlice();
-      buildIce();
-      buildStars();
-      buildFarDisc();
-      hideOldWalls();
-      if (typeof started !== 'undefined' && started && U.earthHook) {
-        buildVillage();
-        buildSnowdonia();
-        buildJuniper();
-        spawnBoss();
-        moveBlackCastle();
-        moveSkeletonCastles();
-        settleCastles366();
-        spawnBlackBoss();
+      // Stagger heavy one-time builders across separate ticks (max 1 per tick = zero 3.8s freeze!)
+      if (!iceMesh) { buildIce(); }
+      else if (!starShell) { buildStars(); }
+      else if (typeof started !== 'undefined' && started && U.earthHook) {
+        if (_bStep === 0) { _bStep = 1; buildVillage(); }
+        else if (_bStep === 1) { _bStep = 2; buildSnowdonia(); }
+        else if (_bStep === 2) { _bStep = 3; buildJuniper(); }
+        else if (_bStep === 3) { _bStep = 4; spawnBoss(); }
+        else if (_bStep === 4 && U.built) { _bStep = 5; moveBlackCastle(); }
+        else if (_bStep === 5 && U.built) { _bStep = 6; moveSkeletonCastles(); }
+        else if (_bStep === 6 && U.built) { _bStep = 7; settleCastles366(); }
+        else if (_bStep === 7 && U.built) { _bStep = 8; spawnBlackBoss(); }
       }
+      hideOldWalls();
       migrateSpawn366();
       if (typeof started !== 'undefined' && started && !placedSpawn && spawnTries < 40) {
         spawnTries++;
         if (U.built || spawnTries > 8) placeSpawn(false);
       }
       var now = performance.now();
-      var dt = Math.min(0.05, (now - last) / 1000);
+      var dt = Math.min(0.08, (now - last) / 1000);
       last = now;
       if (typeof started !== 'undefined' && started) {
         tickBoss(dt);
@@ -196337,14 +196354,19 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
         tickCharms();
         U.region = U.regionAt(P.x, P.z);
       }
-      if (farDisc && typeof camera !== 'undefined') {
-        var high = camera.position.y > SEA0() + 140;
-        farDisc.visible = high;
-        if (high && camera.far < 16000) { camera.far = 16000; camera.updateProjectionMatrix(); }
+      // Lazy-build farDisc only when player actually flies high (invisible below SEA0()+140!)
+      if (typeof camera !== 'undefined') {
+        var wantFar = camera.position.y > SEA0() + 100;
+        if (wantFar && !farDisc) buildFarDisc();
+        if (farDisc) {
+          var high = camera.position.y > SEA0() + 140;
+          farDisc.visible = high;
+          if (high && camera.far < 16000) { camera.far = 16000; camera.updateProjectionMatrix(); }
+        }
       }
     } catch (e) { ERR('tick', e); }
   }
-  setInterval(tick, 30);
+  setInterval(tick, 35);
 
   var _farHideN = -1, _farHideList = [];
   try {
@@ -209417,7 +209439,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   U.enable = function () { U.liveDisabled = 0; tick(); frame(); };
 
   try { setTimeout(tick, 1800); } catch (_) {}
-  try { setInterval(tick, 5000); } catch (_) {}
+  try { setInterval(function () { if (!U.built) tick(); }, 1500); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-outer-continents-370">
@@ -211665,7 +211687,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   U.tick = tick;
 
   try { setTimeout(tick, 2200); } catch (_) {}
-  try { setInterval(tick, 5000); } catch (_) {}
+  try { setInterval(function () { if (!U.built) tick(); }, 1500); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-vis-hawthorn-bloodstorm">
@@ -217794,7 +217816,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   U.tick = tick;
 
   try { setTimeout(tick, 2400); } catch (_) {}
-  try { setInterval(tick, 5000); } catch (_) {}
+  try { setInterval(function () { if (!U.built) tick(); }, 1500); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-tardis-portal-362">
@@ -224101,7 +224123,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   U.tick = tick;
 
   try { setTimeout(tick, 2500); } catch (_) {}
-  try { setInterval(tick, 5000); } catch (_) {}
+  try { setInterval(function () { if (!U.built) tick(); }, 1500); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-juniper-crofts-caves-blocks-373">
@@ -225049,7 +225071,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   U.stampSite = function (i) { if (SITES[i]) stampSite(SITES[i]); };
 
   try { setTimeout(tick, 2400); } catch (_) {}
-  try { setInterval(tick, 5000); } catch (_) {}
+  try { setInterval(function () { if (!U.built) tick(); }, 1500); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-snowdonia-villages-blocks-373">
@@ -226055,7 +226077,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   U.tick = tick;
 
   try { setTimeout(tick, 2500); } catch (_) {}
-  try { setInterval(tick, 5000); } catch (_) {}
+  try { setInterval(function () { if (!U.built) tick(); }, 1500); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 
 </script>
@@ -226955,7 +226977,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   U.tick = tick;
 
   try { setTimeout(tick, 2500); } catch (_) {}
-  try { setInterval(tick, 5000); } catch (_) {}
+  try { setInterval(function () { if (!U.built) tick(); }, 1500); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-ice-wall-gate-blocks-374">
@@ -227974,7 +227996,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   U.tick = tick;
 
   try { setTimeout(tick, 2500); } catch (_) {}
-  try { setInterval(tick, 5000); } catch (_) {}
+  try { setInterval(function () { if (!U.built) tick(); }, 1500); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-oak-village-blocks-374">
@@ -229033,7 +229055,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   U.stamp = stampSite;
 
   try { setTimeout(tick, 2400); } catch (_) {}
-  try { setInterval(tick, 5000); } catch (_) {}
+  try { setInterval(function () { if (!U.built) tick(); }, 1500); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-stone-circle-cairn-blocks-375">
@@ -230072,7 +230094,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   U.tick = tick;
 
   try { setTimeout(tick, 2500); } catch (_) {}
-  try { setInterval(tick, 5000); } catch (_) {}
+  try { setInterval(function () { if (!U.built) tick(); }, 1500); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-outer-citadel-blocks-375">
@@ -231282,7 +231304,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   U.tick = tick;
 
   try { setTimeout(tick, 2500); } catch (_) {}
-  try { setInterval(tick, 5000); } catch (_) {}
+  try { setInterval(function () { if (!U.built) tick(); }, 1500); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-scottish-harbour-blocks-375">
@@ -232406,7 +232428,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   U.tick = tick;
 
   try { setTimeout(tick, 2500); } catch (_) {}
-  try { setInterval(tick, 5000); } catch (_) {}
+  try { setInterval(function () { if (!U.built) tick(); }, 1500); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-loch-crannog-blocks-376">
@@ -233434,7 +233456,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   U.tick = tick;
 
   try { setTimeout(tick, 2500); } catch (_) {}
-  try { setInterval(tick, 5000); } catch (_) {}
+  try { setInterval(function () { if (!U.built) tick(); }, 1500); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-highland-icons-4k-373">
@@ -258969,7 +258991,7 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
   U.tick = tick;
 
   try { setTimeout(tick, 2500); } catch (_) {}
-  try { setInterval(tick, 5000); } catch (_) {}
+  try { setInterval(function () { if (!U.built) tick(); }, 1500); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-vis-biome-polish-368">
