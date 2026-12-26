@@ -2179,7 +2179,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.377';
+const GAME_VERSION = '1.2.378';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF || isIOS) TEXSIZE = 256;   // GLX-C30 / v1.2.372: keep smaller tiles on Performance mode & iOS
 
@@ -3022,7 +3022,7 @@ function updateEntities(dt) {
       o.open += (target - o.open) * Math.min(1, dt * 10);
       o.pivot.rotation.y = o.open * Math.PI / 2;
     } else if (o.type === T.TORCH) {
-      { const ddx = o.x - P.x, ddz = o.z - P.z, far = ddx * ddx + ddz * ddz > 5184; if (o.g.visible === far) o.g.visible = !far; if (far) continue; }
+      { const ddx = o.x - P.x, ddz = o.z - P.z, far = ddx * ddx + ddz * ddz > 1024; if (o.g.visible === far) o.g.visible = !far; if (far) continue; }
       const s = 0.85 + Math.sin(now * 17 + o.x) * 0.1 + Math.sin(now * 29 + o.z) * 0.05 + Math.random() * 0.05;
       o.flame.scale.set(0.34 * (0.95 + Math.sin(now * 11 + o.z) * 0.05), 0.5 * s, 1);
       o.flame.material.rotation = Math.sin(now * 3 + o.x) * 0.08;
@@ -5253,7 +5253,8 @@ function breakAt(x, y, z) {
   }
   if (b === T.TORCH) entMeta.delete(keyOf(x, y, z));
   sfx('break', 1, matOf(b));
-  rebuild();
+  if (x >= 0 && x < W && z >= 0 && z < D) rebuild();
+  else try { if (window.__skc && typeof __skc.entKeep === 'function') __skc.entKeep(); } catch (_) {}
 }
 function updateCrops(dt) {
   let changed = false;
@@ -6085,8 +6086,15 @@ function updateLights(dt) {
   torchPick -= dt;
   if (torchPick <= 0) {
     torchPick = 0.3;
-    const list = [...entObjs.values()].filter(o => o.type === T.TORCH)
-      .map(o => o.lp ? [Math.hypot(o.lp[0] - P.x, o.lp[1] - P.y, o.lp[2] - P.z), o.lp[0], o.lp[1] + 0.1, o.lp[2], 0] : [Math.hypot(o.x + .5 - P.x, o.y - P.y, o.z + .5 - P.z), o.x + .5, o.y + .75, o.z + .5, 0]).filter(e => e[0] < 26);
+    const list = [];
+    for (const o of entObjs.values()) {
+      if (o.type !== T.TORCH) continue;
+      const lx = o.lp ? o.lp[0] : o.x + .5, ly = o.lp ? o.lp[1] : o.y + .75, lz = o.lp ? o.lp[2] : o.z + .5;
+      const dx = lx - P.x, dz = lz - P.z;
+      if (dx * dx + dz * dz > 676) continue;
+      const d = Math.hypot(dx, (o.lp ? o.lp[1] : o.y) - P.y, dz);
+      if (d < 26) list.push([d, lx, o.lp ? ly + 0.1 : ly, lz, 0]);
+    }
     for (let i = 0; i < redOres.length; i += 3) {
       const x = redOres[i], y = redOres[i + 1], z = redOres[i + 2], d = Math.hypot(x + .5 - P.x, y - P.y, z + .5 - P.z);
       if (d < 12) list.push([d + 4, x + .5, y + .5, z + .5, 1]);
@@ -7310,10 +7318,17 @@ function applySave(d) {
   // tolerant of saves from any older build: every field is optional except the block data
   d = Object.assign({inv: null, hp: 20, food: 20, sat: 5, dayClock: 0.3, dayNum: 1}, d);
   if (!(d.v >= 1)) d.v = 1;
-  setWorldSize(d.W || 40); dirtyAll = true;
-  const oldH = d.H || 56, shift = oldH < 66 ? 66 - oldH : 0;   // only pre-b7 saves are lifted; 66-high saves just gain sky
-  if (shift > 0) upgradeDepth(d, shift);
-  try { if (shift > 0 || oldH !== H) { const tmp = new Uint16Array(W * oldH * D); rleDecode(d.world, tmp); padWorld(tmp, oldH, shift); } else rleDecode(d.world, world); } catch (e) { console.warn('world data damaged, regenerating terrain', e); generate(); placeTrees(); placeDecor(); }
+  const _parkedOw = !!(d._parkedWorld && world && world.length === (d.W || W) * (d.H || H) * (d.W || D));
+  if (!_parkedOw) {
+    setWorldSize(d.W || 40); dirtyAll = true;
+    const oldH = d.H || 56, shift = oldH < 66 ? 66 - oldH : 0;   // only pre-b7 saves are lifted; 66-high saves just gain sky
+    if (shift > 0) upgradeDepth(d, shift);
+    try {
+      if (!d.world || d.world === '__parked__') { generate(); }
+      else if (shift > 0 || oldH !== H) { const tmp = new Uint16Array(W * oldH * D); rleDecode(d.world, tmp); padWorld(tmp, oldH, shift); }
+      else rleDecode(d.world, world);
+    } catch (e) { console.warn('world data damaged, regenerating terrain', e); generate(); placeTrees(); placeDecor(); }
+  } else { dirtyAll = true; }
   if (typeof d.hp !== 'number' || !(d.hp > 0)) d.hp = 20;
   for (const k in inv) delete inv[k];
   Object.assign(inv, d.inv || {});
@@ -7328,7 +7343,7 @@ function applySave(d) {
   furnaces.clear(); (d.furnaces || []).forEach(([k, v]) => furnaces.set(k, v));
   entMeta.clear(); (d.entMeta || []).forEach(([k, v]) => entMeta.set(k, v));
   if (d.hotbar) MODE.hotbar = d.hotbar;
-  rebuild();
+  if (!_parkedOw) rebuild();
   (d.cauldrons || []).forEach(([k, v]) => { const c = cauldrons.get(k); if (c) { Object.assign(c, v); c.water.visible = c.full; } });
 }
 // spinning chest + arrow while saving
@@ -10159,7 +10174,7 @@ function generate() {
 }
 var __glenGen9 = generate;
 
-function g9top(x, z) { if (!g9cols || x < 0 || z < 0 || x >= W || z >= D) return groundTop(x, z); for (let y = H - 1; y > 0; y--) { const b = world[idx(x, y, z)]; if (b !== T.AIR && b !== T.WATER && !LEAFY[b] && !LOGGY[b]) return y; } return 0; }
+function g9top(x, z) { if (!g9cols || x < 0 || z < 0 || x >= W || z >= D) return groundTop(x, z); for (let y = H - 1; y > 0; y--) { const b = world[idx(x, y, z)]; if (b !== T.AIR && b !== T.WATER && !LEAFY[b] && !LOGGY[b]) return y; } const gh = g9cols[(x * D + z) * 2]; return gh > 0 ? gh : 0; }
 function gPine(x, z, h, put) {
   const top = g9top(x, z), b = getB(x, top, z);
   if (b !== T.GRASS && b !== T.HEATHER && b !== T.DIRT) return false;
@@ -10301,11 +10316,13 @@ rebuild = function (budget) {
   let phoneOne = false;
   { let ph = false, cov = false; try { ph = typeof touchMode !== 'undefined' && touchMode && !(typeof HIGH !== 'undefined' && HIGH) && !window.__noPhoneCap; const l = document.getElementById('scr-loading'); cov = !!(l && l.classList.contains('on')); } catch (_) {}
     if (started && budget && !cov) { if (ph) { if (budget > 4) budget = 4; phoneOne = true; } else if (budget < 14 && ids.length && dist(ids[0]) <= 2.3) budget = 14; } }
+  const _editCap = (!budget && started && ids.length > 4) ? 14 : 0;
+  let _builtN = 0;
   const tB = performance.now();
   const loading = !started;
-  for (const id of ids) { try { buildChunk(Math.floor(id / 64), id % 64); } catch (e) { if (!window.__chErr) { window.__chErr = String(e && e.stack || e); try { loadErr("chunk " + id, e); } catch (_) {} } } dirtyCh.delete(id);
+  for (const id of ids) { try { buildChunk(Math.floor(id / 64), id % 64); } catch (e) { if (!window.__chErr) { window.__chErr = String(e && e.stack || e); try { loadErr("chunk " + id, e); } catch (_) {} } } dirtyCh.delete(id); _builtN++;
     if (loading) { try { if (typeof chunksReady === 'function' && chunksReady()) { if (window.__glenLoad && __glenLoad.finish && !__glenLoad.finishing && !__glenLoad.done) __glenLoad.finish(); break; } } catch (_) {} }
-    if (phoneOne || (budget && performance.now() - tB > budget)) break; }
+    if (phoneOne || (budget && performance.now() - tB > budget) || (_editCap && _builtN >= 2 && performance.now() - tB > _editCap)) break; }
   if (loading) return;
   { const left = ids.some(id => dirtyCh.has(id)), nw = performance.now(); if (left && nw - (rebuild._es || 0) < 300) { rebuild._skipSync = (rebuild._skipSync || 0) + 1; return; } rebuild._es = nw; rebuild._syncs = (rebuild._syncs || 0) + 1; }
   const all = {};
@@ -12933,15 +12950,24 @@ function clanAI(a, dt) {}   // v0.9.81: the folk brain lives in C78 (simple wand
 
 /* ===================== GLX-G1 (v0.9.19): dimensions framework ===================== */
 // ---------- dimensions: the overworld is saved and parked; each dimension has its own save; inventory travels with you ----------
-var DIM = {cur: null, ow: null, link: null, busy: false};
+var DIM = {cur: null, ow: null, owBuf: null, owW: 0, owH: 0, owD: 0, link: null, busy: false};
 function dimKey(name) { return 'dim_' + current.id + '_' + name; }
 function carryPlayerInto(d) { d.inv = Object.assign({}, inv); d.hp = hp; d.food = food; d.sat = sat; d.armour = armour.slice(); }
 async function enterDim(name, gen, spawnFn) {
   if (DIM.busy || DIM.cur === name) return; DIM.busy = true;
   try {
     toast('The portal pulls you in...');
-    const ow = DIM.cur ? DIM.ow : serialize(); if (!DIM.cur) { ow.P = Object.assign({}, ow.P); DIM.ow = ow; try { await idbPut('worlds', current.id, ow); } catch (_) {} }
-    else { const dd = serialize(); try { await idbPut('worlds', dimKey(DIM.cur), dd); } catch (_) {} }
+    let ow;
+    if (!DIM.cur) {
+      DIM.owBuf = world; DIM.owW = W; DIM.owH = H; DIM.owD = D;
+      window.__dimPark = true;
+      try { ow = serialize(); } finally { window.__dimPark = false; }
+      ow.P = Object.assign({}, ow.P); DIM.ow = ow;
+      if (ow.world && ow.world !== '__parked__') { try { await idbPut('worlds', current.id, ow); } catch (_) {} }
+    } else {
+      ow = DIM.ow;
+      const dd = serialize(); try { await idbPut('worlds', dimKey(DIM.cur), dd); } catch (_) {}
+    }
     const keepInv = Object.assign({}, inv), keep = {hp, food, sat, armour: armour.slice()};
     mobs.slice().forEach(removeMob); try { clearBoats(); } catch (_) {}
     for (const [, o] of entObjs) scene.remove(o.g); entObjs.clear();
@@ -12950,7 +12976,7 @@ async function enterDim(name, gen, spawnFn) {
     if (d && d.world && d.W) { H = d.H; applySave(d); genVer = 1; }
     else { crops.clear(); chests.clear(); doorState.clear(); furnaces.clear(); entMeta.clear(); gen(); genVer = 1; spawnFn(); }
     for (const k in inv) delete inv[k]; Object.assign(inv, keepInv); hp = keep.hp; food = keep.food; sat = keep.sat; keep.armour.forEach((id, i) => armour[i] = id); try { refreshArmour(); } catch (_) {}
-    P.vy = 0; P.fallTop = null; dirtyAll = true; rebuild(); renderHotbar();
+    P.vy = 0; P.fallTop = null; dirtyAll = true; rebuild(16); renderHotbar();
     saveWorld(true);
   } finally { DIM.busy = false; }
 }
@@ -12958,11 +12984,44 @@ async function exitDim() {
   if (!DIM.cur || DIM.busy) return; DIM.busy = true;
   try {
     const name = DIM.cur, dd = serialize(); try { await idbPut('worlds', dimKey(name), dd); } catch (_) {}
-    const ow = DIM.ow || await idbGet('worlds', current.id); carryPlayerInto(ow);
+    const ow = DIM.ow || await idbGet('worlds', current.id);
+    if (!ow) { toast('Could not restore overworld'); return; }
+    carryPlayerInto(ow);
     mobs.slice().forEach(removeMob); for (const [, o] of entObjs) scene.remove(o.g); entObjs.clear();
     DIM.cur = null; H = ow.H || H; g9Island = !!ow.island;
-    applySave(ow); genVer = ow.gen || GEN9; gSeed = ow.gseed || gSeed; try { G9P = g9perm(gSeed); } catch (_) {} if (ow.g9castles) g9castles = ow.g9castles;
-    P.vy = 0; P.fallTop = null; dirtyAll = true; rebuild(); renderHotbar(); DIM.ow = null;
+    if (DIM.owBuf && DIM.owW === (ow.W || DIM.owW) && DIM.owH === H) {
+      W = DIM.owW; D = DIM.owD; world = DIM.owBuf;
+      DIM.owBuf = null; DIM.owW = 0; DIM.owH = 0; DIM.owD = 0;
+      if (ow.P) Object.assign(P, ow.P);
+      if (typeof ow.dayClock === 'number') dayClock = ow.dayClock;
+      if (typeof ow.dayNum === 'number') dayNum = ow.dayNum;
+      for (const k in inv) delete inv[k]; Object.assign(inv, ow.inv || {});
+      hp = (typeof ow.hp === 'number' && ow.hp > 0) ? ow.hp : 20;
+      food = (typeof ow.food === 'number') ? ow.food : 20;
+      sat = (typeof ow.sat === 'number') ? ow.sat : 5;
+      if (ow.armour) ow.armour.forEach((id, i) => { armour[i] = id; });
+      try { refreshArmour(); } catch (_) {}
+      crops.clear(); (ow.crops || []).forEach(([k, v]) => crops.set(k, v));
+      chests.clear(); (ow.chests || []).forEach(([k, v]) => chests.set(k, v));
+      doorState.clear(); (ow.doors || []).forEach(([k, v]) => doorState.set(k, v));
+      furnaces.clear(); (ow.furnaces || []).forEach(([k, v]) => furnaces.set(k, v));
+      entMeta.clear(); (ow.entMeta || []).forEach(([k, v]) => entMeta.set(k, v));
+      if (ow.hotbar) MODE.hotbar = ow.hotbar;
+    } else {
+      applySave(ow);
+      DIM.owBuf = null; DIM.owW = 0; DIM.owH = 0; DIM.owD = 0;
+    }
+    genVer = ow.gen || GEN9; gSeed = ow.gseed || gSeed; try { G9P = g9perm(gSeed); } catch (_) {} if (ow.g9castles) g9castles = ow.g9castles;
+    try {
+      const dm = window.__discMap364;
+      if (dm && dm.on && typeof dm.readyDisc376 === 'function') {
+        dm.readyDisc376();
+        if (typeof dm.buildLandingZone376 === 'function' && P.x >= 0 && P.x < W && P.z >= 0 && P.z < D) {
+          if (!world[(Math.floor(P.x) * H) * D + Math.floor(P.z)]) dm.buildLandingZone376(P.x, P.z, 64);
+        }
+      }
+    } catch (_) {}
+    P.vy = 0; P.fallTop = null; dirtyAll = true; rebuild(16); renderHotbar(); DIM.ow = null;
     toast('Back in the Highlands.'); saveWorld(true);
   } finally { DIM.busy = false; }
 }
@@ -12971,7 +13030,7 @@ async function exitDim() {
   saveWorld = function (quiet) {
     if (!DIM.cur) return sw.apply(this, arguments);
     if (!current || !started) return false;
-    try { idbPut('worlds', dimKey(DIM.cur), serialize()).catch(() => {}); if (DIM.ow && DIM.ow.world) { carryPlayerInto(DIM.ow); DIM.ow.updated = Date.now(); idbPut('worlds', current.id, DIM.ow).catch(() => {}); } } catch (_) {}
+    try { idbPut('worlds', dimKey(DIM.cur), serialize()).catch(() => {}); if (DIM.ow && DIM.ow.world && DIM.ow.world !== '__parked__') { carryPlayerInto(DIM.ow); DIM.ow.updated = Date.now(); idbPut('worlds', current.id, DIM.ow).catch(() => {}); } } catch (_) {}
     if (!quiet) try { showSaving(); } catch (_) {}
     return true;
   };
@@ -28652,8 +28711,74 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
   function work(only) { if (!elig() || !g9castles) return; const t0 = performance.now(); const oci = only ? g9castles.findIndex(c => c[0] === only) : -1; window.__c150.props = only ? window.__c150.props.filter(p => p.c !== oci) : []; try { window.__c150.rebuild(); } catch (_) {}
     const done = __c102.done || [], R = {human: (window.__skc && __skc.clearR && __skc.clearR('human')) || 22, mossy: 22, black: 23};   /* GLX-SKCASTLE: the grand keep asks for a wider plot */
     g9castles.forEach((c, ci) => { if (only && c[0] !== only) return; const fn = U.B[c[0]], d = done.find(o => o.k === c[0] && o.cx === c[1] && o.cz === c[2]); if (!fn || !d) return;
-      try { const ap = approach(c), gy = d.gy; const keep = only ? U.keepChests(c, R[c[0]] + 1) : null; clearSite(c, gy, R[c[0]], 62); const K = ctx(c, ci, gy, ap.rot); if (keep) { const kc = K.chest; K.made = []; K.chest = function () { const r = kc.apply(this, arguments); K.made.push(r); return r; }; } const [ex, ez] = ap.end; let lx = ex - c[1], lz = ez - c[2]; for (let i = 0; i < (4 - ap.rot) % 4; i++) { const t = lx; lx = -lz; lz = t; } K.end = [lx, lz];
+      try { const ap = approach(c); let gy = d.gy;
+        if (c[0] === 'human' && window.__discMap364 && window.__discMap364.on && typeof window.__discMap364.sample === 'function') {
+          const dm = window.__discMap364, smC = dm.sample(c[1], c[2]);
+          gy = Math.min(62, Math.max(SEA + 8, Math.round(SEA + (smC ? smC.h : 16))));
+          d.gy = gy;
+          const R0 = 30, R1 = 54, cx = c[1], cz = c[2];
+          for (let X = cx - R1; X <= cx + R1; X++) for (let Z = cz - R1; Z <= cz + R1; Z++) {
+            if (!inb(X, 2, Z)) continue;
+            const dist = Math.hypot(X - cx, Z - cz);
+            if (dist > R1) continue;
+            const sm = dm.sample(X, Z);
+            const natY = Math.max(SEA + 2, Math.min(H - 16, Math.round(SEA + (sm ? sm.h : 16))));
+            const t = dist <= R0 ? 0 : (1 - Math.cos(Math.PI * Math.min(1, (dist - R0) / (R1 - R0)))) * 0.5;
+            const topY = Math.round((gy - 1) * (1 - t) + natY * t);
+            const topBlk = (topY > SEA + 22) ? T.STONE : ((U.h3(X, 7, Z) < 0.22 && T.HEATHER) ? T.HEATHER : T.GRASS);
+            for (let y = 1; y < Math.min(H - 2, topY + 24); y++) {
+              const i = idx(X, y, Z); if (mine(i)) continue;
+              if (y < topY - 3) world[i] = T.STONE;
+              else if (y < topY) world[i] = T.DIRT;
+              else if (y === topY) world[i] = topBlk;
+              else world[i] = T.AIR;
+            }
+          }
+          // Plant dense Scots Pine forest ring around the castle clearing (r 32..51)
+          const pineLog = T.PINELOG || T.LOG, pineLeaf = T.PINELEAF || T.LEAVES;
+          for (let X = cx - 50; X <= cx + 50; X += 5) for (let Z = cz - 50; Z <= cz + 50; Z += 5) {
+            const jx = X + Math.round((U.h3(X, 11, Z) - 0.5) * 3), jz = Z + Math.round((U.h3(X, 13, Z) - 0.5) * 3);
+            const dist = Math.hypot(jx - cx, jz - cz);
+            if (dist < 33 || dist > 51 || !inb(jx, 2, jz)) continue;
+            if (U.h3(jx, 17, jz) > 0.62) continue;
+            let ty = 0; for (let y = H - 10; y > SEA; y--) { const b = world[idx(jx, y, jz)]; if (b === T.GRASS || b === T.HEATHER || b === T.DIRT) { ty = y; break; } }
+            if (!ty) continue;
+            const th = 7 + ((U.h3(jx, 19, jz) * 5) | 0);
+            for (let y = 1; y <= th; y++) if (ty + y < H - 3) world[idx(jx, ty + y, jz)] = pineLog;
+            for (let dy = -3; dy <= 2; dy++) {
+              const ly = ty + th + dy; if (ly >= H - 2) continue;
+              const rad = dy === 2 ? 0 : dy === 1 ? 1 : dy <= -1 ? 2 : 1;
+              for (let ox = -rad; ox <= rad; ox++) for (let oz = -rad; oz <= rad; oz++) {
+                if (rad === 2 && Math.abs(ox) === 2 && Math.abs(oz) === 2) continue;
+                if (!inb(jx + ox, ly, jz + oz)) continue;
+                const ii = idx(jx + ox, ly, jz + oz);
+                if (!world[ii]) world[ii] = pineLeaf;
+              }
+            }
+          }
+        }
+        const keep = only ? U.keepChests(c, R[c[0]] + 1) : null; clearSite(c, gy, R[c[0]], 62); const K = ctx(c, ci, gy, ap.rot); if (keep) { const kc = K.chest; K.made = []; K.chest = function () { const r = kc.apply(this, arguments); K.made.push(r); return r; }; } const [ex, ez] = ap.end; let lx = ex - c[1], lz = ez - c[2]; for (let i = 0; i < (4 - ap.rot) % 4; i++) { const t = lx; lx = -lz; lz = t; } K.end = [lx, lz];
         U.st[c[0]] = Object.assign({rot: ap.rot, gy}, fn(K) || {}, {lights: K.lights, chests: K.chestsN}); if (keep) U.giveBack(K.made, keep);
+        // GLX-378: post-build torch verifier — guarantee 0 floating torches inside castle
+        try {
+          const isSolidW = (wx, wy, wz) => { if (!inb(wx, wy, wz)) return false; const bb = world[idx(wx, wy, wz)]; return !!(bb && bb !== T.AIR && bb !== T.WATER && bb !== T.LAVA && bb !== T.TORCH && bb !== T.DOOR && bb !== T.DOORTOP && bb !== T.GLASS && !(typeof IS_STAIR !== 'undefined' && IS_STAIR[bb]) && !(typeof PLANT !== 'undefined' && PLANT[bb] === 1)); };
+          const rV = R[c[0]] + 4;
+          for (let X = c[1] - rV; X <= c[1] + rV; X++) for (let Z = c[2] - rV; Z <= c[2] + rV; Z++) {
+            if (X <= 1 || Z <= 1 || X >= W - 2 || Z >= D - 2) continue;
+            for (let Y = Math.max(2, gy - 10); Y < Math.min(H - 2, gy + 60); Y++) {
+              if (world[idx(X, Y, Z)] !== T.TORCH) continue;
+              const kk = keyOf(X, Y, Z), m = entMeta.get(kk) || {face: 0};
+              const ok = m.wall ? isSolidW(X + m.wall[0], Y, Z + m.wall[1]) : m.ceil ? isSolidW(X, Y + 1, Z) : isSolidW(X, Y - 1, Z);
+              if (ok) continue;
+              let fixed = false;
+              for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+                if (isSolidW(X + dx, Y, Z + dz)) { entMeta.set(kk, {face: 0, wall: [dx, dz]}); fixed = true; break; }
+              }
+              if (!fixed && isSolidW(X, Y - 1, Z)) { entMeta.set(kk, {face: 0}); fixed = true; }
+              if (!fixed) { world[idx(X, Y, Z)] = T.AIR; entMeta.delete(kk); }
+            }
+          }
+        } catch (_) {}
         for (let X = c[1] - R[c[0]] - 3; X <= c[1] + R[c[0]] + 3; X++) for (let Z = c[2] - R[c[0]] - 3; Z <= c[2] + R[c[0]] + 3; Z++) if (X > 0 && Z > 0 && X < W - 1 && Z < D - 1) setCol(X, Z);
       } catch (e) { U.err = c[0] + ': ' + (e && e.stack || e); console.warn('c151', c[0], e); } });
     if (!only) { try { scanLights(); validateLights(); } catch (_) {} try { if (window.__c148) __c148.sync(); } catch (_) {} }
@@ -38983,7 +39108,7 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
   // ---------- styles: bigger hit areas, spacing, no scroll / zoom fights ----------
   try { const st = document.createElement('style'); st.textContent =
     'body.touch #touch,body.touch #lookZone,body.touch #stickZone{touch-action:none}' +
-    'body.touch #acts{gap:12px!important}body.touch .tbtn{min-width:64px;min-height:64px;margin:4px!important;font-size:13px}' +
+    'body.touch #acts{gap:12px!important}body.touch .tbtn:not(.xb){min-width:64px;min-height:64px;margin:4px!important;font-size:13px}' +
     'body.touch #invGrid,body.touch #invHot,body.touch #chestUI,body.touch #furnUI,body.touch #craft{touch-action:none;overscroll-behavior:contain}' +
     'body.touch .gslot{min-width:54px;min-height:54px}body.touch [data-testid^="armour-slot-"]{min-height:54px}' +
     '#c311x{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:12px;z-index:10050;width:58px;height:58px;border-radius:50%;border:3px solid #fff;background:rgba(170,40,40,.92);color:#fff;font:bold 30px/50px sans-serif;text-align:center;display:none;touch-action:none}' +
@@ -39270,7 +39395,7 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
   try { const g0 = getB; getB = function (x, y, z) { if (foot(x, z) || !on()) return g0(x, y, z); x = Math.floor(x); y = Math.floor(y); z = Math.floor(z); if (wall(x, y, z)) return T.BEDROCK; const p = P8(); return p ? p.get(x, y, z) : T.AIR; }; } catch (e) { ERR('getB', e); }
   try { const s0 = setB; setB = function (x, y, z, v) { if (foot(x, z) || !on()) return s0(x, y, z, v); x = Math.floor(x); y = Math.floor(y); z = Math.floor(z); if (wall(x, y, z)) return; const p = P8(); if (p) p.set(x, y, z, v); }; } catch (e) { ERR('setB', e); }
   const soft = b => !b || b === T.WATER || b === T.LAVA || b === T.TORCH || (typeof PLANT !== 'undefined' && PLANT[b] === 1);
-  try { const so = solid; solid = function (x, y, z) { if (!on()) return so(x, y, z); if (foot(x, z)) return y < 0 ? false : so(x, y, z); if (wall(x, y, z)) return true; const p = P8(); return p ? !soft(p.get(Math.floor(x), Math.floor(y), Math.floor(z))) : false; }; } catch (e) { ERR('solid', e); }
+  try { const so = solid; solid = function (x, y, z) { if (!on()) return so(x, y, z); if (foot(x, z)) return y < 0 ? false : so(x, y, z); if (wall(x, y, z)) return true; const p = P8(); if (!p) return false; const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), b = p.get(xi, yi, zi); if (b === T.DOOR || b === T.DOORTOP) return !doorOpenAt(xi, b === T.DOOR ? yi : yi - 1, zi); return !soft(b); }; } catch (e) { ERR('solid', e); }
   // bedrock walls can never be broken
   try { const sb = setB; setB = function (x, y, z, v) { if (on() && !foot(x, z) && wall(Math.floor(x), Math.floor(y), Math.floor(z))) return; return sb.apply(this, arguments); }; } catch (_) {}
   // ---------- falling: no void death inside the box, and no fall damage after space ----------
@@ -39448,7 +39573,7 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
   let GB = null; try { const g0 = getB; GB = getB = function (x, y, z) { if (x >= 0 && x < W && z < D && y >= 0 && z >= Z0()) return g0(x, y, z); if (!on()) return g0(x, y, z); x = Math.floor(x); y = Math.floor(y); z = Math.floor(z); if (!mine(x, y, z)) return g0(x, y, z);
       if (U.edits.size) { const v = U.edits.get(key(x, y, z)); if (v !== undefined) return v; } const b = g0(x, y, z); return b || earth(x, y, z); }; } catch (e) { ERR('getB', e); }
   try { const so = solid; solid = function (x, y, z) { if (x >= 0 && x < W && z < D && y >= 0 && z >= Z0()) return so(x, y, z); if (!on()) return so(x, y, z); const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z); if (!mine(xi, yi, zi)) return so(x, y, z);
-      if (S7().wall(xi, yi, zi)) return true; return !soft(GB(xi, yi, zi)); }; } catch (e) { ERR('solid', e); }
+      if (S7().wall(xi, yi, zi)) return true; const b = GB(xi, yi, zi); if (b === T.DOOR || b === T.DOORTOP) return !doorOpenAt(xi, b === T.DOOR ? yi : yi - 1, zi); return !soft(b); }; } catch (e) { ERR('solid', e); }
   try { const s0 = setB; setB = function (x, y, z, v) { if (!on()) return s0(x, y, z, v); x = Math.floor(x); y = Math.floor(y); z = Math.floor(z); if (!mine(x, y, z) || S7().wall(x, y, z)) return s0(x, y, z, v);
       const k = key(x, y, z), inP = window.__c318 && __c318.bodies.some(b => !b.d.cell && b.inside(x, y, z));
       if (!inP && (U.edits.has(k) || earth(x, y, z) || (U.flat && !(window.__ukb && __ukb.out(x, z))))) {   /* v1.1.85: any block placed anywhere in the UK is kept, mid air too */ U.edits.set(k, v); U.dirty = 1; if (v && v !== T.WATER) return s0(x, y, z, v); return; }
@@ -89101,7 +89226,17 @@ try {
   U.LL = U.SITES.black;
   const KofW = () => 300 * W / 864;
   const xzLL = (lat, lon) => { const c = WIN.__c339, K = KofW(); return [Math.round((W >> 1) + (lon - c.LON0) * K * Math.cos(lat * Math.PI / 180)), Math.round((D >> 1) + (c.LAT0 - lat) * K)]; };
-  U.xz = (k) => { try { const s = U.SITES[k]; return s && WIN.__c339 ? xzLL(s[0], s[1]) : null; } catch (_) { return null; } };
+  const DISC_SITES = { clanIre: [-700, 20], clanEA: [340, 280] };
+  U.xz = (k) => {
+    try {
+      const dm = WIN.__discMap364;
+      if (dm && dm.on && DISC_SITES[k] && typeof dm.center === 'function') {
+        const c = dm.center(), sc = ((typeof W === 'number' && W > 0) ? W / 864 : 1) * 2.2;
+        return [Math.round(c[0] + DISC_SITES[k][0] * sc), Math.round(c[1] + DISC_SITES[k][1] * sc)];
+      }
+      const s = U.SITES[k]; return s && WIN.__c339 ? xzLL(s[0], s[1]) : null;
+    } catch (_) { return null; }
+  };
   U.site = (k) => { const q = U.xz(k || 'black'); return q ? {x: q[0], z: q[1], K: KofW()} : null; };
   const offGrid = (x, z) => x < 0 || z < 0 || x >= W || z >= D;
   // C53 asks where to put an on-grid castle: the map spot, nudged out of the spawn exclusion and onto dry land
@@ -89383,6 +89518,15 @@ try {
     e.fearth = f; U.hooks++; dirty(); }
   function dirty() { const e = WIN.__c320; if (!e) return;
     try { const c = WIN.__c324; if (c && c.cache) c.cache.clear(); e.dirty = 1; if (c && c.dirty) for (const k of U.OFF) { const S = OS[k]; if (!S) continue; for (let a = -S.RM - 16; a <= S.RM + 16; a += 16) for (let b = -S.RM - 16; b <= S.RM + 16; b += 16) c.dirty.add(Math.floor((S.X + a) / 16) + ',' + Math.floor((S.Z + b) / 16)); } } catch (_) {} }
+  U.rebuildDisc = function (f0) {
+    try {
+      if (!on() || !f0) return;
+      U._f0 = f0;
+      buildAll(f0);
+      dirty();
+      U.discBuilt = (U.discBuilt || 0) + 1;
+    } catch (e) { ERR('disc', e); }
+  };
   U.hook = hook;
 
   /* ---------- 7) held map: castle marks painted where each castle really stands (any world size) ----------
@@ -98725,10 +98869,17 @@ try {
       const RCP = id('RCARPET', 221), TAP = id('TAPESTRY', 222), MAG = id('MAGMA', 208), LMP = id('LAMP', 161), FEN = id('FENCE', 162), STB = 164, TOR = id('TORCH', 67);
       const PL = id('PLANKS', 10), BSH = id('BOOKSHELF', 223), DST = id('DSTILE', 229), WL = id('WOOL', 32), TBL = id('TABLE', 13), FUR = id('FURNACE', 14), BED = id('BED', 19), IRB = id('IRONBLOCK', 74), CAU = id('CAULDRON', 18);
       const DOOR = id('DOOR', 65), DTOP = id('DOORTOP', 66);
-      const meta = (x, y, z, m) => { try { if (K.meta) K.meta(x, y, z, m); } catch (_) {} };
-      const stair = (x, y, z) => { B(x, y, z, STB); meta(x, y, z, {face: 0}); };
-      const torch = (x, y, z, dx, dz) => { B(x, y, z, TOR); meta(x, y, z, {face: 0, wall: [dx, dz]}); };
-      const door = (x, y, z, f) => { B(x, y, z, DOOR); B(x, y + 1, z, DTOP); meta(x, y, z, {face: f}); };
+      const rotVec = (dx, dz) => { let rx = dx, rz = dz; const r = (K.rot || 0) & 3; for (let i = 0; i < r; i++) { const t = rx; rx = -rz; rz = t; } return [rx, rz]; };
+      const isSol = b => !!(b && b !== DOOR && b !== DTOP && b !== TOR && b !== STB && b !== FEN && b !== LMP && b !== T.WATER && b !== T.LAVA && b !== T.GLASS);
+      const meta = (x, y, z, m) => { try { if (!K.meta) return; const o = Object.assign({}, m); if (typeof o.face === 'number' && K.fi) o.face = K.fi(o.face); if (o.wall) o.wall = rotVec(o.wall[0], o.wall[1]); K.meta(x, y, z, o); } catch (_) {} };
+      const stair = (x, y, z, f) => { B(x, y, z, STB); meta(x, y, z, {face: f || 0}); };
+      const torch = (x, y, z, dx, dz) => {
+        let wx = dx | 0, wz = dz | 0;
+        if ((wx || wz) && isSol(G(x + wx, y, z + wz))) { B(x, y, z, TOR); meta(x, y, z, {face: 0, wall: [wx, wz]}); return; }
+        for (const [ax, az] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) if (isSol(G(x + ax, y, z + az))) { B(x, y, z, TOR); meta(x, y, z, {face: 0, wall: [ax, az]}); return; }
+        if (isSol(G(x, y - 1, z))) { B(x, y, z, TOR); meta(x, y, z, {face: 0}); }
+      };
+      const door = (x, y, z, f, h) => { B(x, y, z, DOOR); B(x, y + 1, z, DTOP); meta(x, y, z, h ? {face: f, hinge: 1} : {face: f}); try { const [wx, wy, wz] = K.wp(x, y, z); doorState.set(keyOf(wx, wy, wz), false); } catch (_) {} };
       const chest = (x, y, z, f, loot) => { try { K.chest(x, y, z, f, loot); } catch (_) { B(x, y, z, id('CHEST', 64)); } };
       const lamp = (x, y, z, n) => { for (let q = 1; q <= n; q++) B(x, y + q, z, FEN); B(x, y, z, LMP); };            // lantern hung on a chain of fence links
       const barrel = (x, y, z, h) => { for (let q = 0; q < (h || 1); q++) B(x, y + q, z, DW); };
@@ -98904,9 +99055,16 @@ try {
     for (let x = -4; x <= 4; x++) for (let y = 6; y <= 10; y++) if (arch(x, y) && (((x + 4) % 2 === 0) || (y >= 7 && y % 3 === 0))) B(x, b0 + y, GZ1, DW2);   // raised: lattice in the top, teeth hanging
     /* GLX-SKCASTLE pass 5: walk-in entrance. Vaulted passage under the arch, lamps in the side walls, cobble floor, step at the mouth */
     const COB = id('COBBLE', 12), LMP = id('LAMP', 161), STB = 164, DOOR = id('DOOR', 65), DTOP = id('DOORTOP', 66), TOR = id('TORCH', 67);
-    const meta = (x, y, z, m) => { try { if (K.meta) K.meta(x, y, z, m); } catch (_) {} };
-    const door = (x, y, z, f) => { B(x, y, z, DOOR); B(x, y + 1, z, DTOP); meta(x, y, z, {face: f}); };
-    const torch = (x, y, z, dx, dz) => { B(x, y, z, TOR); meta(x, y, z, {face: 0, wall: [dx, dz]}); };
+    const rotVec = (dx, dz) => { let rx = dx, rz = dz; const r = (K.rot || 0) & 3; for (let i = 0; i < r; i++) { const t = rx; rx = -rz; rz = t; } return [rx, rz]; };
+    const isSol = b => !!(b && b !== DOOR && b !== DTOP && b !== TOR && b !== STB && b !== LMP && b !== T.WATER && b !== T.LAVA && b !== T.GLASS);
+    const meta = (x, y, z, m) => { try { if (!K.meta) return; const o = Object.assign({}, m); if (typeof o.face === 'number' && K.fi) o.face = K.fi(o.face); if (o.wall) o.wall = rotVec(o.wall[0], o.wall[1]); K.meta(x, y, z, o); } catch (_) {} };
+    const door = (x, y, z, f, h) => { B(x, y, z, DOOR); B(x, y + 1, z, DTOP); meta(x, y, z, h ? {face: f, hinge: 1} : {face: f}); try { const [wx, wy, wz] = K.wp(x, y, z); doorState.set(keyOf(wx, wy, wz), false); } catch (_) {} };
+    const torch = (x, y, z, dx, dz) => {
+      let wx = dx | 0, wz = dz | 0;
+      if ((wx || wz) && isSol(G(x + wx, y, z + wz))) { B(x, y, z, TOR); meta(x, y, z, {face: 0, wall: [wx, wz]}); return; }
+      for (const [ax, az] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) if (isSol(G(x + ax, y, z + az))) { B(x, y, z, TOR); meta(x, y, z, {face: 0, wall: [ax, az]}); return; }
+      if (isSol(G(x, y - 1, z))) { B(x, y, z, TOR); meta(x, y, z, {face: 0}); }
+    };
     for (let z = GZ0; z <= GZ1 - 1; z++) for (let x = -5; x <= 5; x++) for (let y = 1; y <= 11; y++) if (!arch(x, y)) B(x, b0 + y, z, st(x, b0 + y, z));
     for (let z = GZ0; z <= GZ1 + 1; z++) for (let x = -4; x <= 4; x++) B(x, b0, z, z === GZ1 + 1 ? STB : (hh(x, 2, z, 6) < 0.6 ? COB : DCB));
     for (let x = -4; x <= 4; x++) meta(x, b0, GZ1 + 1, {face: 0});
@@ -98920,7 +99078,7 @@ try {
     try { K.lamp(-5, b0 + 1, GZ1 + 3, -1, {}); K.lamp(5, b0 + 1, GZ1 + 3, -1, {}); } catch (_) {}
     // keep front wall rebuilt across the passage end, with a triple door into the great hall
     for (let x = -4; x <= 4; x++) for (let y = 1; y <= 10; y++) B(x, b0 + y, KZ1, st(x, b0 + y, KZ1));
-    for (let x = -1; x <= 1; x++) { door(x, b0 + 1, KZ1, 2); B(x, b0 + 3, KZ1, DBK); }
+    door(-1, b0 + 1, KZ1, 2, 0); door(0, b0 + 1, KZ1, 2, 1); B(-1, b0 + 3, KZ1, DBK); B(0, b0 + 3, KZ1, DBK); B(1, b0 + 1, KZ1, DBK); B(1, b0 + 2, KZ1, DBK); B(1, b0 + 3, KZ1, DBK);
     for (let x = -4; x <= 4; x++) B(x, b0, KZ1, DBK);   // threshold under the doors (the arch clearing had left a dip there)
     torch(-4, b0 + 3, GZ0, 0, -1); torch(4, b0 + 3, GZ0, 0, -1);
 
@@ -98946,7 +99104,7 @@ try {
     for (let x = -15; x <= GX0 - 1; x++) { const h = Y(8) - Math.max(0, Math.floor((GX0 - 1 - x) / 4)); for (let z = 5; z <= 6; z++) for (let y = b0; y <= b0 + h; y++) B(x, y, z, st(x, y, z)); if ((x & 1) === 0) B(x, b0 + h + 1, 6, st(x, b0 + h + 1, 6)); }
     k.rtower(-16, 5, 2.6, b0 - 3, b0 + Y(10), st, 0); crenC(-16, 5, 3.4, b0 + Y(10) + 1, st); k.ring(-16, 5, 3.4, 2.3, b0 + Y(10), st);
     // stair up to the curtain wall walk from the bailey
-    for (let k2 = 0; k2 <= CW; k2++) { const x = 11 + k2; for (let y = b0; y < b0 + k2; y++) B(x, y, 4, st(x, y, 4)); B(x, b0 + k2, 4, 164); try { if (K.meta) K.meta(x, b0 + k2, 4, {face: 3}); } catch (_) {} }
+    for (let k2 = 0; k2 <= CW; k2++) { const x = 11 + k2; for (let y = b0; y < b0 + k2; y++) B(x, y, 4, st(x, y, 4)); B(x, b0 + k2, 4, 164); meta(x, b0 + k2, 4, {face: 3}); }
     // bailey floor
     for (let x = GX1 + 1; x <= 23; x++) for (let z = -12; z <= 5; z++) if (!G(x, b0, z)) B(x, b0 - 1, z, hh(x, 1, z) < 0.6 ? GRS : DCB);
     try { K.chest(-6, b0 + 1, -10, 2, [[IT.IRONINGOT, 6], [IT.DIAMOND, 3]]); } catch (_) {}
@@ -98996,10 +99154,17 @@ try {
     const PL = id('PLANKS', 10), BSH = id('BOOKSHELF', 223), DST = id('DSTILE', 229), WL = id('WOOL', 32), TBL = id('TABLE', 13), FUR = id('FURNACE', 14), BED = id('BED', 19), IRB = id('IRONBLOCK', 74), CAU = id('CAULDRON', 18);
     const DOOR = id('DOOR', 65), DTOP = id('DOORTOP', 66), GLS = id('GLASS', 63), POT = id('BRICK', 78), LF = id('LEAVES', 9), WST = id('WSTONE', 0) || id('STONEBRICK', 28), COB = id('COBBLE', 12);
     const RB = id('HELLBRICK', 235), RC = id('RTILE', 221), BKK = id('DARKSTONE', 248), GD = id('WOOLYELLOW', 72);
-    const meta = (x, y, z, m) => { try { if (K.meta) K.meta(x, y, z, m); } catch (_) {} };
-    const stair = (x, y, z) => { B(x, y, z, STB); meta(x, y, z, {face: 0}); };
-    const torch = (x, y, z, dx, dz) => { B(x, y, z, TOR); meta(x, y, z, {face: 0, wall: [dx, dz]}); };
-    const door = (x, y, z, f) => { B(x, y, z, DOOR); B(x, y + 1, z, DTOP); meta(x, y, z, {face: f}); };
+    const rotVec = (dx, dz) => { let rx = dx, rz = dz; const r = (K.rot || 0) & 3; for (let i = 0; i < r; i++) { const t = rx; rx = -rz; rz = t; } return [rx, rz]; };
+    const isSol = b => !!(b && b !== DOOR && b !== DTOP && b !== TOR && b !== STB && b !== FEN && b !== LMP && b !== T.WATER && b !== T.LAVA && b !== T.GLASS);
+    const meta = (x, y, z, m) => { try { if (!K.meta) return; const o = Object.assign({}, m); if (typeof o.face === 'number' && K.fi) o.face = K.fi(o.face); if (o.wall) o.wall = rotVec(o.wall[0], o.wall[1]); K.meta(x, y, z, o); } catch (_) {} };
+    const stair = (x, y, z, f) => { B(x, y, z, STB); meta(x, y, z, {face: f || 0}); };
+    const torch = (x, y, z, dx, dz) => {
+      let wx = dx | 0, wz = dz | 0;
+      if ((wx || wz) && isSol(G(x + wx, y, z + wz))) { B(x, y, z, TOR); meta(x, y, z, {face: 0, wall: [wx, wz]}); return; }
+      for (const [ax, az] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) if (isSol(G(x + ax, y, z + az))) { B(x, y, z, TOR); meta(x, y, z, {face: 0, wall: [ax, az]}); return; }
+      if (isSol(G(x, y - 1, z))) { B(x, y, z, TOR); meta(x, y, z, {face: 0}); }
+    };
+    const door = (x, y, z, f, h) => { B(x, y, z, DOOR); B(x, y + 1, z, DTOP); meta(x, y, z, h ? {face: f, hinge: 1} : {face: f}); try { const [wx, wy, wz] = K.wp(x, y, z); doorState.set(keyOf(wx, wy, wz), false); } catch (_) {} };
     const chest = (x, y, z, f, loot) => { try { K.chest(x, y, z, f, loot); } catch (_) { B(x, y, z, id('CHEST', 64)); } };
     const lamp = (x, y, z, n) => { for (let q = 1; q <= n; q++) B(x, y + q, z, FEN); B(x, y, z, LMP); };
     const barrel = (x, y, z, h) => { for (let q = 0; q < (h || 1); q++) B(x, y + q, z, DW); };
@@ -99151,9 +99316,9 @@ try {
     for (let k2 = 0; k2 <= 7; k2++) { const z = -11 - k2, y = b0 + 1 + k2;
       for (let x = -3; x <= 3; x++) { stair(x, y, z); for (let yy = b0 + 1; yy < y; yy++) B(x, yy, z, st(x, yy, z)); }
       for (const x of [-4, 4]) { for (let yy = b0 + 1; yy <= y + 1; yy++) B(x, yy, z, DBK); if (k2 % 3 === 0) B(x, y + 2, z, DBK); } }   // stone balustrade with raised newels
-    for (const x of [-4, 4]) { B(x, b0 + 2, -10, DBK); B(x, b0 + 1, -10, DBK); B(x, b0 + 3, -10, DW); torch(x, b0 + 4, -10, 0, 0); }
+    for (const x of [-4, 4]) { B(x, b0 + 2, -10, DBK); B(x, b0 + 1, -10, DBK); B(x, b0 + 3, -10, DW); B(x, b0 + 4, -10, TOR); meta(x, b0 + 4, -10, {face: 0}); }
     // arched door off the landing into the solar, a tall window over it, a hood moulding
-    for (let x = -1; x <= 1; x++) door(x, M + 1, HB, 2);
+    door(-1, M + 1, HB, 2, 0); door(0, M + 1, HB, 2, 1); B(1, M + 1, HB, DBK); B(1, M + 2, HB, DBK);
     for (let y = M + 1; y <= M + 7; y++) for (const x of [-2, 2]) B(x, y, HB, DBK);
     for (let x = -1; x <= 1; x++) B(x, M + 3, HB, DBK);
     for (let x = -1; x <= 1; x++) for (let y = M + 4; y <= M + 6; y++) B(x, y, HB, x === 0 && y === M + 5 ? DBK : GLS);
@@ -99195,13 +99360,13 @@ try {
     for (let z = -29; z <= -25; z++) { B(IX0, b0 + 4, z, DW); if (z & 1) { B(IX0, b0 + 2, z, FEN); B(IX0, b0 + 3, z, FEN); } }
     for (const x of [-11, -8, -5]) { B(x, b0 + 1, -26, FEN); B(x, b0 + 2, -26, IRB); B(x, b0 + 3, -26, FEN); }
     B(-3, b0 + 1, -28, IRB); chest(-2, b0 + 1, IZ0, 0, [[ING, 6], [I.DIAMOND, 3]]); barrel(-13, b0 + 1, -24, 2);
-    torch(-1, b0 + 4, -26, -1, 0); torch(-12, b0 + 4, HB - 1, 0, 1);
+    torch(-1, b0 + 4, -26, 1, 0); torch(-12, b0 + 4, HB - 1, 0, 1);
     // store: barrels in tiers, sacks, crates, shelves, chests
     for (let x = 2; x <= 9; x++) barrel(x, b0 + 1, IZ0, (x & 1) ? 3 : 2);
     for (let z = -29; z <= -24; z++) { B(IX1, b0 + 1, z, BSH); B(IX1, b0 + 2, z, BSH); B(IX1, b0 + 3, z, BSH); }
     for (const [x, z, h] of [[11, -29, 2], [12, -29, 1], [11, -28, 1], [5, -26, 2], [6, -26, 1], [5, -25, 1]]) for (let q = 0; q < h; q++) B(x, b0 + 1 + q, z, PL);
     B(2, b0 + 1, -25, WL); B(3, b0 + 1, -25, WL); B(2, b0 + 2, -25, WL); chest(13, b0 + 1, -24, 1, [[ING, 2]]);
-    torch(1, b0 + 4, -26, 1, 0); lamp(8, M - 2, -26, 0);
+    torch(1, b0 + 4, -26, -1, 0); lamp(8, M - 2, -26, 0);
 
     /* -- the laird's solar off the landing (M+1 .. F1-1, eight high): fireplace, bookshelves, a writing desk, armchairs -- */
     for (let x = -12; x <= -9; x++) for (let y = M + 1; y <= M + 4; y++) B(x, y, IZ0, (x === -12 || x === -9 || y === M + 4) ? DBK : 0);
@@ -99304,9 +99469,9 @@ try {
     for (const x of [-7, 7]) for (const z of [GZ0 + 2, GZ0 + 6]) B(x, b0 + 5, z, LMP);
     bannerX(-12, b0 + GH - 2, GZ1 + 1, GH - 5, 3); bannerX(10, b0 + GH - 2, GZ1 + 1, GH - 5, 3);
     try { K.lamp(-8, b0 + 1, GZ1 + 3, -1, {}); K.lamp(8, b0 + 1, GZ1 + 3, -1, {}); } catch (_) {}
-    // keep front wall across the passage end, with a triple door into the great hall under a stone arch
+    // keep front wall across the passage end, with a double door into the great hall under a stone arch
     for (let x = -6; x <= 6; x++) for (let y = 1; y <= 14; y++) B(x, b0 + y, KZ1, st(x, b0 + y, KZ1));
-    for (let x = -1; x <= 1; x++) { door(x, b0 + 1, KZ1, 2); B(x, b0 + 3, KZ1, DBK); }
+    door(-1, b0 + 1, KZ1, 2, 0); door(0, b0 + 1, KZ1, 2, 1); B(-1, b0 + 3, KZ1, DBK); B(0, b0 + 3, KZ1, DBK); B(1, b0 + 1, KZ1, DBK); B(1, b0 + 2, KZ1, DBK); B(1, b0 + 3, KZ1, DBK);
     for (const x of [-2, 2]) for (let y = 1; y <= 4; y++) B(x, b0 + y, KZ1, DBK);
     for (let x = -6; x <= 6; x++) B(x, b0, KZ1, DBK);
     torch(-6, b0 + 3, GZ0, 0, -1); torch(6, b0 + 3, GZ0, 0, -1);
@@ -99534,7 +99699,7 @@ try {
   function entKeep() {
     if (typeof chunkLists === 'undefined' || typeof syncEntities !== 'function' || typeof P === 'undefined' || typeof getB !== 'function') return;
     const OS = WIN.__gb6 && WIN.__gb6.OS, L = {}, SP = ENT_IDS(); let n = 0, near = '';
-    if (on() && OS) for (const k in U.ents) { const S = OS[k], R = U.ents[k]; if (!S || !R || Math.hypot(P.x - S.X, P.z - S.Z) > 64) continue; near += k;
+    if (on() && OS) for (const k in U.ents) { const S = OS[k], R = U.ents[k]; if (!S || !R || Math.hypot(P.x - S.X, P.z - S.Z) > 44) continue; near += k;
       for (const q of R) { const x = S.X + q[0], y = S.gy + q[1], z = S.Z + q[2]; let b = 0; try { b = getB(x, y, z); } catch (_) {} if (!SP.includes(b)) continue; (L[b] || (L[b] = [])).push(x, y, z); n++; } }
     const sig = near + ':' + n + ':' + Object.keys(L).map(t => t + '=' + L[t].length).join(','), cur = chunkLists.get(EKEY);
     if (sig === eSig && (n ? cur === eLive : !cur)) return;
@@ -99616,7 +99781,7 @@ try {
       try { return dp.apply(this, arguments); } finally { for (const a of keep) mobs.push(a); } }; } catch (e) { ERR('dp', e); }
   if (typeof killMob === 'function') try { const km = killMob; killMob = function (a) { try { if (a && a.skcHall) { const st = HK[hallKey(a.skcHall)]; if (st) st.lost[a.skcPost] = 1; } } catch (_) {} return km.apply(this, arguments); }; } catch (e) { ERR('km', e); }
   let eT = 0;
-  if (typeof updateMobs === 'function') try { const um = updateMobs; updateMobs = function (dt) { const r = um.apply(this, arguments); try { if (!WIN.__noClansmanHall) hall(+dt || 0.016); } catch (e) { ERR('hall', e); } try { eT -= (+dt || 0.016); if (eT <= 0) { eT = 0.5; entKeep(); } } catch (e) { ERR('ents', e); } return r; }; } catch (e) { ERR('um', e); }
+  if (typeof updateMobs === 'function') try { const um = updateMobs; updateMobs = function (dt) { const r = um.apply(this, arguments); try { if (!WIN.__noClansmanHall) hall(+dt || 0.016); } catch (e) { ERR('hall', e); } try { eT -= (+dt || 0.016); if (eT <= 0) { eT = 1.0; entKeep(); } } catch (e) { ERR('ents', e); } return r; }; } catch (e) { ERR('um', e); }
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script>
@@ -120202,6 +120367,158 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
   setTimeout(hook, 4000);
 })();
 </script>
+<style id="glx-touch-hud-378">
+/* GLX-TOUCH-HUD-378: crisp non-overlapping mobile touch controls (>= 8px gap, 0px overlap on 844x390 & 896x414) */
+html body.touch #touch,
+html.glx-fphud-on body.touch #touch,
+html.glx-hd-menus-on body.touch #touch {
+  --by: calc(var(--slot, 44px) + 22px + var(--sab, 0px) + var(--statH, 0px)) !important;
+}
+html body.touch #touch .xb,
+html.glx-fphud-on body.touch #touch .xb,
+html.glx-hd-menus-on body.touch #touch .xb {
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1 !important;
+  background-image: none !important;
+  background-color: rgba(10, 13, 18, 0.50) !important;
+  border: 1.5px solid var(--c, rgba(242, 224, 178, 0.65)) !important;
+  color: var(--c, #fbf1d8) !important;
+  -webkit-text-fill-color: var(--c, #fbf1d8) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35) !important;
+  opacity: 0.58 !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.02em !important;
+  user-select: none !important;
+}
+html body.touch #touch .xb.prs,
+html body.touch #touch .xb.on,
+html.glx-fphud-on body.touch #touch .xb.prs,
+html.glx-fphud-on body.touch #touch .xb.on,
+html.glx-hd-menus-on body.touch #touch .xb.prs,
+html.glx-hd-menus-on body.touch #touch .xb.on {
+  opacity: 0.94 !important;
+  background-color: rgba(12, 15, 22, 0.85) !important;
+}
+/* Top center: VIEW & MENU (48x26, 12px gap) */
+html body.touch #touch #bCam.xb,
+html.glx-fphud-on body.touch #touch #bCam.xb,
+html.glx-hd-menus-on body.touch #touch #bCam.xb {
+  width: 48px !important; height: 26px !important;
+  border-radius: 13px !important; font-size: 10px !important;
+  top: calc(8px + var(--sat, 0px)) !important; bottom: auto !important;
+  left: calc(50% - 54px) !important; right: auto !important;
+}
+html body.touch #touch #bPause.xb,
+html.glx-fphud-on body.touch #touch #bPause.xb,
+html.glx-hd-menus-on body.touch #touch #bPause.xb {
+  width: 48px !important; height: 26px !important;
+  border-radius: 13px !important; font-size: 10px !important;
+  top: calc(8px + var(--sat, 0px)) !important; bottom: auto !important;
+  left: calc(50% + 6px) !important; right: auto !important;
+}
+/* Shoulders: LT/LB left, RB/RT right (48x28, 10px gap) */
+html body.touch #touch .xb.sh,
+html.glx-fphud-on body.touch #touch .xb.sh,
+html.glx-hd-menus-on body.touch #touch .xb.sh {
+  width: 48px !important; height: 28px !important;
+  border-radius: 10px !important; font-size: 11px !important;
+  top: calc(52px + var(--sat, 0px)) !important; bottom: auto !important;
+}
+html body.touch #touch #bPlace.xb,
+html.glx-hd-menus-on body.touch #touch #bPlace.xb {
+  left: calc(8px + var(--sal, 0px)) !important; right: auto !important;
+}
+html body.touch #touch #bLB.xb,
+html.glx-hd-menus-on body.touch #touch #bLB.xb {
+  left: calc(66px + var(--sal, 0px)) !important; right: auto !important;
+}
+html body.touch #touch #bMine.xb,
+html.glx-hd-menus-on body.touch #touch #bMine.xb {
+  right: calc(8px + var(--sar, 0px)) !important; left: auto !important;
+}
+html body.touch #touch #bRB.xb,
+html.glx-hd-menus-on body.touch #touch #bRB.xb {
+  right: calc(66px + var(--sar, 0px)) !important; left: auto !important;
+}
+/* Left cluster: stickBase (74x74), LS (30x30 above stick, 10px gap), D-pad (30x30, 8px gaps) */
+html body.touch #touch #stickBase,
+html.glx-fphud-on body.touch #touch #stickBase {
+  width: 74px !important; height: 74px !important;
+  left: calc(8px + var(--sal, 0px)) !important;
+  bottom: var(--by) !important;
+}
+html body.touch #touch #bSprint.xb,
+html.glx-hd-menus-on body.touch #touch #bSprint.xb {
+  width: 30px !important; height: 30px !important;
+  border-radius: 50% !important; font-size: 10px !important;
+  left: calc(8px + var(--sal, 0px)) !important; right: auto !important;
+  bottom: calc(var(--by) + 84px) !important; top: auto !important;
+}
+html body.touch #touch .xb.dp,
+html.glx-hd-menus-on body.touch #touch .xb.dp {
+  width: 30px !important; height: 30px !important;
+  border-radius: 7px !important; font-size: 12px !important;
+  right: auto !important; top: auto !important;
+}
+html body.touch #touch #dL.xb.dp,
+html.glx-hd-menus-on body.touch #touch #dL.xb.dp {
+  left: calc(94px + var(--sal, 0px)) !important; bottom: calc(var(--by) + 38px) !important;
+}
+html body.touch #touch #dR.xb.dp,
+html.glx-hd-menus-on body.touch #touch #dR.xb.dp {
+  left: calc(170px + var(--sal, 0px)) !important; bottom: calc(var(--by) + 38px) !important;
+}
+html body.touch #touch #bDrop.xb.dp,
+html.glx-hd-menus-on body.touch #touch #bDrop.xb.dp {
+  left: calc(132px + var(--sal, 0px)) !important; bottom: var(--by) !important;
+}
+html body.touch #touch #dU.xb.dp,
+html.glx-hd-menus-on body.touch #touch #dU.xb.dp {
+  left: calc(132px + var(--sal, 0px)) !important; bottom: calc(var(--by) + 76px) !important;
+}
+/* Right cluster: ABXY (38x38 circles, 8px gaps) + rStick (56x56, 12px left of X) */
+html body.touch #touch #bJump.xb,
+html body.touch #touch #bB.xb,
+html body.touch #touch #bCraft.xb,
+html body.touch #touch #bY.xb,
+html.glx-hd-menus-on body.touch #touch #bJump.xb,
+html.glx-hd-menus-on body.touch #touch #bB.xb,
+html.glx-hd-menus-on body.touch #touch #bCraft.xb,
+html.glx-hd-menus-on body.touch #touch #bY.xb {
+  width: 38px !important; height: 38px !important;
+  border-radius: 50% !important; font-size: 15px !important;
+  left: auto !important; top: auto !important;
+}
+html body.touch #touch #bB.xb,
+html.glx-hd-menus-on body.touch #touch #bB.xb {
+  right: calc(10px + var(--sar, 0px)) !important; bottom: calc(var(--by) + 46px) !important;
+}
+html body.touch #touch #bJump.xb,
+html.glx-hd-menus-on body.touch #touch #bJump.xb {
+  right: calc(56px + var(--sar, 0px)) !important; bottom: var(--by) !important;
+}
+html body.touch #touch #bCraft.xb,
+html.glx-hd-menus-on body.touch #touch #bCraft.xb {
+  right: calc(102px + var(--sar, 0px)) !important; bottom: calc(var(--by) + 46px) !important;
+}
+html body.touch #touch #bY.xb,
+html.glx-hd-menus-on body.touch #touch #bY.xb {
+  right: calc(56px + var(--sar, 0px)) !important; bottom: calc(var(--by) + 92px) !important;
+}
+html body.touch #touch #rStick,
+html.glx-fphud-on body.touch #touch #rStick {
+  width: 56px !important; height: 56px !important;
+  right: calc(152px + var(--sar, 0px)) !important; left: auto !important;
+  bottom: var(--by) !important; top: auto !important;
+}
+</style>
 </body>
 
 <script id="glx-ani-place">
@@ -120696,6 +121013,7 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
       rleEncode = function (a) {
         const t0 = performance.now();
         try {
+          if (WIN.__dimPark && a === world) return '__parked__';
           if (a && a.length > 10000000 && typeof autosaveAsync === 'function' && !WIN.__autoSave) {
             noteHeavy('rleEncode(defer)', 0);
             try { autosaveAsync(); } catch (_) {}
@@ -194906,7 +195224,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
         try {
           var _ix = Math.floor(x), _iz = Math.floor(z);
           if (inStored(_ix, _iz) && y >= 0 && y < H) {
-            if (U.built || _ix < rewriteX) return prev.apply(this, arguments);
+            if (U.built || _ix < rewriteX || nearCastle(_ix, _iz)) return prev.apply(this, arguments);
             var _wb = world[(_ix * H + Math.floor(y)) * D + _iz];
             if (_wb) return _wb;
             return blockAt(x, y, z);
@@ -194929,6 +195247,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       f.top = topFn;
       e.earth = f;
       e.fearth = f;
+      try { if (WIN.__gb6 && typeof WIN.__gb6.rebuildDisc === 'function' && !WIN.__gb6.discBuilt) WIN.__gb6.rebuildDisc(blockAt); } catch (_) {}
       flushEarth324();
       U.earthHook = (U.earthHook || 0) + 1;
     } catch (e) { ERR('wrap', e); }
@@ -194945,7 +195264,8 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     for (var i = 0; i < L.length; i++) {
       if (L[i][0] === 'black' && U.blackMoved) continue;
       var dx = x - L[i][1], dz = z - L[i][2];
-      if (dx * dx + dz * dz < 2116) return true;
+      var rr = L[i][0] === 'human' ? 1156 : 2116;
+      if (dx * dx + dz * dz < rr) return true;
     }
     return false;
   }
@@ -195152,7 +195472,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var t0 = performance.now();
     var spots = castleSpots();
     var _sl = 0;
-    while (rewriteX < W && _sl < 2 && performance.now() - t0 < 2) {
+    while (rewriteX < W && _sl < 12 && performance.now() - t0 < 4) {
       _sl++;
       var x = rewriteX++;
       for (var z = 0; z < D; z++) {
@@ -195419,7 +195739,8 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       var g = function (x, y, z) {
         if (x >= 0 && x < W && z >= 0 && z < D && y >= 0 && y < H) {
           var _gv = g0.call(this, x, y, z);
-          if (_gv || U.built || !home() || Math.floor(x) < rewriteX) return _gv;
+          var _gx = Math.floor(x), _gz = Math.floor(z);
+          if (_gv || U.built || !home() || _gx < rewriteX || nearCastle(_gx, _gz)) return _gv;
           return blockAt(x, y, z);
         }
         if (!home()) return g0.call(this, x, y, z);
@@ -195433,6 +195754,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
           }
         } catch (_) {}
         if (y < 0 || y >= H) return 0;
+        try { if (WIN.__gb6 && WIN.__gb6.blk) { var _gb = WIN.__gb6.blk(x, y, z); if (_gb !== undefined) return _gb; } } catch (_) {}
         return blockAt(x, y, z);
       };
       g.__disc364 = 1;
@@ -196644,10 +196966,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
         spawnTries++;
         placeSpawn(false);
       }
-      // Only rewrite stored [0..W, 0..D] slices when player is near or after initial spawn settles
-      if (typeof P !== 'undefined' && P && (P.x > -240 && P.x < W + 240 && P.z > -240 && P.z < D + 240)) {
-        rewriteSlice();
-      }
+      rewriteSlice();
       restampSpawnIfLost376();
       // Stagger heavy one-time builders across separate ticks (max 1 per tick = zero freeze!)
       if (!iceMesh) { buildIce(); }
