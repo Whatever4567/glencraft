@@ -757,7 +757,7 @@ filter:drop-shadow(0 1px 0 #b9b3a6) drop-shadow(0 1px 0 #8f8a80) drop-shadow(0 1
 :root{--moss:#f2c440;--glass:rgba(9,10,12,.78);--line:rgba(255,255,255,.13);--txt:#f5f4ef;--muted:#b9b7ae;--warn:#f2c440;--ok:#f2c440;--acc:#f2c440;--acc2:#ffe58e;--pan:rgba(9,10,12,.9);--el:rgba(255,255,255,.06);--elb:rgba(255,255,255,.13);
  --fs:clamp(14px,calc(11px + .45vmin),17px)}
 html,body{background:#050506!important}
-body,body *{font-family:'GlenBold',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif!important;letter-spacing:.01em}
+body,body *{font-family:'GlenBold',system-ui,'Segoe UI',Roboto,sans-serif!important;letter-spacing:.01em}
 /* 1.2.44: allow .glass blur again */ body *:not(.glass){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 .padok{display:inline-block;font-size:1.05em;line-height:1;vertical-align:middle;filter:grayscale(1) brightness(1.4);opacity:.42;transition:opacity .3s,filter .3s;font-family:'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif!important}
 body.padOn .padok{filter:none;opacity:1}
@@ -1775,6 +1775,42 @@ html.noGtaLogoSplit #glenGtaLogo{display:none!important}
 </script>
 </head>
 <body class="inmenu">
+<div id="glxBoot374" aria-hidden="true" style="position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at 50% 38%,#1d3b46 0%,#10242f 42%,#070d14 78%,#03060a 100%);color:#f4e3b2;font:800 24px/1.3 system-ui,'Segoe UI',Roboto,sans-serif;letter-spacing:.04em;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none">
+<div style="width:46px;height:46px;border-radius:50%;border:4px solid rgba(244,227,178,.22);border-top-color:#e8c56a;animation:glxBoot374spin 0.9s linear infinite"></div>
+<div>Loading Glencraft&hellip;</div>
+</div>
+<style>@keyframes glxBoot374spin{to{transform:rotate(360deg)}}</style>
+<script id="glx-boot-cover-374">
+/* v1.2.376: covers the raw early menu while the big page is still downloading and parsing,
+   so Play can never be pressed before the latest menu is fully ready. */
+(function(){
+  var el=document.getElementById('glxBoot374'); if(!el) return;
+  var domReady=document.readyState!=='loading', gone=false, t0=Date.now();
+  function menuReady(){
+    try{
+      if(!domReady) return false;
+      if(typeof screen==='undefined') return false;
+      if(screen==='boot') return false;
+      return true;
+    }catch(e){ return false; }
+  }
+  function hide(){
+    if(gone) return; gone=true;
+    try{ if(el && el.parentNode) el.parentNode.removeChild(el); }catch(e){}
+    try{ window.__bootCover374={removed:1, ms:Date.now()-t0}; }catch(e){}
+  }
+  function check(){
+    if(gone) return;
+    if(menuReady()){ requestAnimationFrame(function(){ requestAnimationFrame(hide); }); return; }
+    if(Date.now()-t0>45000){ hide(); return; }
+    setTimeout(check, 60);
+  }
+  document.addEventListener('DOMContentLoaded', function(){ domReady=true; check(); });
+  window.addEventListener('load', function(){ domReady=true; setTimeout(check, 0); });
+  setTimeout(function(){ if(!gone) hide(); }, 45000);
+  check();
+})();
+</script>
 <script id="glx-pnfix">
 /* GLX-PNFIX (v1.2.279): the Patch notes button always opens the CURRENT notes, while the game is still loading and from the loaded main menu (tap or controller).
    Cause: the current notes panel (GLX-C114, #pnUI) expects every notes entry to be a list, but the newest entries in window.PATCH_NOTES are plain text,
@@ -2143,7 +2179,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.375';
+const GAME_VERSION = '1.2.376';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF || isIOS) TEXSIZE = 256;   // GLX-C30 / v1.2.372: keep smaller tiles on Performance mode & iOS
 
@@ -10026,6 +10062,8 @@ function generate() {
       for (let z = 0; z < D; z++) {
       /* t1427: do not rebuild the Quick Resume spawn disc — local caves would be filled back in. Flag: __noCave1427. */
       if (!window.__noCave1427 && !window.__noQR1398 && __L && __L._qrDisc && window.__qr1398 && typeof __qr1398.inDisc === 'function' && __qr1398.inDisc(x, z)) continue;
+      /* v1.2.376: keep the Oak Woods spawn columns that were already written as the Firmament disc. */
+      if (window.__discMap364 && typeof window.__discMap364.keepSpawnCol376 === 'function' && window.__discMap364.keepSpawnCol376(x, z)) continue;
       const c = g9height(x, z), h = c.h;
       const heath = g9fbm(x / 40 + 7, z / 40 - 3, 2), bog = g9fbm(x / 33 - 21, z / 33 + 9, 2);
       let top = T.GRASS, sub = T.DIRT, kind = 0;   // kind 0 meadow, 1 moor, 2 bog, 3 mountain rock, 4 shore, 5 loch bed
@@ -10114,7 +10152,8 @@ function generate() {
       if (performance.now() - (__L._tSlice || 0) > (typeof __SLB === 'function' ? __SLB() : 350)) throw __L.YIELD;
     }
   }
-  gGenFeatures(rnd, hash);
+  /* v1.2.376: old Scotland trees, rings and ruins are wiped by the Firmament disc, so skip them when it is active. */
+  if (!(window.__discMap364 && window.__discMap364.on && !window.__noDiscMap364 && typeof W === 'number' && W >= 600 && !(typeof DIM !== 'undefined' && DIM && DIM.cur))) gGenFeatures(rnd, hash);
   dirtyAll = true;
   if (__L) { __L.genDone = 1; __L._g9 = null; __L.genX = 0; try { __L.touch(72, 'Building the land around you…', 92); } catch (_) {} }
 }
@@ -26205,7 +26244,7 @@ window.__seaCol = () => [42, 98, 186]; /* v1.1.52: one sea colour for the whole 
 (function c128() {
   const warn = (w, e) => { try { console.warn('c128 ' + w, e); } catch (_) {} };
   const C128 = window.__c128 = {v: 1};
-  const F = "'GlenBold',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
+  const F = "'GlenBold',system-ui,'Segoe UI',Roboto,sans-serif";
   const ACC = '#f2c440';
   /* ---------- font + theme ---------- */
   try {
@@ -88538,6 +88577,16 @@ try {
   }
 
   function worldToCanvas(x, z) {
+    /* v1.2.376: held map uses the Firmament disc coordinates, same as the full disc map. */
+    try {
+      const DM = window.__discMap364;
+      if (DM && DM.on && DM.center && DM.radii && !(typeof DIM !== 'undefined' && DIM && DIM.cur)) {
+        const c = DM.center(), rr = DM.radii(), R = (rr.edge || 3080) / 3080 * 3110;
+        const u = (x - c[0] + R) / (2 * R), v = (z - c[1] + R) / (2 * R);
+        const tw = U.tw || 1024, th = U.th || 1024;
+        return [u * tw, v * th];
+      }
+    } catch (e) { ERR('discuv', e); }
     let lat, lon;
     try {
       const c = window.__c339;
@@ -89754,7 +89803,34 @@ try {
     g.restore();
   }
   /* the chart plus castle marks at full resolution (same sprite layout as GB6 marks, positions from its 746-wide art) */
+  var DISCIMG = null, discImgOk = 0;
+  function discMapOn() {
+    try { const DM = WIN.__discMap364; return !!(DM && DM.on && DM.center && !WIN.__noDiscMapUi366); } catch (_) { return false; }
+  }
+  function loadDiscImg() {
+    if (DISCIMG) return;
+    DISCIMG = new Image();
+    DISCIMG.onload = function () { discImgOk = 1; HD.key = ''; try { const M = WIN.__map1317; if (M) { M.tw = DISCIMG.naturalWidth || 1024; M.th = DISCIMG.naturalHeight || 1024; M._texGen = (M._texGen || 0) + 1; } } catch (_) {} };
+    DISCIMG.src = 'assets/ui/glencraft-circular-world.webp';
+  }
   function compose() {
+    if (discMapOn()) {
+      loadDiscImg();
+      if (!discImgOk) return null;
+      const w = DISCIMG.naturalWidth || 1024, h = DISCIMG.naturalHeight || 1024;
+      const key = 'disc376:' + w + 'x' + h;
+      if (HD.cv && key === HD.key) return HD.cv;
+      const cv = HD.cv || (HD.cv = document.createElement('canvas'));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      const g = cv.getContext('2d');
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.imageSmoothingEnabled = true;
+      g.drawImage(DISCIMG, 0, 0, w, h);
+      try { const M = WIN.__map1317; if (M) { M.tw = w; M.th = h; } } catch (_) {}
+      HD.key = key; HD.gen = (HD.gen || 0) + 1;
+      U.heldDisc = 1;
+      return cv;
+    }
     if (!U.hdReady) return null;
     const new67 = !WIN.__noMap1367, pts = new67 ? castlePts() : marksPts(), I = new67 ? null : marksImg();
     const ready67 = new67 ? pts.every(p => castleImg(CK[p[0]].art)) : true;
@@ -120074,6 +120150,56 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
     } catch (e) { ERR('tick', e); }
   }, 400);
 })(window);
+</script>
+
+<script id="glx-held-map-show-376">
+/* v1.2.376: the held Firmament map sheet sits on the first-person hand rig.
+   Later view-model code leaves that rig hidden while the map is selected, so the sheet never draws.
+   Keep the hand rig visible only while the map is held in first person. */
+(function(){
+  function mapHeld(){
+    try {
+      var id = (typeof IT !== 'undefined' && IT.MAP) || 410;
+      return typeof selId !== 'undefined' && (selId === id || selId === 410);
+    } catch (_) { return false; }
+  }
+  function showHeldMap(){
+    try {
+      if (!mapHeld()) return;
+      if (typeof started !== 'undefined' && !started) return;
+      if (typeof camMode !== 'undefined' && camMode !== 0) return;
+      if (window.__map1357 && window.__map1357.open) return;
+      if (typeof hand !== 'undefined' && hand) hand.visible = true;
+      var rig = window.__fpa && typeof __fpa.rig === 'function' ? __fpa.rig() : null;
+      if (rig) rig.visible = true;
+      var C = window.__c112;
+      var sheet = C && C._sheet1274;
+      if (sheet) {
+        sheet.visible = true;
+        var n = sheet.parent, guard = 0;
+        while (n && guard++ < 6) {
+          if (n === rig || n === hand) n.visible = true;
+          n = n.parent;
+        }
+      }
+    } catch (_) {}
+  }
+  function hook(){
+    try {
+      if (typeof renderer === 'undefined' || !renderer || !renderer.render || renderer.render.__heldMap376) return;
+      var rd = renderer.render;
+      var wrapped = function(sc, cam){
+        showHeldMap();
+        return rd.apply(this, arguments);
+      };
+      wrapped.__heldMap376 = 1;
+      renderer.render = wrapped;
+    } catch (_) {}
+  }
+  hook();
+  setTimeout(hook, 1500);
+  setTimeout(hook, 4000);
+})();
 </script>
 </body>
 
@@ -194546,10 +194672,204 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   }
 
   var rewriteWorld = null, rewriteX = 0;
+  /* v1.2.376: Oak Woods spawn zone written up front. Background slices skip these columns. */
+  var spawnDone376 = null, spawnDoneWorld376 = null, spawnZoneWorld376 = null;
+  function ensureSpawnDone376() {
+    if (spawnDoneWorld376 !== world || !spawnDone376 || spawnDone376.length !== W * D) {
+      spawnDone376 = new Uint8Array(W * D);
+      spawnDoneWorld376 = world;
+      spawnZoneWorld376 = null;
+    }
+  }
+  function keepSpawnCol376(x, z) {
+    try {
+      if (!spawnDone376 || spawnDoneWorld376 !== world) return false;
+      if (x < 0 || z < 0 || x >= W || z >= D) return false;
+      if (!spawnDone376[x * D + z]) return false;
+      var base = (x * H) * D + z;
+      if (!world[base]) return false;
+      return true;
+    } catch (_) { return false; }
+  }
+  U.keepSpawnCol376 = keepSpawnCol376;
+
+  function writeColumn(x, z, spots) {
+    if (nearCastle(x, z, spots)) return;
+    var sm = sample(x, z);
+    var top = sm.void ? 0 : topYOf(sm.h);
+    var base = (x * H) * D + z;
+    var yMax = Math.min(H - 1, Math.max(top + 12, SEA0() + 2));
+    world[base] = T.DEEPSLATE || T.STONE;
+    for (var y = 1; y < H; y++) {
+      var v = 0;
+      if (y > yMax) v = 0;
+      else if (sm.void) v = 0;
+      else if (y < top) {
+        var dd = top - y;
+        v = dd < 3 ? (sm.top === T.SAND ? T.SAND : T.DIRT) : (y < 3 ? (T.DEEPSLATE || T.STONE) : T.STONE);
+      } else if (y === top) v = sm.top;
+      else if (sm.h < 0 && y <= SEA0()) v = T.WATER;
+      else v = treeBlock(x, y, z, sm, top) || 0;
+      world[base + y * D] = v;
+    }
+    try {
+      if (typeof g9cols !== 'undefined' && g9cols && g9cols.length >= (x * D + z) * 2 + 2) {
+        g9cols[(x * D + z) * 2] = top;
+        g9cols[(x * D + z) * 2 + 1] = 0;
+      }
+    } catch (_) {}
+  }
+  U.writeColumn = writeColumn;
+
+  function buildSpawnZone376(force) {
+    if (!home() || typeof world === 'undefined' || !world) return 0;
+    ensureSpawnDone376();
+    if (!force && spawnZoneWorld376 === world) return U.spawnZoneN376 || 0;
+    var t0 = performance.now();
+    var sp = oakSpawn();
+    var sx = sp[0], sz = sp[2], R = 96, R2 = R * R;
+    var spots = castleSpots();
+    var n = 0;
+    var x0 = Math.max(0, sx - R), x1 = Math.min(W - 1, sx + R);
+    var z0 = Math.max(0, sz - R), z1 = Math.min(D - 1, sz + R);
+    for (var x = x0; x <= x1; x++) {
+      for (var z = z0; z <= z1; z++) {
+        var dx = x - sx, dz = z - sz;
+        if (dx * dx + dz * dz > R2) continue;
+        if (nearCastle(x, z, spots)) continue;
+        writeColumn(x, z, spots);
+        spawnDone376[x * D + z] = 1;
+        n++;
+      }
+    }
+    spawnZoneWorld376 = world;
+    U.spawnZoneN376 = n;
+    U.spawnZoneMs376 = Math.round(performance.now() - t0);
+    try { dirtyAll = true; } catch (_) {}
+    return n;
+  }
+  U.buildSpawnZone376 = buildSpawnZone376;
+
+  /* v1.2.376: map teleport writes the landing zone now, so the player never lands in old-world ocean. */
+  var landings376 = [];
+  function readyDisc376() {
+    try { unlockBarrier(); } catch (_) {}
+    try { wrapEarth(); } catch (e) { ERR('readywrap', e); }
+    try { hookGetB(); } catch (e) { ERR('readyget', e); }
+    try {
+      var c = WIN.__c324;
+      if (c && c.cache) c.cache.clear();
+      if (c) c.wv = null;
+      if (WIN.__c320) WIN.__c320.dirty = 1;
+    } catch (_) {}
+  }
+  U.readyDisc376 = readyDisc376;
+
+  function buildLandingZone376(tx, tz, R) {
+    if (!home() || typeof world === 'undefined' || !world) return 0;
+    readyDisc376();
+    ensureSpawnDone376();
+    R = R || 64;
+    var sx = Math.round(tx), sz = Math.round(tz), R2 = R * R;
+    var spots = castleSpots();
+    var t0 = performance.now();
+    var n = 0;
+    var x0 = Math.max(0, sx - R), x1 = Math.min(W - 1, sx + R);
+    var z0 = Math.max(0, sz - R), z1 = Math.min(D - 1, sz + R);
+    for (var x = x0; x <= x1; x++) {
+      for (var z = z0; z <= z1; z++) {
+        var dx = x - sx, dz = z - sz;
+        if (dx * dx + dz * dz > R2) continue;
+        if (nearCastle(x, z, spots)) continue;
+        writeColumn(x, z, spots);
+        spawnDone376[x * D + z] = 1;
+        n++;
+        try { if (typeof markDirty === 'function') markDirty(x, z); } catch (_) {}
+      }
+    }
+    var seen = 0;
+    for (var li = 0; li < landings376.length; li++) if (landings376[li][0] === sx && landings376[li][1] === sz) seen = 1;
+    if (!seen) landings376.push([sx, sz, R]);
+    if (landings376.length > 12) landings376.shift();
+    U.landingN376 = n;
+    U.landingMs376 = Math.round(performance.now() - t0);
+    try { dirtyAll = true; } catch (_) {}
+    return n;
+  }
+  U.buildLandingZone376 = buildLandingZone376;
+
+  function standLanding376(x, z) {
+    x = Math.floor(x); z = Math.floor(z);
+    function solid(b) {
+      if (!b || b === T.WATER || b === T.LAVA) return false;
+      try { if (typeof PLANT !== 'undefined' && PLANT && PLANT[b]) return false; } catch (_) {}
+      try { if (typeof LEAFY !== 'undefined' && LEAFY && LEAFY[b]) return false; } catch (_) {}
+      return true;
+    }
+    function standY(px, pz) {
+      if (!inStored(px, pz)) return -1;
+      for (var y = H - 3; y >= 1; y--) {
+        var b = world[(px * H + y) * D + pz];
+        if (!b) continue;
+        if (b === T.WATER || b === T.LAVA) return -1;
+        if (!solid(b)) continue;
+        var a1 = world[(px * H + y + 1) * D + pz], a2 = world[(px * H + y + 2) * D + pz];
+        if (a1 === T.WATER || a2 === T.WATER) return -1;
+        if (solid(a1) || solid(a2)) continue;
+        return y + 1;
+      }
+      return -1;
+    }
+    var y = standY(x, z);
+    if (y < 0) {
+      for (var r = 1; r <= 32 && y < 0; r++) {
+        for (var dx = -r; dx <= r && y < 0; dx++) for (var dz = -r; dz <= r && y < 0; dz++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+          var yy = standY(x + dx, z + dz);
+          if (yy > 0) { x = x + dx; z = z + dz; y = yy; }
+        }
+      }
+    }
+    if (y < 0) return null;
+    return [x + 0.5, y + 0.05, z + 0.5];
+  }
+  U.standLanding376 = standLanding376;
+
+  function restampSpawnIfLost376() {
+    if (!home() || spawnZoneWorld376 !== world || !spawnDone376) return;
+    try {
+      var sp = oakSpawn();
+      var x = sp[0], z = sp[2];
+      if (!inStored(x, z)) return;
+      var sm = sample(x, z);
+      if (sm.void) return;
+      var top = topYOf(sm.h);
+      var base = (x * H) * D + z;
+      var b = world[base + top * D];
+      if (b === sm.top && world[base]) return;
+      buildSpawnZone376(true);
+      U.spawnRestamp376 = (U.spawnRestamp376 || 0) + 1;
+    } catch (e) { ERR('restamp376', e); }
+    try {
+      for (var li = 0; li < landings376.length; li++) {
+        var Lz = landings376[li];
+        if (!inStored(Lz[0], Lz[1])) continue;
+        var sm2 = sample(Lz[0], Lz[1]);
+        if (sm2.void) continue;
+        var top2 = topYOf(sm2.h);
+        var base2 = (Lz[0] * H) * D + Lz[1];
+        if (world[base2 + top2 * D] === sm2.top && world[base2]) continue;
+        buildLandingZone376(Lz[0], Lz[1], Lz[2]);
+        U.landingRestamp376 = (U.landingRestamp376 || 0) + 1;
+      }
+    } catch (e) { ERR('landrestamp376', e); }
+  }
+
   function rewriteSlice() {
     if (!home() || typeof world === 'undefined' || !world) return;
     if (rewriteWorld !== world) { rewriteWorld = world; rewriteX = 0; U.rewritten = 0; }
     if (rewriteX >= W) return;
+    ensureSpawnDone376();
     var t0 = performance.now();
     var spots = castleSpots();
     var _sl = 0;
@@ -194557,6 +194877,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       _sl++;
       var x = rewriteX++;
       for (var z = 0; z < D; z++) {
+        if (spawnDone376 && spawnDone376[x * D + z] && world[(x * H) * D + z]) continue;
         if (nearCastle(x, z, spots)) continue;
         var sm = sample(x, z);
         var top = sm.void ? 0 : topYOf(sm.h);
@@ -194617,6 +194938,50 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       try { WIN.localStorage && WIN.localStorage.setItem('glen_disc_spawn_366', '1'); } catch (_) {}
     }
   }
+
+  function solidDry376(b) {
+    if (!b || b === T.WATER || b === T.LAVA) return false;
+    try { if (typeof PLANT !== 'undefined' && PLANT && PLANT[b]) return false; } catch (_) {}
+    try { if (typeof LEAFY !== 'undefined' && LEAFY && LEAFY[b]) return false; } catch (_) {}
+    return true;
+  }
+  function settleSpawn376() {
+    if (!home() || typeof P === 'undefined' || !P) return;
+    try {
+      var sp = oakSpawn();
+      var x = Math.floor(P.x), z = Math.floor(P.z);
+      if (Math.hypot(P.x - (sp[0] + 0.5), P.z - (sp[2] + 0.5)) > 10) { x = sp[0]; z = sp[2]; }
+      function standY(px, pz) {
+        if (!inStored(px, pz)) return -1;
+        for (var y = H - 3; y >= 1; y--) {
+          var b = world[(px * H + y) * D + pz];
+          if (!b) continue;
+          if (b === T.WATER || b === T.LAVA) return -1;
+          if (!solidDry376(b)) continue;
+          var a1 = world[(px * H + y + 1) * D + pz], a2 = world[(px * H + y + 2) * D + pz];
+          if (a1 === T.WATER || a2 === T.WATER) return -1;
+          if (solidDry376(a1) || solidDry376(a2)) continue;
+          return y + 1;
+        }
+        return -1;
+      }
+      var y = standY(x, z);
+      if (y < 0) {
+        for (var r = 1; r <= 24 && y < 0; r++) {
+          for (var dx = -r; dx <= r && y < 0; dx++) for (var dz = -r; dz <= r && y < 0; dz++) {
+            if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+            var yy = standY(x + dx, z + dz);
+            if (yy > 0) { x = x + dx; z = z + dz; y = yy; }
+          }
+        }
+      }
+      if (y < 0) { x = sp[0]; z = sp[2]; y = sp[1]; }
+      P.x = x + 0.5; P.z = z + 0.5; P.y = y + 0.05; P.vy = 0;
+      try { P.fallTop = null; P.onGround = true; } catch (_) {}
+      U.spawnSettled = [x, y, z];
+    } catch (e) { ERR('settle376', e); }
+  }
+  U.settleSpawn376 = settleSpawn376;
 
   var placedSpawn = false;
   function placeSpawn(force) {
@@ -194755,8 +195120,12 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     if (typeof spawnPlayer === 'function') {
       var sp0 = spawnPlayer;
       spawnPlayer = function () {
+        var fresh = false;
+        try { fresh = !(typeof started !== 'undefined' && started); } catch (_) {}
+        try { if (home() && fresh) { readyDisc376(); buildSpawnZone376(false); } } catch (e) { ERR('spawnzone', e); }
         var r = sp0.apply(this, arguments);
         try { if (home()) placeSpawn(false); } catch (e) { ERR('spawn', e); }
+        try { if (home() && fresh) settleSpawn376(); } catch (e) { ERR('settle', e); }
         return r;
       };
     }
@@ -196002,6 +196371,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       if (typeof P !== 'undefined' && P && (P.x > -240 && P.x < W + 240 && P.z > -240 && P.z < D + 240)) {
         rewriteSlice();
       }
+      restampSpawnIfLost376();
       // Stagger heavy one-time builders across separate ticks (max 1 per tick = zero freeze!)
       if (!iceMesh) { buildIce(); }
       else if (!starShell) { buildStars(); }
@@ -196046,6 +196416,34 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     } catch (e) { ERR('tick', e); }
   }
   setInterval(tick, 120);
+  try {
+    if (typeof generate === 'function' && !generate.__spawn376) {
+      var g376 = generate;
+      var gw376 = function () {
+        var r = g376.apply(this, arguments);
+        try {
+          var L = window.__glenLoad;
+          if (home() && (!L || L.genDone || !L._g9)) { readyDisc376(); buildSpawnZone376(false); }
+        } catch (e) { ERR('genzone', e); }
+        return r;
+      };
+      gw376.__spawn376 = 1;
+      generate = gw376;
+    }
+  } catch (e) { ERR('genwrap376', e); }
+  try {
+    var GL376 = window.__glenLoad;
+    if (GL376 && typeof GL376.runDeferredPosts === 'function' && !GL376.runDeferredPosts.__spawn376) {
+      var rp376 = GL376.runDeferredPosts;
+      var rw376 = async function () {
+        var r = await rp376.apply(this, arguments);
+        try { if (home()) { buildSpawnZone376(true); if (typeof started !== 'undefined' && started) settleSpawn376(); } } catch (e) { ERR('postzone', e); }
+        return r;
+      };
+      rw376.__spawn376 = 1;
+      GL376.runDeferredPosts = rw376;
+    }
+  } catch (e) { ERR('postwrap376', e); }
 
   var _farHideN = -1, _farHideList = [];
   try {
@@ -206165,15 +206563,21 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   function uvToScreen(u, v) { var L = layout(); return [L.left + u * L.size, L.top + v * L.size]; }
 
   function build() {
+    var ov = document.getElementById('map1357');
+    if (built && cv && ov && cv.parentNode === ov) return;
+    if (built && cv && ov && cv.parentNode !== ov) { ov.appendChild(cv); if (bar && bar.parentNode !== ov) ov.appendChild(bar); return; }
     if (built) return;
-    var ov = document.getElementById('map1357'); if (!ov) return;
+    if (!ov) return;
     built = 1;
     var st = document.createElement('style');
     st.textContent = '#discMap366{position:absolute;inset:0;width:100%;height:100%;z-index:10!important;display:none;touch-action:none;pointer-events:auto!important;cursor:crosshair;background:radial-gradient(ellipse at center,#070b14,#010204)}' +
       '#discMapBar366{position:absolute;left:50%;bottom:max(34px,calc(env(safe-area-inset-bottom) + 30px));transform:translateX(-50%);display:none;gap:10px;z-index:20!important;pointer-events:auto!important}' +
       '#discMapBar366 button{min-width:110px;height:46px;border-radius:23px;border:2px solid #d9b45a;font:800 17px system-ui,sans-serif;cursor:pointer;touch-action:manipulation}' +
       '#discMapGo366{background:#d9b45a;color:#1c1408}#discMapClr366{background:rgba(30,22,10,.86);color:#f3dfa6}' +
-      '#map1357 .mb{z-index:22!important}';
+      '#map1357 .mb{z-index:22!important}' +
+      '#map1357.on.disc374 canvas:not(#discMap366){visibility:hidden!important}' +
+      '#map1357.on.disc374 [data-testid="full-map-layer"],#map1357.on.disc374 [data-testid="full-map-me-arrow"]{visibility:hidden!important}' +
+      '#map1357.on.disc374 #discMap366{display:block!important;visibility:visible!important}';
     document.head.appendChild(st);
     cv = document.createElement('canvas'); cv.id = 'discMap366'; cv.setAttribute('data-testid', 'disc-map-canvas');
     ov.appendChild(cv);
@@ -206234,6 +206638,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
           }
         }
       }
+      scheduleDraw();
     }, true);
     function up(e) {
       e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation();
@@ -206252,7 +206657,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     }, true);
     cv.addEventListener('pointercancel', function (e) { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; }, true);
     cv.addEventListener('lostpointercapture', function (e) { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; }, true);
-    cv.addEventListener('wheel', function (e) { e.preventDefault(); e.stopPropagation(); view.z = Math.max(1, Math.min(6, view.z * (e.deltaY < 0 ? 1.2 : 0.83))); draw(); }, { passive: false });
+    cv.addEventListener('wheel', function (e) { e.preventDefault(); e.stopPropagation(); view.z = Math.max(1, Math.min(6, view.z * (e.deltaY < 0 ? 1.2 : 0.83))); scheduleDraw(); }, { passive: false });
     U.tapScreen = function (sx, sy) { placeFromScreen(sx, sy); return U.marker; };
     U.tapWorld = function (x, z) { var uv = worldToUV(x, z); U.marker = { x: x, z: z, u: uv[0], v: uv[1] }; draw(); return U.marker; };
     U.screenOfWorld = function (x, z) { var uv = worldToUV(x, z); return uvToScreen(uv[0], uv[1]); };
@@ -206313,7 +206718,19 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       var mk = U.marker; if (!mk) return false;
       if (typeof DIM !== 'undefined' && DIM.cur) { try { toast('Leave this realm first'); } catch (_) {} return false; }
       var s = landSpot(mk.x, mk.z);
+      try {
+        var DM376 = WIN.__discMap364;
+        if (DM376 && typeof DM376.buildLandingZone376 === 'function') DM376.buildLandingZone376(s[0], s[2], 64);
+      } catch (e) { ERR('land376', e); }
+      s = landSpot(s[0], s[2]);
       P.x = s[0]; P.y = s[1] + 0.05; P.z = s[2]; P.vy = 0; P.fallTop = null; P.kbx = P.kbz = 0; P.onGround = false;
+      try {
+        var DM376b = WIN.__discMap364;
+        if (DM376b && typeof DM376b.standLanding376 === 'function') {
+          var st376 = DM376b.standLanding376(P.x, P.z);
+          if (st376) { P.x = st376[0]; P.y = st376[1]; P.z = st376[2]; P.vy = 0; P.onGround = true; }
+        }
+      } catch (e) { ERR('stand376', e); }
       try { WIN.localStorage && WIN.localStorage.setItem('glen_disc_spawn_366', '1'); } catch (_) {}
       streamBurst();
       try { if (WIN.__discTrees366 && typeof WIN.__discTrees366.rebuild === 'function') setTimeout(function () { try { WIN.__discTrees366.rebuild(); } catch (_) {} }, 350); } catch (_) {}
@@ -206336,11 +206753,41 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     g.restore();
   }
 
+  var drawQueued = 0;
+  function scheduleDraw() {
+    if (drawQueued) return;
+    drawQueued = 1;
+    requestAnimationFrame(function () { drawQueued = 0; draw(); });
+  }
+  U.scheduleDraw = scheduleDraw;
+
+  var baseCv = null;
+  function baseMap() {
+    if (!imgOk) return null;
+    if (baseCv) return baseCv;
+    var c = document.createElement('canvas');
+    c.width = img.naturalWidth || 1024;
+    c.height = img.naturalHeight || 1024;
+    var bg = c.getContext('2d');
+    bg.drawImage(img, 0, 0);
+    baseCv = c;
+    U.baseCached = 1;
+    return c;
+  }
+
+  function markDiscClass() {
+    try {
+      var ovd = document.getElementById('map1357');
+      if (ovd && active() && !ovd.classList.contains('disc374')) ovd.classList.add('disc374');
+    } catch (_) {}
+  }
+
   function draw() {
     try {
       build();
       if (!cv) return;
       var show = mapOpen() && active();
+      markDiscClass();
       var want = show ? 'block' : 'none';
       if (cv.style.display !== want) cv.style.display = want;
       if (!show) { if (bar && bar.style.display !== 'none') bar.style.display = 'none'; return; }
@@ -206353,7 +206800,9 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.fillStyle = '#02040a'; g.fillRect(0, 0, vw, vh);
       var L = layout();
-      if (imgOk) g.drawImage(img, L.left, L.top, L.size, L.size);
+      var base = baseMap();
+      if (base) g.drawImage(base, L.left, L.top, L.size, L.size);
+      else if (imgOk) g.drawImage(img, L.left, L.top, L.size, L.size);
       if (typeof P !== 'undefined') {
         var uv = worldToUV(P.x, P.z), p = uvToScreen(uv[0], uv[1]);
         pin(g, p[0], p[1], '#ff3b3b', '');
@@ -206373,7 +206822,15 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       }
     } catch (e) { ERR('draw', e); }
   }
-  setInterval(draw, 250);
+  img.addEventListener('load', function () { imgOk = 1; baseCv = null; scheduleDraw(); });
+  try {
+    var ov0 = document.getElementById('map1357');
+    if (ov0 && window.MutationObserver) {
+      new MutationObserver(function () { markDiscClass(); scheduleDraw(); }).observe(ov0, { attributes: true, attributeFilter: ['class'] });
+    }
+  } catch (_) {}
+  markDiscClass();
+  setInterval(function () { markDiscClass(); if (mapOpen()) draw(); else if (cv && cv.style.display !== 'none') draw(); }, 250);
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script id="glx-coastal-cliffs-peaks-367">
