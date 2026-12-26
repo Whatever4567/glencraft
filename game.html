@@ -2179,7 +2179,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.383';
+const GAME_VERSION = '1.2.384';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF || isIOS) TEXSIZE = 256;   // GLX-C30 / v1.2.372: keep smaller tiles on Performance mode & iOS
 
@@ -195484,6 +195484,236 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     return vgTop[lx * VG_N + lz];
   }
 
+  /* v1.2.384: O(1) 4-tier layered underground. Depth is measured down from the local surface. */
+  function strataBands(top) {
+    var span = top - 3;
+    if (span < 18) return null;
+    var roof = Math.max(5, Math.round(span * 0.12));
+    var usable = span - roof;
+    var t = Math.max(3, Math.floor(usable / 4));
+    var a1 = top - roof;
+    var b1 = a1 - t + 1;
+    var a2 = b1 - 2;
+    var b2 = a2 - t + 1;
+    var a3 = b2 - 2;
+    var b3 = a3 - t + 1;
+    var a4 = b3 - 2;
+    var b4 = 3;
+    if (a4 <= b4 + 2) return null;
+    return {a1:a1,b1:b1,a2:a2,b2:b2,a3:a3,b3:b3,a4:a4,b4:b4};
+  }
+  function modp(v, m) { return ((v % m) + m) % m; }
+  function tierHall(x, z, k) {
+    var n = fbm(x * 0.018 + k * 7.1, z * 0.018 - k * 4.3);
+    var g = fbm(x * 0.031 - k * 2.2, z * 0.027 + k * 5.5);
+    if (n > 0.42) return true;
+    if (Math.abs(g - 0.5) < 0.085) return true;
+    return false;
+  }
+  function riverBand(x, z, period, width, seed) {
+    var w = z + Math.sin(x * 0.085 + seed) * 7.5 + Math.sin(x * 0.031 - seed) * 5.0;
+    var d = Math.abs(modp(w, period) - period * 0.5);
+    return d < width;
+  }
+  function pillarAt(x, z, cell, rad) {
+    var px = modp(x, cell), pz = modp(z, cell);
+    var dx = Math.min(px, cell - px), dz = Math.min(pz, cell - pz);
+    return dx <= rad && dz <= rad;
+  }
+  function archLift(x, z, cell) {
+    var px = modp(x + cell * 0.5, cell), pz = modp(z + cell * 0.5, cell);
+    var dx = Math.abs(px - cell * 0.5), dz = Math.abs(pz - cell * 0.5);
+    var d = Math.max(dx, dz);
+    return d > cell * 0.28 ? 2 : (d > cell * 0.16 ? 1 : 0);
+  }
+  function shaftColumn(x, z) {
+    var cx = modp(x, 34), cz = modp(z, 34);
+    return cx >= 15 && cx <= 17 && cz >= 15 && cz <= 17;
+  }
+  function stairAt(x, y, z, top, bands) {
+    var cx = modp(x, 34), cz = modp(z, 34);
+    if (cx < 12 || cx > 22 || cz < 13 || cz > 19) return null;
+    var yTop = top - 6;
+    var yBot = bands.b4;
+    if (y > yTop || y < yBot) return null;
+    var drop = yTop - y;
+    var lane = 12 + modp(drop, 10);
+    if (cz < 14 || cz > 18) return null;
+    if (cx === lane && cz >= 15 && cz <= 17) return 'step';
+    if (Math.abs(cx - lane) <= 2 && cz >= 14 && cz <= 18) return 'air';
+    return null;
+  }
+  function strataAt(x, y, z, sm, top) {
+    if (!sm || sm.void || sm.river || sm.lava || sm.region === 'ice_wall' || sm.region === 'ocean' || sm.region === 'space') return null;
+    if (sm.h < 1.2) return null;
+    if (y <= 2 || y >= top) return null;
+    var bands = strataBands(top);
+    if (!bands) return null;
+    var depth = top - y;
+    if (sm.region === 'oak_woods') {
+      var c0 = center(), s0 = scale();
+      var dSpawn = Math.hypot(x - (c0[0] + 200 * s0), z - (c0[1] + 180 * s0));
+      if (dSpawn < 28 && depth < 8) return null;
+    }
+    var MOSSB = T.MOSSBLK || 401;
+    var CY = T.CYNVEIN || 403;
+    var GD = T.GDRIP || 404;
+    var DARK = T.DARKSTONE || 405;
+    var BAS = T.BASALT || 406;
+    var MAG = T.MAGVEIN || 407;
+    var MPL = T.MPLANK || T.PLANKS || 10;
+    var LAN = T.QLANTERN || 216;
+    var LEAF = T.LEAVES || 9;
+
+    var stair = stairAt(x, y, z, top, bands);
+    if (stair === 'step') return T.COBBLE;
+    if (stair === 'air') return 0;
+    if (shaftColumn(x, z) && y <= top - 5 && y >= bands.b4) return 0;
+
+    var tier = 0, ceil = 0, floor = 0;
+    if (y <= bands.a1 && y >= bands.b1) { tier = 1; ceil = bands.a1; floor = bands.b1; }
+    else if (y <= bands.a2 && y >= bands.b2) { tier = 2; ceil = bands.a2; floor = bands.b2; }
+    else if (y <= bands.a3 && y >= bands.b3) { tier = 3; ceil = bands.a3; floor = bands.b3; }
+    else if (y <= bands.a4 && y >= bands.b4) { tier = 4; ceil = bands.a4; floor = bands.b4; }
+    else {
+      /* Rock shelves between the tiers. Leaving these as plain stone made pale vertical stripes wherever neighbouring columns sat at different heights. */
+      if (y > bands.a1 || y < bands.b4) return null;
+      if (shaftColumn(x, z)) return 0;
+      if (naturalCave(x, y, z, sm, top)) return 0;
+      var oreG = symbioticOreAt(x, y, z, sm, top);
+      if (oreG && oreG !== (T.GRAVEL || -1)) return oreG;
+      if (y < bands.b2) {
+        var dg = hs3(Math.floor(x / 3), Math.floor(y / 2), Math.floor(z / 3));
+        if (fbm(x * 0.08 + y * 0.05, z * 0.08 - y * 0.03) > 0.72) return CY;
+        if (dg < 0.25 && T.DEEPSLATE) return T.DEEPSLATE;
+        if (dg > 0.84) return BAS;
+        return DARK;
+      }
+      var sg = fbm(x * 0.11 + 2.4, z * 0.11 - 1.8);
+      if (sg > 0.66) return T.COBBLE;
+      if (hs3(x, y, z) < 0.08) return T.MOSSYCOBBLE || T.COBBLE;
+      return T.STONE;
+    }
+
+    var hall = tierHall(x, z, tier);
+    if (!hall) {
+      if (tier === 2 && hs3(x, y, z) < 0.18) return MOSSB;
+      if (tier === 3) {
+        /* Solid rock around the crystal halls: keep classic cave air, otherwise dark deep rock with cyan veins and exposed ores (no leftover pale/brown surface stripes). */
+        if (naturalCave(x, y, z, sm, top)) return 0;
+        var ore3 = symbioticOreAt(x, y, z, sm, top);
+        if (ore3 && ore3 !== (T.GRAVEL || -1)) return ore3;
+        var vn3 = fbm(x * 0.085 + y * 0.05, z * 0.085 - y * 0.04);
+        if (vn3 > 0.70 && hs3(Math.floor(x / 2), 2, Math.floor(z / 2)) < 0.7) return CY;
+        var dn3 = hs3(Math.floor(x / 3), Math.floor(y / 2), Math.floor(z / 3));
+        if (dn3 < 0.22 && (T.DEEPSLATE || 0)) return T.DEEPSLATE;
+        if (dn3 > 0.86) return BAS;
+        return DARK;
+      }
+      if (tier === 4) {
+        if (Math.abs(modp(x - y + z, 8) - 3) < 1 && hs3(x, 4, z) < 0.55) return MAG;
+        if (hs3(x, y, z) < 0.55) return BAS;
+      }
+      return null;
+    }
+
+    var cell = tier === 1 ? 10 : (tier === 4 ? 12 : 9);
+    var pillar = pillarAt(x, z, cell, tier === 1 ? 1 : 0);
+    var lift = archLift(x, z, cell);
+    var localCeil = ceil - (pillar ? 0 : (2 - lift));
+    if (localCeil < floor + 3) localCeil = floor + 3;
+    if (tier !== 1) localCeil = ceil;
+
+    if (tier === 1) {
+      var riv = riverBand(x, z, 26, 2.6, 1.2);
+      if (y === floor) {
+        if (riv) return T.WATER;
+        var fn1 = fbm(x * 0.13 + 3.1, z * 0.13 - 2.4);
+        var fh1 = hs3(x, 1, z);
+        if (fn1 > 0.64) return T.COBBLE;
+        if (fh1 < 0.05) return T.MOSSYCOBBLE || T.COBBLE;
+        if (fn1 < 0.30 && fh1 > 0.55) return T.GRAVEL || T.STONE;
+        return T.STONE;
+      }
+      if (y < floor) return null;
+      if (pillar && y <= localCeil) {
+        if (y === floor + 2) return T.TORCH;
+        return T.COBBLE;
+      }
+      if (y > localCeil) {
+        var cn1 = fbm(x * 0.10 + 1.7, z * 0.10 - 4.6);
+        if (cn1 > 0.68) return T.STONEBRICK;
+        if (cn1 < 0.36 || hs3(x, y, z) < 0.12) return T.COBBLE;
+        return T.STONE;
+      }
+      if (y === floor + 1 && modp(x, 17) === 3 && modp(z, 17) === 4) return T.MOSSYBRICK || T.COBBLE;
+      if (y === floor + 2 && modp(x, 17) === 3 && modp(z, 17) === 4) return MPL;
+      if (y === floor + 1 && modp(x, 13) === 6 && modp(z, 11) === 2 && !riv) return LAN;
+      if (y === floor + 2 && modp(x, 6) === 2 && modp(z, 6) === 2 && !riv) return LAN;
+      return 0;
+    }
+
+    if (tier === 2) {
+      var riv2 = riverBand(x, z, 22, 1.8, 3.4);
+      if (y === floor) return riv2 ? T.WATER : MOSSB;
+      if (y < floor) return null;
+      if (pillar && y <= ceil) return MOSSB;
+      if (y > ceil) return MOSSB;
+      var drop = ceil - y;
+      var curtain = modp(x + Math.floor(z / 2), 4) === 0 || modp(z + Math.floor(x / 3), 5) === 0;
+      var len = 3 + Math.floor(hs3(x, 6, z) * 5);
+      if (curtain && drop >= 1 && drop <= len && hs3(x, 7, z) < 0.86) return MOSSB;
+      if (y === ceil) return MOSSB;
+      if (y === floor + 1 && !riv2 && modp(x, 9) === 4 && modp(z, 9) === 4) return LAN;
+      return 0;
+    }
+
+    if (tier === 3) {
+      var pool = riverBand(x, z, 18, 2.1, 6.1) || hs3(Math.floor(x / 4), 3, Math.floor(z / 4)) < 0.2;
+      if (y === floor) return pool ? CY : DARK;
+      if (y < floor) return null;
+      if (y > ceil) {
+        if (Math.abs(modp(x + y, 9) - 4) < 1) return CY;
+        return DARK;
+      }
+      var sh = hs3(x, 15, z);
+      var slen = 2 + Math.floor(sh * 5);
+      if (sh < 0.38 && (ceil - y) < slen && modp(x + z, 3) !== 1) return (sh < 0.2) ? CY : GD;
+      var gh = hs3(x, 16, z);
+      var glen = 1 + Math.floor(gh * 4);
+      if (gh < 0.3 && (y - floor) <= glen && modp(x - z, 3) !== 0) return (gh < 0.14) ? CY : DARK;
+      if (pillar && y <= ceil) return (hs3(x, y, z) < 0.4) ? CY : DARK;
+      return 0;
+    }
+
+    if (tier === 4) {
+      var lava = riverBand(x, z, 24, 2.6, 8.8) || riverBand(z, x, 31, 1.8, 2.2);
+      var mx = modp(x, 12), mz = modp(z, 12);
+      var walk = mx <= 2 || mz <= 2;
+      var bridgeY = floor + 3;
+      if (lava && y >= floor && y <= floor + 1) {
+        if (y === floor + 1 && walk) return MPL;
+        return T.LAVA;
+      }
+      if (y === floor) return lava ? T.LAVA : BAS;
+      if (y < floor) return lava ? T.LAVA : null;
+      if (walk && y === bridgeY) return MPL;
+      if (walk && y > bridgeY && y <= bridgeY + 3) {
+        var post = (mx <= 1 && mz <= 1) || ((mx === 0 || mz === 0) && modp(x + z, 6) === 0);
+        if (post) return (y === bridgeY + 3) ? MPL : T.LOG;
+        if (y === bridgeY + 1 && modp(x + z, 5) === 0) return LAN;
+        return 0;
+      }
+      if (walk && y === bridgeY + 4 && modp(x + z, 4) === 0) return MPL;
+      if (y > ceil) return (Math.abs(modp(x - y, 8) - 3) < 1) ? MAG : BAS;
+      if (!lava && y > floor && y <= floor + 2 && hs3(x, 18, z) < 0.1) return BAS;
+      return 0;
+    }
+    return null;
+  }
+  U.strataAt = strataAt;
+  U.strataBands = strataBands;
+
   function blockAt(x, y, z) {
     x = Math.floor(x); y = Math.floor(y); z = Math.floor(z);
     var sm = sample(x, z);
@@ -195496,7 +195726,13 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
             var _vu = x - vgSX, _vv = z - vgSZ;
             var _inVillage = (_vu >= -16 && _vu <= 62 && Math.abs(_vv) <= 26);
             if (y < _vt - 5 || (!_inVillage && y <= _vt)) {
-              if (naturalCave(x, y, z, sm, _vt)) return 0;
+              var _st = strataAt(x, y, z, sm, _vt);
+              if (_st !== null && _st !== undefined) return _st;
+              if (naturalCave(x, y, z, sm, _vt)) {
+                var _bdv = strataBands(_vt);
+                if (_bdv && y > _bdv.a1 && y <= _vt - 3 && !shaftColumn(x, z)) return T.STONE;
+                return 0;
+              }
             }
             if (_vb === T.STONE && y <= _vt - 3) {
               var _vo = symbioticOreAt(x, y, z, sm, _vt);
@@ -195511,7 +195747,13 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var cave = juniperCave(x, y, z, sm);
     if (cave !== null) return cave;
     var top = topYOf(sm.h);
-    if (naturalCave(x, y, z, sm, top)) return 0;
+    var _strata = strataAt(x, y, z, sm, top);
+    if (_strata !== null && _strata !== undefined) return _strata;
+    if (naturalCave(x, y, z, sm, top)) {
+      var _bd = strataBands(top);
+      if (_bd && y > _bd.a1 && y <= top - 3 && !shaftColumn(x, z)) return T.STONE;
+      return 0;
+    }
     if (y > top) {
       if (sm.h < 0 && y <= SEA0()) return T.WATER;
       if (naturalCave(x, top, z, sm, top)) return 0;
