@@ -2179,7 +2179,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.378';
+const GAME_VERSION = '1.2.379';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF || isIOS) TEXSIZE = 256;   // GLX-C30 / v1.2.372: keep smaller tiles on Performance mode & iOS
 
@@ -7506,7 +7506,7 @@ function enterWorld(save) {
       try { if (!window.__noLoadFix330) { let _stN = 0; const _stRing = () => { if (!started || ++_stN > 28) return; const _t0 = performance.now(); try { if (dirtyAll || dirtyCh.size) rebuild(4); } catch (_) {} if (_stN === 4) { try { if (window.__glenLoad && __glenLoad.runDeferredPools) __glenLoad.runDeferredPools(); } catch (_) {} } if ((dirtyAll || dirtyCh.size) && performance.now() - _t0 < 40) requestAnimationFrame(_stRing); }; requestAnimationFrame(() => requestAnimationFrame(_stRing)); } else { requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(function () { try { if (dirtyAll || dirtyCh.size) rebuild(80); } catch (_) {} try { renderer.render(scene, camera); } catch (e) { loadErr('first render', e); } try { if (renderer && renderer.compileAsync) renderer.compileAsync(scene, camera); else if (renderer && renderer.compile) renderer.compile(scene, camera); } catch (_) {} try { if (window.__glenLoad && __glenLoad.runDeferredPools) __glenLoad.runDeferredPools(); } catch (_) {} }, 0); }); }); } } catch (_) {}
       try { if (enterWorld._fauna) { if (!window.__noLoadFix330) { const _fk = ['sheep','haggis','sheep','haggis','duck','sheep','haggis']; _fk.forEach((k, idx) => setTimeout(() => { try { if (started) spawnMob(k); } catch (_) {} }, 600 + idx * 400)); } else setTimeout(enterWorld._fauna, 120); } } catch (_) {}
       try { STREAM_R = streamRadius(); } catch (_) {}
-      if (!save) { const cw = current; setTimeout(() => { try { if (started && current === cw) saveWorld(true); } catch (_) {} }, 5000); }
+      if (!save) { const cw = current; setTimeout(() => { try { if (started && current === cw && !dirtyAll && (!dirtyCh || dirtyCh.size < 4)) saveWorld(true); } catch (_) {} }, touchMode ? 45000 : 12000); }
       enterWorld._rs = 0; clearTimeout(enterWorld._sbT); try { localStorage.removeItem('glen_load'); } catch (_) {} if (save) { if (window.__loadSafe) { try { console.info('[glencraft load]', 'Loaded ' + current.name + ' (some parts were skipped - the world is safe)'); } catch (_) {} } toast('Welcome back to ' + current.name); }
     }
   }, 80);
@@ -194659,12 +194659,25 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     _scV[slot] = _res;
     return _res;
   }
+  /* v1.2.379: O(1) pro-builder terracing & sculpted landscape helpers */
+  function terrace379(h, step, k) {
+    var q = h / step;
+    var fl = Math.floor(q), f = q - fl;
+    var st = fl + ss(cl((f - (0.5 - k * 0.5)) / k, 0, 1));
+    return st * step;
+  }
+  function streamWave(x, z, freq, amp) {
+    return Math.abs(Math.sin(x * freq + Math.sin(z * freq * 0.67 + 1.4) * amp) + Math.sin(z * freq * 0.83 - x * freq * 0.37) * 0.32);
+  }
+
   function _sampleRaw(x, z, s) {
     var p = local(x, z);
     var lx = p[0] / s, lz = p[1] / s;
     var r = Math.hypot(p[0], p[1]) / s;
     var R = { iceIn: R_ICE_IN, iceOut: R_ICE_OUT, edge: R_EDGE };
     var n = fbm(x * 0.012, z * 0.012);
+    var n2 = fbm(x * 0.028 + 13.7, z * 0.028 - 9.1);
+    var n3 = vn(x * 0.065 - 5.2, z * 0.065 + 7.4);
     var coast = (fbm(x * 0.02 + 8, z * 0.02 - 3) - 0.5) * 0.22;
     var b = britain(lx, lz) + coast;
     var ir = ireland(lx, lz) + coast * 0.8;
@@ -194675,74 +194688,210 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     else if (ir >= ol && ir > -0.05) landKind = 'ireland';
     else if (ol > -0.05) landKind = 'outer';
 
-    var out = { h: -4, top: T.SAND, region: 'ocean', land: 0, void: 0, path: 0 };
+    var SL = T.SLATE || 152, DS = T.DEEPSLATE || 133, BS = T.BLACKSTONE || 248, OB = T.OBSIDIAN || 189;
+    var BC = T.BASALTCOL || 200, MG = T.MAGMA || 208, LV = T.LAVA || 52;
+    var SN = T.PACKSNOW || T.SNOW || 255, GV = T.GRAVEL || 202, PZ = T.PODZOL || 142, MS = T.MOSS || 144, MB = T.MOSSBLK || 401;
+    var maxH = (typeof H === 'number' ? H : 90) - SEA0() - 5;
+
+    var out = { h: -4, top: T.SAND, sub: T.DIRT, region: 'ocean', land: 0, void: 0, path: 0, river: 0, lava: 0, steep: 0 };
     if (r > R.edge + 8) { out.void = 1; out.region = 'space'; out.h = -999; return out; }
 
+    /* ---- OUTER REALMS (outside Ice Wall -> starry space rim) ---- */
     if (r > R.iceOut) {
-      landKind = 'realms';
-      var rim = ss((R.edge - r) / 70);
-      var rh = 5 + n * 6 + ridged(x * 0.01, z * 0.01) * 8;
-      out.h = rh * rim + (-2) * (1 - rim);
-      out.land = rim > 0.15 ? 1 : 0;
+      if (r > R.edge) { out.void = 1; out.h = -999; out.region = 'space'; return out; }
+      var rimDrop = ss((R.edge - r) / 56);
+      var wallEase = ss((r - R.iceOut) / 48);
+      var mtn = ridged(x * 0.0075 + 2.1, z * 0.0075 - 1.7);
+      var crag = ridged(x * 0.019 - 6.4, z * 0.019 + 4.3);
+      var valleyH = 6.5 + terrace379(n * 8.5, 2.0, 0.42);
+      var peakH = mtn > 0.36 ? Math.pow((mtn - 0.36) / 0.64, 1.35) * 34 + crag * 9 : 0;
+      var rh = (valleyH + peakH * wallEase) * rimDrop + (-2) * (1 - rimDrop);
+      var orRiv = streamWave(lx, lz, 0.0085, 1.85);
+      var inOrRiv = orRiv < 0.042 && peakH < 5 && rimDrop > 0.65 && wallEase > 0.4;
+      if (inOrRiv) {
+        rh = Math.min(rh, 0.2);
+        out.river = 1;
+      } else if (orRiv < 0.075 && peakH < 5 && rimDrop > 0.65) {
+        rh = Math.min(rh, 2.4 + (orRiv - 0.042) * 55);
+      }
+      out.h = cl(rh, -4, maxH);
+      out.land = rimDrop > 0.12 ? 1 : 0;
       out.region = 'outer_realms';
-      out.top = rh > 12 ? T.STONE : (T.PODZOL || T.DIRT);
-      if (r > R.edge) { out.void = 1; out.h = -999; out.region = 'space'; }
+      if (inOrRiv) {
+        out.top = T.WATER; out.sub = GV;
+      } else if (rimDrop < 0.48) {
+        out.top = n3 > 0.5 ? SL : BC; out.sub = DS; out.steep = 1;
+      } else if (out.h > 27 + n2 * 5) {
+        out.top = SN; out.sub = SL;
+      } else if (out.h > 19 + n2 * 4) {
+        out.top = n3 > 0.55 ? SL : T.STONE; out.sub = DS; out.steep = 1;
+      } else if (orRiv < 0.068 && peakH < 5) {
+        out.top = n3 > 0.5 ? T.COBBLE : GV; out.sub = T.STONE;
+      } else {
+        out.top = n2 > 0.66 ? MS : (n2 < 0.28 ? PZ : T.GRASS);
+        out.sub = T.DIRT;
+      }
       return out;
     }
 
+    /* ---- TOWERING GLACIAL ICE WALL RING ---- */
     if (r >= R.iceIn) {
       out.region = 'ice_wall';
-      out.h = 3 + n * 2;
+      var frac = (r - R.iceIn) / Math.max(1, R.iceOut - R.iceIn);
+      var prof = Math.min(ss(frac / 0.14), ss((1 - frac) / 0.14));
+      var spire = ridged(x * 0.015 + 4.1, z * 0.015 - 3.2) * 14 + n2 * 5;
+      out.h = cl(4 + prof * (26 + spire), 2, maxH);
       out.land = 1;
-      out.top = T.PACKSNOW || T.SNOW || T.STONE;
+      out.top = (prof > 0.25 && out.h > 14) ? SN : (n3 > 0.5 ? SL : SN);
+      out.sub = prof > 0.4 ? SN : SL;
+      out.steep = prof < 0.85 ? 1 : 0;
       return out;
     }
 
+    /* ---- BRITAIN, IRELAND & INNER RING CONTINENTS ---- */
     if (field > 0.02) {
-      var inland = ss(cl(field / 0.18, 0, 1));
-      var h = 3.2 + n * 3.4;
+      var inland = ss(cl(field / 0.16, 0, 1));
+      var h = 3.5 + n * 3.2;
       var region = regionOf(lx, lz, landKind, r);
-      if (region === 'scots_pine') h += 8 + ridged(x * 0.008, z * 0.008) * 16;
-      else if (region === 'birch_woods') h += 2 + n * 3;
-      else if (region === 'heather_moor') h += 3 + n * 4;
-      else if (region === 'juniper_moor' || region === 'emerald_glens' || region === 'killarney_woods') h += 3 + ridged(x * 0.01, z * 0.01) * 5;
-      else if (region === 'alder_fens') h += 1.4 + n * 1.4;
-      else if (region === 'snowdonia') h += 10 + ridged(x * 0.012, z * 0.012) * 28 + ridged(x * 0.03, z * 0.03) * 6;
-      else if (region === 'yew_woods') h += 2 + n * 2;
-      else if (region === 'hawthorn_scrub') h += 2 + n * 3;
-      else if (region === 'oak_woods') h += 1.2 + n * 1.6;
-      else if (region === 'outer_continent') {
-        h += 3 + n * 3 + ridged(x * 0.007, z * 0.007) * 14;
+      var rv = 0, isLava = 0, isMagmaEdge = 0, isTrail = 0;
+
+      if (region === 'scots_pine') {
+        var hp = ridged(x * 0.0075, z * 0.0075);
+        var hc = ridged(x * 0.021 + 5.1, z * 0.021 - 2.3);
+        var glen = streamWave(lx, lz, 0.011, 1.6);
+        h = 5 + terrace379(n * 7, 2.0, 0.45) + Math.pow(hp, 1.25) * 34 + hc * 7;
+        if (glen < 0.055 && hp < 0.55) { h = Math.min(h, 0.2); rv = 1; }
+        else if (glen < 0.105 && hp < 0.55) { h = Math.min(h, 2.6 + (glen - 0.055) * 60); }
+      } else if (region === 'birch_woods') {
+        var br = streamWave(lx + 40, lz - 20, 0.012, 1.5);
+        h = 4.5 + terrace379(n * 9.5 + n2 * 2.5, 2.0, 0.42);
+        if (br < 0.038 && inland > 0.4) { h = Math.min(h, 0.2); rv = 1; }
+        else if (br < 0.068 && inland > 0.4) { h = Math.min(h, 2.8); }
+      } else if (region === 'heather_moor') {
+        /* Pink / Heather terraced valley + snowy Highland peaks rising north */
+        var northRise = ss((-lz - 120) / 140);
+        var hPeak = ridged(x * 0.009 + 3.3, z * 0.009 - 1.9);
+        var hStream = streamWave(lx - 15, lz + 30, 0.013, 1.75);
+        h = 4.5 + terrace379(n * 11 + n2 * 3, 2.0, 0.36) + northRise * (10 + hPeak * 26);
+        if (hStream < 0.044 && northRise < 0.45 && inland > 0.35) { h = Math.min(h, 0.2); rv = 1; }
+        else if (hStream < 0.075 && northRise < 0.45 && inland > 0.35) { h = Math.min(h, 2.5 + (hStream - 0.044) * 55); }
+        else if (Math.abs(hStream - 0.12) < 0.016 && northRise < 0.5 && inland > 0.4) { isTrail = 1; }
+      } else if (region === 'juniper_moor' || region === 'emerald_glens' || region === 'killarney_woods') {
+        /* Lush mountain-free terraced rolling Irish hills & emerald glens */
+        var irRiv = streamWave(lx + 110, lz - 50, 0.012, 1.65);
+        h = 4.0 + terrace379(n * 9.5 + ridged(x * 0.011, z * 0.011) * 4.5, 2.0, 0.45);
+        if (irRiv < 0.04 && inland > 0.4) { h = Math.min(h, 0.2); rv = 1; }
+        else if (irRiv < 0.07 && inland > 0.4) { h = Math.min(h, 2.4 + (irRiv - 0.04) * 50); }
+      } else if (region === 'alder_fens') {
+        var fenCh = streamWave(lx, lz, 0.018, 2.1);
+        h = 2.0 + terrace379(n * 4.5, 1.5, 0.5);
+        if (fenCh < 0.095 && inland > 0.25) { h = -0.3; rv = 1; }
+        else if (fenCh < 0.14 && inland > 0.25) { h = 1.4; }
+      } else if (region === 'snowdonia') {
+        var sr1 = ridged(x * 0.010, z * 0.010);
+        var sr2 = ridged(x * 0.026 + 4.7, z * 0.026 - 3.1);
+        h = 9 + terrace379(sr1 * 32, 3.0, 0.42) + sr2 * 9;
+      } else if (region === 'yew_woods') {
+        /* Flat / gently rolling ancient forest floor — NO mountains! */
+        h = 3.6 + n * 3.4 + n2 * 1.2;
+      } else if (region === 'hawthorn_scrub') {
+        /* STRICTLY DARK EARTHY / BASALT / CHARCOAL TERRACED VOLCANIC VALLEYS + LAVA RIVERS (ZERO PURPLE!) */
+        var hr1 = ridged(x * 0.011 - 2.3, z * 0.011 + 4.1);
+        var lav = streamWave(lx + 25, lz - 18, 0.014, 1.9);
+        var lav2 = streamWave(lx * 0.7 - lz * 0.7, lx * 0.7 + lz * 0.7, 0.016, 1.4);
+        var lavD = Math.min(lav, lav2 * 1.15);
+        h = 5.0 + terrace379(n * 10 + hr1 * 14, 2.0, 0.35);
+        if (lavD < 0.048 && inland > 0.35) {
+          h = Math.min(h, 2.2);
+          isLava = 1;
+        } else if (lavD < 0.082 && inland > 0.35) {
+          h = Math.min(h, 3.2 + (lavD - 0.048) * 35);
+          isMagmaEdge = 1;
+        }
+      } else if (region === 'oak_woods') {
+        var oakRiv = streamWave(lx - 45, lz + 25, 0.011, 1.5);
+        h = 4.2 + terrace379(n * 9.5 + n2 * 2.5, 2.0, 0.42);
+        if (oakRiv < 0.036 && Math.hypot(lx - 200, lz - 180) > 85 && inland > 0.4) { h = Math.min(h, 0.2); rv = 1; }
+      } else if (region === 'outer_continent') {
+        var ocM = ridged(x * 0.0075 + 1.1, z * 0.0075 - 2.9);
+        var ocRiv = streamWave(lx, lz, 0.0095, 1.75);
+        h = 4.8 + terrace379(n * 8.5, 2.0, 0.45) + Math.pow(ocM, 1.35) * 28;
+        if (ocRiv < 0.046 && ocM < 0.55 && inland > 0.38) { h = Math.min(h, 0.2); rv = 1; }
+        else if (ocRiv < 0.08 && ocM < 0.55 && inland > 0.38) { h = Math.min(h, 2.6 + (ocRiv - 0.046) * 50); }
       }
+
       h = 1.2 + (h - 1.2) * inland;
-      if (inland < 0.35) h = Math.min(h, 1.5 + inland * 6);
+      if (inland < 0.32 && !rv && !isLava) h = Math.min(h, 1.4 + inland * 6.5);
       out.h = h;
       out.land = 1;
       out.region = region;
-      if (h <= 2.2) out.top = T.SAND;
-      else if (region === 'heather_moor') out.top = T.HEATHER || T.GRASS;
-      else if (region === 'juniper_moor') out.top = (fbm(x * 0.035, z * 0.035) > 0.72) ? (T.HEATHER || T.GRASS) : T.GRASS;
-      else if (region === 'snowdonia' && h > 22) out.top = h > 32 ? (T.PACKSNOW || T.STONE) : T.STONE;
-      else if (region === 'scots_pine' && h > 24) out.top = T.STONE;
-      else if (region === 'scots_pine' && h > 20) out.top = T.PACKSNOW || T.STONE;
-      else if (region === 'hawthorn_scrub') out.top = T.DIRT;
-      else out.top = T.GRASS;
+      out.river = rv;
+      out.lava = isLava;
+
+      /* Surface & subsurface block selection */
+      if (rv) {
+        out.top = T.WATER; out.sub = GV;
+      } else if (isLava) {
+        out.top = LV; out.sub = OB;
+      } else if (isMagmaEdge) {
+        out.top = n3 > 0.45 ? MG : OB; out.sub = DS;
+      } else if (isTrail) {
+        out.top = n3 > 0.5 ? T.COBBLE : GV; out.sub = T.STONE; out.path = 1;
+      } else if (region === 'hawthorn_scrub') {
+        /* ZERO PURPLE! Strictly dark earthy brown / charcoal / basalt / obsidian */
+        if (h > 18) { out.top = n3 > 0.5 ? BC : SL; out.sub = DS; out.steep = 1; }
+        else if (h > 12) { out.top = n2 > 0.55 ? SL : (n3 > 0.5 ? DS : OB); out.sub = DS; }
+        else { out.top = n2 > 0.62 ? T.PEAT : (n2 > 0.28 ? PZ : T.DIRT); out.sub = DS; }
+      } else if (h <= 1.5 && region !== 'outer_continent' && region !== 'alder_fens') {
+        out.top = T.SAND; out.sub = T.SAND;
+      } else if (region === 'heather_moor') {
+        if (h > 25 + n2 * 4) { out.top = SN; out.sub = SL; }
+        else if (h > 18 + n2 * 3) { out.top = n3 > 0.5 ? SL : T.STONE; out.sub = DS; out.steep = 1; }
+        else if (n2 > 0.68) { out.top = T.BLOSSOM || T.HEATHER; out.sub = T.DIRT; }
+        else if (n2 < 0.22) { out.top = T.PEAT; out.sub = T.DIRT; }
+        else if (n3 > 0.72) { out.top = T.GRASS; out.sub = T.DIRT; }
+        else { out.top = T.HEATHER || T.GRASS; out.sub = T.DIRT; }
+      } else if (region === 'scots_pine') {
+        if (h > 24 + n2 * 4) { out.top = SN; out.sub = SL; }
+        else if (h > 17 + n2 * 3) { out.top = n3 > 0.5 ? SL : T.STONE; out.sub = DS; out.steep = 1; }
+        else { out.top = n2 > 0.72 ? T.HEATHER : (n2 < 0.26 ? PZ : (n3 > 0.72 ? MS : T.GRASS)); out.sub = T.DIRT; }
+      } else if (region === 'snowdonia') {
+        if (h > 33 + n2 * 4) { out.top = SN; out.sub = SL; }
+        else if (h > 16 + n2 * 4) { out.top = n3 > 0.65 ? GV : (n3 > 0.28 ? SL : DS); out.sub = SL; out.steep = 1; }
+        else { out.top = n2 > 0.6 ? MS : (n2 < 0.25 ? GV : T.GRASS); out.sub = T.STONE; }
+      } else if (region === 'alder_fens') {
+        out.top = h < 2.2 ? (n3 > 0.5 ? T.MUD : T.PEAT) : (n2 > 0.55 ? MS : T.GRASS);
+        out.sub = T.PEAT;
+      } else if (region === 'yew_woods') {
+        out.top = n2 > 0.55 ? (n3 > 0.5 ? MB : MS) : (n2 < 0.25 ? PZ : T.GRASS);
+        out.sub = T.DIRT;
+      } else if (region === 'juniper_moor') {
+        out.top = (n2 > 0.68) ? (T.HEATHER || T.GRASS) : (n3 > 0.76 ? MS : T.GRASS);
+        out.sub = T.DIRT;
+      } else if (region === 'emerald_glens' || region === 'killarney_woods') {
+        out.top = n2 > 0.65 ? MS : (region === 'killarney_woods' && n2 < 0.22 ? PZ : T.GRASS);
+        out.sub = T.DIRT;
+      } else if (region === 'birch_woods') {
+        out.top = n2 > 0.72 ? MS : (n2 < 0.22 ? PZ : T.GRASS);
+        out.sub = T.DIRT;
+      } else if (region === 'outer_continent') {
+        /* Lush green terraced continents — NO sandy desert! */
+        if (h > 27 + n2 * 4) { out.top = SN; out.sub = SL; }
+        else if (h > 19 + n2 * 3) { out.top = n3 > 0.5 ? SL : T.STONE; out.sub = DS; out.steep = 1; }
+        else { out.top = n2 > 0.68 ? MS : (n2 < 0.22 ? PZ : T.GRASS); out.sub = T.DIRT; }
+      } else {
+        out.top = n2 > 0.74 ? MS : (n2 < 0.2 ? PZ : T.GRASS);
+        out.sub = T.DIRT;
+      }
 
       if (region === 'snowdonia') {
         var sp = snowPath(lx, lz);
-        if (sp.d < 3.2) {
-          var target = 8 + sp.t * 22;
-          out.h = out.h * 0.15 + target * 0.85;
-          out.top = T.GRAVEL || T.COBBLE;
+        if (sp.d < 3.4) {
+          var target = 8 + sp.t * 24;
+          out.h = out.h * 0.12 + target * 0.88;
+          out.top = sp.d > 2.4 ? T.COBBLE : GV;
+          out.sub = SL;
           out.path = 1;
-        }
-      }
-      if (region === 'outer_continent' && out.land && inland > 0.45) {
-        var river = Math.abs(Math.sin(lx * 0.011 + Math.sin(lz * 0.007) * 1.7) + Math.sin(lz * 0.009 - lx * 0.004) * 0.35);
-        if (river < 0.045) {
-          out.h = Math.min(out.h, 0.2);
-          out.top = T.WATER;
-          out.river = 1;
         }
       }
       if (region === 'oak_woods') {
@@ -194756,16 +194905,15 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       }
       if (region === 'yew_woods') {
         var yd = Math.hypot(lx - 50, lz - 700);
-        if (yd < 16) { out.h = 4.4; out.top = T.GRASS; }
+        if (yd < 18) { out.h = 4.4; out.top = T.GRASS; out.sub = T.DIRT; }
       }
-      var maxH = (typeof H === 'number' ? H : 90) - SEA0() - 5;
       out.h = cl(out.h, -5, maxH);
       return out;
     }
 
     var shore = ss(cl((field + 0.16) / 0.18, 0, 1));
     out.h = -4.2 + shore * 5.2;
-    out.top = out.h > 0.4 ? T.SAND : T.SAND;
+    out.top = T.SAND; out.sub = T.SAND;
     out.region = 'ocean';
     out.land = out.h > 0.6 ? 1 : 0;
     return out;
@@ -195103,81 +195251,164 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       if (sm.h < 0 && y <= SEA0()) return T.WATER;
       var tree = treeBlock(x, y, z, sm, top);
       if (tree) return tree;
-      if (y === top + 1 && sm.land && !sm.river && !sm.path && sm.h >= 1.2 && (sm.top === T.GRASS || sm.top === T.HEATHER)) {
-        var fp = local(x, z), fs = scale();
-        var flx = fp[0] / fs, flz = fp[1] / fs;
-        if (!(sm.region === 'oak_woods' && Math.hypot(flx - 200, flz - 180) < 20)) {
-          var fh = hs(x * 1.7 + 13.3, z * 2.3 - 7.1);
-          if (fh < 0.11) return T.TALLGRASS;
-          if (fh < 0.128) {
-            if (sm.region === 'heather_moor') return T.THISTLE;
-            if (sm.region === 'yew_woods' || sm.region === 'scots_pine') return T.FERN || 238;
-            var fw = hs(x * 5.1 - 3.7, z * 4.3 + 9.2);
-            return fw < 0.35 ? T.DANDELION : fw < 0.65 ? T.BLUEBELL : fw < 0.85 ? T.DAFFODIL : T.THISTLE;
+      if (y === top + 1 && sm.land && !sm.river && !sm.lava && !sm.path && sm.h >= 1.2) {
+        var tp = sm.top;
+        if (tp === T.GRASS || tp === T.HEATHER || tp === (T.MOSS || 144) || tp === (T.MOSSBLK || 401) || tp === (T.PODZOL || 142)) {
+          var fp = local(x, z), fs = scale();
+          var flx = fp[0] / fs, flz = fp[1] / fs;
+          if (!(sm.region === 'oak_woods' && Math.hypot(flx - 200, flz - 180) < 24)) {
+            var fh = hs(x * 1.7 + 13.3, z * 2.3 - 7.1);
+            if (sm.region === 'alder_fens' && sm.h < 2.6 && fh < 0.22) return T.REEDS || 239;
+            if (sm.region === 'hawthorn_scrub') {
+              if (fh < 0.03) return T.COBBLE;
+              return 0;
+            }
+            if (fh < 0.115) return T.TALLGRASS;
+            if (fh < 0.145) {
+              if (sm.region === 'heather_moor') return fh < 0.13 ? T.THISTLE : T.BLUEBELL;
+              if (sm.region === 'yew_woods' || sm.region === 'scots_pine' || sm.region === 'outer_realms' || sm.region === 'killarney_woods') return T.FERN || 238;
+              var fw = hs(x * 5.1 - 3.7, z * 4.3 + 9.2);
+              return fw < 0.35 ? T.DANDELION : fw < 0.65 ? T.BLUEBELL : fw < 0.85 ? T.DAFFODIL : T.THISTLE;
+            }
           }
         }
       }
       return 0;
     }
-    if (y === top) return sm.river ? T.WATER : (sm.top || T.GRASS);
-    if (y > top - 3) return sm.top === T.SAND ? T.SAND : (sm.top === T.STONE ? T.STONE : T.DIRT);
+    if (y === top) return sm.river ? T.WATER : (sm.lava ? (T.LAVA || 52) : (sm.top || T.GRASS));
+    if (y > top - 4) {
+      if (sm.lava) return T.OBSIDIAN || 189;
+      if (sm.sub) return sm.sub;
+      return sm.top === T.SAND ? T.SAND : (sm.top === T.STONE ? T.STONE : T.DIRT);
+    }
     if (y < 2) return T.DEEPSLATE || T.STONE;
+    if (sm.region === 'hawthorn_scrub' || sm.region === 'snowdonia') return ((y & 3) === 0) ? (T.SLATE || 152) : (T.DEEPSLATE || T.STONE);
+    if (sm.region === 'ice_wall' && y > SEA0() + 4) return (T.PACKSNOW || T.SNOW || 255);
     return T.STONE;
   }
   U.blockAt = blockAt;
   U.sample = sample;
   U.topYOf = topYOf;
 
-  function treeKind(region) {
-    if (region === 'scots_pine' || region === 'outer_realms') return 'pine';
-    if (region === 'birch_woods') return 'birch';
+  function treeKind(region, hHash) {
+    if (region === 'scots_pine') return 'pine';
+    if (region === 'outer_realms') return hHash < 0.82 ? 'pine' : 'yew';
+    if (region === 'birch_woods') return hHash < 0.8 ? 'birch' : 'oak';
+    if (region === 'heather_moor') return hHash < 0.62 ? 'blossom' : (hHash < 0.85 ? 'birch' : 'juniper');
     if (region === 'yew_woods') return 'yew';
     if (region === 'hawthorn_scrub') return 'black';
-    if (region === 'oak_woods') return 'oak';
+    if (region === 'oak_woods') return hHash < 0.78 ? 'oak' : 'birch';
+    if (region === 'alder_fens') return 'alder';
     if (region === 'snowdonia') return 'pine';
-    if (region === 'outer_continent' || region === 'emerald_glens' || region === 'alder_fens') return 'oak';
-    if (region === 'killarney_woods') return 'yew';
-    if (region === 'juniper_moor') return 'oak';
+    if (region === 'outer_continent') return hHash < 0.55 ? 'oak' : 'pine';
+    if (region === 'emerald_glens') return hHash < 0.7 ? 'oak' : 'birch';
+    if (region === 'killarney_woods') return hHash < 0.5 ? 'oak' : (hHash < 0.8 ? 'yew' : 'alder');
+    if (region === 'juniper_moor') return hHash < 0.65 ? 'juniper' : 'oak';
     return '';
   }
+
+  /* v1.2.379: O(1) sculpted pro-builder multi-tier trees */
   function treeBlock(x, y, z, sm, top) {
-    var _dy0 = y - top;
-    if (_dy0 < 1 || _dy0 > 10) return 0;
-    if (!sm.land || sm.h < 1.5 || sm.path) return 0;
+    var dy = y - top;
+    if (dy < 1 || dy > 15) return 0;
+    if (!sm.land || sm.h < 1.8 || sm.path || sm.river || sm.lava) return 0;
     var region = sm.region;
-    var kind = treeKind(region);
-    if (!kind) return 0;
-    var p = local(x, z);
-    var s = scale();
+    if (region === 'ice_wall' || region === 'ocean' || region === 'space') return 0;
+    if ((region === 'scots_pine' || region === 'snowdonia' || region === 'outer_realms' || region === 'outer_continent' || region === 'heather_moor') && sm.h > 21) return 0;
+    var p = local(x, z), s = scale();
     var lx = p[0] / s, lz = p[1] / s;
-    if (region === 'oak_woods' && Math.hypot(lx - 200, lz - 180) < 30) return 0;
-    if (region === 'yew_woods') {
-      var yd = Math.hypot(lx - 50, lz - 700);
-      if (yd < 16) return 0;
-    }
-    var dens = region === 'yew_woods' ? 0.22 : region === 'oak_woods' ? 0.10 : region === 'hawthorn_scrub' ? 0.12 : region === 'outer_realms' ? 0.14 : 0.07;
+    if (region === 'oak_woods' && Math.hypot(lx - 200, lz - 180) < 34) return 0;
+    if (region === 'yew_woods' && Math.hypot(lx - 50, lz - 700) < 18) return 0;
+
+    var cell = 7;
+    var cx = Math.floor(x / cell), cz = Math.floor(z / cell);
+    var h0 = hs(cx * 3.17 + 1.3, cz * 7.73 - 2.9);
+    var dens = region === 'yew_woods' ? 0.58
+      : region === 'killarney_woods' ? 0.52
+      : region === 'scots_pine' ? 0.44
+      : region === 'outer_realms' ? 0.48
+      : region === 'oak_woods' ? 0.34
+      : region === 'birch_woods' ? 0.38
+      : region === 'alder_fens' ? 0.34
+      : region === 'outer_continent' ? 0.36
+      : region === 'heather_moor' ? 0.24
+      : region === 'hawthorn_scrub' ? 0.28
+      : region === 'emerald_glens' ? 0.24
+      : region === 'juniper_moor' ? 0.26
+      : region === 'snowdonia' ? 0.16
+      : 0.15;
     if (region === 'yew_woods') {
       var yd2 = Math.hypot(lx - 50, lz - 700);
-      if (yd2 >= 16 && yd2 < 36) dens = 0.42;
+      if (yd2 >= 18 && yd2 < 42) dens = 0.72;
     }
-    var cell = 5;
-    var cx = Math.floor(x / cell), cz = Math.floor(z / cell);
-    if (hs(cx * 3.1, cz * 7.7) > dens) return 0;
-    var tx = cx * cell + 1 + Math.floor(hs(cx, cz) * (cell - 2));
-    var tz = cz * cell + 1 + Math.floor(hs(cx + 9, cz - 4) * (cell - 2));
+    if (h0 > dens) return 0;
+
+    var tx = cx * cell + 3, tz = cz * cell + 3;
+    var dx = x - tx, dz = z - tz, adx = Math.abs(dx), adz = Math.abs(dz);
+    if (adx > 3 || adz > 3) return 0;
+    var h1 = hs(cx * 11.3 - 4.1, cz * 5.9 + 8.7);
+    var kind = treeKind(region, h1);
+    if (!kind) return 0;
+
     var log = T.LOG, leaf = T.LEAVES;
-    if (kind === 'pine') { log = T.PINELOG || T.LOG; leaf = T.PINELEAVES || T.LEAVES; }
-    if (kind === 'birch') { log = T.BIRCHLOG || T.LOG; leaf = T.BIRCHLEAVES || T.LEAVES; }
-    if (kind === 'yew') { log = T.YEWLOG || T.LOG; leaf = T.YEWLEAVES || T.LEAVES; }
-    if (kind === 'black') { log = T.ROTLOG || T.LOG; leaf = T.ROTLEAVES || T.LEAVES; }
-    var th = kind === 'yew' ? 7 : kind === 'pine' ? 8 : 6;
-    var dy = y - top;
-    if (x === tx && z === tz && dy >= 1 && dy <= th) return log;
-    if (dy < th - 2 || dy > th + 1) return 0;
-    var rr = kind === 'pine' ? 2 : 2;
-    if (Math.abs(x - tx) > rr || Math.abs(z - tz) > rr) return 0;
-    if (Math.abs(x - tx) + Math.abs(z - tz) > rr + 1) return 0;
-    if (x === tx && z === tz && dy <= th) return log;
+    if (kind === 'pine') { log = T.PINELOG || 135; leaf = T.PINELEAVES || 146; }
+    else if (kind === 'birch') { log = T.BIRCHLOG || 136; leaf = T.BIRCHLEAVES || 147; }
+    else if (kind === 'blossom') { log = T.BIRCHLOG || 136; leaf = T.BLOSSOM || 134; }
+    else if (kind === 'yew') { log = T.YEWLOG || 139; leaf = T.YEWLEAVES || 250; }
+    else if (kind === 'alder') { log = T.ALDERLOG || 137; leaf = T.ALDERLEAVES || 148; }
+    else if (kind === 'black') { log = T.ROTLOG || 138; leaf = T.ROTLEAVES || 149; }
+    else if (kind === 'juniper') { log = T.PINELOG || 135; leaf = T.JUNIPERLEAVES || 253; }
+
+    var h2 = hs(cx * 17.1 + 2.2, cz * 13.7 - 6.4);
+    var d2 = dx * dx + dz * dz;
+
+    if (kind === 'juniper') {
+      if (dy > 3) return 0;
+      if (dx === 0 && dz === 0 && dy === 1) return log;
+      if (dy === 1 && d2 <= 2) return leaf;
+      if (dy === 2 && d2 <= 2 && (adx + adz <= 1 || h2 > 0.45)) return leaf;
+      if (dy === 3 && dx === 0 && dz === 0) return leaf;
+      return 0;
+    }
+
+    if (kind === 'pine') {
+      var th = 9 + Math.floor(h2 * 4);
+      if (dx === 0 && dz === 0 && dy <= th) return log;
+      if (dy === th + 1 && dx === 0 && dz === 0) return leaf;
+      if (dy === th + 2 && dx === 0 && dz === 0) return leaf;
+      if (dy < 3 || dy > th) return 0;
+      var rel = th - dy;
+      var rad = rel <= 1 ? 1 : (rel <= 4 ? 2 : (rel % 2 === 0 ? 3 : 2));
+      if (adx > rad || adz > rad) return 0;
+      if (adx === rad && adz === rad && rad >= 2) return 0;
+      if (rad === 3 && adx + adz > 4) return 0;
+      return leaf;
+    }
+
+    if (kind === 'black') {
+      /* Gnarled dead black-wood tree: crooked dark branches, very sparse dark leaves, ZERO purple */
+      var thB = 7 + Math.floor(h2 * 4);
+      if (dx === 0 && dz === 0 && dy <= thB) return log;
+      if (dy === 1 && adx + adz === 1 && hs(x * 3.1, z * 5.7) < 0.45) return log;
+      if (dy === thB - 3 && ((dz === 0 && adx <= 2 && dx > 0) || (dx === 0 && adz <= 2 && dz < 0))) return log;
+      if (dy === thB - 1 && ((dz === 0 && adx <= 2 && dx < 0) || (dx === 0 && adz <= 2 && dz > 0))) return log;
+      if (dy === thB && d2 <= 2 && (adx + adz === 1)) return log;
+      if (dy >= thB - 2 && dy <= thB + 1 && d2 <= 5 && hs(x * 9.3 + dy, z * 7.1 - dy) < 0.22) return leaf;
+      return 0;
+    }
+
+    /* Grand Oak / Silver Birch / Pink Blossom / Ancient Yew / Wetland Alder */
+    var thG = (kind === 'yew' ? 9 : kind === 'oak' ? 8 : 7) + Math.floor(h2 * 3);
+    if (dx === 0 && dz === 0 && dy <= thG) return log;
+    if ((kind === 'oak' || kind === 'yew') && dy === 1 && adx + adz === 1 && hs(x * 4.3, z * 6.1) < 0.5) return log;
+    var cBot = thG - 3, cTop = thG + 2;
+    if (dy < cBot || dy > cTop) return 0;
+    var rMax = (dy === cBot || dy === cTop) ? 2 : 3;
+    if (kind === 'birch' && rMax === 3 && (dy === cTop - 1)) rMax = 2;
+    if (adx > rMax || adz > rMax) return 0;
+    if (rMax === 3 && d2 > 10) return 0;
+    if (rMax === 2 && adx === 2 && adz === 2 && (dy === cTop || h2 < 0.5)) return 0;
+    if (rMax === 3 && d2 >= 9 && hs(x * 5.7 + dy, z * 3.9 - dy) < 0.35) return 0;
     return leaf;
   }
 
@@ -195294,20 +195525,48 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
 
   function writeColumn(x, z, spots) {
     if (nearCastle(x, z, spots)) return;
+    var base = (x * H) * D + z;
+    world[base] = T.DEEPSLATE || T.STONE;
+    /* Fast direct copy for v1.2.377 sculpted spawn valley */
+    if (vgState === 1 && vgWorld === world) {
+      var vlx = x - vgX0, vlz = z - vgZ0;
+      if (vlx >= 0 && vlx < VG_N && vlz >= 0 && vlz < VG_N) {
+        var vBase = (vlx * VG_N + vlz) * VG_H;
+        if (valleyGrid[vBase + 1] !== VG_PASS) {
+          var vTop = vgTop[vlx * VG_N + vlz];
+          for (var vy = 1; vy < H; vy++) {
+            world[base + vy * D] = vy < VG_H ? valleyGrid[vBase + vy] : 0;
+          }
+          try {
+            if (typeof g9cols !== 'undefined' && g9cols && g9cols.length >= (x * D + z) * 2 + 2) {
+              g9cols[(x * D + z) * 2] = vTop >= 0 ? vTop : SEA0();
+              g9cols[(x * D + z) * 2 + 1] = 0;
+            }
+          } catch (_) {}
+          return;
+        }
+      }
+    }
     var sm = sample(x, z);
     var top = sm.void ? 0 : topYOf(sm.h);
-    var base = (x * H) * D + z;
-    var yMax = Math.min(H - 1, Math.max(top + 12, SEA0() + 2));
-    world[base] = T.DEEPSLATE || T.STONE;
+    var yMax = Math.min(H - 1, Math.max(top + 15, SEA0() + 2));
+    var topB = sm.river ? T.WATER : (sm.lava ? (T.LAVA || 52) : (sm.top || T.GRASS));
+    var subB = sm.lava ? (T.OBSIDIAN || 189) : (sm.sub || (sm.top === T.SAND ? T.SAND : (sm.top === T.STONE ? T.STONE : T.DIRT)));
+    var deepDark = (sm.region === 'hawthorn_scrub' || sm.region === 'snowdonia');
+    var isIce = (sm.region === 'ice_wall');
+    var sea = SEA0();
     for (var y = 1; y < H; y++) {
       var v = 0;
-      if (y > yMax) v = 0;
-      else if (sm.void) v = 0;
+      if (y > yMax || sm.void) v = 0;
       else if (y < top) {
         var dd = top - y;
-        v = dd < 3 ? (sm.top === T.SAND ? T.SAND : T.DIRT) : (y < 3 ? (T.DEEPSLATE || T.STONE) : T.STONE);
-      } else if (y === top) v = sm.top;
-      else if (sm.h < 0 && y <= SEA0()) v = T.WATER;
+        if (dd < 4) v = subB;
+        else if (y < 2) v = T.DEEPSLATE || T.STONE;
+        else if (deepDark) v = ((y & 3) === 0) ? (T.SLATE || 152) : (T.DEEPSLATE || T.STONE);
+        else if (isIce && y > sea + 4) v = T.PACKSNOW || T.SNOW || 255;
+        else v = T.STONE;
+      } else if (y === top) v = topB;
+      else if (sm.h < 0 && y <= sea) v = T.WATER;
       else v = treeBlock(x, y, z, sm, top) || 0;
       world[base + y * D] = v;
     }
@@ -195400,7 +195659,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   function standLanding376(x, z) {
     x = Math.floor(x); z = Math.floor(z);
     function solid(b) {
-      if (!b || b === T.WATER || b === T.LAVA) return false;
+      if (!b || b === T.WATER || b === T.LAVA || b === (T.MAGMA || 208)) return false;
       try { if (typeof PLANT !== 'undefined' && PLANT && PLANT[b]) return false; } catch (_) {}
       try { if (typeof LEAFY !== 'undefined' && LEAFY && LEAFY[b]) return false; } catch (_) {}
       return true;
@@ -195444,8 +195703,11 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       if (sm.void) return;
       var top = topYOf(sm.h);
       var base = (x * H) * D + z;
-      var b = world[base + top * D];
-      if (b === sm.top && world[base]) return;
+      var vt0 = valleyTop377(x, z);
+      var chkY = vt0 >= 0 ? vt0 : top;
+      var expB = vt0 >= 0 ? blockAt(x, chkY, z) : sm.top;
+      var b = world[base + chkY * D];
+      if (b === expB && world[base]) return;
       buildSpawnZone376(true);
       U.spawnRestamp376 = (U.spawnRestamp376 || 0) + 1;
     } catch (e) { ERR('restamp376', e); }
@@ -195457,7 +195719,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
         if (sm2.void) continue;
         var top2 = topYOf(sm2.h);
         var base2 = (Lz[0] * H) * D + Lz[1];
-        if (world[base2 + top2 * D] === sm2.top && world[base2]) continue;
+        if (world[base2 + top2 * D] === blockAt(Lz[0], top2, Lz[1]) && world[base2]) continue;
         buildLandingZone376(Lz[0], Lz[1], Lz[2]);
         U.landingRestamp376 = (U.landingRestamp376 || 0) + 1;
       }
@@ -195472,29 +195734,13 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var t0 = performance.now();
     var spots = castleSpots();
     var _sl = 0;
-    while (rewriteX < W && _sl < 12 && performance.now() - t0 < 4) {
+    while (rewriteX < W && _sl < 4 && performance.now() - t0 < 2.2) {
       _sl++;
       var x = rewriteX++;
       for (var z = 0; z < D; z++) {
         if (spawnDone376 && spawnDone376[x * D + z] && world[(x * H) * D + z]) continue;
         if (nearCastle(x, z, spots)) continue;
-        var sm = sample(x, z);
-        var top = sm.void ? 0 : topYOf(sm.h);
-        var base = (x * H) * D + z;
-        var yMax = Math.min(H - 1, Math.max(top + 12, SEA0() + 2));
-        for (var y = 1; y < H; y++) {
-          var v = 0;
-          if (y > yMax) v = 0;
-          else if (sm.void) v = 0;
-          else if (y < top) {
-            var dd = top - y;
-            v = dd < 3 ? (sm.top === T.SAND ? T.SAND : T.DIRT) : (y < 3 ? (T.DEEPSLATE || T.STONE) : T.STONE);
-            if (false && naturalCave(x, y, z, sm, top)) v = 0;
-          } else if (y === top) v = sm.top;
-          else if (sm.h < 0 && y <= SEA0()) v = T.WATER;
-          else v = treeBlock(x, y, z, sm, top) || 0;
-          world[base + y * D] = v;
-        }
+        writeColumn(x, z, spots);
       }
       U.rewritten = rewriteX;
     }
@@ -195540,7 +195786,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   }
 
   function solidDry376(b) {
-    if (!b || b === T.WATER || b === T.LAVA) return false;
+    if (!b || b === T.WATER || b === T.LAVA || b === (T.MAGMA || 208)) return false;
     try { if (typeof PLANT !== 'undefined' && PLANT && PLANT[b]) return false; } catch (_) {}
     try { if (typeof LEAFY !== 'undefined' && LEAFY && LEAFY[b]) return false; } catch (_) {}
     return true;
