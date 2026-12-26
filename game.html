@@ -2179,7 +2179,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.381';
+const GAME_VERSION = '1.2.382';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF || isIOS) TEXSIZE = 256;   // GLX-C30 / v1.2.372: keep smaller tiles on Performance mode & iOS
 
@@ -194729,6 +194729,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     return [(W >> 1) - 298 * s, (D >> 1) + 632 * s];
   }
   U.center = center;
+  U.scale = scale;
 
   var R_ICE_IN = 2140, R_ICE_OUT = 2380, R_EDGE = 3080;
   U.radii = function () { var s = scale(); return { iceIn: R_ICE_IN * s, iceOut: R_ICE_OUT * s, edge: R_EDGE * s }; };
@@ -195114,21 +195115,38 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     return null;
   }
   function naturalCave(x, y, z, sm, top) {
-    if (!sm || sm.void || sm.h < 1.2) return false;
-    if (y <= 2 || y >= top) return false;
+    if (!sm || sm.void || sm.river || sm.lava || sm.region === 'ice_wall' || sm.h < 1.2) return false;
+    if (y <= 2 || y > top) return false;
+    var depth = top - y;
     if (sm.region === 'oak_woods') {
       var c = center(), s = scale();
-      if (Math.hypot(x - (c[0] + 200 * s), z - (c[1] + 180 * s)) < 24) return false;
+      var dSpawn = Math.hypot(x - (c[0] + 200 * s), z - (c[1] + 180 * s));
+      if (dSpawn < 22 && depth < 6) return false;
     }
-    var n1 = vn(x * 0.045, z * 0.045 + y * 0.07);
-    var n2 = vn(x * 0.045 + 17.3, z * 0.045 - y * 0.05 + 4.1);
-    var worm = Math.abs(n1 - 0.5) < 0.045 && Math.abs(n2 - 0.5) < 0.07;
-    var cavern = fbm(x * 0.02 + y * 0.03, z * 0.02 - y * 0.02) > 0.78 && y < top - 4 && y > 4;
-    if (worm || cavern) return true;
-    var depth = top - y;
-    if (depth <= 2 && sm.h > 8 && Math.abs(n1 - 0.5) < 0.03 && Math.abs(n2 - 0.5) < 0.06) return true;
+    var n1 = vn(x * 0.042, z * 0.042 + y * 0.068);
+    var n2 = vn(x * 0.042 + 17.3, z * 0.042 - y * 0.052 + 4.1);
+    if (depth === 0) {
+      /* Visible natural hillside/mountain cave mouths breaking through the surface */
+      if (sm.h < 4.5) return false;
+      var m1 = vn(x * 0.042, z * 0.042 + (y - 1) * 0.068);
+      var m2 = vn(x * 0.042 + 17.3, z * 0.042 - (y - 1) * 0.052 + 4.1);
+      return Math.abs(m1 - 0.5) < 0.052 && Math.abs(m2 - 0.5) < 0.072;
+    }
+    /* Winding 3D worm tunnels */
+    if (Math.abs(n1 - 0.5) < 0.058 && Math.abs(n2 - 0.5) < 0.078) {
+      if (depth <= 2 && sm.h < 4.5) return false;
+      return true;
+    }
+    /* Spacious underground caverns */
+    if (y > 4 && depth >= 4) {
+      var cav = fbm(x * 0.022 + y * 0.031, z * 0.022 - y * 0.024);
+      if (cav > 0.74) return true;
+    }
+    /* Descending cave-mouth throat right under hillside openings */
+    if (depth <= 4 && sm.h >= 4.5 && Math.abs(n1 - 0.5) < 0.064 && Math.abs(n2 - 0.5) < 0.082) return true;
     return false;
   }
+  U.naturalCave = naturalCave;
 
 
   /* v1.2.377: Oak Woods spawn valley, sculpted once into one flat grid and read straight from blockAt. */
@@ -195409,16 +195427,31 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
 
   function blockAt(x, y, z) {
     x = Math.floor(x); y = Math.floor(y); z = Math.floor(z);
-    if (y >= 0 && y < VG_H) { var _vb = valleyAt377(x, y, z); if (_vb >= 0) return _vb; }
     var sm = sample(x, z);
+    if (y >= 0 && y < VG_H) {
+      var _vb = valleyAt377(x, y, z);
+      if (_vb >= 0) {
+        if (y > 2 && (_vb === T.STONE || _vb === T.DIRT || _vb === T.GRASS)) {
+          var _vt = valleyTop377(x, z);
+          if (_vt > 0) {
+            var _vu = x - vgSX, _vv = z - vgSZ;
+            var _inVillage = (_vu >= -16 && _vu <= 62 && Math.abs(_vv) <= 26);
+            if (y < _vt - 5 || (!_inVillage && y <= _vt)) {
+              if (naturalCave(x, y, z, sm, _vt)) return 0;
+            }
+          }
+        }
+        return _vb;
+      }
+    }
     if (sm.void) return 0;
     var cave = juniperCave(x, y, z, sm);
     if (cave !== null) return cave;
-    var top0 = topYOf(sm.h);
-    if (naturalCave(x, y, z, sm, top0)) return 0;
     var top = topYOf(sm.h);
+    if (naturalCave(x, y, z, sm, top)) return 0;
     if (y > top) {
       if (sm.h < 0 && y <= SEA0()) return T.WATER;
+      if (naturalCave(x, top, z, sm, top)) return 0;
       var tree = treeBlock(x, y, z, sm, top);
       if (tree) return tree;
       if (y === top + 1 && sm.land && !sm.river && !sm.lava && !sm.path && sm.h >= 1.2) {
@@ -195625,9 +195658,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
         try {
           var _ix = Math.floor(x), _iz = Math.floor(z);
           if (inStored(_ix, _iz) && y >= 0 && y < H) {
-            if (U.built || _ix < rewriteX || nearCastle(_ix, _iz)) return prev.apply(this, arguments);
-            var _wb = world[(_ix * H + Math.floor(y)) * D + _iz];
-            if (_wb) return _wb;
+            if (nearCastle(_ix, _iz) || isColDone382(_ix, _iz)) return prev.apply(this, arguments);
             return blockAt(x, y, z);
           }
           if (WIN.__gb6 && WIN.__gb6.blk) { var _gb = WIN.__gb6.blk(x, y, z); if (_gb !== undefined) return _gb; }
@@ -195678,6 +195709,24 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   }
 
   var rewriteWorld = null, rewriteX = 0;
+  /* v1.2.382: per-column bitset tracking which stored world[] columns hold Firmament terrain */
+  var colDone382 = null, colDoneWorld382 = null;
+  function ensureColDone382() {
+    if (colDoneWorld382 !== world || !colDone382 || colDone382.length !== (((W * D) + 7) >> 3)) {
+      colDone382 = new Uint8Array(((W * D) + 7) >> 3);
+      colDoneWorld382 = world;
+    }
+  }
+  function isColDone382(x, z) {
+    if (!colDone382 || colDoneWorld382 !== world) return false;
+    var bi = x * D + z;
+    return (colDone382[bi >> 3] & (1 << (bi & 7))) !== 0;
+  }
+  function markColDone382(x, z) {
+    ensureColDone382();
+    var bi = x * D + z;
+    colDone382[bi >> 3] |= (1 << (bi & 7));
+  }
   /* v1.2.376: Oak Woods spawn zone written up front. Background slices skip these columns. */
   var spawnDone376 = null, spawnDoneWorld376 = null, spawnZoneWorld376 = null;
   function ensureSpawnDone376() {
@@ -195731,21 +195780,28 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var deepDark = (sm.region === 'hawthorn_scrub' || sm.region === 'snowdonia');
     var isIce = (sm.region === 'ice_wall');
     var sea = SEA0();
+    var mouthOpen = !sm.void && naturalCave(x, top, z, sm, top);
     for (var y = 1; y < H; y++) {
       var v = 0;
       if (y > yMax || sm.void) v = 0;
-      else if (y < top) {
-        var dd = top - y;
-        if (dd < 4) v = subB;
-        else if (y < 2) v = T.DEEPSLATE || T.STONE;
-        else if (deepDark) v = ((y & 3) === 0) ? (T.SLATE || 152) : (T.DEEPSLATE || T.STONE);
-        else if (isIce && y > sea + 4) v = T.PACKSNOW || T.SNOW || 255;
-        else v = T.STONE;
-      } else if (y === top) v = topB;
-      else if (sm.h < 0 && y <= sea) v = T.WATER;
-      else v = treeBlock(x, y, z, sm, top) || 0;
+      else if (y <= top) {
+        var jc = juniperCave(x, y, z, sm);
+        if (jc !== null) v = jc;
+        else if (naturalCave(x, y, z, sm, top)) v = 0;
+        else if (y === top) v = topB;
+        else {
+          var dd = top - y;
+          if (dd < 4) v = subB;
+          else if (y < 2) v = T.DEEPSLATE || T.STONE;
+          else if (deepDark) v = ((y & 3) === 0) ? (T.SLATE || 152) : (T.DEEPSLATE || T.STONE);
+          else if (isIce && y > sea + 4) v = T.PACKSNOW || T.SNOW || 255;
+          else v = T.STONE;
+        }
+      } else if (sm.h < 0 && y <= sea) v = T.WATER;
+      else if (!mouthOpen) v = treeBlock(x, y, z, sm, top) || 0;
       world[base + y * D] = v;
     }
+    markColDone382(x, z);
     try {
       if (typeof g9cols !== 'undefined' && g9cols && g9cols.length >= (x * D + z) * 2 + 2) {
         g9cols[(x * D + z) * 2] = top;
@@ -195922,6 +195978,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     }
     if (rewriteX >= W) {
       try { dirtyAll = true; } catch (_) {}
+      U.storedBuilt = 1;
       U.built = 1;
     }
   }
@@ -196160,9 +196217,8 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       var g0 = getB;
       var g = function (x, y, z) {
         if (x >= 0 && x < W && z >= 0 && z < D && y >= 0 && y < H) {
-          var _gv = g0.call(this, x, y, z);
           var _gx = Math.floor(x), _gz = Math.floor(z);
-          if (_gv || U.built || !home() || _gx < rewriteX || nearCastle(_gx, _gz)) return _gv;
+          if (!home() || nearCastle(_gx, _gz) || isColDone382(_gx, _gz)) return g0.call(this, x, y, z);
           return blockAt(x, y, z);
         }
         if (!home()) return g0.call(this, x, y, z);
@@ -210722,7 +210778,10 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
 
   /* ---------- world mode ---------- */
   function discOn() { try { var dm = WIN.__discMap364; return !!(dm && dm.on !== 0 && typeof dm.regionAt === 'function'); } catch (_) { return false; } }
-  function discScale() { return (typeof W === 'number' && W > 0) ? W / 864 : 1; }
+  function discScale() {
+    try { var dm = WIN.__discMap364; if (dm && typeof dm.scale === 'function') { var s0 = dm.scale(); if (s0 > 0) return s0; } } catch (_) {}
+    return ((typeof W === 'number' && W > 0) ? W / 864 : 1) * 2.2;
+  }
   function discCenter() {
     try { var dm = WIN.__discMap364; if (dm && typeof dm.center === 'function') { var c = dm.center(); if (c && isFinite(c[0])) return [c[0], c[1]]; } } catch (_) {}
     var s = discScale(); return [(W >> 1) - 298 * s, (D >> 1) + 632 * s];
@@ -219559,7 +219618,10 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
 
   /* ---------- world mode ---------- */
   function discOn() { try { var dm = WIN.__discMap364; return !!(dm && dm.on !== 0 && typeof dm.regionAt === 'function'); } catch (_) { return false; } }
-  function discScale() { return (typeof W === 'number' && W > 0) ? W / 864 : 1; }
+  function discScale() {
+    try { var dm = WIN.__discMap364; if (dm && typeof dm.scale === 'function') { var s0 = dm.scale(); if (s0 > 0) return s0; } } catch (_) {}
+    return ((typeof W === 'number' && W > 0) ? W / 864 : 1) * 2.2;
+  }
   function discCenter() {
     try { var dm = WIN.__discMap364; if (dm && typeof dm.center === 'function') { var c = dm.center(); if (c && isFinite(c[0])) return [c[0], c[1]]; } } catch (_) {}
     var s = discScale(); return [(W >> 1) - 298 * s, (D >> 1) + 632 * s];
@@ -219850,7 +219912,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   function ready() {
     try { if (typeof started !== 'undefined' && !started) return false; } catch (_) {}
     if (!world || !world.length) return false;
-    try { var dm = WIN.__discMap364; if (dm && dm.on !== 0 && !dm.built && W >= 600) return false; } catch (_) {}
+    try { var dm = WIN.__discMap364; if (dm && dm.on !== 0 && !dm.earthHook && W >= 600) return false; } catch (_) {}
     return true;
   }
 
