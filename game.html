@@ -2179,7 +2179,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.385';
+const GAME_VERSION = '1.2.386';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF || isIOS) TEXSIZE = 256;   // GLX-C30 / v1.2.372: keep smaller tiles on Performance mode & iOS
 
@@ -39975,15 +39975,35 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
   // v1.1.38: generated blocks are cached in 8 high slabs per chunk column, so digging, walking and going down rebuild from the cache, not from the noise
   const SL = 8, SW = C + 2, cache = new Map(); let eV = -1, eL = [];
   function slab(ax, piv, cx, cz, sy) { const key = ax + '|' + piv.join() + '|' + cx + ',' + cz + ',' + sy; let A = cache.get(key); if (A) { cache.delete(key); cache.set(key, A); return A; }
-    const e = E(), c = e.E(), R = e.R, m = MS[ax], Z0 = (typeof __XZ !== 'undefined' && __XZ) ? __XZ : 0; A = new Uint16Array(SW * SL * SW); U.gen = (U.gen || 0) + 1;
-    for (let i = 0; i < SW; i++) for (let k = 0; k < SW; k++) { const lx = cx * C - 1 + i, lz = cz * C - 1 + k, ox = lx + 0.5 - piv[0], oz = lz + 0.5 - piv[2]; let gk = null;
-      for (let j = 0; j < SL; j++) { const oy = sy + j + 0.5 - piv[1], wx = Math.round(m[0][0] * ox + m[1][0] * oy + m[2][0] * oz + piv[0] - 0.5), wy = Math.round(m[0][1] * ox + m[1][1] * oy + m[2][1] * oz + piv[1] - 0.5), wz = Math.round(m[0][2] * ox + m[1][2] * oy + m[2][2] * oz + piv[2] - 0.5);
-        if (wx >= 0 && wx < W && wz < D && wz >= Z0 && wy >= 0) { continue; }   /* v1.1.96: surface owns Y0+ mesh; deep never dual-draws it. Y0 underside seal is __YB / bottom faces */
-        { const ft = e.fearth && e.fearth.top; if (ft && wy - SEA > ft(wx, wz)) continue; const fb = e.earth(wx, wy, wz); if (fb) A[(i * SL + j) * SW + k] = fb; } } }   /* v1.1.42: the flat Earth (v1.2.24: the round ball branch is removed) */
+    const e = E(), m = MS[ax], Z0 = (typeof __XZ !== 'undefined' && __XZ) ? __XZ : 0, ft = e.fearth && e.fearth.top; A = new Uint16Array(SW * SL * SW); U.gen = (U.gen || 0) + 1;
+    if (ax === 2) {
+      const bx0 = cx * C - 1, bz0 = cz * C - 1;
+      for (let i = 0; i < SW; i++) {
+        const wx = bx0 + i, inX = wx >= 0 && wx < W;
+        for (let k = 0; k < SW; k++) {
+          const wz = bz0 + k, inXZ = inX && wz < D && wz >= Z0;
+          if (inXZ && sy >= 0) continue;
+          const colTop = ft ? ft(wx, wz) : 1e9;
+          if (sy - SEA > colTop) continue;
+          const jMax = ft ? Math.min(SL, Math.floor(colTop + SEA - sy) + 1) : SL;
+          for (let j = 0; j < jMax; j++) {
+            const wy = sy + j;
+            if (inXZ && wy >= 0) continue;
+            const fb = e.earth(wx, wy, wz);
+            if (fb) A[(i * SL + j) * SW + k] = fb;
+          }
+        }
+      }
+    } else {
+      for (let i = 0; i < SW; i++) for (let k = 0; k < SW; k++) { const lx = cx * C - 1 + i, lz = cz * C - 1 + k, ox = lx + 0.5 - piv[0], oz = lz + 0.5 - piv[2];
+        for (let j = 0; j < SL; j++) { const oy = sy + j + 0.5 - piv[1], wx = Math.round(m[0][0] * ox + m[1][0] * oy + m[2][0] * oz + piv[0] - 0.5), wy = Math.round(m[0][1] * ox + m[1][1] * oy + m[2][1] * oz + piv[1] - 0.5), wz = Math.round(m[0][2] * ox + m[1][2] * oy + m[2][2] * oz + piv[2] - 0.5);
+          if (wx >= 0 && wx < W && wz < D && wz >= Z0 && wy >= 0) { continue; }   /* v1.1.96: surface owns Y0+ mesh; deep never dual-draws it. Y0 underside seal is __YB / bottom faces */
+          { if (ft && wy - SEA > ft(wx, wz)) continue; const fb = e.earth(wx, wy, wz); if (fb) A[(i * SL + j) * SW + k] = fb; } } }
+    }
     cache.set(key, A); if (cache.size > (PH ? 1500 : 3000)) cache.delete(cache.keys().next().value); return A; }
   U.cache = cache;
   // v1.1.38: missing slabs are generated a few at a time within the frame budget; a chunk is drawn once all its slabs are ready
-  function ready(ax, piv, cx, cz, y0, t1, bud) { for (let s0 = 0; s0 < NB; s0 += SL) { if (cache.has(ax + '|' + piv.join() + '|' + cx + ',' + cz + ',' + (y0 + s0))) continue; if (performance.now() - t1 > bud) return false; slab(ax, piv, cx, cz, y0 + s0); } return performance.now() - t1 < bud * 1.6; }
+  function ready(ax, piv, cx, cz, y0, t1, bud) { let built = 0; const maxS = (!U.hold && PH) ? 2 : 99; for (let s0 = 0; s0 < NB; s0 += SL) { if (cache.has(ax + '|' + piv.join() + '|' + cx + ',' + cz + ',' + (y0 + s0))) continue; if (built >= maxS || performance.now() - t1 > bud) return false; slab(ax, piv, cx, cz, y0 + s0); built++; } return performance.now() - t1 < bud * 1.6; }
   function fill(ax, piv, cx, cz, y0) { const e = E(); if (!TMP) TMP = new Uint16Array(PW * NB * PW); else TMP.fill(0); let any = false;
     for (let s0 = 0; s0 < NB; s0 += SL) { const A = slab(ax, piv, cx, cz, y0 + s0);
       for (let i = 0; i < SW; i++) for (let j = 0; j < SL; j++) { const src = (i * SL + j) * SW, dst = ((C - 1 + i) * NB + s0 + j) * PW + C - 1; TMP.set(A.subarray(src, src + SW), dst);
@@ -120111,18 +120131,23 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
     return v;
   }
   function crownCalc(x, y, z, reg) {
+    const myTop = topOf(x, z);
+    if (y <= myTop + 1 || y > myTop + 18) return 0;
     for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
       if (!dx && !dz) continue;
       const md = Math.max(Math.abs(dx), Math.abs(dz)), man = Math.abs(dx) + Math.abs(dz);
       if (md === 3 && man > 4) continue;
       const tx = x + dx, tz = z + dz;
+      const gtop = topOf(tx, tz);
+      if (y <= gtop || y > gtop + 16) continue;
+      const yLo = Math.max(gtop + 1, y - 3), yHi = Math.min(gtop + 16, y + 4);
       let isTrunk = false;
-      for (let yy = y - 3; yy <= y + 4; yy++) { if (isLog(baseAt(tx, yy, tz))) { isTrunk = true; break; } }
+      for (let yy = yLo; yy <= yHi; yy++) { if (isLog(baseAt(tx, yy, tz))) { isTrunk = true; break; } }
       if (!isTrunk) continue;
       let tt = -1;
-      for (let yy = y + 8; yy >= y - 6; yy--) { if (isLog(baseAt(tx, yy, tz))) { tt = yy; break; } }
+      const tHi = Math.min(gtop + 18, y + 8), tLo = Math.max(gtop + 1, y - 6);
+      for (let yy = tHi; yy >= tLo; yy--) { if (isLog(baseAt(tx, yy, tz))) { tt = yy; break; } }
       if (tt < 0) continue;
-      const gtop = topOf(tx, tz);
       const hgt = tt - gtop;
       if (hgt < 3) continue;
       const below = tt - y;
@@ -181321,25 +181346,43 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     return WD[IDX(x, y, z)] || 0;
   }
   var TID = { GRASS: 1, DIRT: 2, STONE: 3, HEATHER: 4, WATER: 5, SAND: 6, PEAT: 7, LOG: 8, LEAVES: 9, GRAVEL: 202 };
-  function tid(name, fb) { var T = gv('T'); try { if (T && typeof T[name] === 'number') return T[name]; } catch (_) {} return fb; }
-  function isWater(b) { return b === tid('WATER', 5); }
+  var _lhT = null, _lhPL = null, _lhLF = null, _lhLG = null, _lhWater = 5, _lhLog = 8, _lhLeaves = 9;
+  var _lhGrass = 1, _lhDirt = 2, _lhStone = 3, _lhHeather = 4, _lhSand = 6, _lhPeat = 7, _lhGravel = 202;
+  function refreshRefs() {
+    _lhT = gv('T') || null;
+    _lhPL = gv('PLANT') || null;
+    _lhLF = gv('LEAFY') || null;
+    _lhLG = gv('LOGGY') || null;
+    _lhWater = (_lhT && typeof _lhT.WATER === 'number') ? _lhT.WATER : 5;
+    _lhLog = (_lhT && typeof _lhT.LOG === 'number') ? _lhT.LOG : 8;
+    _lhLeaves = (_lhT && typeof _lhT.LEAVES === 'number') ? _lhT.LEAVES : 9;
+    _lhGrass = (_lhT && typeof _lhT.GRASS === 'number') ? _lhT.GRASS : 1;
+    _lhDirt = (_lhT && typeof _lhT.DIRT === 'number') ? _lhT.DIRT : 2;
+    _lhStone = (_lhT && typeof _lhT.STONE === 'number') ? _lhT.STONE : 3;
+    _lhHeather = (_lhT && typeof _lhT.HEATHER === 'number') ? _lhT.HEATHER : 4;
+    _lhSand = (_lhT && typeof _lhT.SAND === 'number') ? _lhT.SAND : 6;
+    _lhPeat = (_lhT && typeof _lhT.PEAT === 'number') ? _lhT.PEAT : 7;
+    _lhGravel = (_lhT && typeof _lhT.GRAVEL === 'number') ? _lhT.GRAVEL : 202;
+  }
+  function tid(name, fb) { try { if (_lhT && typeof _lhT[name] === 'number') return _lhT[name]; } catch (_) {} return fb; }
+  function isWater(b) { return b === _lhWater; }
   function isSoft(b) {
     if (!b) return true;
-    try { var PL = gv('PLANT'); if (PL && PL[b] === 1) return true; } catch (_) {}
-    try { var LF = gv('LEAFY'); if (LF && LF[b]) return true; } catch (_) {}
-    try { var LG = gv('LOGGY'); if (LG && LG[b]) return true; } catch (_) {}
-    return b === tid('LOG', 8) || b === tid('LEAVES', 9);
+    if (_lhPL && _lhPL[b] === 1) return true;
+    if (_lhLF && _lhLF[b]) return true;
+    if (_lhLG && _lhLG[b]) return true;
+    return b === _lhLog || b === _lhLeaves;
   }
   function isTree(b) {
     if (!b) return false;
-    try { var LF = gv('LEAFY'); if (LF && LF[b]) return true; } catch (_) {}
-    try { var LG = gv('LOGGY'); if (LG && LG[b]) return true; } catch (_) {}
-    return b === tid('LOG', 8) || b === tid('LEAVES', 9);
+    if (_lhLF && _lhLF[b]) return true;
+    if (_lhLG && _lhLG[b]) return true;
+    return b === _lhLog || b === _lhLeaves;
   }
   function isNaturalGround(b) {
-    if (!b || isWater(b)) return false;
-    return b === tid('GRASS', 1) || b === tid('DIRT', 2) || b === tid('STONE', 3) || b === tid('HEATHER', 4) ||
-      b === tid('SAND', 6) || b === tid('PEAT', 7) || b === tid('GRAVEL', 202);
+    if (!b || b === _lhWater) return false;
+    return b === _lhGrass || b === _lhDirt || b === _lhStone || b === _lhHeather ||
+      b === _lhSand || b === _lhPeat || b === _lhGravel;
   }
   /* returns top solid block index; surface height = return + 1 */
   function groundTop(x, z) {
@@ -182349,6 +182392,12 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       WD = getWorld(); var dm = dims(); WW = dm.w; WH = dm.h; WDp = dm.d;
       var DM = gv('DIM');
       if (DM && DM.cur) { if (root) { root.visible = false; STATE.visible = false; } return; }
+      var pl = getPlayer();
+      if (pl && (pl.x < -32 || pl.z < -32 || pl.x > WW + 32 || pl.z > WDp + 32)) {
+        if (root) { root.visible = false; STATE.visible = false; }
+        return;
+      }
+      refreshRefs();
       var wk = worldKey();
       var sc = getScene();
       if (!STATE.built || STATE.worldKey !== wk || (root && root.parent !== sc)) {
@@ -195159,7 +195208,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var _n385 = null;
     if (sm.region === 'oak_woods') {
       _n385 = col385(x, z, top);
-      if (_n385.dSpawn < 22 && depth < 6) return false;
+      if (col385Spawn(_n385, x, z) < 22 && depth < 6) return false;
     }
     var n1 = vn(x * 0.042, z * 0.042 + y * 0.068);
     var n2 = vn(x * 0.042 + 17.3, z * 0.042 - y * 0.052 + 4.1);
@@ -195182,8 +195231,10 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       /* Classic walkable cave corridors with undulating floor/vaulted ceiling */
       if (!_n385) _n385 = col385(x, z, top);
       var gal = _n385.gal;
+      if (gal === null) gal = _n385.gal = fbm(x * 0.029 + 11.4, z * 0.029 - 8.7);
       if (Math.abs(gal - 0.5) < 0.044) {
         var gy = _n385.gy;
+        if (gy < 0) gy = _n385.gy = 11 + Math.floor(14 * vn(x * 0.017 + 3.1, z * 0.017 - 5.2));
         if (y >= gy && y <= gy + 4 && y < top - 3) return true;
       }
     }
@@ -195566,30 +195617,36 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     return null;
   }
 
-  /* v1.2.385: per-column cave values, reused for every y in that column */
-  var _col385 = new Map();
+  /* v1.2.386: lazy per-column cave cache with 1-entry fast path and numeric key (zero string allocs per voxel) */
+  var _col385 = new Map(), _col385W = -1, _col385D = -1;
+  var _lc386X = 1e18, _lc386Z = 1e18, _lc386Top = -1, _lc386Obj = null;
+  function col385Spawn(c, x, z) {
+    if (c.dSpawn === null) {
+      try {
+        var c0 = center(), s0 = scale();
+        c.dSpawn = Math.hypot(x - (c0[0] + 200 * s0), z - (c0[1] + 180 * s0));
+      } catch (_) { c.dSpawn = 1e9; }
+    }
+    return c.dSpawn;
+  }
   function col385(x, z, top) {
-    var key = x + ',' + z + ',' + top + ',' + (typeof W === 'number' ? W : 0) + ',' + (typeof D === 'number' ? D : 0);
+    var cw = typeof W === 'number' ? W : 0, cd = typeof D === 'number' ? D : 0;
+    if (cw !== _col385W || cd !== _col385D) { _col385.clear(); _col385W = cw; _col385D = cd; _lc386X = 1e18; _lc386Obj = null; }
+    if (x === _lc386X && z === _lc386Z && top === _lc386Top && _lc386Obj) return _lc386Obj;
+    var key = (x + 131072) * 262144 + (z + 131072);
     var c = _col385.get(key);
-    if (c) return c;
-    var bands = strataBands(top);
+    if (c && c.top === top) { _lc386X = x; _lc386Z = z; _lc386Top = top; _lc386Obj = c; return c; }
     c = {
-      bands: bands,
+      top: top,
+      bands: strataBands(top),
       shaft: shaftColumn(x, z),
-      h1: tierHall(x, z, 1),
-      h2: tierHall(x, z, 2),
-      h3: tierHall(x, z, 3),
-      h4: tierHall(x, z, 4),
-      gal: fbm(x * 0.029 + 11.4, z * 0.029 - 8.7),
-      gy: 11 + Math.floor(14 * vn(x * 0.017 + 3.1, z * 0.017 - 5.2)),
+      h1: -1, h2: -1, h3: -1, h4: -1,
+      gal: null, gy: -1,
       dSpawn: null
     };
-    try {
-      var c0 = center(), s0 = scale();
-      c.dSpawn = Math.hypot(x - (c0[0] + 200 * s0), z - (c0[1] + 180 * s0));
-    } catch (_) { c.dSpawn = 1e9; }
-    if (_col385.size > 24000) _col385.clear();
+    if (_col385.size > 16384) _col385.clear();
     _col385.set(key, c);
+    _lc386X = x; _lc386Z = z; _lc386Top = top; _lc386Obj = c;
     return c;
   }
 
@@ -195602,7 +195659,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     if (!bands) return null;
     var depth = top - y;
     if (sm.region === 'oak_woods') {
-      if (_c385.dSpawn < 28 && depth < 8) return null;
+      if (col385Spawn(_c385, x, z) < 28 && depth < 8) return null;
     }
     var MOSSB = T.MOSSBLK || 401;
     var CY = T.CYNVEIN || 403;
@@ -195644,7 +195701,11 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       return T.STONE;
     }
 
-    var hall = tier === 1 ? _c385.h1 : tier === 2 ? _c385.h2 : tier === 3 ? _c385.h3 : _c385.h4;
+    var hall;
+    if (tier === 1) { if (_c385.h1 === -1) _c385.h1 = tierHall(x, z, 1) ? 1 : 0; hall = _c385.h1; }
+    else if (tier === 2) { if (_c385.h2 === -1) _c385.h2 = tierHall(x, z, 2) ? 1 : 0; hall = _c385.h2; }
+    else if (tier === 3) { if (_c385.h3 === -1) _c385.h3 = tierHall(x, z, 3) ? 1 : 0; hall = _c385.h3; }
+    else { if (_c385.h4 === -1) _c385.h4 = tierHall(x, z, 4) ? 1 : 0; hall = _c385.h4; }
     if (!hall) {
       if (tier === 2 && hs3(x, y, z) < 0.18) return MOSSB;
       if (tier === 3) {
@@ -220035,7 +220096,18 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var k = (x + 8192) * 16384 + (z + 8192), c = COLC.get(k);
     if (c) return c;
     var top = -1, water = 0, built = 0, lava = 0;
-    for (var y = Math.min(H - 2, SEA + 52); y >= 1; y--) {
+    var yStart = Math.min(H - 2, SEA + 52);
+    if (DISC && (x < 0 || z < 0 || x >= W || z >= D)) {
+      try {
+        var sm0 = DISC.sample(x, z);
+        if (sm0) {
+          if (sm0.void) { c = { top: -1, water: 0, built: 0, lava: 0 }; COLC.set(k, c); return c; }
+          var est = (typeof DISC.topYOf === 'function') ? DISC.topYOf(sm0.h) : Math.round(SEA + sm0.h);
+          if (isFinite(est)) yStart = Math.min(yStart, Math.max(SEA + 2, est + 4));
+        }
+      } catch (_) {}
+    }
+    for (var y = yStart; y >= 1; y--) {
       var b = getv(x, y, z);
       if (!b) continue;
       if (b === WATER) { if (top < 0) water = 1; continue; }
@@ -220428,11 +220500,15 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   function relocate(net, i) {
     var a = ANCH[i];
     var bx = net.mx, bz = net.mz;
+    var t0 = performance.now();
     for (var r = 0; r <= 160; r += 6) {
+      if (performance.now() - t0 > 35) return null;
       var n = r === 0 ? 1 : Math.max(8, Math.round(r * 0.8));
       for (var q = 0; q < n; q++) {
+        if (performance.now() - t0 > 35) return null;
         var an = q / n * Math.PI * 2 + i;
         var x = Math.round(bx + Math.cos(an) * r), z = Math.round(bz + Math.sin(an) * r);
+        if (DISC && !dryLandRegion(x, z, a.want)) continue;
         for (var d = 0; d < 4; d++) {
           var cand = { idx: i, name: a.name, want: a.want, mx: x, mz: z, ux: DIRS[d][0], uz: DIRS[d][1] };
           if (!quickSite(cand)) continue;
