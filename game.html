@@ -2179,7 +2179,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.384';
+const GAME_VERSION = '1.2.385';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF || isIOS) TEXSIZE = 256;   // GLX-C30 / v1.2.372: keep smaller tiles on Performance mode & iOS
 
@@ -123662,6 +123662,27 @@ uniform float uMdlNAO, uMdlNCav;
         if (chunkObjs.has(id) && !(typeof dirtyCh !== 'undefined' && dirtyCh && dirtyCh.has(id)) && colsDone(cx, cz)) out.got++;
       }
       if (typeof dirtyAll !== 'undefined' && dirtyAll) out.got = 0;
+      /* v1.2.385: disc spawn sits outside the stored chunk grid, so the stored-chunk count is 0.
+         Treat the far-earth meshes around the player as the land ring, otherwise the cover stays at 100%. */
+      if (!out.need && typeof P !== 'undefined' && P) {
+        var chO = (typeof CH === 'number' && CH) || 26;
+        var ncxO = Math.ceil(W / chO), nczO = Math.ceil(D / chO);
+        var pcxO = P.x / chO - 0.5, pczO = P.z / chO - 0.5;
+        var outsideStored = pcxO < -0.5 || pczO < -0.5 || pcxO > ncxO - 0.5 || pczO > nczO - 0.5;
+        if (outsideStored) {
+          var farRoot = null;
+          try { farRoot = (typeof scene !== 'undefined' && scene && scene.getObjectByName) ? scene.getObjectByName('earth324') : null; } catch (_) {}
+          var farN = farRoot && farRoot.children ? farRoot.children.length : 0;
+          if (farN > 0) U.farSeen385 = 1;
+          var liveN = 0;
+          try { liveN = (WIN.__glenLoad && WIN.__glenLoad.liveFrames) || 0; } catch (_) {}
+          var waited = U.t0 ? (performance.now() - U.t0) : 0;
+          var genDone = false;
+          try { genDone = !!(WIN.__glenLoad && WIN.__glenLoad.genDone); } catch (_) {}
+          out.need = 1;
+          out.got = (farN > 0 || U.farSeen385 || (genDone && liveN >= 8 && waited > 6000)) ? 1 : 0;
+        }
+      }
     } catch (_) {}
     try { out.px = Math.round(P.x); out.pz = Math.round(P.z); } catch (_) {}
     return out;
@@ -123824,7 +123845,7 @@ uniform float uMdlNAO, uMdlNCav;
         if (!U.readyT) U.readyT = performance.now();
         var scrNone = false; try { scrNone = typeof screen !== 'undefined' && screen === 'none' && typeof started !== 'undefined' && started; } catch (_) {}
         if (shown && scrNone) { hideLoading(); }
-        else if (shown && performance.now() - U.readyT > 5000) { try { showScreen('none'); started = true; } catch (_) {} hideLoading(); }
+        else if (shown && (U.farSeen385 || performance.now() - U.readyT > 1200)) { try { showScreen('none'); started = true; } catch (_) {} hideLoading(); }
         if (!loadingShown()) { U.done = 1; U.doneT = performance.now(); U.released++; U.doneAt = performance.now() - U.t0; setMute(false); }
       }
     } catch (e) {
@@ -195135,10 +195156,10 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     if (!sm || sm.void || sm.river || sm.lava || sm.region === 'ice_wall' || sm.h < 1.2) return false;
     if (y <= 2 || y > top) return false;
     var depth = top - y;
+    var _n385 = null;
     if (sm.region === 'oak_woods') {
-      var c = center(), s = scale();
-      var dSpawn = Math.hypot(x - (c[0] + 200 * s), z - (c[1] + 180 * s));
-      if (dSpawn < 22 && depth < 6) return false;
+      _n385 = col385(x, z, top);
+      if (_n385.dSpawn < 22 && depth < 6) return false;
     }
     var n1 = vn(x * 0.042, z * 0.042 + y * 0.068);
     var n2 = vn(x * 0.042 + 17.3, z * 0.042 - y * 0.052 + 4.1);
@@ -195159,9 +195180,10 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       var cav = fbm(x * 0.022 + y * 0.031, z * 0.022 - y * 0.024);
       if (cav > 0.71) return true;
       /* Classic walkable cave corridors with undulating floor/vaulted ceiling */
-      var gal = fbm(x * 0.029 + 11.4, z * 0.029 - 8.7);
+      if (!_n385) _n385 = col385(x, z, top);
+      var gal = _n385.gal;
       if (Math.abs(gal - 0.5) < 0.044) {
-        var gy = 11 + Math.floor(14 * vn(x * 0.017 + 3.1, z * 0.017 - 5.2));
+        var gy = _n385.gy;
         if (y >= gy && y <= gy + 4 && y < top - 3) return true;
       }
     }
@@ -195543,17 +195565,44 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     if (Math.abs(cx - lane) <= 2 && cz >= 14 && cz <= 18) return 'air';
     return null;
   }
+
+  /* v1.2.385: per-column cave values, reused for every y in that column */
+  var _col385 = new Map();
+  function col385(x, z, top) {
+    var key = x + ',' + z + ',' + top + ',' + (typeof W === 'number' ? W : 0) + ',' + (typeof D === 'number' ? D : 0);
+    var c = _col385.get(key);
+    if (c) return c;
+    var bands = strataBands(top);
+    c = {
+      bands: bands,
+      shaft: shaftColumn(x, z),
+      h1: tierHall(x, z, 1),
+      h2: tierHall(x, z, 2),
+      h3: tierHall(x, z, 3),
+      h4: tierHall(x, z, 4),
+      gal: fbm(x * 0.029 + 11.4, z * 0.029 - 8.7),
+      gy: 11 + Math.floor(14 * vn(x * 0.017 + 3.1, z * 0.017 - 5.2)),
+      dSpawn: null
+    };
+    try {
+      var c0 = center(), s0 = scale();
+      c.dSpawn = Math.hypot(x - (c0[0] + 200 * s0), z - (c0[1] + 180 * s0));
+    } catch (_) { c.dSpawn = 1e9; }
+    if (_col385.size > 24000) _col385.clear();
+    _col385.set(key, c);
+    return c;
+  }
+
   function strataAt(x, y, z, sm, top) {
     if (!sm || sm.void || sm.river || sm.lava || sm.region === 'ice_wall' || sm.region === 'ocean' || sm.region === 'space') return null;
     if (sm.h < 1.2) return null;
     if (y <= 2 || y >= top) return null;
-    var bands = strataBands(top);
+    var _c385 = col385(x, z, top);
+    var bands = _c385.bands;
     if (!bands) return null;
     var depth = top - y;
     if (sm.region === 'oak_woods') {
-      var c0 = center(), s0 = scale();
-      var dSpawn = Math.hypot(x - (c0[0] + 200 * s0), z - (c0[1] + 180 * s0));
-      if (dSpawn < 28 && depth < 8) return null;
+      if (_c385.dSpawn < 28 && depth < 8) return null;
     }
     var MOSSB = T.MOSSBLK || 401;
     var CY = T.CYNVEIN || 403;
@@ -195568,7 +195617,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var stair = stairAt(x, y, z, top, bands);
     if (stair === 'step') return T.COBBLE;
     if (stair === 'air') return 0;
-    if (shaftColumn(x, z) && y <= top - 5 && y >= bands.b4) return 0;
+    if (_c385.shaft && y <= top - 5 && y >= bands.b4) return 0;
 
     var tier = 0, ceil = 0, floor = 0;
     if (y <= bands.a1 && y >= bands.b1) { tier = 1; ceil = bands.a1; floor = bands.b1; }
@@ -195578,7 +195627,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     else {
       /* Rock shelves between the tiers. Leaving these as plain stone made pale vertical stripes wherever neighbouring columns sat at different heights. */
       if (y > bands.a1 || y < bands.b4) return null;
-      if (shaftColumn(x, z)) return 0;
+      if (_c385.shaft) return 0;
       if (naturalCave(x, y, z, sm, top)) return 0;
       var oreG = symbioticOreAt(x, y, z, sm, top);
       if (oreG && oreG !== (T.GRAVEL || -1)) return oreG;
@@ -195595,7 +195644,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       return T.STONE;
     }
 
-    var hall = tierHall(x, z, tier);
+    var hall = tier === 1 ? _c385.h1 : tier === 2 ? _c385.h2 : tier === 3 ? _c385.h3 : _c385.h4;
     if (!hall) {
       if (tier === 2 && hs3(x, y, z) < 0.18) return MOSSB;
       if (tier === 3) {
