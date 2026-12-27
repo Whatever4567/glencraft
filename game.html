@@ -8946,9 +8946,44 @@ function buildChunk(cx, cz) {
   const x0 = cx * CH, z0 = cz * CH, x1 = Math.min(W, x0 + CH), z1 = Math.min(D, z0 + CH);
   // GLX-C79: cave culling - faces that look into dark, closed caves (no sky light, no block light) are not meshed while you are up on the surface
   const cav = window.__caveCull ? window.__caveCull(cx, cz) : null, cS = cav && cav.S, cBk = cav && cav.B, cX0 = cav ? cav.x0 : 0, cZ0 = cav ? cav.z0 : 0, cRS = cav ? cav.RS : 0; let cavN = 0;
+  /* Surface play: do not mesh deep cave interiors in loaded chunks. Keep surface, cliff sides, and cave mouths. Full caves mesh once the player is underground. */
+  let __surfSkip = false;
+  try {
+    if (!window.__c317mesh && !window.__noSurfCaveSkip389 && typeof P !== 'undefined' && P && !(typeof DIM !== 'undefined' && DIM.cur) && (typeof started === 'undefined' || started)) {
+      const __st = (typeof solidTop === 'function') ? solidTop(P.x, P.z) : (P.y - 1);
+      __surfSkip = !(P.y < __st - 3);
+    }
+  } catch (_) { __surfSkip = false; }
+  let __tops = null, __tx0 = 0, __tz0 = 0, __td = 1;
+  if (__surfSkip) {
+    const tx0 = Math.max(0, x0 - 1), tz0 = Math.max(0, z0 - 1);
+    const tx1 = Math.min(W - 1, Math.max(tx0, x1)), tz1 = Math.min(D - 1, Math.max(tz0, z1));
+    __tx0 = tx0; __tz0 = tz0; __td = tz1 - tz0 + 1;
+    const tw = tx1 - tx0 + 1;
+    __tops = new Int16Array(tw * __td);
+    for (let x = tx0; x <= tx1; x++) for (let z = tz0; z <= tz1; z++) {
+      let top = 0;
+      const base = (x * H) * D + z;
+      for (let yy = H - 2; yy > 0; yy--) {
+        const bb = world[base + yy * D];
+        if (bb && bb !== T.WATER && bb !== T.LAVA && !(typeof LEAFY !== 'undefined' && LEAFY[bb]) && !(typeof LOGGY !== 'undefined' && LOGGY[bb]) && !(typeof PLANT !== 'undefined' && PLANT[bb])) { top = yy; break; }
+      }
+      __tops[(x - tx0) * __td + (z - tz0)] = top;
+    }
+  }
   for (let x = x0; x < x1; x++) for (let y = 0; y < H; y++) for (let z = z0; z < z1; z++) {
     const i = (x * H + y) * D + z, b = world[i];
     if (!b) continue;
+    if (__tops && y < __tops[(x - __tx0) * __td + (z - __tz0)] - 6) {
+      let exposed = false;
+      const nbs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      for (let ni = 0; ni < 4; ni++) {
+        const nx = x + nbs[ni][0], nz = z + nbs[ni][1];
+        if (nx < 0 || nz < 0 || nx >= W || nz >= D) { exposed = true; break; }
+        if (y > __tops[(nx - __tx0) * __td + (nz - __tz0)]) { exposed = true; break; }
+      }
+      if (!exposed) continue;
+    }
     if (b === T.WATER || ENT[b] || PLANT[b] === 1 || b === T.FURNACE || b === T.BED) { (lists[b] || (lists[b] = [])).push(x, y, z); continue; }
     let any = false;
     for (let d = 0; d < 6; d++) {
@@ -14991,7 +15026,13 @@ var placedSet = new Set();
   for (let b = 1; b < 256; b++) if (PLANT[b] === 1) ATT[b] = 1;
   const GROUND = new Uint8Array(1024); ['GRASS', 'DIRT', 'STONE', 'SAND', 'GRAVEL', 'DEEPSLATE', 'COALORE', 'IRONORE', 'COPPERORE', 'GOLDORE', 'REDORE', 'DIAMONDORE', 'SILVERORE', 'CAIRNGORMORE', 'PEAT', 'MUD', 'SNOW', 'CLAY', 'BEDROCK', 'ICE', 'OBSIDIAN', 'HEATHER', 'FARM'].forEach(n => { if (T[n] !== undefined) GROUND[T[n]] = 1; });
   window.c39Settle = function (opt) {
-    opt = opt || {}; const dry = !!opt.dry, reg = opt.region || null, W0 = W, H0 = H, D0 = D, hd = H0 * D0;
+    opt = opt || {}; const dry = !!opt.dry; let reg = opt.region || null;
+    if (!reg && !dry && window.__discMap364 && window.__discMap364.on && !window.__noDiscMap364) {
+      const cl = (typeof g9castles !== 'undefined' && Array.isArray(g9castles)) ? g9castles : [];
+      if (!cl.length) return {clusters: 0, clusterBlocks: 0, foundations: 0, torches: 0, lamps: 0, plants: 0, doors: 0, fences: 0};
+      reg = cl.map(c => [c[1], c[2], 54]);
+    }
+    const W0 = W, H0 = H, D0 = D, hd = H0 * D0;
     const inReg = (x, z) => !reg || reg.some(r => Math.hypot(r[0] - x, r[1] - z) < r[2]);
     const placed = typeof placedSet !== 'undefined' ? placedSet : new Set();
     const __Ls = window.__glenLoad;
@@ -15767,7 +15808,7 @@ function disposeObj(o) {   // free GPU memory of a removed object (geometries + 
     if (!bz) { if (dmin > 10) return; const o = AC.createOscillator(), o2 = AC.createOscillator(), lf = AC.createOscillator(), lg = AC.createGain(), g = AC.createGain(), f = AC.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = 218; o2.type = 'sawtooth'; o2.frequency.value = 223; lf.frequency.value = 23; lg.gain.value = 14; lf.connect(lg); lg.connect(o.frequency); f.type = 'bandpass'; f.frequency.value = 600; f.Q.value = 1.2; o.connect(f); o2.connect(f); f.connect(g); g.gain.value = 0; g.connect(AC.destination); o.start(); o2.start(); lf.start(); bz = {g}; }
     const v = dmin < 10 ? 0.022 * SET.sfx * Math.pow(1 - dmin / 10, 2) : 0; bz.g.gain.setTargetAtTime(paused || menuOpen ? 0 : v, AC.currentTime, 0.15); }
   // ---- wild hives: hanging under trees near flowers, 2-3 bees each ----
-  function placeHives() { if (DIM.cur) return 0; let n = 0; const want = 1;
+  function placeHives() { if (DIM.cur || (window.__discMap364 && window.__discMap364.on && !window.__noDiscMap364)) return 0; let n = 0; const want = 1;
     /* GLX-LOAD1289 */ const __Lh = window.__glenLoad;
     const __st = (__Lh && (__Lh.held || (!window.__noQR1398 && __Lh._softHold)) && __Lh._loop && __Lh._loop.hives) ? __Lh._loop.hives : null;
     n = __st ? __st.n : 0;
@@ -17193,7 +17234,7 @@ var GFX = SET.gfx || (PERF ? 'fast' : 'fancy');
     if (MODE.hotbar) MODE.hotbar = MODE.hotbar.map(v => map[v] || v);
     if (offhand && map[offhand.id]) offhand.id = map[offhand.id];
     try { for (const [, c] of chests) if (c && c.slots) for (const sl of c.slots) if (sl && map[sl[0]]) sl[0] = map[sl[0]]; } catch (_) {} }
-  const ge = generate; generate = function () {if (window.__glenLoad && __glenLoad.skipPost && __glenLoad.skipPost(18)) return ge.apply(this, arguments);  const r = ge.apply(this, arguments); convertWorld(); { if (window.__glenLoad && __glenLoad.markPost) __glenLoad.markPost(18); return r; } };
+  const ge = generate; generate = function () {if (window.__glenLoad && __glenLoad.skipPost && __glenLoad.skipPost(18)) return ge.apply(this, arguments);  const r = ge.apply(this, arguments); if (!(window.__discMap364 && window.__discMap364.on && !window.__noDiscMap364)) convertWorld(); { if (window.__glenLoad && __glenLoad.markPost) __glenLoad.markPost(18); return r; } };
   const ap = applySave; applySave = function () { const r = ap.apply(this, arguments); convertWorld(); convertItems(); return r; };
   try { const i = CREATIVE_ALL.indexOf(179); if (i >= 0) CREATIVE_ALL.splice(i, 1); const j = CREATIVE_ALL.indexOf(180); if (j >= 0) CREATIVE_ALL.splice(j, 1); if (!CREATIVE_ALL.includes(IT.BROOCH)) CREATIVE_ALL.push(IT.BROOCH); } catch (_) {}
   window.__c74convert = () => { convertWorld(); convertItems(); return window.__c74conv; };
@@ -18290,6 +18331,7 @@ void main() {
   window.__trees2 = true;
   const AIRISH = b => b === T.AIR || (PLANT[b] === 1 && b !== T.WATER);
   function plant(seed) {
+    if (window.__discMap364 && window.__discMap364.on && !window.__noDiscMap364) return {trees: 0, byKind: {}, pos: {}, heather: 0, hpos: [], rejected: 0, ms: 0, ground: {}, bioMs: 0};
     /* GLX-LOAD1289: yield across the built-column scan, tree grid, ground
        pass and heather so planting the woods cannot block for seconds.
        Resume persists rs, built, occ, st and the loop cursor. */
@@ -20641,7 +20683,9 @@ const CLIPS = {"RUN":[0.26,-1.18,-0.12,-1.4,0.12,-0.07,-0.17,-0.41,0.17,-0.26,-0
       const r = rnd() * 6 | 0; if (r === 0) x++; else if (r === 1) x--; else if (r === 2) z++; else if (r === 3) z--; else if (r === 4) y++; else y--; }
     return put; }
   const ORESET = () => new Set([T.COALORE, T.IRONORE, T.COPPERORE, T.GOLDORE, T.REDORE, T.DIAMONDORE, T.SILVERORE, T.LAZORE, T.RUBYORE, 179].filter(v => v !== undefined));
-  function orePass() { const t0 = performance.now();
+  function orePass() {
+    if (window.__discMap364 && window.__discMap364.on && !window.__noDiscMap364) return {stripped: 0, veins: 0, placed: 0, ms: 0};
+    const t0 = performance.now();
     const __Lo = window.__glenLoad;
     const __st = (__Lo && (__Lo.held || (!window.__noQR1398 && __Lo._softHold)) && __Lo._loop && __Lo._loop.c104) || {phase: 'strip', x: 0, stripped: 0, t0: t0};
     if (!__st.t0) __st.t0 = t0;
@@ -39973,9 +40017,9 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
   const dropAll = () => { for (const k of [...meshes.keys()]) drop(k); stale.clear(); };
   U.dirty = new Set(); U.op = new Map(); const eB = {k: null, v: null, m: null}; const stale = new Set();
   // v1.1.38: generated blocks are cached in 8 high slabs per chunk column, so digging, walking and going down rebuild from the cache, not from the noise
-  const SL = 8, SW = C + 2, cache = new Map(); let eV = -1, eL = [];
+  const SL = 8, SW = C + 2, EMPTY_SLAB = new Uint16Array(SW * SL * SW), cache = new Map(); let eV = -1, eL = [];
   function slab(ax, piv, cx, cz, sy) { const key = ax + '|' + piv.join() + '|' + cx + ',' + cz + ',' + sy; let A = cache.get(key); if (A) { cache.delete(key); cache.set(key, A); return A; }
-    const e = E(), m = MS[ax], Z0 = (typeof __XZ !== 'undefined' && __XZ) ? __XZ : 0, ft = e.fearth && e.fearth.top; A = new Uint16Array(SW * SL * SW); U.gen = (U.gen || 0) + 1;
+    const e = E(), m = MS[ax], Z0 = (typeof __XZ !== 'undefined' && __XZ) ? __XZ : 0, ft = e.fearth && e.fearth.top; let anyB = false; A = null; U.gen = (U.gen || 0) + 1;
     if (ax === 2) {
       const bx0 = cx * C - 1, bz0 = cz * C - 1;
       for (let i = 0; i < SW; i++) {
@@ -39990,7 +40034,7 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
             const wy = sy + j;
             if (inXZ && wy >= 0) continue;
             const fb = e.earth(wx, wy, wz);
-            if (fb) A[(i * SL + j) * SW + k] = fb;
+            if (fb) { if (!A) A = new Uint16Array(SW * SL * SW); A[(i * SL + j) * SW + k] = fb; anyB = true; }
           }
         }
       }
@@ -39998,12 +40042,13 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
       for (let i = 0; i < SW; i++) for (let k = 0; k < SW; k++) { const lx = cx * C - 1 + i, lz = cz * C - 1 + k, ox = lx + 0.5 - piv[0], oz = lz + 0.5 - piv[2];
         for (let j = 0; j < SL; j++) { const oy = sy + j + 0.5 - piv[1], wx = Math.round(m[0][0] * ox + m[1][0] * oy + m[2][0] * oz + piv[0] - 0.5), wy = Math.round(m[0][1] * ox + m[1][1] * oy + m[2][1] * oz + piv[1] - 0.5), wz = Math.round(m[0][2] * ox + m[1][2] * oy + m[2][2] * oz + piv[2] - 0.5);
           if (wx >= 0 && wx < W && wz < D && wz >= Z0 && wy >= 0) { continue; }   /* v1.1.96: surface owns Y0+ mesh; deep never dual-draws it. Y0 underside seal is __YB / bottom faces */
-          { if (ft && wy - SEA > ft(wx, wz)) continue; const fb = e.earth(wx, wy, wz); if (fb) A[(i * SL + j) * SW + k] = fb; } } }
+          { if (ft && wy - SEA > ft(wx, wz)) continue; const fb = e.earth(wx, wy, wz); if (fb) { if (!A) A = new Uint16Array(SW * SL * SW); A[(i * SL + j) * SW + k] = fb; anyB = true; } } } }
     }
+    if (!anyB) A = EMPTY_SLAB;
     cache.set(key, A); if (cache.size > (PH ? 1500 : 3000)) cache.delete(cache.keys().next().value); return A; }
   U.cache = cache;
   // v1.1.38: missing slabs are generated a few at a time within the frame budget; a chunk is drawn once all its slabs are ready
-  function ready(ax, piv, cx, cz, y0, t1, bud) { let built = 0; const maxS = (!U.hold && PH) ? 2 : 99; for (let s0 = 0; s0 < NB; s0 += SL) { if (cache.has(ax + '|' + piv.join() + '|' + cx + ',' + cz + ',' + (y0 + s0))) continue; if (built >= maxS || performance.now() - t1 > bud) return false; slab(ax, piv, cx, cz, y0 + s0); built++; } return performance.now() - t1 < bud * 1.6; }
+  function ready(ax, piv, cx, cz, y0, t1, bud) { let built = 0; const maxS = (!U.hold && PH) ? 4 : 99; for (let s0 = 0; s0 < NB; s0 += SL) { if (cache.has(ax + '|' + piv.join() + '|' + cx + ',' + cz + ',' + (y0 + s0))) continue; if (built >= maxS || performance.now() - t1 > bud) return false; const sl = slab(ax, piv, cx, cz, y0 + s0); if (sl !== EMPTY_SLAB) built++; } return performance.now() - t1 < bud * 1.6; }
   function fill(ax, piv, cx, cz, y0) { const e = E(); if (!TMP) TMP = new Uint16Array(PW * NB * PW); else TMP.fill(0); let any = false;
     for (let s0 = 0; s0 < NB; s0 += SL) { const A = slab(ax, piv, cx, cz, y0 + s0);
       for (let i = 0; i < SW; i++) for (let j = 0; j < SL; j++) { const src = (i * SL + j) * SW, dst = ((C - 1 + i) * NB + s0 + j) * PW + C - 1; TMP.set(A.subarray(src, src + SW), dst);
@@ -40036,7 +40081,7 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
       if (U.wv !== world) { U.wv = world; cache.clear(); eV = -1; dropAll(); band = Math.floor(bY / SL) * SL; } if (e.dirty) { e.dirty = 0; eV = -1; }   /* v1.1.38 */
       const pcx = Math.floor(P.x / C), pcz = Math.floor(P.z / C);
       { const _pg = window.__glxPerfGuard383; if (!(_pg && _pg.slow())) { let _evN = 0; for (const k of [...meshes.keys()]) { const [cx, cz] = k.split(',').map(Number); if (Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > RN + 1) { let _k1403 = false; try { _k1403 = !!(window.__cave1403 && !window.__noCave1403 && window.__cave1403.c324Keep && window.__cave1403.c324Keep.has(k)); } catch (_e) {} if (!_k1403) { drop(k); if (++_evN >= 4) break; } } } } } /* v1.2.383 time-sliced eviction */
-      const Z0s = (typeof __XZ !== 'undefined' && __XZ) ? __XZ : 0, upS = e.flat && P.y >= 12; if (U.opW !== world) { U.opW = world; U.op.clear(); } const OPEN = (cx, cz) => { const k = cx + ',' + cz; let o = U.op.get(k); if (o === undefined) { o = false; for (let x = cx * C; x < cx * C + C && !o; x++) for (let z = cz * C; z < cz * C + C; z++) { const b = world[idx(x, 0, z)]; if (!b || b === T.WATER || b === T.LAVA) { o = true; break; } } U.op.set(k, o); } return o; }; if (upS && P.y >= 14 && P.x >= 2 && P.x < W - 2 && P.z >= Z0s + 2 && P.z < D - 2 && !OPEN(pcx, pcz)) { root.visible = false; U.skipUp = true; U.hold = false; return; } const SKIP = (cx, cz) => upS && Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > 1 && cx * C >= 0 && (cx + 1) * C <= W && cz * C >= Z0s && (cz + 1) * C <= D && !OPEN(cx, cz); U.skipUp = upS;
+      const Z0s = (typeof __XZ !== 'undefined' && __XZ) ? __XZ : 0, upS = e.flat && P.y >= 12; if (U.opW !== world) { U.opW = world; U.op.clear(); } const OPEN = (cx, cz) => { const k = cx + ',' + cz; let o = U.op.get(k); if (o === undefined) { o = false; for (let x = cx * C; x < cx * C + C && !o; x++) for (let z = cz * C; z < cz * C + C; z++) { const b = world[idx(x, 0, z)]; if (!b || b === T.WATER || b === T.LAVA) { o = true; break; } } U.op.set(k, o); } return o; }; if (upS && P.y >= 14 && P.x >= 2 && P.x < W - 2 && P.z >= Z0s + 2 && P.z < D - 2 && !OPEN(pcx, pcz)) { root.visible = false; U.skipUp = true; U.hold = false; return; } const __onSurf324 = (() => { try { if (typeof solidTop !== 'function') return true; return !(P.y < solidTop(P.x, P.z) - 3); } catch (_) { return true; } })(); const SKIP = (cx, cz) => upS && __onSurf324 && cx * C >= 0 && (cx + 1) * C <= W && cz * C >= Z0s && (cz + 1) * C <= D && !OPEN(cx, cz); U.skipUp = upS;
       const _lx = _tpc ? -Math.sin(P.yaw || 0) : 0, _lz = _tpc ? -Math.cos(P.yaw || 0) : 0; /* GLX-TPCAVEPERF */
       const want = []; for (let cx = pcx - RN; cx <= pcx + RN; cx++) for (let cz = pcz - RN; cz <= pcz + RN; cz++) { const k = cx + ',' + cz; if (SKIP(cx, cz)) continue; if (!meshes.has(k) || U.dirty.has(k) || stale.has(k)) { const _d = Math.hypot(cx - pcx, cz - pcz); const _face = (_tpc && _d > 2.1) ? 0.45 * Math.max(0, ((cx - pcx) * _lx + (cz - pcz) * _lz) / _d) : 0; want.push([_d - _face - (U.dirty.has(k) ? 99 : 0) + (stale.has(k) && meshes.get(k) ? 0.5 : 0), cx, cz, k]); } } try { const _K1403 = window.__cave1403 && !window.__noCave1403 && window.__cave1403.c324Keep; if (_K1403 && _K1403.size) { for (const k of _K1403) { if (SKIP.apply(null, k.split(',').map(Number))) continue; if (!meshes.has(k) || U.dirty.has(k) || stale.has(k)) { const p = k.split(','), cx = +p[0], cz = +p[1]; want.push([Math.hypot(cx - pcx, cz - pcz) - (U.dirty.has(k) ? 99 : 0), cx, cz, k]); } } } } catch (_e) {} /* v1.2.383: 360-deg immediate ring priority */
       want.sort((a, b) => a[0] - b[0]); const mk = pcx + ',' + pcz, near = want.filter(q => q[0] < 1.5).length; U.hold = _tpc ? (!meshes.has(mk) && !SKIP(pcx, pcz)) : ((!meshes.has(mk) && !SKIP(pcx, pcz)) || near > 0);
@@ -83153,6 +83198,7 @@ try {
 
   /* Shared wall budget for in-generate yield checks (ores, keeps, plants). */
   U.sliceMs = function () {
+    if (U._softHold && !U.held) return 8;
     const n = U._sliceMs || 350;
     return n < 300 ? 300 : (n > 400 ? 400 : n);
   };
@@ -195199,17 +195245,19 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       _n385 = col385(x, z, top);
       if (col385Spawn(_n385, x, z) < 22 && depth < 6) return false;
     }
-    var n1 = vn(x * 0.042, z * 0.042 + y * 0.068);
-    var n2 = vn(x * 0.042 + 17.3, z * 0.042 - y * 0.052 + 4.1);
     if (depth === 0) {
       /* Visible natural hillside/mountain cave mouths breaking through the surface */
       if (sm.h < 4.5) return false;
       var m1 = vn(x * 0.042, z * 0.042 + (y - 1) * 0.068);
+      if (Math.abs(m1 - 0.5) >= 0.052) return false;
       var m2 = vn(x * 0.042 + 17.3, z * 0.042 - (y - 1) * 0.052 + 4.1);
-      return Math.abs(m1 - 0.5) < 0.052 && Math.abs(m2 - 0.5) < 0.072;
+      return Math.abs(m2 - 0.5) < 0.072;
     }
+    var n1 = vn(x * 0.042, z * 0.042 + y * 0.068);
+    var dn1 = Math.abs(n1 - 0.5);
+    var n2 = dn1 < 0.064 ? vn(x * 0.042 + 17.3, z * 0.042 - y * 0.052 + 4.1) : 1;
     /* Winding 3D worm tunnels */
-    if (Math.abs(n1 - 0.5) < 0.058 && Math.abs(n2 - 0.5) < 0.078) {
+    if (dn1 < 0.058 && Math.abs(n2 - 0.5) < 0.078) {
       if (depth <= 2 && sm.h < 4.5) return false;
       return true;
     }
@@ -195630,6 +195678,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       bands: strataBands(top),
       shaft: shaftColumn(x, z),
       h1: -1, h2: -1, h3: -1, h4: -1,
+      r1: -1, r2: -1, p3: -1, l4: -1, sc: -1,
       gal: null, gy: -1,
       dSpawn: null
     };
@@ -195724,7 +195773,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     if (tier !== 1) localCeil = ceil;
 
     if (tier === 1) {
-      var riv = riverBand(x, z, 26, 2.6, 1.2);
+      var riv = _c385.r1; if (riv === -1) riv = _c385.r1 = riverBand(x, z, 26, 2.6, 1.2) ? 1 : 0;
       if (y === floor) {
         if (riv) return T.WATER;
         var fn1 = fbm(x * 0.13 + 3.1, z * 0.13 - 2.4);
@@ -195753,7 +195802,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     }
 
     if (tier === 2) {
-      var riv2 = riverBand(x, z, 22, 1.8, 3.4);
+      var riv2 = _c385.r2; if (riv2 === -1) riv2 = _c385.r2 = riverBand(x, z, 22, 1.8, 3.4) ? 1 : 0;
       if (y === floor) return riv2 ? T.WATER : MOSSB;
       if (y < floor) return null;
       if (pillar && y <= ceil) return MOSSB;
@@ -195768,7 +195817,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     }
 
     if (tier === 3) {
-      var pool = riverBand(x, z, 18, 2.1, 6.1) || hs3(Math.floor(x / 4), 3, Math.floor(z / 4)) < 0.2;
+      var pool = _c385.p3; if (pool === -1) pool = _c385.p3 = (riverBand(x, z, 18, 2.1, 6.1) || hs3(Math.floor(x / 4), 3, Math.floor(z / 4)) < 0.2) ? 1 : 0;
       if (y === floor) return pool ? CY : DARK;
       if (y < floor) return null;
       if (y > ceil) {
@@ -195786,7 +195835,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     }
 
     if (tier === 4) {
-      var lava = riverBand(x, z, 24, 2.6, 8.8) || riverBand(z, x, 31, 1.8, 2.2);
+      var lava = _c385.l4; if (lava === -1) lava = _c385.l4 = (riverBand(x, z, 24, 2.6, 8.8) || riverBand(z, x, 31, 1.8, 2.2)) ? 1 : 0;
       var mx = modp(x, 12), mz = modp(z, 12);
       var walk = mx <= 2 || mz <= 2;
       var bridgeY = floor + 3;
@@ -195846,16 +195895,13 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var cave = juniperCave(x, y, z, sm);
     if (cave !== null) return cave;
     var top = topYOf(sm.h);
-    var _strata = strataAt(x, y, z, sm, top);
-    if (_strata !== null && _strata !== undefined) return _strata;
-    if (naturalCave(x, y, z, sm, top)) {
-      var _bd = strataBands(top);
-      if (_bd && y > _bd.a1 && y <= top - 3 && !shaftColumn(x, z)) return T.STONE;
-      return 0;
-    }
     if (y > top) {
       if (sm.h < 0 && y <= SEA0()) return T.WATER;
-      if (naturalCave(x, top, z, sm, top)) return 0;
+      if (y > top + 15) return 0;
+      var _sc388 = col385(x, z, top);
+      var _scv = _sc388.sc;
+      if (_scv === -1) _scv = _sc388.sc = naturalCave(x, top, z, sm, top) ? 1 : 0;
+      if (_scv) return 0;
       var tree = treeBlock(x, y, z, sm, top);
       if (tree) return tree;
       if (y === top + 1 && sm.land && !sm.river && !sm.lava && !sm.path && sm.h >= 1.2) {
@@ -195880,6 +195926,13 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
           }
         }
       }
+      return 0;
+    }
+    var _strata = strataAt(x, y, z, sm, top);
+    if (_strata !== null && _strata !== undefined) return _strata;
+    if (naturalCave(x, y, z, sm, top)) {
+      var _bd = strataBands(top);
+      if (_bd && y > _bd.a1 && y <= top - 3 && !shaftColumn(x, z)) return T.STONE;
       return 0;
     }
     if (y === top) return sm.river ? T.WATER : (sm.lava ? (T.LAVA || 52) : (sm.top || T.GRASS));
@@ -241042,12 +241095,18 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
 
   var VOX = new Map();
   var COLS = new Set();
+  var COLS_N = new Set();
+  var BMINX = 1e9, BMAXX = -1e9, BMINZ = 1e9, BMAXZ = -1e9;
   function vkey(x, y, z) { return x + ',' + y + ',' + z; }
   function ckey(x, z) { return x + ',' + z; }
+  function ckeyN(x, z) { return (x + 131072) * 262144 + (z + 131072); }
   function put(x, y, z, b) {
     if (y < 1 || y >= H) return;
     VOX.set(vkey(x, y, z), b);
     COLS.add(ckey(x, z));
+    COLS_N.add(ckeyN(x, z));
+    if (x < BMINX) BMINX = x; if (x > BMAXX) BMAXX = x;
+    if (z < BMINZ) BMINZ = z; if (z > BMAXZ) BMAXZ = z;
   }
   function weather(x, y, z, salt) {
     var h = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719 + salt) * 43758.5453;
@@ -241236,8 +241295,9 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
   }
 
   function overlay(x, y, z, base) {
-    if (!U.planned || !COLS.size) return base;
-    if (!COLS.has(ckey(x, z))) return base;
+    if (!U.planned || !COLS_N.size) return base;
+    if (x < BMINX || x > BMAXX || z < BMINZ || z > BMAXZ) return base;
+    if (!COLS_N.has(ckeyN(x, z))) return base;
     var v = VOX.get(vkey(x, y, z));
     return v === undefined ? base : v;
   }
@@ -241254,9 +241314,11 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
         if (typeof cur !== 'function' || cur.__bc371) continue;
         var f = (function (prev) {
           var g = function (x, y, z) {
-            var b = prev.apply(this, arguments);
-            if (!U.planned) return b;
-            try { if (!home()) return b; return overlay(Math.floor(x), Math.floor(y), Math.floor(z), b); } catch (er) { ERR('earth', er); return b; }
+            var b = prev(x, y, z);
+            if (!U.planned || x < BMINX || x > BMAXX || z < BMINZ || z > BMAXZ) return b;
+            var xi = Math.floor(x), zi = Math.floor(z);
+            if (!COLS_N.has(ckeyN(xi, zi))) return b;
+            try { if (!home()) return b; var v = VOX.get(vkey(xi, Math.floor(y), zi)); return v === undefined ? b : v; } catch (er) { ERR('earth', er); return b; }
           };
           for (var k in prev) g[k] = prev[k];
           g.__bc371 = 1;
@@ -241277,10 +241339,10 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
       var g0 = getB;
       var g = function (x, y, z) {
         var b = g0.call(this, x, y, z);
-        if (!U.planned || !COLS.size) return b;
+        if (!U.planned || !COLS_N.size || x < BMINX || x > BMAXX || z < BMINZ || z > BMAXZ) return b;
         var xi = x | 0, zi = z | 0;
         if (x < 0 && x !== xi) xi--; if (z < 0 && z !== zi) zi--;
-        if (!COLS.has(ckey(xi, zi))) return b;
+        if (!COLS_N.has(ckeyN(xi, zi))) return b;
         try {
           if (!home()) return b;
           var yi = Math.floor(y);
@@ -255963,7 +256025,7 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
               var q = offgridRead(x, y, z);
               if (q >= 0) return q;
             }
-            return f0.apply(this, arguments);
+            return f0(x, y, z);
           };
           for (var fk in f0) ff[fk] = f0[fk];
           if (typeof f0.top === 'function') {
@@ -255985,7 +256047,7 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
             var q = offgridRead(x, y, z);
             if (q >= 0) return q;
             WIN.__glxOffgridIn = (WIN.__glxOffgridIn || 0) + 1;
-            try { return e0.apply(this, arguments); } finally { WIN.__glxOffgridIn--; }
+            try { return e0(x, y, z); } finally { WIN.__glxOffgridIn--; }
           };
           for (var ek in e0) ef[ek] = e0[ek];
           ef.__glxOffgridV1 = 1;
@@ -258760,9 +258822,9 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
     lastMs: 16.6,
     slow: function () { return PG.emaMs >= 28 || PG.lastMs >= 32; },
     budget: function (baseMs, urgent) {
-      if (PG.lastMs >= 65 && !urgent) return 1.5;
-      if (PG.emaMs >= 28 || PG.lastMs >= 32) return urgent ? 3.5 : 2.2;
-      if (PG.emaMs >= 22) return Math.min(baseMs, urgent ? 5.0 : 3.5);
+      if (PG.lastMs >= 65 && !urgent) return 2.0;
+      if (PG.emaMs >= 28 || PG.lastMs >= 32) return urgent ? 4.5 : 2.5;
+      if (PG.emaMs >= 22) return Math.min(baseMs, urgent ? 5.5 : 3.8);
       return baseMs;
     },
     lodBudget: function (isInit) {
@@ -259295,8 +259357,11 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
             }
           } catch (e) { ERR('c324', e); }
 
-          /* Time-sliced 360-degree Horizon LOD update */
-          try { updateHorizonLod(); } catch (e) { ERR('lod', e); }
+          /* Time-sliced 360-degree Horizon LOD update (defer if __c324 already used frame budget or is urgently meshing ground) */
+          try {
+            var _c3 = WIN.__c324;
+            if (!(_c3 && (_c3.hold || (_c3.tk || 0) >= 3))) updateHorizonLod();
+          } catch (e) { ERR('lod', e); }
         }
 
         /* Hide legacy hand/map sheet when holding map in 1P */
@@ -259495,7 +259560,7 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
               var q = offgridRead(x, y, z);
               if (q >= 0) return q;
             }
-            return f0.apply(this, arguments);
+            return f0(x, y, z);
           };
           for (var fk in f0) ff[fk] = f0[fk];
           if (typeof f0.top === 'function') {
@@ -259517,7 +259582,7 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
             var q = offgridRead(x, y, z);
             if (q >= 0) return q;
             WIN.__glxOffgridIn = (WIN.__glxOffgridIn || 0) + 1;
-            try { return e0.apply(this, arguments); } finally { WIN.__glxOffgridIn--; }
+            try { return e0(x, y, z); } finally { WIN.__glxOffgridIn--; }
           };
           for (var ek in e0) ef[ek] = e0[ek];
           ef.__glxOffgridV1 = 1;
@@ -262162,5 +262227,42 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
     U.interval = 1;
   } catch (_) {}
 })(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script id="glx-surf-cave-skip-389">
+(function () {
+  var mode = null;
+  function underNow() {
+    try {
+      if (typeof P === 'undefined' || !P || typeof solidTop !== 'function') return false;
+      return P.y < solidTop(P.x, P.z) - 3;
+    } catch (_) { return false; }
+  }
+  setInterval(function () {
+    try {
+      if (typeof started === 'undefined' || !started || typeof P === 'undefined' || !P) return;
+      var under = underNow();
+      if (mode === null) { mode = under; return; }
+      if (under === mode) return;
+      mode = under;
+      var pcx = Math.floor(P.x / CH), pcz = Math.floor(P.z / CH);
+      var R = 8;
+      try { if (typeof streamRadius === 'function') R = Math.ceil(streamRadius()) + 1; } catch (_) {}
+      for (var cx = pcx - R; cx <= pcx + R; cx++) for (var cz = pcz - R; cz <= pcz + R; cz++) {
+        if (cx < 0 || cz < 0) continue;
+        dirtyCh.add(cx * 64 + cz);
+      }
+      try {
+        var c = window.__c324;
+        if (c) {
+          if (c.cache && under) c.cache.clear();
+          if (c.dirty) {
+            for (var ax = pcx - R; ax <= pcx + R; ax++) for (var az = pcz - R; az <= pcz + R; az++) c.dirty.add(ax + ',' + az);
+          }
+        }
+      } catch (_) {}
+    } catch (_) {}
+  }, 280);
+})();
 </script>
 </html>
