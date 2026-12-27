@@ -265026,11 +265026,33 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
     });
   }
   function roots(out) {
-    try { if (typeof mobs !== 'undefined' && mobs) for (var i = 0; i < mobs.length; i++) { var a = mobs[i]; if (a && a.g) out.push(a.g); } } catch (_) {}
+    try { if (typeof mobs !== 'undefined' && mobs) for (var i = 0; i < mobs.length; i++) { var a = mobs[i]; if (a && a.g) { a.g.__ml391Kind = a.kind; out.push(a.g); } } } catch (_) {}
     try { var sw = WIN.__scottishWildlife335; if (sw && sw.active) for (var j = 0; j < sw.active.length; j++) { var r = sw.active[j]; var g = r && (r.group || r.g); if (g) out.push(g); } } catch (_) {}
     return out;
   }
   var list = [];
+  var heavy = [];
+  function capHeavy(arr) {
+    if (!phone()) return;
+    var caps = { clansman: 2, treeman: 2 };
+    for (var kind in caps) {
+      heavy.length = 0;
+      for (var i = 0; i < arr.length; i++) {
+        var g = arr[i];
+        if (g.__ml391Kind !== kind || !g.visible) continue;
+        var dx = g.position.x - P.x, dz = g.position.z - P.z;
+        heavy.push([dx * dx + dz * dz, g]);
+      }
+      if (heavy.length <= caps[kind]) continue;
+      heavy.sort(function (a, b) { return a[0] - b[0]; });
+      for (var j = caps[kind]; j < heavy.length; j++) {
+        var gg = heavy[j][1];
+        gg.visible = false;
+        gg.__ml391Hid = 1;
+        U.capped = (U.capped || 0) + 1;
+      }
+    }
+  }
   function govern(cam) {
     try {
       if (!cam || typeof P === 'undefined' || !P) return;
@@ -265067,6 +265089,7 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
         }
         if (!hide && (U.frames & 31) === 0) enableMeshCull(g);
       }
+      capHeavy(list);
     } catch (e) { U.err = String(e); }
   }
   function hookRender() {
@@ -265082,8 +265105,113 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
     } catch (e) { U.err = String(e); }
   }
 
+  /* Merge static sibling meshes under the same rigid parent, baking local matrices. Animated pivots stay separate. */
+  function attrKey(g) {
+    var ks = Object.keys(g.attributes).sort();
+    var out = [];
+    for (var i = 0; i < ks.length; i++) {
+      var a = g.attributes[ks[i]];
+      out.push(ks[i] + ':' + a.itemSize + ':' + (a.normalized ? 1 : 0));
+    }
+    return out.join('|');
+  }
+  function mergeable(o) {
+    if (!o || !o.isMesh || o.isSkinnedMesh || o.isInstancedMesh) return false;
+    if (!o.visible || o.children.length) return false;
+    if (!o.geometry || !o.geometry.isBufferGeometry || !o.geometry.attributes.position) return false;
+    if (Array.isArray(o.material) || !o.material) return false;
+    if (o.geometry.morphAttributes && Object.keys(o.geometry.morphAttributes).length) return false;
+    if (o.onBeforeRender && o.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender && o.onBeforeRender.name !== '') return false;
+    if (o.customDepthMaterial || o.customDistanceMaterial) return false;
+    return true;
+  }
+  function bake(mesh, parent) {
+    mesh.updateMatrix();
+    var g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+    var m = mesh.matrix.clone();
+    if (mesh !== parent) {
+      /* mesh is direct child; its matrix is relative to parent */
+    }
+    g.applyMatrix4(m);
+    return g;
+  }
+  function mergeParent(node) {
+    var groups = [];
+    var kids = node.children;
+    for (var i = 0; i < kids.length; i++) {
+      var c = kids[i];
+      if (!mergeable(c) || c.userData.__ml392merged) continue;
+      var key = c.material.uuid + '|' + attrKey(c.geometry) + '|' + (c.renderOrder || 0) + '|' + (c.castShadow ? 1 : 0);
+      var slot = null;
+      for (var s = 0; s < groups.length; s++) if (groups[s].key === key) { slot = groups[s]; break; }
+      if (!slot) { slot = { key: key, list: [] }; groups.push(slot); }
+      slot.list.push(c);
+    }
+    for (var gi = 0; gi < groups.length; gi++) {
+      var listm = groups[gi].list;
+      if (listm.length < 2) continue;
+      var geos = [];
+      var total = 0;
+      for (var k = 0; k < listm.length; k++) {
+        var bg = bake(listm[k], node);
+        geos.push(bg);
+        total += bg.attributes.position.count;
+      }
+      var names = Object.keys(geos[0].attributes);
+      var merged = new THREE.BufferGeometry();
+      for (var ni = 0; ni < names.length; ni++) {
+        var nm = names[ni];
+        var src0 = geos[0].attributes[nm];
+        var arr = new src0.array.constructor(total * src0.itemSize);
+        var off = 0;
+        var ok = true;
+        for (var q = 0; q < geos.length; q++) {
+          var at = geos[q].attributes[nm];
+          if (!at) { ok = false; break; }
+          arr.set(at.array, off);
+          off += at.array.length;
+        }
+        if (!ok) { merged = null; break; }
+        merged.setAttribute(nm, new THREE.BufferAttribute(arr, src0.itemSize, src0.normalized));
+      }
+      if (!merged) continue;
+      var mm = new THREE.Mesh(merged, listm[0].material);
+      mm.name = 'ml392_merged';
+      mm.userData.__ml392merged = 1;
+      try { var su = listm[0].userData || {}; for (var uk in su) if (uk !== '__ml392merged') mm.userData[uk] = su[uk]; } catch (_) {}
+      mm.layers.mask = listm[0].layers.mask;
+      mm.frustumCulled = true;
+      mm.castShadow = listm[0].castShadow;
+      mm.receiveShadow = listm[0].receiveShadow;
+      mm.renderOrder = listm[0].renderOrder;
+      for (var h = 0; h < listm.length; h++) {
+        listm[h].visible = false;
+        listm[h].userData.__ml392hidden = 1;
+      }
+      node.add(mm);
+      U.mergedFrom = (U.mergedFrom || 0) + listm.length;
+      U.mergedTo = (U.mergedTo || 0) + 1;
+    }
+  }
+  function mergeRoot(root) {
+    if (!root) return;
+    var nodes = [];
+    root.traverse(function (o) { nodes.push(o); });
+    for (var i = 0; i < nodes.length; i++) mergeParent(nodes[i]);
+    root.userData.__ml392done = 1;
+  }
+  function mergeAll() {
+    try {
+      if (typeof started !== 'undefined' && !started) return;
+      if (noMobs()) return;
+      var arr = [];
+      roots(arr);
+      for (var i = 0; i < arr.length; i++) mergeRoot(arr[i]);
+    } catch (e) { U.err = String(e); }
+  }
+
   function maintain() {
-    hookWildlife(); hookSpawnMob(); hookRender(); pruneWild();
+    hookWildlife(); hookSpawnMob(); hookRender(); pruneWild(); mergeAll();
   }
   setInterval(maintain, 1000);
   maintain();
