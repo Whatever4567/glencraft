@@ -131608,6 +131608,10 @@ uniform float uMdlNAO, uMdlNCav;
   }
 
   function spawnCreature(kind, x, y, z, opts) {
+    try {
+      var ml = WIN.__mobLag391;
+      if (ml && typeof ml.beastAllowed === 'function' && !ml.beastAllowed(kind, x, z)) return null;
+    } catch (_) {}
     var sp = SPECIES_BY_KIND[kind];
     var builder = BUILDERS[kind];
     if (!sp || !builder) return null;
@@ -210925,11 +210929,12 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   };
   function ERR(w, e) { if (!U.err) U.err = w + ': ' + String((e && (e.message || e)) || e).slice(0, 200); }
 
+  var _qsOff369 = false, _lsOff369 = false;
+  try { _qsOff369 = typeof location !== 'undefined' && /[?&]noBlackCastleLava369=1/.test(location.search || ''); } catch (_) {}
+  try { _lsOff369 = typeof localStorage !== 'undefined' && !!localStorage && localStorage.getItem('glen_noblackcastlelava369') === '1'; } catch (_) {}
   function isOff() {
-    if (U.liveDisabled) return true;
+    if (U.liveDisabled || _qsOff369 || _lsOff369) return true;
     try { if (WIN.__noBlackCastleLava369) return true; } catch (_) {}
-    try { if (typeof location !== 'undefined' && /[?&]noBlackCastleLava369=1/.test(location.search || '')) return true; } catch (_) {}
-    try { if (typeof localStorage !== 'undefined' && localStorage && localStorage.getItem('glen_noblackcastlelava369') === '1') return true; } catch (_) {}
     return false;
   }
 
@@ -211492,12 +211497,20 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     } catch (e) { ERR('mesh', e); }
   }
 
+  var _ugX = 1e9, _ugY = 1e9, _ugZ = 1e9, _ugVal = false, _ugT = 0;
   function underground() {
     try {
-      var P = gv('P'); if (!P) return false;
-      var t = colTop(Math.floor(P.x), Math.floor(P.z));
-      if (t > 0 && P.y < t - 6) return true;
-      if (P.y < SEA - 8) return true;
+      var p = (typeof P !== 'undefined' && P) ? P : WIN.P;
+      if (!p) return false;
+      var px = Math.floor(p.x), py = Math.floor(p.y), pz = Math.floor(p.z);
+      var now = typeof performance !== 'undefined' ? performance.now() : 0;
+      if (px === _ugX && py === _ugY && pz === _ugZ && (now - _ugT) < 500) return _ugVal;
+      if ((now - _ugT) < 250 && Math.abs(px - _ugX) <= 1 && Math.abs(pz - _ugZ) <= 1 && Math.abs(py - _ugY) <= 1) return _ugVal;
+      _ugX = px; _ugY = py; _ugZ = pz; _ugT = now;
+      if (p.y < SEA - 8) { _ugVal = true; return true; }
+      var t = colTop(px, pz);
+      _ugVal = (t > 0 && p.y < t - 6);
+      return _ugVal;
     } catch (_) {}
     return false;
   }
@@ -211505,7 +211518,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   var t0 = (typeof performance !== 'undefined' ? performance.now() : 0);
   function frame() {
     var off = isOff();
-    var dim = false; try { var DM = gv('DIM'); dim = !!(DM && DM.cur); } catch (_) {}
+    var dim = false; try { var DM = (typeof DIM !== 'undefined' ? DIM : WIN.DIM); dim = !!(DM && DM.cur); } catch (_) {}
     var under = underground();
     U.hiddenUnderground = under ? 1 : 0;
     var show = !off && !dim && U.built;
@@ -241060,12 +241073,18 @@ html.glx-hc369 body #hotbar:not(#hmA):not(#hmB):not(#hmC){background-color:#2328
 
   var VOX = new Map();
   var COLS = new Set();
+  var COLS_N = new Set();
+  var DMINX = 1e9, DMAXX = -1e9, DMINZ = 1e9, DMAXZ = -1e9;
+  function ckeyN(x, z) { return (x + 131072) * 262144 + (z + 131072); }
   function vkey(x, y, z) { return x + ',' + y + ',' + z; }
   function ckey(x, z) { return x + ',' + z; }
   function put(x, y, z, b) {
     if (y < 1 || y >= H) return;
     VOX.set(vkey(x, y, z), b);
     COLS.add(ckey(x, z));
+    COLS_N.add(ckeyN(x, z));
+    if (x < DMINX) DMINX = x; if (x > DMAXX) DMAXX = x;
+    if (z < DMINZ) DMINZ = z; if (z > DMAXZ) DMAXZ = z;
   }
 
   var S = 1, C0 = [0, 0], SPAWN = null;
@@ -241390,11 +241409,11 @@ html.glx-hc369 body #hotbar:not(#hmA):not(#hmB):not(#hmC){background-color:#2328
       if (typeof getB !== 'function' || getB.__fd370) return;
       var g0 = getB;
       var g = function (x, y, z) {
-        var b = g0.call(this, x, y, z);
-        if (!U.planned || !COLS.size) return b;
+        var b = g0(x, y, z);
+        if (!U.planned || !COLS_N.size || x < DMINX || x > DMAXX || z < DMINZ || z > DMAXZ) return b;
         var xi = x | 0, zi = z | 0;
         if (x < 0 && x !== xi) xi--; if (z < 0 && z !== zi) zi--;
-        if (!COLS.has(ckey(xi, zi))) return b;
+        if (!COLS_N.has(ckeyN(xi, zi))) return b;
         try {
           if (!home()) return b;
           var yi = Math.floor(y);
@@ -256592,19 +256611,36 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
         var g0 = getB;
         var gf = function (x, y, z) {
           var arr = WIN.__glxOffgridLayers;
-          if (arr && arr.length) {
-            var ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+          var al = arr ? arr.length : 0;
+          if (al) {
+            var ix = x | 0, iy = y | 0, iz = z | 0;
+            if (x < 0 && x !== ix) ix--; if (y < 0 && y !== iy) iy--; if (z < 0 && z !== iz) iz--;
             if (iy >= 0 && iy < H && !(ix >= 0 && ix < W && iz >= 0 && iz < D)) {
-              var e1 = WIN.__c320;
-              if (e1 && e1.edits && e1.edits.size) {
-                var ev = e1.edits.get(ix + ',' + iy + ',' + iz);
-                if (ev !== undefined) return ev;
+              var box = WIN.__glxOffgridBox;
+              if (!box || WIN.__glxOffgridBoxLen !== al) {
+                box = [1e9, -1e9, 1e9, -1e9];
+                for (var bi = 0; bi < al; bi++) {
+                  var L = arr[bi]; if (!L) continue;
+                  if (L.minX < box[0]) box[0] = L.minX;
+                  if (L.maxX > box[1]) box[1] = L.maxX;
+                  if (L.minZ < box[2]) box[2] = L.minZ;
+                  if (L.maxZ > box[3]) box[3] = L.maxZ;
+                }
+                WIN.__glxOffgridBox = box;
+                WIN.__glxOffgridBoxLen = al;
               }
-              var q = offgridRead(ix, iy, iz);
-              if (q >= 0) return q;
+              if (ix >= box[0] && ix <= box[1] && iz >= box[2] && iz <= box[3]) {
+                var e1 = WIN.__c320;
+                if (e1 && e1.edits && e1.edits.size) {
+                  var ev = e1.edits.get(ix + ',' + iy + ',' + iz);
+                  if (ev !== undefined) return ev;
+                }
+                var q = offgridRead(ix, iy, iz);
+                if (q >= 0) return q;
+              }
             }
           }
-          return g0.apply(this, arguments);
+          return g0(x, y, z);
         };
         for (var gk in g0) gf[gk] = g0[gk];
         gf.__glxOffgridV1 = 1;
@@ -260122,19 +260158,36 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
         var g0 = getB;
         var gf = function (x, y, z) {
           var arr = WIN.__glxOffgridLayers;
-          if (arr && arr.length) {
-            var ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+          var al = arr ? arr.length : 0;
+          if (al) {
+            var ix = x | 0, iy = y | 0, iz = z | 0;
+            if (x < 0 && x !== ix) ix--; if (y < 0 && y !== iy) iy--; if (z < 0 && z !== iz) iz--;
             if (iy >= 0 && iy < H && !(ix >= 0 && ix < W && iz >= 0 && iz < D)) {
-              var e1 = WIN.__c320;
-              if (e1 && e1.edits && e1.edits.size) {
-                var ev = e1.edits.get(ix + ',' + iy + ',' + iz);
-                if (ev !== undefined) return ev;
+              var box = WIN.__glxOffgridBox;
+              if (!box || WIN.__glxOffgridBoxLen !== al) {
+                box = [1e9, -1e9, 1e9, -1e9];
+                for (var bi = 0; bi < al; bi++) {
+                  var L = arr[bi]; if (!L) continue;
+                  if (L.minX < box[0]) box[0] = L.minX;
+                  if (L.maxX > box[1]) box[1] = L.maxX;
+                  if (L.minZ < box[2]) box[2] = L.minZ;
+                  if (L.maxZ > box[3]) box[3] = L.maxZ;
+                }
+                WIN.__glxOffgridBox = box;
+                WIN.__glxOffgridBoxLen = al;
               }
-              var q = offgridRead(ix, iy, iz);
-              if (q >= 0) return q;
+              if (ix >= box[0] && ix <= box[1] && iz >= box[2] && iz <= box[3]) {
+                var e1 = WIN.__c320;
+                if (e1 && e1.edits && e1.edits.size) {
+                  var ev = e1.edits.get(ix + ',' + iy + ',' + iz);
+                  if (ev !== undefined) return ev;
+                }
+                var q = offgridRead(ix, iy, iz);
+                if (q >= 0) return q;
+              }
             }
           }
-          return g0.apply(this, arguments);
+          return g0(x, y, z);
         };
         for (var gk in g0) gf[gk] = g0[gk];
         gf.__glxOffgridV1 = 1;
@@ -263595,19 +263648,36 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
         var g0 = getB;
         var gf = function (x, y, z) {
           var arr = WIN.__glxOffgridLayers;
-          if (arr && arr.length) {
-            var ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+          var al = arr ? arr.length : 0;
+          if (al) {
+            var ix = x | 0, iy = y | 0, iz = z | 0;
+            if (x < 0 && x !== ix) ix--; if (y < 0 && y !== iy) iy--; if (z < 0 && z !== iz) iz--;
             if (iy >= 0 && iy < H && !(ix >= 0 && ix < W && iz >= 0 && iz < D)) {
-              var e1 = WIN.__c320;
-              if (e1 && e1.edits && e1.edits.size) {
-                var ev = e1.edits.get(ix + ',' + iy + ',' + iz);
-                if (ev !== undefined) return ev;
+              var box = WIN.__glxOffgridBox;
+              if (!box || WIN.__glxOffgridBoxLen !== al) {
+                box = [1e9, -1e9, 1e9, -1e9];
+                for (var bi = 0; bi < al; bi++) {
+                  var L = arr[bi]; if (!L) continue;
+                  if (L.minX < box[0]) box[0] = L.minX;
+                  if (L.maxX > box[1]) box[1] = L.maxX;
+                  if (L.minZ < box[2]) box[2] = L.minZ;
+                  if (L.maxZ > box[3]) box[3] = L.maxZ;
+                }
+                WIN.__glxOffgridBox = box;
+                WIN.__glxOffgridBoxLen = al;
               }
-              var q = offgridRead(ix, iy, iz);
-              if (q >= 0) return q;
+              if (ix >= box[0] && ix <= box[1] && iz >= box[2] && iz <= box[3]) {
+                var e1 = WIN.__c320;
+                if (e1 && e1.edits && e1.edits.size) {
+                  var ev = e1.edits.get(ix + ',' + iy + ',' + iz);
+                  if (ev !== undefined) return ev;
+                }
+                var q = offgridRead(ix, iy, iz);
+                if (q >= 0) return q;
+              }
             }
           }
-          return g0.apply(this, arguments);
+          return g0(x, y, z);
         };
         for (var gk in g0) gf[gk] = g0[gk];
         gf.__glxOffgridV1 = 1;
@@ -265034,7 +265104,8 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
   var heavy = [];
   function capHeavy(arr) {
     if (!phone()) return;
-    var caps = { clansman: 2, treeman: 2 };
+    var mh = U._dynMaxHeavy || 2;
+    var caps = { clansman: mh, treeman: mh };
     for (var kind in caps) {
       heavy.length = 0;
       for (var i = 0; i < arr.length; i++) {
@@ -265065,7 +265136,8 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
       proj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
       frustum.setFromProjectionMatrix(proj);
       var ph = phone();
-      var hideD = ph ? 44 : 72, showD = ph ? 40 : 66;
+      var baseHide = (ph && U._dynHideD) ? U._dynHideD : (ph ? 44 : 72);
+      var hideD = baseHide, showD = Math.max(18, baseHide - 4);
       list.length = 0;
       roots(list);
       U.frames++;
@@ -265204,9 +265276,16 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
     try {
       if (typeof started !== 'undefined' && !started) return;
       if (noMobs()) return;
+      var pg = WIN.__perfGov394;
+      if (pg && pg.isMoving && pg.isMoving()) return;
       var arr = [];
       roots(arr);
-      for (var i = 0; i < arr.length; i++) mergeRoot(arr[i]);
+      var t0 = performance.now();
+      for (var i = 0; i < arr.length; i++) {
+        if (arr[i] && arr[i].userData && arr[i].userData.__ml392done) continue;
+        mergeRoot(arr[i]);
+        if (performance.now() - t0 > 2.5) break;
+      }
     } catch (e) { U.err = String(e); }
   }
 
@@ -265215,7 +265294,12 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
   }
   setInterval(maintain, 1000);
   maintain();
+  U.beastAllowed = beastAllowed;
   U.govern = govern;
+  U.setLimits = function (hideD, maxHeavy) {
+    U._dynHideD = hideD;
+    U._dynMaxHeavy = maxHeavy;
+  };
 })(window);
 </script>
 <script id="glx-highland-beasts-glb-378">
@@ -265233,8 +265317,10 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
   var T3 = WIN.THREE;
   var qs = '';
   try { qs = String((WIN.location && WIN.location.search) || ''); } catch (_) {}
-  function lsOff() { try { return !!(WIN.localStorage && WIN.localStorage.getItem('glen_nobeastsglb') === '1'); } catch (_) { return false; } }
-  function isOff() { return !!WIN.__noBeastsGlb || /[?&]noBeastsGlb=(1|true)/i.test(qs) || lsOff(); }
+  var _lsOffBeasts = false, _qsOffBeasts = /[?&]noBeastsGlb=(1|true)/i.test(qs);
+  try { _lsOffBeasts = !!(WIN.localStorage && WIN.localStorage.getItem('glen_nobeastsglb') === '1'); } catch (_) {}
+  function lsOff() { return _lsOffBeasts; }
+  function isOff() { return !!WIN.__noBeastsGlb || _qsOffBeasts || _lsOffBeasts; }
   var U = WIN.__beastsGlb378 = { ver: '378-v2', on: 0, off: 0, attached: 0, byKind: { coo: 0, sheep: 0, red_deer: 0 }, err: null, records: [] };
   if (!T3 || isOff()) { U.off = 1; return; }
   U.on = 1;
@@ -265659,10 +265745,10 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
   if (!T3) return;
   var qs = '';
   try { qs = String((WIN.location && WIN.location.search) || ''); } catch (_) {}
-  function lsOff() {
-    try { return !!(WIN.localStorage && WIN.localStorage.getItem('glen_nonpcsglb') === '1'); } catch (_) { return false; }
-  }
-  function isOff() { return qs.indexOf('noNpcsGlb=1') >= 0 || !!WIN.__noNpcsGlb || lsOff(); }
+  var _lsOffNpcs = false, _qsOffNpcs = qs.indexOf('noNpcsGlb=1') >= 0;
+  try { _lsOffNpcs = !!(WIN.localStorage && WIN.localStorage.getItem('glen_nonpcsglb') === '1'); } catch (_) {}
+  function lsOff() { return _lsOffNpcs; }
+  function isOff() { return _qsOffNpcs || !!WIN.__noNpcsGlb || _lsOffNpcs; }
   var U = WIN.__npcsGlb377 = { ver: '377', on: isOff() ? 0 : 1, loaded: {}, failed: {}, attached: 0, records: [], err: null };
   var ROLES = ['clansman', 'farmer', 'archer', 'guard'];
   var BASE = 'assets/models/npcs-v1/';
@@ -265868,12 +265954,15 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
     root.userData.__npcGlb377rec = rec;
     U.records.push(rec);
     hideProcedural(rec);
+    rec._lastKids = root.children ? root.children.length : 0;
     root.onBeforeRender = function () {
       if (rec.prevOBR && rec.prevOBR !== root.onBeforeRender) { try { rec.prevOBR.apply(this, arguments); } catch (_) {} }
       if (!U.on || isOff()) { restoreOne(rec); return; }
       if (root.userData && root.userData.__npcGlb377rec === rec) {
+        if (!root.visible) return;
         syncPose(rec);
-        hideProcedural(rec);
+        var kc = root.children ? root.children.length : 0;
+        if (kc !== rec._lastKids) { rec._lastKids = kc; hideProcedural(rec); }
       }
     };
     syncPose(rec);
@@ -266002,9 +266091,13 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
     if (sc.__npcGlb377SceneHook) return;
     sc.__npcGlb377SceneHook = 1;
     var prevS = sc.onBeforeRender;
+    var _lastScan377 = 0;
     var wrappedS = function () {
       if (prevS && prevS !== wrappedS) { try { prevS.apply(this, arguments); } catch (_) {} }
       if (!U.on || isOff()) return;
+      var now = performance.now();
+      if (now - _lastScan377 < 600) return;
+      _lastScan377 = now;
       try { scanAll(); } catch (e) { if (!U.err) U.err = String(e && e.message || e).slice(0, 180); }
     };
     try {
@@ -266025,4 +266118,172 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
   if (U.on) scanAll();
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
+
+<script id="glx-perf-governor-394">
+/* GLX-PERF-GOVERNOR-394 (Bugz): In-game Performance Manager & Frame-Budget Governor.
+   - Tracks smoothed frame time (EMA) and player movement/running state.
+   - Dynamically scales phone display pixelRatio (0.85..1.25), mob render distance & heavy-mob cap,
+     and chunk-meshing slice budget (__c324.sliceMs) so running across chunks stays smooth.
+   - Strict per-frame work budget API (budgetLeft / canSpend) and safe GPU geometry disposal guard.
+   - Zero texture edits or downgrades. Zero castle edits. */
+(function perfGovernor394(WIN) {
+  'use strict';
+  if (WIN.__perfGov394) return;
+
+  function isPhone() {
+    try {
+      return (typeof QUALITY !== 'undefined' && QUALITY === 'phone') ||
+        (typeof touchMode !== 'undefined' && !!touchMode) ||
+        (WIN.matchMedia && WIN.matchMedia('(pointer: coarse)').matches);
+    } catch (_) { return false; }
+  }
+
+  var U = WIN.__perfGov394 = {
+    ver: '394',
+    on: 1,
+    emaMs: 16.7,
+    fps: 60,
+    tier: 0,           // 0 = smooth, 1 = moderate load, 2 = heavy load / running throttle
+    moving: false,
+    pr: null,
+    mobHideD: 44,
+    maxHeavy: 2,
+    c324SliceMs: 6,
+    disposedGeoms: 0,
+    frameStartMs: 0,
+    err: null
+  };
+
+  var lastFrameT = 0;
+  var lastPx = 0, lastPz = 0, moveUntil = 0;
+  var lastApplyT = 0;
+  var targetPr = null;
+
+  function isMoving() {
+    return performance.now() < moveUntil;
+  }
+  U.isMoving = isMoving;
+
+  function budgetLeft(limitMs) {
+    var lim = limitMs || (isMoving() ? 5 : 8);
+    var used = performance.now() - (U.frameStartMs || performance.now());
+    return Math.max(0, lim - used);
+  }
+  U.budgetLeft = budgetLeft;
+  U.canSpend = function (needMs, limitMs) { return budgetLeft(limitMs) >= (needMs || 1); };
+
+  function safeDispose(root) {
+    try {
+      if (!root || typeof scene === 'undefined' || !scene) return 0;
+      var cands = new Set();
+      root.traverse(function (o) {
+        if (o && o.geometry && typeof o.geometry.dispose === 'function' && !o.geometry.userData.__shared) {
+          cands.add(o.geometry);
+        }
+      });
+      if (!cands.size) return 0;
+      scene.traverse(function (o) {
+        if (o && o.geometry && cands.has(o.geometry)) cands.delete(o.geometry);
+      });
+      var n = 0;
+      cands.forEach(function (g) { try { g.dispose(); n++; } catch (_) {} });
+      U.disposedGeoms += n;
+      return n;
+    } catch (e) { U.err = String(e); return 0; }
+  }
+  U.safeDispose = safeDispose;
+
+  function applyPolicy(now) {
+    try {
+      if (typeof started !== 'undefined' && !started) return;
+      var ph = isPhone();
+      var mv = now < moveUntil;
+      U.moving = mv;
+
+      // Determine pressure tier with hysteresis
+      var ema = U.emaMs;
+      if (ema > 38 || (mv && ema > 28)) U.tier = 2;
+      else if (ema > 26 || (mv && ema > 21)) U.tier = 1;
+      else if (ema < 19 && !mv) U.tier = 0;
+
+      // 1. Chunk-meshing slice budget (__c324): keep running stutter-free
+      var c324 = WIN.__c324;
+      if (c324) {
+        var sl = ph ? (mv ? 4 : (U.tier === 2 ? 4 : U.tier === 1 ? 5 : 7)) : (mv ? 6 : 9);
+        if (c324.sliceMs !== sl) c324.sliceMs = sl;
+        U.c324SliceMs = sl;
+      }
+
+      // 2. Dynamic mob render distance & heavy-mob cap on phone
+      if (ph) {
+        var hd = U.tier === 2 ? 26 : (U.tier === 1 ? 34 : 44);
+        var mh = U.tier === 2 ? 1 : 2;
+        U.mobHideD = hd;
+        U.maxHeavy = mh;
+        if (WIN.__mobLag391 && typeof WIN.__mobLag391.setLimits === 'function') {
+          WIN.__mobLag391.setLimits(hd, mh);
+        }
+
+        // 3. Smooth phone display pixelRatio auto-scaler (textures 100% untouched!)
+        if (typeof renderer !== 'undefined' && renderer && typeof renderer.setPixelRatio === 'function') {
+          var dpr = Math.min(1.25, WIN.devicePixelRatio || 1);
+          var wantPr = U.tier === 2 ? 0.85 : (U.tier === 1 ? 1.0 : dpr);
+          var curPr = typeof renderer.getPixelRatio === 'function' ? renderer.getPixelRatio() : dpr;
+          if (targetPr === null) targetPr = curPr;
+          if (Math.abs(wantPr - curPr) >= 0.08) {
+            var nextPr = +(curPr + (wantPr > curPr ? 0.08 : -0.10)).toFixed(2);
+            nextPr = Math.max(0.85, Math.min(dpr, nextPr));
+            renderer.setPixelRatio(nextPr);
+            U.pr = nextPr;
+          } else {
+            U.pr = +curPr.toFixed(2);
+          }
+        }
+      }
+    } catch (e) { U.err = String(e); }
+  }
+
+  function tick(ts) {
+    WIN.requestAnimationFrame(tick);
+    U.frameStartMs = performance.now();
+    if (lastFrameT) {
+      var dt = ts - lastFrameT;
+      if (dt > 0 && dt < 2000) {
+        U.emaMs = U.emaMs * 0.88 + dt * 0.12;
+        U.fps = +(1000 / Math.max(1, U.emaMs)).toFixed(1);
+      }
+    }
+    lastFrameT = ts;
+
+    // Detect player running/moving
+    try {
+      var p = typeof P !== 'undefined' ? P : WIN.P;
+      if (p) {
+        var dx = p.x - lastPx, dz = p.z - lastPz;
+        if (dx * dx + dz * dz > 0.0025) {
+          moveUntil = U.frameStartMs + 900;
+        }
+        lastPx = p.x; lastPz = p.z;
+      }
+    } catch (_) {}
+
+    if (U.frameStartMs - lastApplyT >= 450) {
+      lastApplyT = U.frameStartMs;
+      applyPolicy(U.frameStartMs);
+    }
+  }
+
+  if (typeof WIN.requestAnimationFrame === 'function') {
+    WIN.requestAnimationFrame(tick);
+  }
+
+  U.stats = function () {
+    return {
+      ver: U.ver, emaMs: +U.emaMs.toFixed(1), fps: U.fps, tier: U.tier,
+      moving: U.moving, pr: U.pr, mobHideD: U.mobHideD, maxHeavy: U.maxHeavy,
+      c324SliceMs: U.c324SliceMs, disposedGeoms: U.disposedGeoms, err: U.err
+    };
+  };
+})(window);
+<\/script>
 </html>
