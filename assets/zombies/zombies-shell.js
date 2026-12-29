@@ -1,0 +1,1273 @@
+(function (W) {
+  'use strict';
+  const D = W.document;
+
+  // Required early inclusion in <head>: records detached music/ambience players and private audio contexts.
+  // Frankie: "You won't hear glencraft theme playing in zombies".
+  const self = D.currentScript;
+  if (self && self.hasAttribute('data-glx-zombies-track')) {
+    if (W.__glxZombiesAudioTrack) return;
+    const track = {contexts: new Set(), media: new Set()};
+    W.__glxZombiesAudioTrack = track;
+    ['AudioContext', 'webkitAudioContext'].forEach(function (name) {
+      const Original = W[name];
+      if (!Original) return;
+      const Wrapped = new Proxy(Original, {
+        construct(target, args, newTarget) {
+          const c = Reflect.construct(target, args, newTarget === Wrapped ? target : newTarget);
+          track.contexts.forEach(function (old) { if (old.state === 'closed') track.contexts.delete(old); });
+          track.contexts.add(c);
+          return c;
+        }
+      });
+      W[name] = Wrapped;
+    });
+    const HP = W.HTMLMediaElement && W.HTMLMediaElement.prototype;
+    if (HP && HP.play) {
+      const play = HP.play, refs = new WeakMap();
+      const registry = typeof W.FinalizationRegistry === 'function'
+        ? new W.FinalizationRegistry(function (ref) { track.media.delete(ref); }) : null;
+      HP.play = function () {
+        if (!this.__glxZombieMedia && !refs.has(this)) {
+          const m = this;
+          const ref = typeof W.WeakRef === 'function' && registry ? new W.WeakRef(m) : {deref: function () { return m; }};
+          refs.set(m, ref);
+          track.media.add(ref);
+          if (registry) registry.register(m, ref);
+        }
+        return play.apply(this, arguments);
+      };
+    }
+    return;
+  }
+
+  if (W.__glxZombies) return;
+
+  const ORDER = ['earth', 'streetview', 'skulpter', 'modelz', 'animations', 'visualz', 'muzic', 'bugz', 'dezign'];
+  const GUN_DEFS = {
+    pistol: {id: 212, key: 'pistol', name: 'Highland pistol', dmg: 7, range: 36, rate: 0.25, mag: 12, rl: 1.6, kick: 0.035, reserve: 60},
+    rifle: {id: 213, key: 'rifle', name: 'Highland rifle', dmg: 20, range: 72, rate: 1.0, mag: 5, rl: 2.4, kick: 0.08, reserve: 40}
+  };
+  const modules = new Map();
+  const listeners = new Map();
+  const saved = {restores: []};
+  let state = 'menu'; // menu | loading | playing | paused | gameover
+  let ctx = null, session = 0, overlay = null, button = null;
+  let zombieAudio = null;
+
+  function active() { return state !== 'menu'; }
+  function safe(label, fn) {
+    try { return fn(); }
+    catch (e) { console.error('[Zombies] ' + label, e); return undefined; }
+  }
+  function emit(type, data) {
+    const ev = Object.assign({type: type}, data || {});
+    const set = listeners.get(type);
+    if (set) Array.from(set).forEach(fn => safe('event ' + type, () => fn(ev, ctx)));
+    const all = listeners.get('*');
+    if (all) Array.from(all).forEach(fn => safe('event *', () => fn(ev, ctx)));
+    return ev;
+  }
+  function on(type, fn) {
+    if (!listeners.has(type)) listeners.set(type, new Set());
+    listeners.get(type).add(fn);
+    return () => { const s = listeners.get(type); if (s) s.delete(fn); };
+  }
+  function patch(obj, key, value) {
+    if (!obj) return;
+    const own = Object.prototype.hasOwnProperty.call(obj, key);
+    const previous = obj[key];
+    obj[key] = value;
+    saved.restores.push(function () {
+      if (obj[key] === value) {
+        if (own) obj[key] = previous;
+        else delete obj[key];
+      }
+    });
+  }
+  function listen(target, type, fn, options) {
+    target.addEventListener(type, fn, options);
+    saved.restores.push(() => target.removeEventListener(type, fn, options));
+  }
+  function settings() {
+    const s = typeof SET !== 'undefined' && SET ? SET : {};
+    return {
+      sfx: s.sfx == null ? 0.8 : Math.max(0, Math.min(1, +s.sfx || 0)),
+      music: s.music == null ? 0.6 : Math.max(0, Math.min(1, +s.music || 0)),
+      fov: +s.fov || 75,
+      sensitivity: (+s.sens || 1.8) / 1.8
+    };
+  }
+  function isPhone() {
+    return /Android|iPhone|iPad|Mobile/i.test(W.navigator.userAgent || '') ||
+      (typeof touchMode !== 'undefined' && !!touchMode);
+  }
+  function el(tag, cls, text) {
+    const e = D.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  const style = el('style');
+  style.id = 'glx-zombies-style';
+  style.textContent = [
+    'html body #menu #scr-title #glxZombiesBtn:not(#hmA):not(#hmB):not(#hmC){box-sizing:border-box;display:flex!important;flex-direction:column!important;align-items:center;justify-content:center;width:100%;min-height:48px;margin:0;padding:5px 12px;border:2px solid #ff302b!important;border-radius:10px!important;background:linear-gradient(180deg,#b30d0d 0%,#720505 55%,#310000 100%)!important;background-image:linear-gradient(180deg,#b30d0d 0%,#720505 55%,#310000 100%)!important;color:#ff3430!important;-webkit-text-fill-color:#ff3430!important;box-shadow:0 0 14px rgba(255,0,0,.65),inset 0 0 12px rgba(0,0,0,.85)!important;cursor:pointer;touch-action:manipulation;text-transform:uppercase}',
+    'html body #menu #scr-title #glxZombiesBtn b{font:900 24px/1.05 GlenBold,Impact,"Arial Black",sans-serif;letter-spacing:.16em;color:#ff8a80!important;-webkit-text-fill-color:#ff8a80!important;text-shadow:0 2px 0 #170000,0 0 8px rgba(255,40,30,.8)}',
+    'html body #menu #scr-title #glxZombiesBtn small{margin-top:2px;font:700 10px/1.1 system-ui,sans-serif;letter-spacing:.12em;color:#ffd6cc!important;-webkit-text-fill-color:#ffd6cc!important}',
+    'html body #menu #scr-title #glxZombiesBtn:focus-visible,html body #menu #scr-title #glxZombiesBtn.focus{outline:3px solid #fff!important;outline-offset:2px;filter:brightness(1.25)}',
+    '@media (max-height:500px){html body #menu #scr-title #glxZombiesBtn:not(#hmA):not(#hmB):not(#hmC){min-height:44px;padding:2px 8px}html body #menu #scr-title #glxZombiesBtn b{font-size:21px}}',
+    'html body.glx-zombies-active>#menu,html body.glx-zombies-active>#hud,html body.glx-zombies-active>:not(#glxZombiesRoot):not(#glx-zombies-root):not(script):not(style):not(link){display:none!important}',
+    '#glxZombiesRoot{position:fixed;inset:0;z-index:2147483000;background:#100605;overflow:hidden;color:#eee;font-family:GlenBold,Impact,Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}',
+    '#glxZombiesRoot canvas{position:absolute;inset:0;width:100%;height:100%;display:block}',
+    '#glxZombiesHud{position:absolute;inset:0;pointer-events:none}',
+    '#glxZombiesHud button,#glxZombiesHud [data-z-control]{pointer-events:auto}',
+    '#glxZombiesRoot button{touch-action:manipulation}',
+    '#glxZombiesRoot .gz-fallback{position:absolute;inset:0;pointer-events:none;text-shadow:0 2px 3px #000}',
+    '#glxZombiesRoot .gz-round{position:absolute;left:max(18px,env(safe-area-inset-left));top:12px;font-size:42px;line-height:1;color:#ed231c}',
+    '#glxZombiesRoot .gz-points{position:absolute;left:max(18px,env(safe-area-inset-left));top:58px;font-size:23px;color:#fff}',
+    '#glxZombiesRoot .gz-ammo{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);text-align:center;font-size:22px;white-space:nowrap;background:rgba(20,0,0,.7);padding:4px 10px;border-radius:6px}',
+    '#glxZombiesRoot .gz-cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:26px}',
+    '#glxZombiesRoot .gz-actions{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));display:flex;gap:8px}',
+    '#glxZombiesRoot .gz-actions button,#glxZombiesRoot .gz-panel button,#glxZombiesRoot .gz-touch button{background:rgba(50,0,0,.85);border:1px solid #d32c25;color:#fff;border-radius:6px;min-width:48px;min-height:44px;padding:5px 10px;font:700 15px system-ui,sans-serif}',
+    '#glxZombiesRoot .gz-touch{position:absolute;right:14px;bottom:76px;display:grid;grid-template-columns:repeat(3,64px);gap:8px}',
+    '#glxZombiesRoot .gz-stick{position:absolute;left:20px;bottom:24px;width:116px;height:116px;border:2px solid rgba(255,255,255,.45);border-radius:50%;background:rgba(0,0,0,.25)}',
+    '#glxZombiesRoot .gz-panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(10,0,0,.8);pointer-events:auto;font-size:32px;color:#ef3028;text-align:center;padding:20px}',
+    '#glxZombiesNotice{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:2147483000;background:#350505;color:#fff;padding:12px 18px;border:1px solid #d32c25;border-radius:6px;font:600 14px system-ui,sans-serif}'
+  ].join('\n');
+  (D.head || D.documentElement).appendChild(style);
+
+  // ---------- Audio isolation ----------
+  // Entering Zombies pauses the Glencraft theme and all overworld ambience (wind, rain, birds).
+  // Only the dedicated Zombies audio context may play until the player returns to the main menu.
+  let audioState = null;
+  function stopNormalAudio() {
+    const a = {media: new Map(), contexts: new Map(), patchesStart: saved.restores.length};
+    audioState = a;
+    const HP = W.HTMLMediaElement && W.HTMLMediaElement.prototype;
+    const AP = (W.AudioContext || W.webkitAudioContext || {}).prototype;
+    const nativeSuspend = AP && AP.suspend;
+    const nativeResume = AP && AP.resume;
+
+    function silenceMedia(m, initial) {
+      if (!m || m.__glxZombieMedia) return;
+      try {
+        const playing = !m.paused && !m.ended;
+        if (!a.media.has(m)) a.media.set(m, {resume: playing, src: m.getAttribute ? m.getAttribute('src') : null});
+        else if (playing) a.media.get(m).resume = true;
+        if (initial || playing) m.pause();
+      } catch (_) {}
+    }
+    a.silenceMedia = silenceMedia;
+
+    if (HP && HP.play) {
+      const original = HP.play;
+      patch(HP, 'play', function () {
+        if (active() && !this.__glxZombieMedia) {
+          const rec = a.media.get(this) || {resume: false};
+          const ost = W.__mainOst;
+          const players = ost && ost.players ? Object.values(ost.players) : [];
+          if (this.loop || (typeof music !== 'undefined' && this === music) || players.some(p => p && p.a === this)) rec.resume = true;
+          a.media.set(this, rec);
+          try { this.pause(); } catch (_) {}
+          return Promise.resolve();
+        }
+        return original.apply(this, arguments);
+      });
+    }
+
+    const media = new Set(Array.from(D.querySelectorAll('audio,video')));
+    if (typeof music !== 'undefined' && music) media.add(music);
+    if (typeof tvVideo !== 'undefined' && tvVideo) media.add(tvVideo);
+    if (W.__glxZombiesAudioTrack) W.__glxZombiesAudioTrack.media.forEach(ref => {
+      const m = ref.deref();
+      if (m) media.add(m); else W.__glxZombiesAudioTrack.media.delete(ref);
+    });
+    const ost = W.__mainOst;
+    if (ost && ost.players) Object.keys(ost.players).forEach(k => { const p = ost.players[k]; if (p && p.a) media.add(p.a); });
+    media.forEach(m => {
+      if (m && typeof m.pause === 'function') silenceMedia(m, !!m.paused === false);
+    });
+    // The soundtrack interval calls its private tick(), so final integration gates that function directly.
+    if (W.__music && typeof W.__music.play === 'function') {
+      const pm = W.__music;
+      const original = pm.play;
+      patch(pm, 'play', function (name, m) {
+        if (active()) {
+          if (m) { silenceMedia(m, true); const r = a.media.get(m); if (r) r.resume = true; a.pendingMusic = Array.prototype.slice.call(arguments); }
+          return;
+        }
+        return original.apply(this, arguments);
+      });
+    }
+
+    function silenceContext(c) {
+      if (!c || c.__glxZombieContext || c.state === 'closed') return;
+      if (!a.contexts.has(c)) a.contexts.set(c, c.state);
+      if (c.state !== 'suspended' && nativeSuspend) {
+        try { const p = nativeSuspend.call(c); if (p && p.catch) p.catch(() => {}); } catch (_) {}
+      }
+    }
+    a.silenceContext = silenceContext;
+    if (AP && nativeResume) {
+      patch(AP, 'resume', function () {
+        if (active() && !this.__glxZombieContext) {
+          if (!a.contexts.has(this)) a.contexts.set(this, this.state);
+          a.contexts.set(this, 'running');
+          silenceContext(this);
+          return Promise.resolve();
+        }
+        return nativeResume.apply(this, arguments);
+      });
+    }
+    if (typeof AC !== 'undefined' && AC) silenceContext(AC);
+    const track = W.__glxZombiesAudioTrack;
+    if (track) track.contexts.forEach(silenceContext);
+
+    // Prevent newly created normal contexts from becoming audible.
+    ['AudioContext', 'webkitAudioContext'].forEach(name => {
+      const Original = W[name];
+      if (!Original) return;
+      const Wrapped = new Proxy(Original, {
+        construct(target, args, newTarget) {
+          const c = Reflect.construct(target, args, newTarget === Wrapped ? target : newTarget);
+          if (active() && !a.creatingZombie) silenceContext(c);
+          return c;
+        }
+      });
+      patch(W, name, Wrapped);
+    });
+
+    if (W.speechSynthesis) {
+      const ss = W.speechSynthesis;
+      try { if (ss.cancel) ss.cancel(); } catch (_) {}
+      if (ss.speak) {
+        const speak = ss.speak;
+        patch(ss, 'speak', function () { if (active()) return; return speak.apply(this, arguments); });
+      }
+    }
+    listen(D, 'play', function (e) {
+      if (active() && e.target && !e.target.__glxZombieMedia && typeof e.target.pause === 'function') silenceMedia(e.target, true);
+    }, true);
+
+    a.restoreContexts = function () {
+      a.contexts.forEach((previous, c) => {
+        if (c.state === 'closed') return;
+        try {
+          const fn = previous === 'running' ? nativeResume : previous === 'suspended' ? nativeSuspend : null;
+          if (fn) { const p = fn.call(c); if (p && p.catch) p.catch(() => {}); }
+        } catch (_) {}
+      });
+    };
+  }
+
+  function createZombieAudio() {
+    const Original = W.AudioContext || W.webkitAudioContext;
+    if (!Original) return;
+    let c;
+    try {
+      // Construct through the unwrapped prototype-compatible path.
+      if (audioState) audioState.creatingZombie = true;
+      c = new Original();
+    } finally { if (audioState) audioState.creatingZombie = false; }
+    c.__glxZombieContext = true;
+    const out = c.createGain(); out.connect(c.destination);
+    const sfx = c.createGain(), mus = c.createGain();
+    sfx.connect(out); mus.connect(out);
+    zombieAudio = {context: c, output: out, sfx: sfx, music: mus, buffers: new Map(), sources: new Set(), cues: new Map()};
+    updateAudioVolume();
+    try { const p = c.resume(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
+  }
+  function updateAudioVolume() {
+    if (!zombieAudio) return;
+    const s = settings();
+    zombieAudio.sfx.gain.value = s.sfx;
+    zombieAudio.music.gain.value = s.music;
+  }
+  function loadBuffer(url, za) {
+    za = za || zombieAudio;
+    if (!za) return Promise.resolve(null);
+    if (!za.buffers.has(url)) {
+      za.buffers.set(url, W.fetch(url).then(r => {
+        if (!r.ok) throw new Error('Audio ' + r.status + ': ' + url);
+        return r.arrayBuffer();
+      }).then(b => za.context.decodeAudioData(b)));
+    }
+    return za.buffers.get(url);
+  }
+  const audio = {
+    get context() { return zombieAudio ? zombieAudio.context : null; },
+    get sfx() { return zombieAudio ? zombieAudio.sfx : null; },
+    get music() { return zombieAudio ? zombieAudio.music : null; },
+    preload(url) { return loadBuffer(url).catch(e => { safe('audio load', () => { throw e; }); return null; }); },
+    play(url, opts) {
+      opts = opts || {};
+      const za = zombieAudio;
+      if (!active() || !za) return Promise.resolve(null);
+      return loadBuffer(url, za).then(buffer => {
+        if (!buffer || zombieAudio !== za || !active() || za.context.state === 'closed') return null;
+        const src = za.context.createBufferSource(), gain = za.context.createGain();
+        src.buffer = buffer; src.loop = !!opts.loop;
+        gain.gain.value = opts.volume == null ? 1 : opts.volume;
+        src.connect(gain); gain.connect(opts.bus === 'music' ? za.music : za.sfx);
+        za.sources.add(src);
+        src.onended = () => { za.sources.delete(src); try { src.disconnect(); gain.disconnect(); } catch (_) {} };
+        src.start(za.context.currentTime + Math.max(0, opts.delay || 0));
+        return src;
+      }).catch(e => { console.error('[Zombies] audio', e); return null; });
+    },
+    register(name, fn) { if (zombieAudio) { zombieAudio.cues.set(name, fn); return true; } return false; },
+    cue(name, data) {
+      if (!active() || !zombieAudio) return false;
+      const fn = zombieAudio.cues.get(name);
+      if (fn) { fn(data || {}, ctx); return true; }
+      return false;
+    },
+    registerMedia(media) {
+      if (media && active() && zombieAudio) {
+        media.__glxZombieMedia = true;
+        if (!zombieAudio.media) zombieAudio.media = new Set();
+        zombieAudio.media.add(media);
+      }
+      return media;
+    }
+  };
+  function restoreAudio() {
+    const za = zombieAudio;
+    zombieAudio = null;
+    if (za) {
+      try { za.output.gain.value = 0; za.output.disconnect(); } catch (_) {}
+      za.sources.forEach(s => { try { s.stop(); } catch (_) {} });
+      if (za.media) za.media.forEach(m => { try { m.pause(); m.__glxZombieMedia = false; } catch (_) {} });
+      try { const p = za.context.close(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
+    }
+  }
+  function restoreNormalAudio(a) {
+    if (!a) return;
+    a.restoreContexts();
+    a.media.forEach((rec, m) => {
+      if (!rec.resume || !m) return;
+      if (m.src === '' || (m.getAttribute && rec.src !== null && !m.getAttribute('src'))) return;
+      try { const p = m.play(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
+    });
+    // The normal soundtrack owns the main-menu theme and decides what should play next.
+    const ost = W.__mainOst;
+    if (ost && typeof ost.tick === 'function') safe('restore menu music', () => ost.tick());
+  }
+
+  // ---------- Isolated gun adapter ----------
+  function resolveGun(id) {
+    if (id == null) return ctx && ctx.guns ? ctx.gunId : 212;
+    if (id === 212 || id === '212' || id === 'pistol' || id === 'PISTOL') return 212;
+    if (id === 213 || id === '213' || id === 'rifle' || id === 'musket' || id === 'MUSKET') return 213;
+    throw new Error('Unknown Glencraft gun: ' + id);
+  }
+  function defs() {
+    const out = {};
+    Object.keys(GUN_DEFS).forEach(k => {
+      const base = GUN_DEFS[k];
+      const live = typeof GUN !== 'undefined' && GUN[base.id] ? GUN[base.id] : {};
+      const d = Object.assign({}, base);
+      ['dmg', 'range', 'rate', 'mag', 'rl', 'kick'].forEach(p => { if (typeof live[p] === 'number') d[p] = live[p]; });
+      out[base.id] = d;
+    });
+    return out;
+  }
+  function gunSound(id, kind) {
+    const d = GUN_DEFS[id === 212 ? 'pistol' : 'rifle'];
+    if (audio.cue('gun.' + kind, {id: id, key: d.key})) return;
+    const base = 'assets/guns/', q = '?g1129';
+    if (kind === 'fire') audio.play(base + 'gun_' + d.key + '_shot.mp3' + q, {volume: id === 212 ? 0.85 : 1});
+    else if (kind === 'dry') audio.play(base + 'gun_dry.mp3' + q, {volume: 0.9});
+    else if (kind === 'reload') {
+      if (id === 212) audio.play(base + 'gun_pistol_reload.mp3' + q, {volume: 0.9});
+      else {
+        const t = ctx.weapons[id].reloadTotal;
+        audio.play(base + 'gun_rifle_bolt.mp3' + q, {volume: .8});
+        audio.play(base + 'gun_rifle_load.mp3' + q, {volume: .8, delay: t * .45});
+        audio.play(base + 'gun_rifle_bolt.mp3' + q, {volume: .8, delay: Math.max(.3, t - .5)});
+      }
+    }
+  }
+
+  function makeGuns(c) {
+    const T = c.THREE;
+    c.weaponDefs = defs();
+    c.gunId = 212;
+    c.weapons = {};
+    c.viewmodels = {};
+    c.viewScene = new T.Scene();
+    c.viewCamera = new T.PerspectiveCamera(settings().fov, W.innerWidth / Math.max(1, W.innerHeight), 0.01, 10);
+    c.viewScene.add(c.viewCamera);
+    c.viewScene.add(new T.HemisphereLight(0xffd8b8, 0x302020, 1.2));
+    const light = new T.DirectionalLight(0xffffff, 0.8); light.position.set(1, 2, 3); c.viewScene.add(light);
+    c.targets = new Set();
+    c.occluders = new Set();
+    const ray = new T.Raycaster();
+
+    [212, 213].forEach(id => {
+      const d = c.weaponDefs[id];
+      c.weapons[id] = {id: id, key: d.key, name: d.name, owned: true, ammo: d.mag, reserve: d.reserve,
+        capacity: d.mag, damage: d.dmg, range: d.range, rate: d.rate, reloadDuration: d.rl,
+        cooldown: 0, reloadLeft: 0, reloadTotal: d.rl, packed: false, recoil: 0, autoReload: 0};
+      const holder = new T.Group();
+      holder.name = 'glx-zombies-' + d.key;
+      holder.position.set(id === 212 ? .15 : .16, id === 212 ? -.075 : -.12, id === 212 ? -.34 : -.32);
+      holder.rotation.y = id === 212 ? .28 : .08;
+      const model = makeItemMesh(id);
+      model.rotation.set(0, 0, 0);
+      model.position.set(0, 0, 0);
+      model.visible = true;
+      if (model.userData.rig) model.userData.rig.visible = true;
+      holder.add(model);
+      holder.visible = id === c.gunId;
+      c.viewCamera.add(holder);
+      c.viewmodels[id] = {holder: holder, model: model};
+      if (W.__c322 && W.__c322.load) safe('load gun', () => W.__c322.load(d.key));
+    });
+
+    function prepare(id) {
+      const v = c.viewmodels[id], n = c.weaponDefs[id].key, C = W.__c322;
+      if (!v || !C) return;
+      const u = v.model.userData;
+      if (!u.c322 && C.ok && C.ok[n] && C.swap) {
+        try {
+          const materials = new Map();
+          C.swap(v.model);
+          v.model.traverse(o => {
+            if (!o.material) return;
+            const clone = m => {
+              if (!materials.has(m)) {
+              const copy = m.clone();
+              // The GLB metals render almost black without an environment map.
+              // Keep the original textures readable without changing shared normal-game materials.
+              if (copy.isMeshStandardMaterial) {
+                copy.metalness = Math.min(copy.metalness, .15);
+                copy.roughness = .65;
+                if (copy.map && copy.emissive) {
+                  copy.emissive.setRGB(.45, .45, .45);
+                  copy.emissiveMap = copy.map;
+                  copy.needsUpdate = true;
+                }
+              }
+              materials.set(m, copy);
+            }
+              return materials.get(m);
+            };
+            o.material = Array.isArray(o.material) ? o.material.map(clone) : clone(o.material);
+          });
+          v.materials = Array.from(materials.values());
+          v.model.visible = true;
+          if (u.rig) u.rig.visible = true;
+          c.viewCamera.updateMatrixWorld(true);
+          emit('gun:ready', {id: id, key: n, viewmodel: v});
+        } catch (e) {
+          console.error('[Zombies] gun model', e);
+          throw e;
+        }
+      }
+    }
+
+    function visibleChain(o, stop) {
+      for (let p = o; p; p = p.parent) {
+        if (!p.visible) return false;
+        if (p === stop) return true;
+      }
+      return false;
+    }
+    function trace(origin, direction, range) {
+        if (c.traceCustom) return c.traceCustom(origin, direction, range);
+      c.scene.updateMatrixWorld(true);
+      ray.set(origin, direction);
+      ray.near = 0; ray.far = range;
+      const roots = Array.from(c.occluders).concat(c.targets);
+      let hits = [];
+      roots.forEach(root => {
+        if (!root || !visibleChain(root, c.scene)) return;
+        const found = ray.intersectObject(root, true);
+        for (let i = 0; i < found.length; i++) {
+          if (visibleChain(found[i].object, c.scene)) { hits.push(found[i]); break; }
+        }
+      });
+      // Include head meshes even if a body's first mesh is not the intended classification:
+      // the nearest actual surface determines the hit.
+      hits.sort((a, b) => a.distance - b.distance);
+      let hit = null;
+      for (const h of hits) {
+        let entity = null, head = false;
+        for (let p = h.object; p; p = p.parent) {
+          if (p.userData && p.userData.head) head = true;
+          if (p.userData && p.userData.glxZombie) { entity = p.userData.glxZombie; break; }
+        }
+        if (entity && (entity.dead || entity.alive === false)) continue;
+        hit = {object: h.object, entity: entity, headshot: !!entity && head, distance: h.distance, point: h.point.clone()};
+        break;
+      }
+      if (typeof c.blockShot === 'function') {
+        const b = c.blockShot(origin, direction, hit ? hit.distance : range);
+        if (b && (!hit || b.distance < hit.distance)) hit = b;
+      }
+      return hit;
+    }
+
+    const api = {
+      ids: Object.freeze({PISTOL: 212, MUSKET: 213, RIFLE: 213}),
+      get current() { return c.gunId; },
+      snapshot(id) {
+        const w = c.weapons[resolveGun(id)];
+        return Object.assign({}, w, {reloading: w.reloadLeft > 0,
+          reloadProgress: w.reloadLeft > 0 ? 1 - w.reloadLeft / w.reloadTotal : 0});
+      },
+      all() { return [api.snapshot(212), api.snapshot(213)]; },
+      viewmodel(id) { return c.viewmodels[resolveGun(id)]; },
+      setTargets(list) { c.targets = new Set(list || []); },
+      addOccluder(o) { if (o) c.occluders.add(o); },
+      removeOccluder(o) { c.occluders.delete(o); },
+      equip(id) {
+        id = resolveGun(id);
+        if (!c.weapons[id] || !c.weapons[id].owned) return false;
+        if (id === c.gunId) return true;
+        const old = c.weapons[c.gunId];
+        old.reloadLeft = 0; old.autoReload = 0;
+        c.gunId = id;
+        [212, 213].forEach(k => { c.viewmodels[k].holder.visible = k === id; });
+        emit('gun:equip', {id: id, weapon: api.snapshot(id)});
+        return true;
+      },
+      toggle() { return api.equip(c.gunId === 212 ? 213 : 212); },
+      reload(id) {
+        if (state !== 'playing') return false;
+        id = resolveGun(id);
+        const w = c.weapons[id];
+        if (!w || id !== c.gunId || w.reloadLeft > 0 || w.ammo >= w.capacity || w.reserve <= 0) return false;
+        w.reloadTotal = w.reloadDuration * (c.player.reloadMultiplier || 1);
+        w.reloadLeft = w.reloadTotal;
+        w.autoReload = 0;
+        gunSound(id, 'reload');
+        emit('gun:reload', {id: id, weapon: api.snapshot(id)});
+        return true;
+      },
+      fire() {
+        if (state !== 'playing' || ctx !== c) return null;
+        const id = c.gunId, w = c.weapons[id], d = c.weaponDefs[id];
+        if (w.cooldown > 0 || w.reloadLeft > 0) return null;
+        if (w.ammo <= 0) {
+          if (!api.reload(id)) { gunSound(id, 'dry'); emit('gun:dry', {id: id}); }
+          w.cooldown = .25;
+          return null;
+        }
+        w.ammo--;
+        w.cooldown = w.rate;
+        w.recoil = 1;
+        c.camera.updateMatrixWorld(true);
+        const origin = c.camera.getWorldPosition(new T.Vector3());
+        const direction = c.camera.getWorldDirection(new T.Vector3()).normalize();
+        const hit = trace(origin, direction, w.range);
+        const result = {id: id, key: d.key, origin: origin, direction: direction, hit: hit,
+          entity: hit && hit.entity || null, headshot: !!(hit && hit.headshot),
+          damage: hit && hit.entity ? w.damage * (hit.headshot ? c.player.headshotMultiplier : 1) : 0,
+          packed: w.packed, muzzle: c.viewmodels[id].model.userData.muzzle || null};
+        c.player.pitch = Math.min(1.5, c.player.pitch + d.kick * .35);
+        gunSound(id, 'fire');
+        if (w.ammo === 0 && w.reserve > 0) w.autoReload = .25;
+        emit('gun:fire', result);
+        if (result.entity) emit('gun:hit', result);
+        return result;
+      },
+      pack(id) {
+        const w = c.weapons[resolveGun(id)];
+        if (w.packed) return false;
+        w.packed = true;
+        w.name = w.id === 212 ? 'Hellfire Highland Pistol' : 'Inferno Highland Rifle';
+        w.damage *= 2;
+        w.capacity *= 2;
+        w.range *= 1.25;
+        w.ammo = w.capacity;
+        w.reserve = c.weaponDefs[w.id].reserve * 2;
+        w.reloadLeft = 0;
+        emit('gun:pack', {id: w.id, weapon: api.snapshot(w.id), viewmodel: c.viewmodels[w.id]});
+        return true;
+      },
+      refill(id) {
+        const ids = id == null ? [212, 213] : [resolveGun(id)];
+        ids.forEach(k => {
+          const w = c.weapons[k];
+          w.ammo = w.capacity;
+          w.reserve = c.weaponDefs[k].reserve * (w.packed ? 2 : 1);
+          w.reloadLeft = 0; w.autoReload = 0;
+        });
+        emit('gun:refill', {weapons: api.all()});
+      },
+      update(dt, animate) {
+        [212, 213].forEach(id => {
+          prepare(id);
+          const w = c.weapons[id];
+          w.cooldown = Math.max(0, w.cooldown - dt);
+          if (w.reloadLeft > 0) {
+            w.reloadLeft -= dt;
+            if (w.reloadLeft <= 0) {
+              const take = Math.min(w.capacity - w.ammo, w.reserve);
+              w.ammo += take; w.reserve -= take; w.reloadLeft = 0;
+              emit('gun:reloaded', {id: id, weapon: api.snapshot(id)});
+            }
+          } else if (w.autoReload > 0) {
+            w.autoReload -= dt;
+            if (w.autoReload <= 0) { w.autoReload = 0; if (id === c.gunId) api.reload(id); }
+          }
+          w.recoil *= Math.exp(-dt * (id === 212 ? 12 : 6));
+          if (animate) animateGun(id);
+        });
+      },
+      animate: animateGun
+    };
+    function animateGun(id) {
+      const w = c.weapons[id], v = c.viewmodels[id], u = v.model.userData;
+      const f = w.reloadLeft > 0 ? 1 - w.reloadLeft / w.reloadTotal : 0;
+      const dip = w.reloadLeft > 0 ? Math.sin(Math.min(1, f * 1.15) * Math.PI) : 0;
+      if (u.rig) {
+        u.rig.position.set(0, -.12 * dip, w.recoil * (id === 212 ? .05 : .09));
+        u.rig.rotation.set(w.recoil * (id === 212 ? .45 : .25) - .54 * dip, 0, .5 * dip);
+      }
+    }
+    return api;
+  }
+
+  // ---------- Movement and controls ----------
+  function inPlaying() { return state === 'playing' && !!ctx; }
+  function updateCamera(c, dt) {
+    const p = c.player;
+    c.camera.position.set(p.position.x, p.position.y + p.eye, p.position.z);
+    c.camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ');
+    c.camera.updateMatrixWorld(true);
+  }
+  function move(c, dt) {
+    const p = c.player, k = c.input.keys, input = c.input;
+    let f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + input.moveY;
+    let r = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + input.moveX;
+    const len = Math.hypot(f, r);
+    if (len > 1) { f /= len; r /= len; }
+    p.sprinting = !!(k.ShiftLeft || k.ShiftRight || input.sprint) && f > 0;
+    const speed = p.speed * (p.sprinting ? 1.5 : 1);
+    const nx = p.position.x + (-Math.sin(p.yaw) * f + Math.cos(p.yaw) * r) * speed * dt;
+    const nz = p.position.z + (-Math.cos(p.yaw) * f - Math.sin(p.yaw) * r) * speed * dt;
+
+    const before = p.position.clone();
+    if (c.map && typeof c.map.movePlayer === 'function') {
+      c.map.movePlayer(c, nx, nz, dt);
+    } else {
+      const tryMove = (x, z) => {
+        if (c.map && typeof c.map.canMove === 'function' && !c.map.canMove(x, z, p)) return false;
+        p.position.x = x; p.position.z = z; return true;
+      };
+      if (!tryMove(nx, nz)) { if (!tryMove(nx, p.position.z)) tryMove(p.position.x, nz); }
+    }
+    let ground = 0;
+    if (c.map && typeof c.map.heightAt === 'function') ground = c.map.heightAt(p.position.x, p.position.z);
+    if (input.jump && p.grounded) { p.vy = 6.2; p.grounded = false; }
+    input.jump = false;
+    p.vy -= 18 * dt;
+    p.position.y += p.vy * dt;
+    if (p.position.y <= ground) { p.position.y = ground; p.vy = 0; p.grounded = true; }
+    p.moving = Math.hypot(p.position.x - before.x, p.position.z - before.z) > .0001;
+  }
+
+  function pollPad(c, dt) {
+    const pads = W.navigator.getGamepads ? W.navigator.getGamepads() : [];
+    let pad = null;
+    for (let i = 0; pads && i < pads.length; i++) if (pads[i] && pads[i].connected !== false) { pad = pads[i]; break; }
+    const input = c.input;
+    if (!pad) {
+      if (input.padUsed) { input.moveX = 0; input.moveY = 0; input.padFire = false; input.sprint = false; input.padUsed = false; }
+      return;
+    }
+    const b = i => !!(pad.buttons[i] && (pad.buttons[i].pressed || pad.buttons[i].value > .5));
+    const edge = i => b(i) && !input.padPrev[i];
+    const dz = v => Math.abs(v || 0) > .15 ? v : 0;
+    if (edge(9)) { if (state === 'paused') api.resume(); else if (state === 'playing') api.pause(); }
+    if (state === 'playing') {
+      const x = dz(pad.axes[0]), y = dz(pad.axes[1]), rx = dz(pad.axes[2]), ry = dz(pad.axes[3]);
+      if (x || y || rx || ry || Array.prototype.some.call(pad.buttons, q => q.pressed)) input.padUsed = true;
+      if (input.padUsed) {
+        input.moveX = x; input.moveY = -y;
+        c.player.yaw -= rx * 2.5 * dt;
+        c.player.pitch = Math.max(-1.5, Math.min(1.5, c.player.pitch - ry * 2 * dt));
+        input.sprint = b(10);
+        if (edge(0)) input.jump = true;
+        if (edge(2)) c.guns.reload();
+        if (edge(3)) c.guns.toggle();
+        if (edge(1)) api.interact('press');
+        if (b(1)) api.interact('hold', dt);
+        if (edge(7)) {
+          // Click-equivalent: initial shot occurs in the frame update.
+        }
+        input.padFire = b(7);
+      }
+    }
+    input.padPrev = Array.prototype.map.call(pad.buttons, (q, i) => b(i));
+  }
+
+  function installInput(c) {
+    const input = c.input;
+    let look = null, stick = null;
+    const control = action => {
+      if (action === 'exit') { api.exit(); return; }
+      if (action === 'pause') { if (state === 'paused') api.resume(); else api.pause(); return; }
+      if (action === 'resume') { api.resume(); return; }
+      if (!inPlaying()) return;
+      if (action === 'reload') c.guns.reload();
+      else if (action === 'switch') c.guns.toggle();
+      else if (action === 'jump') input.jump = true;
+      else if (action === 'interact') api.interact('press');
+      else if (action === 'fire') c.guns.fire();
+    };
+    c.control = control;
+
+    function clear() {
+      input.keys = {}; input.mouseFire = false; input.touchFire = false; input.padFire = false;
+      input.moveX = 0; input.moveY = 0; input.sprint = false; input.interactHeld = false;
+      look = null; stick = null;
+    }
+    c.clearInput = clear;
+
+    const events = ['keydown','keyup','keypress','mousedown','mouseup','mousemove','click','dblclick',
+      'contextmenu','wheel','pointerdown','pointermove','pointerup','pointercancel',
+      'touchstart','touchmove','touchend','touchcancel','pointerlockchange','pointerlockerror'];
+    events.forEach(type => listen(W, type, function (e) {
+      if (!active() || ctx !== c) return;
+      const target = e.target;
+      if (type !== 'keydown' && type !== 'keyup' && type !== 'keypress' && type !== 'pointerlockchange' && target && target.closest && target.closest('#glx-zombies-root')) return;
+      const inside = overlay && (target === overlay || overlay.contains(target));
+      // Other module-owned HUD elements receive events after the shell's delegated controls.
+      // Stop the event before it reaches normal game handlers; dispatch UI actions below.
+      if (type === 'pointerlockchange') {
+        if (D.pointerLockElement !== c.canvas && input.wasLocked && state === 'playing') api.pause();
+        input.wasLocked = D.pointerLockElement === c.canvas;
+        e.stopImmediatePropagation(); return;
+      }
+      if (type === 'keydown' || type === 'keyup' || type === 'keypress') {
+        const code = e.code;
+        if (type === 'keydown') {
+          if (code === 'Escape' || code === 'KeyP') {
+            if (!e.repeat) { if (state === 'playing') api.pause(); else if (state === 'paused') api.resume(); }
+          } else if (inPlaying()) {
+            input.keys[code] = true;
+            if (!e.repeat) {
+              if (code === 'KeyR') c.guns.reload();
+              if (code === 'Digit1') c.guns.equip(212);
+              if (code === 'Digit2') c.guns.equip(213);
+              if (code === 'KeyQ') c.guns.toggle();
+              if (code === 'Space') input.jump = true;
+              if (code === 'KeyF' || code === 'KeyE') { input.interactHeld = true; api.interact('press'); }
+            }
+          }
+        } else if (type === 'keyup') {
+          input.keys[code] = false;
+          if (code === 'KeyF' || code === 'KeyE') { input.interactHeld = false; api.interact('release'); }
+        }
+        if (code === 'Space' || code.indexOf('Arrow') === 0) e.preventDefault();
+      }
+      // Keyboard activation and accessibility clicks do not generate pointerdown.
+      if (inside && type === 'click' && e.detail === 0) {
+        const btn = target.closest && target.closest('[data-z-action]');
+        if (btn) { control(btn.getAttribute('data-z-action')); e.preventDefault(); e.stopImmediatePropagation(); return; }
+      }
+      if (inside && type === 'pointerdown') {
+        const btn = target.closest && target.closest('[data-z-action]');
+        if (btn) {
+          const action = btn.getAttribute('data-z-action');
+          if (action === 'fire') { if (inPlaying()) { input.touchFire = true; c.guns.fire(); } }
+          else if (action === 'interact') { if (inPlaying()) { input.interactHeld = true; api.interact('press'); } }
+          else control(action);
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return;
+        }
+        if (target.closest && target.closest('[data-z-control="stick"]')) {
+          stick = {id: e.pointerId, node: target.closest('[data-z-control="stick"]')};
+          e.preventDefault();
+        } else if (target === c.canvas && inPlaying()) {
+          if (e.pointerType === 'mouse') {
+            if (c.canvas.requestPointerLock) {
+              try {
+                const p = c.canvas.requestPointerLock();
+                if (p && p.catch) p.catch(() => {});
+              } catch (_) {}
+            }
+          } else look = {id: e.pointerId, x: e.clientX, y: e.clientY};
+        }
+      }
+      if (type === 'pointermove' && inPlaying()) {
+        if (stick && e.pointerId === stick.id) {
+          const r = stick.node.getBoundingClientRect();
+          input.moveX = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (r.width / 2)));
+          input.moveY = Math.max(-1, Math.min(1, -(e.clientY - (r.top + r.height / 2)) / (r.height / 2)));
+          input.sprint = input.moveY > .85;
+        } else if (look && e.pointerId === look.id) {
+          c.player.yaw -= (e.clientX - look.x) * .005 * settings().sensitivity;
+          c.player.pitch = Math.max(-1.5, Math.min(1.5, c.player.pitch - (e.clientY - look.y) * .005 * settings().sensitivity));
+          look.x = e.clientX; look.y = e.clientY;
+        } else if (e.pointerType === 'mouse' && D.pointerLockElement === c.canvas) {
+          c.player.yaw -= (e.movementX || 0) * .0022 * settings().sensitivity;
+          c.player.pitch = Math.max(-1.5, Math.min(1.5, c.player.pitch - (e.movementY || 0) * .0022 * settings().sensitivity));
+        }
+      }
+      if ((type === 'pointerup' || type === 'pointercancel') ) {
+        if (stick && e.pointerId === stick.id) { stick = null; input.moveX = 0; input.moveY = 0; input.sprint = false; }
+        if (look && e.pointerId === look.id) look = null;
+        input.touchFire = false;
+        if (input.interactHeld && !(input.keys.KeyF || input.keys.KeyE)) { input.interactHeld = false; api.interact('release'); }
+      }
+      if (type === 'mousedown' && target === c.canvas && e.button === 0 && inPlaying()) {
+        input.mouseFire = true; c.guns.fire();
+      }
+      if (type === 'mouseup' && e.button === 0) input.mouseFire = false;
+      if (type === 'wheel' && inPlaying()) c.guns.toggle();
+      if (type === 'contextmenu') e.preventDefault();
+
+      // Prevent normal Glencraft listeners from receiving Zombies input.
+      // Custom HUD controls remain usable through the shell's focused dispatch.
+      if (inside && target && target !== c.canvas) {
+        const custom = target.closest && target.closest('#glxZombiesHud');
+        if (custom && !(target.closest && target.closest('.gz-fallback'))) {
+          deliverCustom(e, target);
+        }
+      }
+      e.stopImmediatePropagation();
+    }, {capture: true, passive: false}));
+
+    // Custom HUD handlers should be registered with ctx.onHud(selector, type, fn).
+    function deliverCustom(e, target) {
+      c.hudHandlers.forEach(h => {
+        if (h.type !== e.type) return;
+        const match = target.closest && target.closest(h.selector);
+        if (match) safe('HUD input', () => h.fn(e, match));
+      });
+    }
+    listen(W, 'blur', clear, false);
+    listen(D, 'visibilitychange', () => { if (D.hidden && state === 'playing') api.pause(); }, false);
+    listen(W, 'resize', () => resize(c), false);
+  }
+
+  function resize(c) {
+    if (!c || !c.renderer) return;
+    const w = Math.max(1, W.innerWidth), h = Math.max(1, W.innerHeight);
+    c.renderer.setPixelRatio(Math.min(W.devicePixelRatio || 1, c.phone ? 1.5 : 2));
+    c.renderer.setSize(w, h, false);
+    c.camera.aspect = w / h; c.camera.updateProjectionMatrix();
+    c.viewCamera.aspect = w / h; c.viewCamera.updateProjectionMatrix();
+    ORDER.forEach(name => { const m = modules.get(name); if (m && m.resize) safe(name + '.resize', () => m.resize(c, w, h)); });
+  }
+
+  function buttonFor(action, text) {
+    const b = el('button', '', text);
+    b.type = 'button';
+    b.setAttribute('data-z-action', action);
+    return b;
+  }
+  function buildHud(c) {
+    const h = c.hud;
+    const fallback = el('div', 'gz-fallback');
+    const round = el('div', 'gz-round', '1');
+    const points = el('div', 'gz-points', '500');
+    const ammo = el('div', 'gz-ammo', '');
+    fallback.appendChild(el('div', 'gz-cross', '+'));
+    fallback.appendChild(round); fallback.appendChild(points); fallback.appendChild(ammo);
+    const actions = el('div', 'gz-actions');
+    actions.appendChild(buttonFor('pause', 'Pause'));
+    actions.appendChild(buttonFor('exit', 'Main menu'));
+    fallback.appendChild(actions);
+    if (c.phone) {
+      const stick = el('div', 'gz-stick'); stick.setAttribute('data-z-control', 'stick'); fallback.appendChild(stick);
+      const touch = el('div', 'gz-touch');
+      [['fire','FIRE'],['reload','RELOAD'],['switch','SWAP'],['interact','USE'],['jump','JUMP']].forEach(x => touch.appendChild(buttonFor(x[0], x[1])));
+      fallback.appendChild(touch);
+    }
+    h.appendChild(fallback);
+    c.fallbackHud = fallback;
+    c.fallbackUpdate = function () {
+      if (!fallback.parentNode || fallback.style.display === 'none') return;
+      const w = c.guns.snapshot();
+      const values = [String(c.game.round), String(c.game.points), w.name + '  ' + w.ammo + ' / ' + w.reserve + (w.reloading ? '  RELOADING' : '')];
+      [round, points, ammo].forEach((node, i) => { if (node.textContent !== values[i]) node.textContent = values[i]; });
+    };
+  }
+  function panel(c, title, resume) {
+    if (c.panel) { c.panel.remove(); c.panel = null; }
+    if (!title) return null;
+    const p = el('div', 'gz-panel');
+    p.appendChild(el('div', '', title));
+    if (resume) p.appendChild(buttonFor('resume', 'Resume'));
+    p.appendChild(buttonFor('exit', 'Main menu'));
+    c.hud.appendChild(p); c.panel = p;
+    return p;
+  }
+
+  // ---------- Lifecycle ----------
+  function missing() { return ORDER.filter(n => !modules.has(n)); }
+  function notice(text) {
+    const old = D.getElementById('glxZombiesNotice'); if (old) old.remove();
+    const n = el('div', '', text); n.id = 'glxZombiesNotice'; n.setAttribute('role', 'status');
+    D.body.appendChild(n);
+    W.setTimeout(() => n.remove(), 3500);
+  }
+
+  async function enter(options) {
+    options = options || {};
+    if (active()) return false;
+    if (typeof started !== 'undefined' && started) { notice('Return to the main menu before starting Zombies.'); return false; }
+    if (!options.allowIncomplete && missing().length) {
+      notice('Zombies is not ready yet.');
+      return false;
+    }
+    const T = W.THREE || (typeof THREE !== 'undefined' ? THREE : null);
+    if (!T || typeof makeItemMesh !== 'function') { notice('Glencraft is still loading.'); return false; }
+
+    const token = ++session;
+    state = 'loading';
+    try {
+      saved.screen = typeof screen !== 'undefined' ? screen : 'title';
+      saved.menuHidden = !!(D.getElementById('menu') && D.getElementById('menu').classList.contains('hidden'));
+      saved.focus = D.activeElement;
+      stopNormalAudio();
+      createZombieAudio();
+      D.body.classList.add('glx-zombies-active');
+      if (D.pointerLockElement && D.exitPointerLock) D.exitPointerLock();
+      if (typeof keys !== 'undefined') Object.keys(keys).forEach(k => { keys[k] = false; });
+
+      overlay = el('div'); overlay.id = 'glxZombiesRoot';
+      const canvas = el('canvas'); canvas.id = 'glxZombiesCanvas'; canvas.tabIndex = 0;
+      const hud = el('div'); hud.id = 'glxZombiesHud';
+      overlay.appendChild(canvas); overlay.appendChild(hud); D.body.appendChild(overlay);
+      const phone = isPhone();
+      const renderer = new T.WebGLRenderer({canvas: canvas, antialias: !phone, powerPreference: 'high-performance'});
+      renderer.toneMapping = T.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+      const sc = new T.Scene();
+      sc.background = new T.Color(0x160906);
+      sc.fog = new T.Fog(0x160906, 12, phone ? 65 : 110);
+      const cam = new T.PerspectiveCamera(settings().fov, W.innerWidth / Math.max(1, W.innerHeight), .05, 180);
+      sc.add(cam);
+
+      const c = ctx = {
+        api: api, THREE: T, scene: sc, camera: cam, renderer: renderer, canvas: canvas,
+        root: overlay, hud: hud, phone: phone, signal: new W.AbortController(),
+        map: null, layout: null, textures: null, shared: {}, initialized: [],
+        last: 0, time: 0, hudHandlers: [], cleanups: [],
+        game: {round: 1, points: 500, kills: 0, perks: [], prompt: ''},
+        player: {position: new T.Vector3(0, 0, 0), yaw: 0, pitch: 0, eye: 1.62, vy: 0,
+          grounded: true, health: 100, maxHealth: 100, speed: 4.2, moving: false,
+          sprinting: false, reloadMultiplier: 1, headshotMultiplier: 2},
+        input: {keys: {}, moveX: 0, moveY: 0, mouseFire: false, touchFire: false, padFire: false,
+          jump: false, sprint: false, interactHeld: false, padPrev: [], padUsed: false},
+        audio: audio
+      };
+      c.addCleanup = fn => { c.cleanups.push(fn); };
+      c.onHud = (selector, type, fn) => {
+        const h = {selector: selector, type: type, fn: fn};
+        c.hudHandlers.push(h);
+        return () => { const i = c.hudHandlers.indexOf(h); if (i >= 0) c.hudHandlers.splice(i, 1); };
+      };
+      c.defaultLight = new T.HemisphereLight(0xffb080, 0x201010, .8);
+      sc.add(c.defaultLight);
+
+      // Block remaining normal-game rendering and take over the existing single frame loop.
+      saved.sceneVisible = typeof scene !== 'undefined' ? scene.visible : undefined;
+      if (typeof scene !== 'undefined') scene.visible = false;
+      if (typeof renderer !== 'undefined') {
+        const normalRenderer = getNormalRenderer();
+        if (normalRenderer) {
+          const originalRender = normalRenderer.render;
+          patch(normalRenderer, 'render', function () { if (active()) return; return originalRender.apply(this, arguments); });
+        }
+      }
+      if (typeof frame === 'function') {
+        saved.frame = frame;
+        const redirected = function (now) { return api.hostFrame(now); };
+        frame = redirected;
+        saved.redirected = redirected;
+      }
+
+      c.guns = makeGuns(c);
+      buildHud(c);
+      installInput(c);
+      resize(c);
+      panel(c, 'LOADING ZOMBIES…', false);
+
+      for (const name of ORDER) {
+        const m = modules.get(name);
+        if (!m) continue;
+        c.initialized.push(name);
+        if (m.init) await m.init(c);
+        if (token !== session || ctx !== c) return false;
+      }
+      if (c.map && typeof c.map === 'object') {
+        if (c.map.object && !c.map.object.parent) sc.add(c.map.object);
+        const spawn = c.map.spawn;
+        if (spawn) {
+          const pos = spawn.position || spawn;
+          if (Array.isArray(pos)) c.player.position.set(pos[0], pos[1], pos[2]);
+          else c.player.position.set(pos.x || 0, pos.y || 0, pos.z || 0);
+          c.player.yaw = spawn.yaw || 0;
+        }
+      }
+      c.defaultLight.visible = !(modules.get('visualz'));
+      if (modules.has('dezign') && modules.get('dezign').customHud !== false) c.fallbackHud.style.display = 'none';
+      panel(c, null);
+      state = 'playing';
+      c.last = 0;
+      for (const name of ORDER) {
+        const m = modules.get(name);
+        if (m && m.start) await m.start(c);
+        if (token !== session || ctx !== c) return false;
+      }
+      emit('mode:start', {});
+      return true;
+    } catch (e) {
+      console.error('[Zombies] enter failed', e);
+      if (token === session) {
+        await exitMode();
+        notice('Zombies could not start. You are back at the main menu.');
+      }
+      return false;
+    }
+  }
+
+  function getNormalRenderer() { return typeof renderer !== 'undefined' ? renderer : null; }
+
+  function renderFrame(c, now) {
+    const dt = c.last ? Math.min(.05, Math.max(0, (now - c.last) / 1000)) : 0;
+    c.last = now;
+    pollPad(c, dt);
+    if (state === 'playing') {
+      c.time += dt;
+      move(c, dt);
+      updateCamera(c, dt);
+      const anim = modules.get('animations');
+      c.guns.update(dt, !(anim && anim.updateGun));
+      const i = c.input;
+      if (i.mouseFire || i.touchFire || i.padFire) {
+        const w = c.weapons[c.gunId];
+        // Semi-automatic weapons fire once per press; repeat only while autoFire is enabled.
+        if (w.autoFire || c.player.autoFire) c.guns.fire();
+      }
+      if (i.interactHeld && !(i.padPrev && i.padPrev[1])) api.interact('hold', dt);
+      for (const name of ORDER) {
+        const m = modules.get(name);
+        if (m && m.update) m.update(c, dt, c.time);
+        if (ctx !== c) return;
+        if (state !== 'playing') break;
+      }
+      if (anim && anim.updateGun) anim.updateGun(c, dt);
+      updateCamera(c, dt);
+    }
+    if (ctx !== c) return;
+    // Custom HUD updates must also reflect pause/game-over transitions.
+    const dz = modules.get('dezign');
+    if (dz && dz.renderHud) dz.renderHud(c, dt);
+    c.fallbackUpdate();
+    c.renderer.autoClear = true;
+    c.renderer.render(c.scene, c.camera);
+    c.renderer.autoClear = false;
+    c.renderer.clearDepth();
+    c.renderer.render(c.viewScene, c.viewCamera);
+    c.renderer.autoClear = true;
+  }
+
+  function enforceAudioIsolation() {
+    const a = audioState;
+    if (!active() || !a) return;
+    const t = W.performance.now();
+    if (t - (a.lastCheck || 0) < 250) return;
+    a.lastCheck = t;
+    const track = W.__glxZombiesAudioTrack;
+    if (track) {
+      track.media.forEach(ref => {
+        const m = ref.deref();
+        if (!m) track.media.delete(ref);
+        else if (!m.__glxZombieMedia && !m.paused) a.silenceMedia(m, true);
+      });
+      track.contexts.forEach(c => {
+        if (!c.__glxZombieContext && c.state !== 'closed' && c.state !== 'suspended') a.silenceContext(c);
+      });
+    }
+    const ost = W.__mainOst;
+    if (ost && ost.players) Object.values(ost.players).forEach((p) => {
+      if (p && p.a && !p.a.paused) a.silenceMedia(p.a, true);
+    });
+    a.contexts.forEach((_previous, c) => {
+      if (c.state !== 'closed' && c.state !== 'suspended') a.silenceContext(c);
+    });
+    if (typeof AC !== 'undefined' && AC && AC.state !== 'closed' && AC.state !== 'suspended') a.silenceContext(AC);
+  }
+
+  let frameError = false;
+  function hostFrame(now) {
+    if (!active()) {
+      // Should only occur if an already queued callback survives restoration.
+      if (typeof frame === 'function' && frame !== hostFrame) return frame(now);
+      return;
+    }
+    enforceAudioIsolation();
+    W.requestAnimationFrame(function (t) {
+      if (active()) hostFrame(t);
+      else if (typeof frame === 'function') frame(t);
+    });
+    if (ctx && ctx.guns && state !== 'loading' && !frameError) {
+      try { renderFrame(ctx, now); }
+      catch (e) {
+        frameError = true;
+        console.error('[Zombies] frame failed', e);
+        api.pause();
+        panel(ctx, 'ZOMBIES ENCOUNTERED AN ERROR', false);
+      }
+    }
+  }
+
+  async function exitMode() {
+    if (!active()) return false;
+    const c = ctx;
+    session++;
+    emit('mode:exit', {});
+    if (c) {
+      try { c.signal.abort(); } catch (_) {}
+      for (const name of c.initialized.slice().reverse()) {
+        const m = modules.get(name);
+        if (m && m.dispose) safe(name + '.dispose', () => m.dispose(c));
+      }
+      c.cleanups.splice(0).reverse().forEach(fn => safe('cleanup', fn));
+      // Map, model and gun resources are shared or module-owned; modules dispose only what they own.
+      // The shell releases cloned gun materials and the dedicated WebGL context.
+      if (c.viewmodels) Object.keys(c.viewmodels).forEach(id => {
+        const v = c.viewmodels[id];
+        (v.materials || []).forEach(m => safe('gun material', () => m.dispose()));
+      });
+      if (c.renderer) {
+        safe('renderer', () => {
+          c.renderer.dispose();
+          if (c.renderer.forceContextLoss) c.renderer.forceContextLoss();
+        });
+      }
+      [c.scene, c.viewScene].forEach(s => { if (s) while (s.children.length) s.remove(s.children[0]); });
+    }
+    restoreAudio();
+    if (overlay) overlay.remove();
+    overlay = null; ctx = null;
+    if (D.pointerLockElement && D.exitPointerLock) D.exitPointerLock();
+    D.body.classList.remove('glx-zombies-active');
+    state = 'menu';
+    frameError = false;
+
+    if (saved.redirected && typeof frame === 'function' && frame === saved.redirected) {
+      frame = saved.frame;
+    }
+    if (typeof scene !== 'undefined' && saved.sceneVisible !== undefined) scene.visible = saved.sceneVisible;
+    saved.restores.splice(0).reverse().forEach(fn => safe('restore', fn));
+
+    const menu = D.getElementById('menu');
+    if (typeof showScreen === 'function') showScreen('title');
+    else if (menu) menu.classList.remove('hidden');
+    if (typeof last !== 'undefined') last = W.performance.now();
+    if (typeof keys !== 'undefined') Object.keys(keys).forEach(k => { keys[k] = false; });
+    const a = audioState; audioState = null;
+    restoreNormalAudio(a);
+    mount();
+    if (button && button.focus) { try { button.focus({preventScroll: true}); } catch (_) {} }
+    saved.frame = null; saved.redirected = null; saved.sceneVisible = undefined;
+    return true;
+  }
+
+  const api = {
+    version: 1,
+    get active() { return active(); },
+    get state() { return state; },
+    get context() { return ctx; },
+    audio: audio,
+    definitions: function () { return defs(); },
+    register(name, mod) {
+      name = String(name).replace(/^zombies-/, '');
+      if (ORDER.indexOf(name) < 0) throw new Error('Unknown Zombies module: ' + name);
+      if (!mod || typeof mod !== 'object') throw new Error('Invalid Zombies module');
+      if (active()) throw new Error('Cannot replace Zombies modules during a session');
+      if (modules.has(name)) throw new Error('Zombies module already registered: ' + name);
+      modules.set(name, mod);
+      return mod;
+    },
+    unregister(name) {
+      if (active()) return false;
+      return modules.delete(String(name).replace(/^zombies-/, ''));
+    },
+    getModule(name) { return modules.get(String(name).replace(/^zombies-/, '')) || null; },
+    missing: missing,
+    on: on, emit: emit,
+    enter: enter, exit: exitMode,
+    hostFrame: hostFrame,
+    pause() {
+      if (state !== 'playing' || !ctx) return;
+      state = 'paused';
+      ctx.clearInput();
+      if (D.pointerLockElement && D.exitPointerLock) D.exitPointerLock();
+      const dz = modules.get('dezign');
+      if (dz && dz.showPause) dz.showPause(ctx); else panel(ctx, 'PAUSED', true);
+      emit('mode:pause', {});
+    },
+    resume() {
+      if (state !== 'paused' || !ctx || frameError) return;
+      state = 'playing'; ctx.last = 0;
+      panel(ctx, null);
+      const dz = modules.get('dezign');
+      if (dz && dz.hideOverlay) dz.hideOverlay(ctx);
+      emit('mode:resume', {});
+    },
+    gameOver(summary) {
+      if (!ctx || !active() || state === 'gameover') return;
+      state = 'gameover'; ctx.clearInput();
+      if (D.pointerLockElement && D.exitPointerLock) D.exitPointerLock();
+      const dz = modules.get('dezign');
+      if (dz && dz.showGameOver) dz.showGameOver(ctx, summary || Object.assign({}, ctx.game));
+      else panel(ctx, 'GAME OVER', false);
+      emit('mode:gameover', {summary: summary || Object.assign({}, ctx.game)});
+    },
+    interact(phase, dt) {
+      if (!ctx || state !== 'playing') return;
+      const b = modules.get('bugz');
+      if (b && b.interact) return b.interact(ctx, phase || 'press', dt || 0);
+      return null;
+    },
+    control(action) { if (ctx && ctx.control) ctx.control(action); },
+    look(dx, dy) {
+      if (!inPlaying()) return;
+      ctx.player.yaw -= dx; ctx.player.pitch = Math.max(-1.5, Math.min(1.5, ctx.player.pitch - dy));
+    }
+  };
+
+  function mount() {
+    if (!D.body) return;
+    const play = D.getElementById('playBtn');
+    const parent = (play && play.parentElement) || D.getElementById('m65btns') || D.querySelector('#scr-title .titlecol');
+    if (!parent) return;
+    if (!button) {
+      button = el('button');
+      button.type = 'button';
+      button.id = 'glxZombiesBtn';
+      button.setAttribute('data-testid', 'title-zombies-button');
+      button.setAttribute('aria-label', 'Zombies');
+      button.appendChild(el('b', '', 'ZOMBIES'));
+      button.appendChild(el('small', '', 'Survive the rounds'));
+      button.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        enter();
+      });
+    }
+    if (button.parentElement !== parent) {
+      if (play && play.parentElement === parent) parent.insertBefore(button, play.nextSibling);
+      else parent.appendChild(button);
+    }
+  }
+
+  W.__glxZombies = api;
+  const queued = W.__glxZombiesQueue || [];
+  queued.splice(0).forEach(item => api.register(item[0], item[1]));
+  mount();
+  if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', mount, {once: true});
+  W.addEventListener('load', mount, {once: true});
+})(window);
