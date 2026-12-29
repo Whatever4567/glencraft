@@ -52,19 +52,15 @@
      U.setLoadout(c.guns.all().map(function(w){return {id:w.id,clip:w.ammo,reserve:w.reserve,mag:w.capacity};}),0);
 
      on('start',function(d,e){e.preventDefault();});
-     on('move',function(d){c.input.moveX=d.x||0;c.input.moveY=d.y||0;});
-     on('look',function(d){c.api.look((d.dx||0)*.005,(d.dy||0)*.005);});
-     on('fire',function(d){c.input.touchFire=!!d.pressed;if(d.pressed)c.guns.fire();});
-     on('jump',function(d){if(d.pressed!==false)c.input.jump=true;});
-     on('sprint',function(d){c.input.sprint=!!d.pressed;});
-     on('aim',function(d){c.camera.fov=d.pressed?52:c.baseFov;c.camera.updateProjectionMatrix();});
      on('weapon-swap',function(d,e){e.preventDefault();if(d.id)c.guns.equip(d.id);cache.weapon='';});
      on('reload',function(d,e){e.preventDefault();c.guns.reload();});
      on('interact',function(d){
-       if(d.phase==='start'){c.api.interact('press');}
+       if(d.phase==='start'){c.hudRepair=true;c.api.interact('press');}
+       else if(d.phase==='cancel'||d.phase==='end'){c.hudRepair=false;c.api.interact('release');}
        else if(d.phase==='complete'||d.phase==='take'){
          var p=c.gameplay&&c.gameplay.prompt;
-         if(!p||p.type!=='barrier')c.api.interact('press');
+         if(d.source==='pointer'&&p&&p.type==='barrier')return;
+         c.api.interact('press');
        }
      });
      on('pause',function(d){

@@ -117,7 +117,7 @@
     'html body #menu #scr-title #glxZombiesBtn small{margin-top:2px;font:700 10px/1.1 system-ui,sans-serif;letter-spacing:.12em;color:#ffd6cc!important;-webkit-text-fill-color:#ffd6cc!important}',
     'html body #menu #scr-title #glxZombiesBtn:focus-visible,html body #menu #scr-title #glxZombiesBtn.focus{outline:3px solid #fff!important;outline-offset:2px;filter:brightness(1.25)}',
     '@media (max-height:500px){html body #menu #scr-title #glxZombiesBtn:not(#hmA):not(#hmB):not(#hmC){min-height:44px;padding:2px 8px}html body #menu #scr-title #glxZombiesBtn b{font-size:21px}}',
-    'html body.glx-zombies-active>#menu,html body.glx-zombies-active>#hud,html body.glx-zombies-active>:not(#glxZombiesRoot):not(#glx-zombies-root):not(script):not(style):not(link){display:none!important}',
+    'html body.glx-zombies-active>#menu,html body.glx-zombies-active>#hud,html body.glx-zombies-active>:not(#touch):not(#glxZombiesRoot):not(#glx-zombies-root):not(script):not(style):not(link){display:none!important}',
     '#glxZombiesRoot{position:fixed;inset:0;z-index:2147483000;background:#100605;overflow:hidden;color:#eee;font-family:GlenBold,Impact,Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}',
     '#glxZombiesRoot canvas{position:absolute;inset:0;width:100%;height:100%;display:block}',
     '#glxZombiesHud{position:absolute;inset:0;pointer-events:none}',
@@ -646,8 +646,10 @@
     let r = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + input.moveX;
     const len = Math.hypot(f, r);
     if (len > 1) { f /= len; r /= len; }
-    p.sprinting = !!(k.ShiftLeft || k.ShiftRight || input.sprint) && f > 0;
-    const speed = p.speed * (p.sprinting ? 1.5 : 1);
+    p.sprinting = !p.crouching && !!(k.ShiftLeft || k.ShiftRight || input.sprint) && f > 0;
+    const speed = p.speed * (p.crouching ? .5 : p.sprinting ? 1.5 : 1);
+    const eye = p.crouching ? 1.0 : 1.62;
+    p.eye += (eye - p.eye) * (1 - Math.exp(-14 * dt));
     const nx = p.position.x + (-Math.sin(p.yaw) * f + Math.cos(p.yaw) * r) * speed * dt;
     const nz = p.position.z + (-Math.cos(p.yaw) * f - Math.sin(p.yaw) * r) * speed * dt;
 
@@ -671,44 +673,351 @@
     p.moving = Math.hypot(p.position.x - before.x, p.position.z - before.z) > .0001;
   }
 
+  // One mapping table drives both the shared Glencraft controller and real gamepads.
+  const BUTTONS = {
+    bJump:0, bB:1, bCraft:2, bY:3, bLB:4, bRB:5, bPlace:6, bMine:7, bPause:9, bSprint:10, bDown:11
+  };
+  const BUTTON_NAMES = {0:'A',1:'B',2:'X',3:'Y',4:'LB',5:'RB',6:'LT',7:'RT',9:'Menu',10:'LS',11:'RS'};
+  const ACTION_NAMES = {
+    jump:'Jump', use:'Use', swap:'Swap', tactical:'Stun', lethal:'Frag',
+    aim:'Aim', fire:'Fire', pause:'Pause', sprint:'Sprint', crouch:'Crouch', melee:'Melee'
+  };
+  const TACTICAL = {0:'jump',1:'melee',2:'use',3:'swap',4:'tactical',5:'lethal',6:'aim',7:'fire',9:'pause',10:'sprint',11:'crouch'};
+  const LAYOUTS = {
+    tactical: TACTICAL,
+    default: Object.assign({}, TACTICAL, {1:'crouch',11:'melee'}),
+    // Call of Duty Lefty mirrors triggers, bumpers and stick clicks.
+    lefty: Object.assign({}, TACTICAL, {1:'crouch',4:'lethal',5:'tactical',6:'fire',7:'aim',10:'melee',11:'sprint'})
+  };
+  const LAYOUT_KEY = 'glencraft.zombies.buttonLayout';
+  let buttonLayout = 'tactical';
+  try {
+    const v = W.localStorage.getItem(LAYOUT_KEY);
+    if (v && Object.prototype.hasOwnProperty.call(LAYOUTS, v)) buttonLayout = v;
+  } catch (_) {}
+
+  function actionFor(button) { return LAYOUTS[buttonLayout][button] || null; }
+
+  function renderControlLabels() {
+    const c = ctx;
+    const mapping = LAYOUTS[buttonLayout];
+    D.querySelectorAll('[data-z-layout]').forEach(b => {
+      const on = b.getAttribute('data-z-layout') === buttonLayout;
+      b.classList.toggle('selected', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    D.querySelectorAll('.gz-control-legend').forEach(n => {
+      const names = button => button === 10 ? 'L3' : button === 11 ? 'R3' : BUTTON_NAMES[button];
+      const order = [6,7,4,5,0,1,2,3,10,11,9];
+      const html = order.map(b => '<span><b>' + names(b) + '</b> ' +
+        (mapping[b] === 'use' ? 'Reload / hold Use' : ACTION_NAMES[mapping[b]]) + '</span>').join('');
+      if (n.innerHTML !== html) n.innerHTML = html;
+    });
+    if (!c || !c.sharedTouch) return;
+    const touch = c.sharedTouch.element;
+    Object.keys(BUTTONS).forEach(id => {
+      const b = D.getElementById(id), button = BUTTONS[id], action = mapping[button];
+      if (!b || !action) return;
+      let label = ACTION_NAMES[action];
+      const g = c.game.grenades;
+      if (action === 'use') {
+        const pr = c.gameplay && c.gameplay.prompt;
+        label = pr ? (pr.cost != null ? 'Hold Buy' : pr.type === 'barrier' ? 'Repair' : 'Hold Use') : 'Reload';
+      } else if (g && (action === 'lethal' || action === 'tactical')) {
+        label += ' ' + g[action];
+      }
+      const key = BUTTON_NAMES[button] + '|' + label;
+      const on = (action === 'aim' && !!c.input.aim) || (action === 'crouch' && !!c.player.crouching) || (action === 'sprint' && !!c.input.sprint);
+      if (b.classList.contains('on') !== on) b.classList.toggle('on', on);
+      if (b.getAttribute('data-z-label') === key) return;
+      b.setAttribute('data-z-label', key);
+      b.setAttribute('data-z-mapped', action);
+      b.setAttribute('aria-label', BUTTON_NAMES[button] + ': ' + (action === 'use' ? 'Reload; hold to use, buy or repair' : ACTION_NAMES[action]));
+      const main = el('span', 'gz-pad-key', BUTTON_NAMES[button]);
+      const sub = el('span', 'gz-pad-action', label);
+      b.replaceChildren(main, sub);
+    });
+    touch.setAttribute('data-z-layout-current', buttonLayout);
+  }
+
+  function setButtonLayout(name) {
+    if (!Object.prototype.hasOwnProperty.call(LAYOUTS, name)) return false;
+    if (ctx && ctx.clearInput) ctx.clearInput();
+    buttonLayout = name;
+    try { W.localStorage.setItem(LAYOUT_KEY, name); } catch (_) {}
+    if (ctx) {
+      // A button still held during the switch must be released before it acts again.
+      const pads = W.navigator.getGamepads ? W.navigator.getGamepads() : [];
+      const pad = pads && Array.prototype.find.call(pads, q => q && q.connected !== false);
+      ctx.input.padPrev = pad ? Array.prototype.map.call(pad.buttons, q => !!(q && (q.pressed || q.value > .5))) : [];
+      ctx.input.padBlocked = ctx.input.padPrev.slice();
+      updateViewControls(ctx, 0);
+    }
+    renderControlLabels();
+    emit('controls:layout', {layout: name});
+    return true;
+  }
+
+  const CONTROL_SETTINGS =
+    '<div class="gz-control-settings" role="group" aria-label="Zombies controls">' +
+    '<div class="gz-control-title">ZOMBIES CONTROLS</div>' +
+    '<div class="gz-control-options">' +
+    '<button type="button" data-z-layout="tactical" aria-pressed="false">Tactical</button>' +
+    '<button type="button" data-z-layout="default" aria-pressed="false">Default</button>' +
+    '<button type="button" data-z-layout="lefty" aria-pressed="false">Lefty</button>' +
+    '</div><div class="gz-control-legend"></div></div>';
+
+  function mountSharedTouch(c) {
+    const touch = D.getElementById('touch');
+    if (!touch) throw new Error('Glencraft touch controller is missing');
+    if (c.phone && typeof setupTouch === 'function' && typeof touchReady !== 'undefined' && !touchReady) {
+      setupTouch(); touchReady = true;
+    }
+    const originals = [];
+    Array.from(touch.querySelectorAll('button')).concat([D.getElementById('rStick')]).forEach(b => {
+      if (!b) return;
+      originals.push({b:b, html:b.innerHTML, attrs:Array.from(b.attributes).map(a => [a.name,a.value])});
+    });
+    const base = D.getElementById('stickBase'), knob = D.getElementById('knob');
+    c.sharedTouch = {element:touch, originals:originals,
+      baseStyle:base && base.getAttribute('style'), knobStyle:knob && knob.getAttribute('style'),
+      hadTouch:D.body.classList.contains('touch'), pad:false};
+    if (c.phone) D.body.classList.add('touch');
+    const rs = D.getElementById('bDown');
+    if (rs) rs.className = 'tbtn xb gz-rs';
+    c.addCleanup(() => {
+      originals.forEach(o => {
+        Array.from(o.b.attributes).forEach(a => o.b.removeAttribute(a.name));
+        o.attrs.forEach(a => o.b.setAttribute(a[0],a[1]));
+        o.b.innerHTML = o.html;
+      });
+      touch.removeAttribute('data-z-layout-current');
+      if (base) { if (c.sharedTouch.baseStyle == null) base.removeAttribute('style'); else base.setAttribute('style',c.sharedTouch.baseStyle); }
+      if (knob) { if (c.sharedTouch.knobStyle == null) knob.removeAttribute('style'); else knob.setAttribute('style',c.sharedTouch.knobStyle); }
+      if (!c.sharedTouch.hadTouch) D.body.classList.remove('touch');
+      D.body.classList.remove('glx-zombies-shared-touch');
+    });
+    D.body.classList.add('glx-zombies-shared-touch');
+    renderControlLabels();
+  }
+
+  function heldAction(c, action, prefix) {
+    const held = c.input.held;
+    if (!held) return false;
+    for (const [source, h] of held) if (h.action === action && (!prefix || source.indexOf(prefix) === 0)) return true;
+    return false;
+  }
+  function syncHeld(c) {
+    const i = c.input;
+    i.touchFire = heldAction(c,'fire','touch:');
+    i.padFire = heldAction(c,'fire','pad:');
+    i.aim = heldAction(c,'aim') || !!i.touchAim;
+  }
+  function setTouchMode(c, pad) {
+    if (!c.sharedTouch || c.sharedTouch.pad === pad) return;
+    c.sharedTouch.pad = pad;
+    syncControlVisibility(c);
+    if (W.__zombiesUI && W.__zombiesUI.setInput) W.__zombiesUI.setInput(pad ? 'controller' : 'touch');
+  }
+  function syncControlVisibility(c) {
+    const visible = !!c.phone && state === 'playing' && !(c.sharedTouch && c.sharedTouch.pad);
+    D.body.classList.toggle('glx-zombies-touch-visible', visible);
+  }
+
+  function pressAction(c, source, button, touch) {
+    const action = actionFor(button);
+    if (!action) return;
+    const i = c.input;
+    if (action === 'pause') {
+      if (state === 'paused') api.resume(); else if (state === 'playing') api.pause();
+      return;
+    }
+    if (!inPlaying()) return;
+    if (i.held.has(source)) releaseAction(c,source,true);
+    const h = {button:button,action:action,start:W.performance.now(),used:false};
+    i.held.set(source,h);
+    switch (action) {
+      case 'fire': c.guns.fire(); break;
+      case 'aim':
+        // Touch toggles aim so the right thumb remains free to look around.
+        if (touch) i.touchAim = !i.touchAim;
+        break;
+      case 'jump': i.jump = true; c.player.crouching = false; break;
+      case 'swap': c.guns.toggle(); break;
+      case 'tactical': case 'lethal':
+        if (c.gameplay && c.gameplay.throwGrenade) c.gameplay.throwGrenade(action);
+        break;
+      case 'melee':
+        if (c.gameplay && c.gameplay.melee) c.gameplay.melee();
+        break;
+      case 'crouch':
+        c.player.crouching = !c.player.crouching;
+        if (c.player.crouching) i.sprint = false;
+        break;
+      case 'sprint':
+        i.sprint = !i.sprint;
+        if (i.sprint) c.player.crouching = false;
+        break;
+      case 'use':
+        // With nothing in reach, reload immediately. Otherwise tap reloads and hold uses.
+        h.target = c.gameplay && c.gameplay.prompt;
+        if (!h.target) { h.reloaded = true; c.guns.reload(); }
+        break;
+    }
+    syncHeld(c);
+  }
+
+  function releaseAction(c, source, cancelled) {
+    const i = c.input, h = i.held && i.held.get(source);
+    if (!h) return;
+    i.held.delete(source);
+    if (h.action === 'use' && !cancelled && inPlaying()) {
+      if (!h.used && !h.reloaded) {
+        if (W.performance.now() - h.start >= 300 && h.target) {
+          // A short tap and a hold are separated even when rendering frames are slow.
+          activateUse(c,h);
+        } else c.guns.reload();
+      }
+      if (h.used) api.interact('release');
+    } else if (h.action === 'use' && h.used) api.interact('release');
+    if (source.indexOf('touch:') === 0) {
+      const id = Number(source.slice(6));
+      try {
+        Object.keys(BUTTONS).forEach(k => {
+          if (BUTTONS[k] === h.button) { const b = D.getElementById(k); if (b) b.classList.remove('prs'); }
+        });
+        const elx = c.sharedTouch && c.sharedTouch.captures && c.sharedTouch.captures.get(id);
+        if (elx) {
+          c.sharedTouch.captures.delete(id);
+          if (elx.hasPointerCapture && elx.hasPointerCapture(id)) elx.releasePointerCapture(id);
+        }
+      } catch (_) {}
+    }
+    syncHeld(c);
+  }
+
+  function activateUse(c,h) {
+    h.used = true;
+    const p = c.gameplay && c.gameplay.prompt;
+    // Don't buy a different item if the player looked away while holding.
+    if (!p || !h.target || p.type !== h.target.type || p.id !== h.target.id) return;
+    h.active = true;
+    api.interact('press');
+  }
+
+  function updateViewControls(c,dt) {
+    const i = c.input;
+    if (inPlaying() && i.held) {
+      for (const h of i.held.values()) {
+        if (h.action !== 'use') continue;
+        if (!h.used && h.target && W.performance.now() - h.start >= 300) activateUse(c,h);
+        else if (h.active) api.interact('hold',dt);
+      }
+    }
+    const target = inPlaying() && i.aim ? 1 : 0;
+    c.aimBlend = c.aimBlend || 0;
+    c.aimBlend = dt ? c.aimBlend + (target-c.aimBlend)*(1-Math.exp(-18*dt)) : target;
+    if (Math.abs(c.aimBlend-target)<.002) c.aimBlend=target;
+    const base = c.baseFov || settings().fov;
+    const fov = base + (Math.min(base,52)-base)*c.aimBlend;
+    if (Math.abs(c.camera.fov-fov)>.001) { c.camera.fov=fov; c.camera.updateProjectionMatrix(); }
+    if (c.viewmodels) [212,213].forEach(id => {
+      const v=c.viewmodels[id]; if(!v)return;
+      const hx=id===212?.15:.16, hy=id===212?-.075:-.12, hz=id===212?-.34:-.32;
+      const a=c.aimBlend;
+      const melee=c.meleeAnim>0?Math.sin((1-c.meleeAnim/.22)*Math.PI):0;
+      v.holder.position.set(hx*(1-a)-.08*melee, hy+( (id===212?-.045:-.065)-hy)*a, hz);
+      v.holder.rotation.set(-.35*melee,(id===212?.28:.08)*(1-a),.45*melee);
+    });
+  }
+
   function pollPad(c, dt) {
     const pads = W.navigator.getGamepads ? W.navigator.getGamepads() : [];
     let pad = null;
-    for (let i = 0; pads && i < pads.length; i++) if (pads[i] && pads[i].connected !== false) { pad = pads[i]; break; }
-    const input = c.input;
-    if (!pad) {
-      if (input.padUsed) { input.moveX = 0; input.moveY = 0; input.padFire = false; input.sprint = false; input.padUsed = false; }
+    // Prefer a controller that is actively being used, then retain the previous one.
+    for (let j=0;pads&&j<pads.length;j++) {
+      const q=pads[j]; if(!q||q.connected===false)continue;
+      if(!pad)pad=q;
+      if(c.input.padIndex===q.index && !padActive(pad))pad=q;
+      if(padActive(q)){pad=q;break;}
+    }
+    const input=c.input;
+    if(!pad){
+      if(input.padUsed){
+        Array.from(input.held.keys()).filter(k=>k.indexOf('pad:')===0).forEach(k=>releaseAction(c,k,true));
+        input.padX=0;input.padY=0;input.sprint=false;input.padUsed=false;input.padPrev=[];
+        syncMovement(c);
+      }
       return;
     }
-    const b = i => !!(pad.buttons[i] && (pad.buttons[i].pressed || pad.buttons[i].value > .5));
-    const edge = i => b(i) && !input.padPrev[i];
-    const dz = v => Math.abs(v || 0) > .15 ? v : 0;
-    if (edge(9)) { if (state === 'paused') api.resume(); else if (state === 'playing') api.pause(); }
-    if (state === 'playing') {
-      const x = dz(pad.axes[0]), y = dz(pad.axes[1]), rx = dz(pad.axes[2]), ry = dz(pad.axes[3]);
-      if (x || y || rx || ry || Array.prototype.some.call(pad.buttons, q => q.pressed)) input.padUsed = true;
-      if (input.padUsed) {
-        input.moveX = x; input.moveY = -y;
-        c.player.yaw -= rx * 2.5 * dt;
-        c.player.pitch = Math.max(-1.5, Math.min(1.5, c.player.pitch - ry * 2 * dt));
-        input.sprint = b(10);
-        if (edge(0)) input.jump = true;
-        if (edge(2)) c.guns.reload();
-        if (edge(3)) c.guns.toggle();
-        if (edge(1)) api.interact('press');
-        if (b(1)) api.interact('hold', dt);
-        if (edge(7)) {
-          // Click-equivalent: initial shot occurs in the frame update.
-        }
-        input.padFire = b(7);
-      }
+    if(input.padIndex!=null&&input.padIndex!==pad.index){
+      Array.from(input.held.keys()).filter(k=>k.indexOf('pad:')===0).forEach(k=>releaseAction(c,k,true));
+      input.padPrev=[];input.padBlocked=[];
     }
-    input.padPrev = Array.prototype.map.call(pad.buttons, (q, i) => b(i));
+    input.padIndex=pad.index;
+    const b=i=>!!(pad.buttons[i]&&(pad.buttons[i].pressed||pad.buttons[i].value>.5));
+    const dz=v=>Math.abs(v||0)>.15?v:0;
+    if(padActive(pad)){input.padUsed=true;setTouchMode(c,true);}
+    const count=Math.max(pad.buttons.length,input.padPrev.length);
+    for(let i=0;i<count;i++){
+      const now=b(i),before=!!input.padPrev[i];
+      if(!now){
+        if(input.padBlocked)input.padBlocked[i]=false;
+        releaseAction(c,'pad:'+i,false);
+        continue;
+      }
+      if(input.padBlocked&&input.padBlocked[i])continue;
+      if(before)continue;
+      if(state==='paused'||state==='gameover'){
+        if(i===9&&state==='paused')api.resume();
+        else{
+          const root=D.getElementById('glx-zombies-root');
+          const scope=root&&root.querySelector(state==='paused'?'[data-gz="pauseOverlay"]':'[data-gz="over"]');
+          const list=scope?Array.from(scope.querySelectorAll('button')):[];
+          if(list.length){
+            const at=list.indexOf(D.activeElement);
+            if(i===12||i===14||i===13||i===15){
+              const step=i===12||i===14?-1:1;
+              list[(at+step+list.length)%list.length].focus({preventScroll:true});
+            }else if(i===0){
+              (list[at]||list[0]).click();
+            }else if(i===1&&state==='paused')api.resume();
+          }
+        }
+      }else if(state==='playing')pressAction(c,'pad:'+i,i,false);
+    }
+    if(state==='playing'&&input.padUsed){
+      input.padX=dz(pad.axes[0]);input.padY=-dz(pad.axes[1]);
+      const slow=input.aim?.6:1;
+      c.player.yaw-=dz(pad.axes[2])*2.5*dt*slow;
+      c.player.pitch=Math.max(-1.5,Math.min(1.5,c.player.pitch-dz(pad.axes[3])*2*dt*slow));
+      if((beforeMoving(c))&&!input.padX&&!input.padY)input.sprint=false;
+      syncMovement(c);
+    }
+    input.padPrev=Array.prototype.map.call(pad.buttons,(q,i)=>b(i));
+    c.lastPadMoving=!!(input.padX||input.padY);
+  }
+  function padActive(p){
+    return Array.prototype.some.call(p.buttons||[],q=>q&&(q.pressed||q.value>.5))||
+      Array.prototype.slice.call(p.axes||[],0,4).some(v=>Math.abs(v||0)>.35);
+  }
+  function beforeMoving(c){return !!c.lastPadMoving;}
+  function syncMovement(c){
+    const i=c.input;
+    i.moveX=Math.max(-1,Math.min(1,(i.touchX||0)+(i.padX||0)));
+    i.moveY=Math.max(-1,Math.min(1,(i.touchY||0)+(i.padY||0)));
   }
 
   function installInput(c) {
     const input = c.input;
+    input.held = new Map();
     let look = null, stick = null;
+    const shared = c.sharedTouch && c.sharedTouch.element;
+    if (c.sharedTouch) c.sharedTouch.captures = new Map();
+    const resetStick = () => {
+      if (stick && W.__glxSharedJoystick) W.__glxSharedJoystick.reset();
+      stick = null; input.touchX = 0; input.touchY = 0;
+    };
     const control = action => {
       if (action === 'exit') { api.exit(); return; }
       if (action === 'pause') { if (state === 'paused') api.resume(); else api.pause(); return; }
@@ -719,13 +1028,26 @@
       else if (action === 'jump') input.jump = true;
       else if (action === 'interact') api.interact('press');
       else if (action === 'fire') c.guns.fire();
+      else if (action === 'melee' && c.gameplay) c.gameplay.melee();
+      else if ((action === 'tactical' || action === 'lethal') && c.gameplay) c.gameplay.throwGrenade(action);
+      else if (action === 'crouch') c.player.crouching = !c.player.crouching;
     };
     c.control = control;
 
     function clear() {
       input.keys = {}; input.mouseFire = false; input.touchFire = false; input.padFire = false;
-      input.moveX = 0; input.moveY = 0; input.sprint = false; input.interactHeld = false;
-      look = null; stick = null;
+      input.moveX = 0; input.moveY = 0; input.touchX = 0; input.touchY = 0; input.padX = 0; input.padY = 0;
+      input.sprint = false; input.interactHeld = false; input.aim = false; input.touchAim = false; input.jump = false;
+      if (input.held) input.held.clear();
+      if (c.sharedTouch) {
+        if (c.sharedTouch.captures) c.sharedTouch.captures.forEach((node,id) => {
+          try { if (node.hasPointerCapture(id)) node.releasePointerCapture(id); } catch (_) {}
+        });
+        if (c.sharedTouch.captures) c.sharedTouch.captures.clear();
+        c.sharedTouch.element.querySelectorAll('.prs,.on').forEach(b => b.classList.remove('prs','on'));
+      }
+      resetStick(); look = null;
+      c.lastPadMoving = false;
     }
     c.clearInput = clear;
 
@@ -735,6 +1057,61 @@
     events.forEach(type => listen(W, type, function (e) {
       if (!active() || ctx !== c) return;
       const target = e.target;
+      const layoutButton = type === 'click' && target && target.closest && target.closest('[data-z-layout]');
+      if (layoutButton) {
+        setButtonLayout(layoutButton.getAttribute('data-z-layout'));
+        e.preventDefault(); e.stopImmediatePropagation(); return;
+      }
+      if (type !== 'keydown' && type !== 'keyup' && type !== 'keypress' && type !== 'pointerlockchange' && shared) {
+        const onShared = target && target.closest && target.closest('#touch') === shared;
+        const pointer = type.indexOf('pointer') === 0;
+        const id = e.pointerId;
+        const ending = type === 'pointerup' || type === 'pointercancel';
+        const tracked = pointer && ((stick && stick.id === id) || (look && look.id === id) || input.held.has('touch:' + id));
+        if (e.pointerType === 'touch' && (type === 'pointerdown')) {
+          setTouchMode(c,false);
+          if (!c.phone) { c.phone = true; syncControlVisibility(c); }
+        }
+        if (onShared || tracked) {
+          if (type === 'pointerdown' && inPlaying()) {
+            const btn = target.closest('button');
+            if (btn && Object.prototype.hasOwnProperty.call(BUTTONS,btn.id)) {
+              try { btn.setPointerCapture(id); c.sharedTouch.captures.set(id,btn); } catch (_) {}
+              c.input.padUsed = c.input.padUsed && !!(input.padX||input.padY);
+              pressAction(c,'touch:'+id,BUTTONS[btn.id],true);
+              if (state==='playing') btn.classList.add('prs');
+            } else if (!btn && target.id === 'stickZone') {
+              if (!stick && W.__glxSharedJoystick) {
+                stick={id:id}; W.__glxSharedJoystick.down(e);
+              }
+            } else if (!btn && (target.id === 'lookZone' || target.id === 'rStick' || target.closest('#rStick'))) {
+              if(!look){look={id:id,x:e.clientX,y:e.clientY};try{target.setPointerCapture(id);}catch(_){}}
+            }
+          } else if(type==='pointermove' && inPlaying()){
+            if(stick&&stick.id===id){
+              const v=W.__glxSharedJoystick.move(e);
+              input.touchX=v.x;input.touchY=-v.y;
+              if(Math.hypot(v.x,v.y)<.15)input.sprint=false;
+              syncMovement(c);
+            }else if(look&&look.id===id){
+              const st=typeof SET!=='undefined'&&SET?SET:{};
+              const k=.0034*(st.sens==null?1.8:+st.sens)*(st.tlook||1)*(input.aim?.65:1);
+              api.look((e.clientX-look.x)*k,(e.clientY-look.y)*k*.85);
+              look.x=e.clientX;look.y=e.clientY;
+            }
+          }else if(ending){
+            if(stick&&stick.id===id){
+              W.__glxSharedJoystick.up(e);stick=null;
+              input.touchX=0;input.touchY=0;input.sprint=false;syncMovement(c);
+            }
+            if(look&&look.id===id)look=null;
+            releaseAction(c,'touch:'+id,type==='pointercancel');
+          }
+          if(e.cancelable && type!=='mousemove')e.preventDefault();
+          e.stopImmediatePropagation();return;
+        }
+        if(ending && onShared){e.stopImmediatePropagation();return;}
+      }
       if (type !== 'keydown' && type !== 'keyup' && type !== 'keypress' && type !== 'pointerlockchange' && target && target.closest && target.closest('#glx-zombies-root')) return;
       const inside = overlay && (target === overlay || overlay.contains(target));
       // Other module-owned HUD elements receive events after the shell's delegated controls.
@@ -758,6 +1135,10 @@
               if (code === 'KeyQ') c.guns.toggle();
               if (code === 'Space') input.jump = true;
               if (code === 'KeyF' || code === 'KeyE') { input.interactHeld = true; api.interact('press'); }
+              if (code === 'KeyG') control('lethal');
+              if (code === 'KeyT') control('tactical');
+              if (code === 'KeyV') control('melee');
+              if (code === 'KeyC' || code === 'ControlLeft') control('crouch');
             }
           }
         } else if (type === 'keyup') {
@@ -775,48 +1156,26 @@
         const btn = target.closest && target.closest('[data-z-action]');
         if (btn) {
           const action = btn.getAttribute('data-z-action');
-          if (action === 'fire') { if (inPlaying()) { input.touchFire = true; c.guns.fire(); } }
-          else if (action === 'interact') { if (inPlaying()) { input.interactHeld = true; api.interact('press'); } }
-          else control(action);
+          control(action);
           e.preventDefault();
           e.stopImmediatePropagation();
           return;
         }
-        if (target.closest && target.closest('[data-z-control="stick"]')) {
-          stick = {id: e.pointerId, node: target.closest('[data-z-control="stick"]')};
-          e.preventDefault();
-        } else if (target === c.canvas && inPlaying()) {
-          if (e.pointerType === 'mouse') {
-            if (c.canvas.requestPointerLock) {
-              try {
-                const p = c.canvas.requestPointerLock();
-                if (p && p.catch) p.catch(() => {});
-              } catch (_) {}
-            }
-          } else look = {id: e.pointerId, x: e.clientX, y: e.clientY};
+        if (target === c.canvas && inPlaying() && e.pointerType === 'mouse') {
+          if (c.canvas.requestPointerLock) {
+            try {
+              const p = c.canvas.requestPointerLock();
+              if (p && p.catch) p.catch(() => {});
+            } catch (_) {}
+          }
         }
       }
-      if (type === 'pointermove' && inPlaying()) {
-        if (stick && e.pointerId === stick.id) {
-          const r = stick.node.getBoundingClientRect();
-          input.moveX = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (r.width / 2)));
-          input.moveY = Math.max(-1, Math.min(1, -(e.clientY - (r.top + r.height / 2)) / (r.height / 2)));
-          input.sprint = input.moveY > .85;
-        } else if (look && e.pointerId === look.id) {
-          c.player.yaw -= (e.clientX - look.x) * .005 * settings().sensitivity;
-          c.player.pitch = Math.max(-1.5, Math.min(1.5, c.player.pitch - (e.clientY - look.y) * .005 * settings().sensitivity));
-          look.x = e.clientX; look.y = e.clientY;
-        } else if (e.pointerType === 'mouse' && D.pointerLockElement === c.canvas) {
-          c.player.yaw -= (e.movementX || 0) * .0022 * settings().sensitivity;
-          c.player.pitch = Math.max(-1.5, Math.min(1.5, c.player.pitch - (e.movementY || 0) * .0022 * settings().sensitivity));
-        }
+      if (type === 'pointermove' && inPlaying() && e.pointerType === 'mouse' && D.pointerLockElement === c.canvas) {
+        const k = .0022 * settings().sensitivity * (input.aim ? .65 : 1);
+        api.look((e.movementX || 0) * k, (e.movementY || 0) * k);
       }
-      if ((type === 'pointerup' || type === 'pointercancel') ) {
-        if (stick && e.pointerId === stick.id) { stick = null; input.moveX = 0; input.moveY = 0; input.sprint = false; }
-        if (look && e.pointerId === look.id) look = null;
-        input.touchFire = false;
-        if (input.interactHeld && !(input.keys.KeyF || input.keys.KeyE)) { input.interactHeld = false; api.interact('release'); }
-      }
+      if (type === 'mousedown' && target === c.canvas && e.button === 2 && inPlaying()) { input.aim = true; }
+      if (type === 'mouseup' && e.button === 2) { input.aim = false; syncHeld(c); }
       if (type === 'mousedown' && target === c.canvas && e.button === 0 && inPlaying()) {
         input.mouseFire = true; c.guns.fire();
       }
@@ -876,12 +1235,6 @@
     actions.appendChild(buttonFor('pause', 'Pause'));
     actions.appendChild(buttonFor('exit', 'Main menu'));
     fallback.appendChild(actions);
-    if (c.phone) {
-      const stick = el('div', 'gz-stick'); stick.setAttribute('data-z-control', 'stick'); fallback.appendChild(stick);
-      const touch = el('div', 'gz-touch');
-      [['fire','FIRE'],['reload','RELOAD'],['switch','SWAP'],['interact','USE'],['jump','JUMP']].forEach(x => touch.appendChild(buttonFor(x[0], x[1])));
-      fallback.appendChild(touch);
-    }
     h.appendChild(fallback);
     c.fallbackHud = fallback;
     c.fallbackUpdate = function () {
@@ -896,7 +1249,11 @@
     if (!title) return null;
     const p = el('div', 'gz-panel');
     p.appendChild(el('div', '', title));
-    if (resume) p.appendChild(buttonFor('resume', 'Resume'));
+    if (resume) {
+      const setting = el('div'); setting.innerHTML = CONTROL_SETTINGS; p.appendChild(setting.firstChild);
+      p.appendChild(buttonFor('resume', 'Resume'));
+      W.queueMicrotask(renderControlLabels);
+    }
     p.appendChild(buttonFor('exit', 'Main menu'));
     c.hud.appendChild(p); c.panel = p;
     return p;
@@ -987,8 +1344,10 @@
         saved.redirected = redirected;
       }
 
+      c.baseFov = c.camera.fov;
       c.guns = makeGuns(c);
       buildHud(c);
+      mountSharedTouch(c);
       installInput(c);
       resize(c);
       panel(c, 'LOADING ZOMBIES…', false);
@@ -1015,6 +1374,7 @@
       panel(c, null);
       state = 'playing';
       c.last = 0;
+      syncControlVisibility(c);
       for (const name of ORDER) {
         const m = modules.get(name);
         if (m && m.start) await m.start(c);
@@ -1050,7 +1410,9 @@
         // Semi-automatic weapons fire once per press; repeat only while autoFire is enabled.
         if (w.autoFire || c.player.autoFire) c.guns.fire();
       }
-      if (i.interactHeld && !(i.padPrev && i.padPrev[1])) api.interact('hold', dt);
+      if (i.interactHeld) api.interact('hold', dt);
+      if (c.meleeAnim > 0) c.meleeAnim = Math.max(0,c.meleeAnim-dt);
+      updateViewControls(c,dt);
       for (const name of ORDER) {
         const m = modules.get(name);
         if (m && m.update) m.update(c, dt, c.time);
@@ -1065,6 +1427,8 @@
     const dz = modules.get('dezign');
     if (dz && dz.renderHud) dz.renderHud(c, dt);
     c.fallbackUpdate();
+    syncControlVisibility(c);
+    if (c.phone) renderControlLabels();
     c.renderer.autoClear = true;
     c.renderer.render(c.scene, c.camera);
     c.renderer.autoClear = false;
@@ -1127,6 +1491,8 @@
     if (!active()) return false;
     const c = ctx;
     session++;
+    if (c && c.clearInput) safe('clear input', () => c.clearInput());
+    D.body.classList.remove('glx-zombies-touch-visible');
     emit('mode:exit', {});
     if (c) {
       try { c.signal.abort(); } catch (_) {}
@@ -1208,6 +1574,8 @@
       if (D.pointerLockElement && D.exitPointerLock) D.exitPointerLock();
       const dz = modules.get('dezign');
       if (dz && dz.showPause) dz.showPause(ctx); else panel(ctx, 'PAUSED', true);
+      syncControlVisibility(ctx);
+      renderControlLabels();
       emit('mode:pause', {});
     },
     resume() {
@@ -1216,6 +1584,8 @@
       panel(ctx, null);
       const dz = modules.get('dezign');
       if (dz && dz.hideOverlay) dz.hideOverlay(ctx);
+      renderControlLabels();
+      syncControlVisibility(ctx);
       emit('mode:resume', {});
     },
     gameOver(summary) {
@@ -1225,6 +1595,7 @@
       const dz = modules.get('dezign');
       if (dz && dz.showGameOver) dz.showGameOver(ctx, summary || Object.assign({}, ctx.game));
       else panel(ctx, 'GAME OVER', false);
+      syncControlVisibility(ctx);
       emit('mode:gameover', {summary: summary || Object.assign({}, ctx.game)});
     },
     interact(phase, dt) {
@@ -1234,6 +1605,10 @@
       return null;
     },
     control(action) { if (ctx && ctx.control) ctx.control(action); },
+    controlSettings: CONTROL_SETTINGS,
+    get buttonLayout() { return buttonLayout; },
+    setButtonLayout: setButtonLayout,
+    refreshControls: renderControlLabels,
     look(dx, dy) {
       if (!inPlaying()) return;
       ctx.player.yaw -= dx; ctx.player.pitch = Math.max(-1.5, Math.min(1.5, ctx.player.pitch - dy));

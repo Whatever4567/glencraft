@@ -227,14 +227,10 @@
     root = D.createElement('div'); root.id = 'glx-zombies-root';
     root.setAttribute('aria-label','Zombies interface');
     root.innerHTML =
-      '<div class="gz-look gz-touch" data-gz="look"></div>' +
       '<div class="gz-shade"></div><div class="gz-damage" data-gz="damage"></div><div class="gz-hitflash" data-gz="hitflash"></div><div class="gz-roundflash" data-gz="roundflash"></div>' +
       '<div class="gz-cross"><i></i></div>' +
       '<div class="gz-marker" data-gz="marker">' + svg('<path d="m5 5 7 7m12 0 7-7M5 31l7-7m12 0 7 7" stroke="currentColor" stroke-width="3" stroke-linecap="square"/>','0 0 36 36') + '</div>' +
       '<div class="gz-top"><div class="gz-powerups" data-gz="powerups"></div><div class="gz-banner" data-gz="banner"><span class="gz-banner-title" data-gz="bannerTitle"></span><span class="gz-banner-sub" data-gz="bannerSub">SURVIVE THE UNDEAD</span></div></div>' +
-      '<button type="button" class="gz-pause" data-gz="pause" aria-label="Pause Zombies">II</button>' +
-      '<div class="gz-stick gz-touch" data-gz="stick" aria-label="Move"><div class="gz-knob" data-gz="knob"></div></div>' +
-      '<div class="gz-actions gz-touch"><div class="gz-sideactions"><button type="button" class="gz-tbtn" data-gz="sprint">SPRINT</button><button type="button" class="gz-tbtn" data-gz="jump">JUMP</button><button type="button" class="gz-tbtn" data-gz="aim">AIM</button></div><button type="button" class="gz-tbtn gz-fire" data-gz="fire">FIRE</button></div>' +
       '<div class="gz-left"><div class="gz-perks" data-gz="perks">' + PERK_IDS.map(perkMarkup).join('') + '</div>' +
       '<div class="gz-roundrow"><div class="gz-round" data-gz="round" role="img"></div><div class="gz-survival"><div class="gz-roundlabel">ROUND</div><div class="gz-remaining" data-gz="remaining" hidden></div><div class="gz-health"><span class="gz-healthtrack"><span class="gz-healthfill" data-gz="healthfill" style="display:block"></span></span><span data-gz="health">100</span></div></div></div></div>' +
       '<div class="gz-right"><div class="gz-scorewrap"><div class="gz-popups" data-gz="popups" aria-hidden="true"></div><div class="gz-score"><div class="gz-crest">' + CREST + '</div><div class="gz-scoretext"><span class="gz-player" data-gz="player">Survivor</span><span class="gz-points" data-gz="points">500</span></div></div></div>' +
@@ -242,7 +238,8 @@
       '<div class="gz-weaponmain"><div class="gz-weaponicon" data-gz="weaponIcon"></div><div class="gz-ammo" data-gz="ammo"><span class="gz-clip" data-gz="clip"></span><span class="gz-slash">/</span><span class="gz-reserve" data-gz="reserve"></span></div></div>' +
       '<div class="gz-reloadtrack"><div class="gz-reloadfill" data-gz="reloadFill"></div></div><div class="gz-slots" data-gz="slots"><button type="button" class="gz-slot" data-slot="0"><span class="gz-slot-icon"></span><span class="gz-slot-copy"><span class="gz-slot-name"></span><span class="gz-slot-ammo"></span></span></button><button type="button" class="gz-slot" data-slot="1"><span class="gz-slot-icon"></span><span class="gz-slot-copy"><span class="gz-slot-name"></span><span class="gz-slot-ammo"></span></span></button></div></div></div>' +
       '<div class="gz-promptwrap" data-gz="promptWrap" hidden><button type="button" class="gz-prompt" data-gz="prompt"><kbd class="gz-key" data-gz="promptKey">E</kbd><span class="gz-prompticon" data-gz="promptIcon"></span><span class="gz-promptcopy"><span class="gz-promptline"><span class="gz-promptlabel" data-gz="promptLabel"></span><span class="gz-cost" data-gz="promptCost"></span></span><span class="gz-promptsub" data-gz="promptSub"></span></span><span class="gz-barrier"><span class="gz-barrierfill" data-gz="barrierFill" style="display:block;width:100%"></span></span></button></div>' +
-      '<div class="gz-overlay" data-gz="pauseOverlay" role="dialog" aria-modal="true" aria-label="Zombies paused" hidden><div class="gz-pausebody"><div class="gz-pausetitle">PAUSED</div><div class="gz-overactions"><button type="button" class="gz-big gz-primary" data-gz="resume">RESUME</button><button type="button" class="gz-big" data-gz="leave">MAIN MENU</button></div></div></div>' +
+      '<div class="gz-overlay" data-gz="pauseOverlay" role="dialog" aria-modal="true" aria-label="Zombies paused" hidden><div class="gz-pausebody"><div class="gz-pausetitle">PAUSED</div>' +
+      (W.__glxZombies && W.__glxZombies.controlSettings || '') + '<div class="gz-overactions"><button type="button" class="gz-big gz-primary" data-gz="resume">RESUME</button><button type="button" class="gz-big" data-gz="leave">MAIN MENU</button></div></div></div>' +
       '<div class="gz-overlay" data-gz="over" role="dialog" aria-modal="true" aria-labelledby="gzOverTitle" hidden><div class="gz-overbox">' + svg(SKULL,'0 0 48 48','gz-overskull') + '<h1 class="gz-overtitle" id="gzOverTitle">GAME OVER</h1><div class="gz-oversub" data-gz="overSub"></div><table><tbody data-gz="stats"></tbody></table><div class="gz-overactions"><button type="button" class="gz-big gz-primary" data-gz="replay">PLAY AGAIN</button><button type="button" class="gz-big" data-gz="menu">MAIN MENU</button></div></div></div></div>';
     Array.prototype.forEach.call(root.querySelectorAll('[data-gz]'), function (el) { refs[el.getAttribute('data-gz')] = el; });
     refs.credits = refs.promptCost;
@@ -336,13 +333,14 @@
     refs.healthfill.style.transform = 'scaleX(' + ratio + ')';
     refs.damage.style.opacity = ratio >= .65 ? '0' : String((.65-ratio)/.65*.9+.1);
   }
+  function integrated() { return !!(W.__glxZombiesIntegrated && W.__glxZombies); }
   function renderInput() {
     if (!root) return;
     cls(root,'gz-is-touch',inputMode === 'touch');
     var touch = inputMode === 'touch';
     cls(root,'gz-modal',over || paused || !touchEnabled);
-    text(refs.reloadKey,inputMode === 'controller' ? 'X' : 'R');
-    show(refs.reloadKey,!touch);
+    text(refs.reloadKey,inputMode === 'controller' || (inputMode === 'touch' && integrated()) ? 'X' : 'R');
+    show(refs.reloadKey,!touch || integrated());
     renderPrompt();
   }
   function setInput(mode) {
@@ -404,8 +402,8 @@
     show(refs.promptWrap,!!prompt && !over && !paused);
     if (!prompt) return;
     var p = prompt, poor = p.cost !== null && S.points < p.cost;
-    var key = inputMode === 'touch' ? 'TAP' : inputMode === 'controller' ? 'X' : (p.key || 'E');
-    if (p.hold) key = inputMode === 'touch' ? 'HOLD' : key;
+    var key = inputMode === 'touch' ? (integrated() ? 'X' : 'TAP') : inputMode === 'controller' ? 'X' : (p.key || 'E');
+    if (p.hold && !integrated()) key = inputMode === 'touch' ? 'HOLD' : key;
     text(refs.promptKey,key);
     var label = p.label;
     if (p.type === 'barrier') {
@@ -517,31 +515,9 @@
   }
 
   function capture(el,e) { try { if (el.setPointerCapture && e.pointerId !== undefined) el.setPointerCapture(e.pointerId); } catch (_) {} }
-  function setFire(on) {
-    if (firing === on) return;
-    firing = on; cls(refs.fire,'gz-pressed',on);
-    var g = current(); emit('fire',{pressed:on,id:g ? g.id : null,source:inputMode});
-  }
   function releaseControls() {
     if (!root) return;
     endHold();
-    setFire(false);
-    if (moving || stickPointer !== null) emit('move',{x:0,y:0});
-    moving = false; stickPointer = null; lookPointer = null;
-    refs.knob.style.transform = '';
-    ['sprint','jump','aim','fire'].forEach(function (k) { cls(refs[k],'gz-pressed',false); });
-    if (aiming) { aiming = false; emit('aim',{pressed:false}); }
-    if (sprinting) { sprinting = false; emit('sprint',{pressed:false}); }
-  }
-  var aiming = false, sprinting = false;
-  function bindHoldButton(el, down, up) {
-    el.addEventListener('pointerdown',function (e) {
-      if (!playing()) return;
-      e.preventDefault(); capture(el,e); cls(el,'gz-pressed',true); down(e);
-    });
-    ['pointerup','pointercancel','lostpointercapture'].forEach(function (type) {
-      el.addEventListener(type,function () { cls(el,'gz-pressed',false); up(); });
-    });
   }
   function bindControls() {
     ['pointerdown','pointerup','mousedown','mouseup','touchstart','touchend','touchmove','dblclick','contextmenu','wheel'].forEach(function (type) {
@@ -566,53 +542,12 @@
       }
       interact(inputMode);
     });
-    refs.pause.addEventListener('click',function () { setPaused(true); });
     refs.resume.addEventListener('click',function () { setPaused(false); });
     refs.leave.addEventListener('click',mainMenu);
     refs.menu.addEventListener('click',mainMenu);
     refs.replay.addEventListener('click',replay);
 
-    refs.stick.addEventListener('pointerdown',function (e) {
-      if (!playing() || stickPointer !== null) return;
-      e.preventDefault(); stickPointer = e.pointerId; capture(refs.stick,e);
-      stickRect = refs.stick.getBoundingClientRect(); moveStick(e);
-    });
-    refs.stick.addEventListener('pointermove',function (e) { if (e.pointerId === stickPointer) moveStick(e); });
-    ['pointerup','pointercancel','lostpointercapture'].forEach(function (type) {
-      refs.stick.addEventListener(type,function (e) {
-        if (e.pointerId !== stickPointer) return;
-        stickPointer = null; moving = false; refs.knob.style.transform = '';
-        emit('move',{x:0,y:0});
-      });
-    });
-    refs.look.addEventListener('pointerdown',function (e) {
-      if (!playing() || lookPointer !== null) return;
-      lookPointer = e.pointerId; lookX = e.clientX; lookY = e.clientY; capture(refs.look,e);
-    });
-    refs.look.addEventListener('pointermove',function (e) {
-      if (e.pointerId !== lookPointer || !playing()) return;
-      var dx = e.clientX-lookX, dy = e.clientY-lookY; lookX=e.clientX; lookY=e.clientY;
-      if (dx || dy) emit('look',{dx:dx,dy:dy});
-    });
-    ['pointerup','pointercancel','lostpointercapture'].forEach(function (type) {
-      refs.look.addEventListener(type,function (e) { if (e.pointerId === lookPointer) lookPointer = null; });
-    });
-    bindHoldButton(refs.fire,function () { setFire(true); },function () { setFire(false); });
-    bindHoldButton(refs.jump,function () { emit('jump',{pressed:true}); },function () {});
-    bindHoldButton(refs.sprint,function () { sprinting=true; emit('sprint',{pressed:true}); },function () { if (sprinting) { sprinting=false; emit('sprint',{pressed:false}); } });
-    bindHoldButton(refs.aim,function () { aiming=true; emit('aim',{pressed:true}); },function () { if (aiming) { aiming=false; emit('aim',{pressed:false}); } });
   }
-  function moveStick(e) {
-    if (!stickRect || !playing()) return;
-    var radius = stickRect.width * .36;
-    var x = (e.clientX-stickRect.left-stickRect.width/2)/radius;
-    var y = (e.clientY-stickRect.top-stickRect.height/2)/radius;
-    var len = Math.sqrt(x*x+y*y);
-    if (len > 1) { x/=len; y/=len; }
-    moving = true; refs.knob.style.transform = 'translate(' + Math.round(x*radius) + 'px,' + Math.round(y*radius) + 'px)';
-    emit('move',{x:x,y:-y});
-  }
-
   function enter(opts) {
     opts = opts || {};
     init();
@@ -1017,6 +952,7 @@
     else if(index===7)setFire(down);
   }
   function pollController() {
+    if(integrated())return;
     if(!active||!controllerEnabled)return;
     var list=pads(),p=null;
     for(var i=0;i<list.length;i++)if(list[i]&&list[i].connected!==false){p=list[i];break;}
@@ -1027,6 +963,7 @@
     }
   }
   function startController() {
+    if(integrated())return;
     if(!controllerEnabled||padTimer||!active)return;
     var connected=pads().filter(function(p){return p&&p.connected!==false;});
     if(!connected.length)return;
@@ -1066,7 +1003,7 @@
     setPoints:setPoints,addPoints:addPoints,setPerks:setPerks,setPrompt:setPrompt,
     setBarrierProgress:setBarrierProgress,setHealth:setHealth,triggerHitmarker:triggerHitmarker,
     setPowerup:setPowerup,showGameOver:showGameOver,hideGameOver:hideGameOver,demo:demo,
-    stopDemo:stopDemo,setRemaining:setRemaining,setPaused:setPaused,setInputMode:setInput,
+    stopDemo:stopDemo,setRemaining:setRemaining,setPaused:setPaused,setInputMode:setInput,setInput:setInput,
     controllerButton:controllerButton,readNativeWeapons:readNativeWeapons,syncNativeWeapons:syncNativeWeapons,
     interact:interact,swapWeapon:requestSwap,reload:requestReload,
     guns:GUNS,perks:PERKS,scores:SCORES,
@@ -1081,7 +1018,7 @@
     W.addEventListener('pointerdown',function(e){if(active&&e.pointerType==='touch')setInput('touch');},true);
     W.addEventListener('gamepadconnected',function(){if(active)startController();});
     W.addEventListener('blur',function(){if(active)releaseControls();});
-    if(!lobby&&params.get('zombies')==='1')enter({source:'url'});
+    if(!lobby&&!integrated()&&params.get('zombies')==='1')enter({source:'url'});
   }
   S=defaults();
   W.__zombiesUI=api;

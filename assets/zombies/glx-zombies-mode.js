@@ -202,7 +202,7 @@
  }
  function collect(d){
    var c=G.c,type=d.kind;clearDrop(d);cue('powerup');
-   if(type==='maxammo')c.guns.refill();
+   if(type==='maxammo'){c.guns.refill();c.game.grenades={lethal:4,tactical:3};}
    else if(type==='instakill')G.instaTime=25;
    else if(type==='double')G.doubleTime=25;
    else if(type==='carpenter'){
@@ -371,6 +371,7 @@
    e.age+=dt;
    if(e.dead){e.fall+=dt;if(e.fall>1.5)remove(e);return;}
    e.attack-=dt;e.lungeCd-=dt;
+   if(e.stun>0){e.stun-=dt;e.moving=false;return;}
    var d=dist(pos,p),dy=Math.abs(p.y-pos.y);
    if(e.state==='barrier'){
      var w=e.window,inside=vec(w.data.inside),outside=vec(w.data.outside);
@@ -551,6 +552,105 @@
    banner('THE MYSTERY BOX MOVED',A.zones[A.mysteryBoxes[G.box.index].zone].name,3);
  }
 
+
+ // Melee and thrown equipment use the mode's existing frame update and damage rules.
+ function combatSound(kind){
+   var a=G&&G.c.audio,ac=a&&a.context;if(!ac||!a.sfx||ac.state==='closed')return;
+   var len=Math.floor(ac.sampleRate*(kind==='lethal'?.8:kind==='tactical'?.35:.16));
+   var buf=ac.createBuffer(1,len,ac.sampleRate),d=buf.getChannelData(0);
+   for(var i=0;i<len;i++){var t=i/len;d[i]=(Math.random()*2-1)*Math.pow(1-t,kind==='lethal'?3:2);}
+   var src=ac.createBufferSource(),g=ac.createGain(),f=ac.createBiquadFilter();
+   f.type='lowpass';f.frequency.value=kind==='lethal'?900:kind==='tactical'?3200:1400;
+   g.gain.value=kind==='lethal'?.65:.28;
+   src.buffer=buf;src.connect(f);f.connect(g);g.connect(a.sfx);
+   src.onended=function(){src.disconnect();f.disconnect();g.disconnect();};
+   src.start();
+ }
+ function combatReady(){return G&&!G.over&&G.c.api.state==='playing';}
+ function melee(){
+   if(!combatReady()||G.meleeCd>0)return false;
+   var c=G.c,p=c.player,T=G.T;G.meleeCd=.55;c.meleeAnim=.22;
+   var origin=c.camera.getWorldPosition(new T.Vector3());
+   var best=null,score=Infinity;
+   G.zombies.forEach(function(e){
+     if(e.dead||e.state==='barrier'||e.state==='cross')return;
+     var q=e.root.position,dx=q.x-p.position.x,dz=q.z-p.position.z,d=Math.hypot(dx,dz);
+     if(d>2.65||Math.abs(q.y-p.position.y)>1.6)return;
+     var facing=d>.01?(-Math.sin(p.yaw)*dx-Math.cos(p.yaw)*dz)/d:1;
+     if(facing<.35)return;
+     var target=new T.Vector3(q.x,q.y+(e.kind==='crawler'?.4:1),q.z),dir=target.clone().sub(origin),len=dir.length();
+     dir.normalize();
+     if(c.map.rayDistance(origin,dir,len)<len-.15)return;
+     if(d<score){best=e;score=d;}
+   });
+   combatSound('melee');
+   if(best){
+     damage(best,150+G.c.game.round*15,false);
+     best.stun=Math.max(best.stun||0,.35);
+     if(W.__zombiesUI)W.__zombiesUI.triggerHitmarker(false);
+   }
+   return true;
+ }
+ function explode(gr){
+   var c=G.c,T=G.T,pos=gr.object.position,radius=gr.kind==='lethal'?5.5:6.5;
+   var start=pos.clone();start.y+=.18;
+   G.zombies.slice().forEach(function(e){
+     if(e.dead)return;
+     var q=e.root.position,target=new T.Vector3(q.x,q.y+.8,q.z),dir=target.clone().sub(start),d=dir.length();
+     if(d>radius)return;
+     if(d>.01&&c.map.rayDistance(start,dir.normalize(),d)<d-.3)return;
+     if(gr.kind==='lethal')damage(e,Math.max(900,e.hp+1)*(1-.65*d/radius),false);
+     else e.stun=Math.max(e.stun||0,4.5);
+   });
+   if(gr.kind==='lethal'){
+     var pd=c.player.position.distanceTo(pos);
+     if(pd<2.2)hurt(Math.round(25*(1-pd/2.2)));
+   }
+   G.group.remove(gr.object);
+   gr.object.geometry.dispose();gr.object.material.dispose();
+   var fx=new T.Mesh(new T.SphereGeometry(1,12,8),new T.MeshBasicMaterial({
+     color:gr.kind==='lethal'?0xff9a35:0xbfeaff,transparent:true,opacity:.72,depthWrite:false,blending:T.AdditiveBlending}));
+   fx.position.copy(pos);fx.scale.setScalar(radius*.65);G.group.add(fx);
+   G.effects.push({object:fx,life:.28});
+   combatSound(gr.kind);
+ }
+ function throwGrenade(kind){
+   if(!combatReady()||G.throwCd>0)return false;
+   var c=G.c,T=G.T,inv=c.game.grenades;
+   if(!inv[kind]){cue('denied');return false;}
+   inv[kind]--;G.throwCd=.65;
+   var origin=c.camera.getWorldPosition(new T.Vector3());
+   var dir=c.camera.getWorldDirection(new T.Vector3());
+   var mesh=new T.Mesh(new T.SphereGeometry(.11,10,8),new T.MeshStandardMaterial({
+     color:kind==='lethal'?0x4d5938:0x9aa5ac,roughness:.55,metalness:.35,
+     emissive:kind==='tactical'?0x16465a:0x000000}));
+   mesh.name=kind==='lethal'?'lethal-grenade':'tactical-grenade';
+   var clear=c.map.rayDistance(origin,dir,.5);
+   mesh.position.copy(origin).addScaledVector(dir,Math.max(0,Math.min(.35,clear-.1)));
+   G.group.add(mesh);
+   var velocity=dir.multiplyScalar(13);velocity.y+=3;
+   G.grenades.push({kind:kind,object:mesh,velocity:velocity,fuse:kind==='lethal'?1.35:1.0});
+   return true;
+ }
+ function updateCombat(dt){
+   var c=G.c,T=G.T;
+   G.meleeCd=Math.max(0,(G.meleeCd||0)-dt);
+   G.throwCd=Math.max(0,(G.throwCd||0)-dt);
+   for(var i=G.grenades.length-1;i>=0;i--){
+     var gr=G.grenades[i],pos=gr.object.position,v=gr.velocity;
+     gr.fuse-=dt;v.y-=15*dt;
+     var step=v.clone().multiplyScalar(dt),len=step.length();
+     if(len>0){
+       var dir=step.clone().divideScalar(len),hit=c.map.rayDistance(pos,dir,len);
+       if(hit<len){pos.addScaledVector(dir,Math.max(0,hit-.05));v.x*=-.25;v.z*=-.25;v.y*=.2;}
+       else pos.add(step);
+     }
+     var ground=c.map.groundAt(pos.x,pos.z,pos.y+.1)+.1;
+     if(pos.y<ground){pos.y=ground;v.y=Math.abs(v.y)>.8?Math.abs(v.y)*.25:0;v.x*=.65;v.z*=.65;}
+     gr.object.rotation.x+=dt*8;
+     if(gr.fuse<=0){G.grenades.splice(i,1);explode(gr);}
+   }
+ }
  var mod={
   init:function(c){
    var T=c.THREE,group=new T.Group();group.name='glx-zombies-gameplay';c.scene.add(group);
@@ -563,6 +663,7 @@
    c.weapons[212].autoFire=true;c.weapons[213].autoFire=true;
    c.traceCustom=shootTrace;
    makeOverlay(c);
+   G.grenades=[];c.game.grenades={lethal:4,tactical:3};
 
    // Supplemental fill keeps the white mall architecture readable under the volcanic sky.
    G.zombieLight=new T.HemisphereLight(0xd9e2ff,0x8b5140,.85);
@@ -615,6 +716,7 @@
      killAll:function(){G.zombies.slice().forEach(function(e){if(!e.dead)kill(e,false);});},
      setInvulnerable:function(v){G.invulnerable=!!v;},
      spawnZombie:function(kind,pos){return spawn(kind,pos);},
+     melee:melee,throwGrenade:throwGrenade,
      addPoints:function(n){c.game.points+=n;},
      collectAll:function(){G.drops.slice().forEach(collect);},
      get prompt(){return G.prompt;}
@@ -654,6 +756,8 @@
    if(!G||G.over)return;
    var p=c.player,pos=p.position;
    G.instaTime=Math.max(0,G.instaTime-dt);G.doubleTime=Math.max(0,G.doubleTime-dt);
+   updateCombat(dt);
+   if(G.over)return;
    G.hurtTime+=dt;
    if(G.hurtTime>4&&p.health<p.maxHealth)p.health=Math.min(p.maxHealth,p.health+35*dt);
 
@@ -750,7 +854,7 @@
    G.subs.forEach(function(f){f();});
    G.zombies.slice().forEach(remove);
    G.drops.slice().forEach(clearDrop);
-   G.effects.forEach(function(f){f.object.geometry.dispose();f.object.material.dispose();});
+   G.effects.concat(G.grenades).forEach(function(f){f.object.geometry.dispose();f.object.material.dispose();});
    if(G.group.parent)G.group.parent.remove(G.group);
    c.gameplay=null;c.traceCustom=null;G=null;
   }

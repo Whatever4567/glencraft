@@ -69,7 +69,7 @@ a.card{text-decoration:none;color:inherit}.card{appearance:none;-webkit-appearan
         <img alt="Glencraft" width="360" height="77" src="assets/ui/logo-glencraft-lobby.webp">
         <b>Glencraft</b><small>Scottish survival</small>
       </button>
-      <a class="card" id="pickZombies" data-testid="pick-zombies" href="game.html?glen=1&amp;zombies=1" role="menuitem" style="border-color:#ff3030;color:#ff4545;background:linear-gradient(#4b0909,#160303);justify-content:center;text-align:center;text-decoration:none;min-height:48px">
+      <a class="card" id="pickZombies" data-game="zombies" data-testid="pick-zombies" href="game.html?glen=1&amp;zombies=1" role="menuitem" style="border-color:#ff3030;color:#ff4545;background:linear-gradient(#4b0909,#160303);justify-content:center;text-align:center;text-decoration:none;min-height:48px">
           <b style="color:#ff3939;text-shadow:0 0 10px #ff0000">ZOMBIES</b>
           <small>Survive the rounds</small>
         </a>
@@ -131,6 +131,11 @@ a.card{text-decoration:none;color:inherit}.card{appearance:none;-webkit-appearan
     if (!el || el.classList.contains('go')) return;
     el.classList.add('go');
     stopPageAudio();
+    if (el.getAttribute('data-game') === 'zombies') {
+      try { localStorage.setItem(LAST, 'glen'); } catch (e) {}
+      location.href = el.getAttribute('href');
+      return;
+    }
     if (SPLIT && el.getAttribute('data-game') === 'gta') { location.href = GTA_SITE; return; }
     try { localStorage.setItem(LAST, el.getAttribute('data-game') || ''); } catch (e) {}
     var q = location.search.replace(/^\?/, '').split('&').filter(function (p) { return p && !/^(gta|glen)=/.test(p); });
@@ -138,7 +143,7 @@ a.card{text-decoration:none;color:inherit}.card{appearance:none;-webkit-appearan
     location.href = 'game.html?' + q.join('&');
   }
   window.addEventListener('pageshow', function (e) { if (e.persisted) cards.forEach(function (c) { c.classList.remove('go'); }); });
-  cards.forEach(function (c, k) { c.addEventListener('click', function () { launch(c); }); c.addEventListener('focus', function () { cur = k; }); });
+  cards.forEach(function (c, k) { c.addEventListener('click', function (e) { if (c.getAttribute('data-game') === 'zombies') e.preventDefault(); launch(c); }); c.addEventListener('focus', function () { cur = k; }); });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { focus(cur < 0 ? preferred() : cur - 1); e.preventDefault(); }
     else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { focus(cur < 0 ? preferred() : cur + 1); e.preventDefault(); }
