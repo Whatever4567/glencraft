@@ -1113,7 +1113,7 @@
         if(ending && onShared){e.stopImmediatePropagation();return;}
       }
       if (type !== 'keydown' && type !== 'keyup' && type !== 'keypress' && type !== 'pointerlockchange' && target && target.closest && target.closest('#glx-zombies-root')) return;
-      const inside = overlay && (target === overlay || overlay.contains(target));
+      const inside = overlay && (target === overlay || (target instanceof W.Node && overlay.contains(target)));
       // Other module-owned HUD elements receive events after the shell's delegated controls.
       // Stop the event before it reaches normal game handlers; dispatch UI actions below.
       if (type === 'pointerlockchange') {
