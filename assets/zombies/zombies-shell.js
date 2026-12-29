@@ -412,7 +412,7 @@
         cooldown: 0, reloadLeft: 0, reloadTotal: d.rl, packed: false, recoil: 0, autoReload: 0};
       const holder = new T.Group();
       holder.name = 'glx-zombies-' + d.key;
-      holder.position.set(id === 212 ? .15 : .16, id === 212 ? -.075 : -.12, id === 212 ? -.34 : -.32);
+      holder.position.set(id === 212 ? .27 : .30, id === 212 ? -.145 : -.18, id === 212 ? -.34 : -.32);
       holder.rotation.y = id === 212 ? .28 : .08;
       const model = makeItemMesh(id);
       model.rotation.set(0, 0, 0);
@@ -713,31 +713,7 @@
         (mapping[b] === 'use' ? 'Reload / hold Use' : ACTION_NAMES[mapping[b]]) + '</span>').join('');
       if (n.innerHTML !== html) n.innerHTML = html;
     });
-    if (!c || !c.sharedTouch) return;
-    const touch = c.sharedTouch.element;
-    Object.keys(BUTTONS).forEach(id => {
-      const b = D.getElementById(id), button = BUTTONS[id], action = mapping[button];
-      if (!b || !action) return;
-      let label = ACTION_NAMES[action];
-      const g = c.game.grenades;
-      if (action === 'use') {
-        const pr = c.gameplay && c.gameplay.prompt;
-        label = pr ? (pr.cost != null ? 'Hold Buy' : pr.type === 'barrier' ? 'Repair' : 'Hold Use') : 'Reload';
-      } else if (g && (action === 'lethal' || action === 'tactical')) {
-        label += ' ' + g[action];
-      }
-      const key = BUTTON_NAMES[button] + '|' + label;
-      const on = (action === 'aim' && !!c.input.aim) || (action === 'crouch' && !!c.player.crouching) || (action === 'sprint' && !!c.input.sprint);
-      if (b.classList.contains('on') !== on) b.classList.toggle('on', on);
-      if (b.getAttribute('data-z-label') === key) return;
-      b.setAttribute('data-z-label', key);
-      b.setAttribute('data-z-mapped', action);
-      b.setAttribute('aria-label', BUTTON_NAMES[button] + ': ' + (action === 'use' ? 'Reload; hold to use, buy or repair' : ACTION_NAMES[action]));
-      const main = el('span', 'gz-pad-key', BUTTON_NAMES[button]);
-      const sub = el('span', 'gz-pad-action', label);
-      b.replaceChildren(main, sub);
-    });
-    touch.setAttribute('data-z-layout-current', buttonLayout);
+    // The survival controller stays exactly as it is. Only the pause-menu legend changes with the layout.
   }
 
   function setButtonLayout(name) {
@@ -773,31 +749,34 @@
     if (c.phone && typeof setupTouch === 'function' && typeof touchReady !== 'undefined' && !touchReady) {
       setupTouch(); touchReady = true;
     }
-    const originals = [];
-    Array.from(touch.querySelectorAll('button')).concat([D.getElementById('rStick')]).forEach(b => {
-      if (!b) return;
-      originals.push({b:b, html:b.innerHTML, attrs:Array.from(b.attributes).map(a => [a.name,a.value])});
-    });
-    const base = D.getElementById('stickBase'), knob = D.getElementById('knob');
-    c.sharedTouch = {element:touch, originals:originals,
-      baseStyle:base && base.getAttribute('style'), knobStyle:knob && knob.getAttribute('style'),
-      hadTouch:D.body.classList.contains('touch'), pad:false};
+    c.sharedTouch = {element:touch, hadTouch:D.body.classList.contains('touch'), pad:false};
     if (c.phone) D.body.classList.add('touch');
-    const rs = D.getElementById('bDown');
-    if (rs) rs.className = 'tbtn xb gz-rs';
+    // Survival lifts the controller above the hotbar and status pips. Keep that same lift
+    // while those survival elements are hidden, so the controller stays in the same place.
+    const matchSurvivalLift = () => {
+      const vw = W.innerWidth;
+      const sl = Math.min(50, (vw - 72) / 9);
+      const fw = Math.min(vw - 16, 9 * sl + 8 * 4 + 14);
+      const pip = Math.max(9, Math.min(16, Math.floor((fw / 2 - 22) / 10)));
+      const xp = D.getElementById('xpBar');
+      const xpOn = !!(xp && xp.style.display !== 'none' && getComputedStyle(xp).display !== 'none');
+      // The survival placer hides the xp bar with the hotbar, so remember whether it was on.
+      const lift = (c.sharedTouch.xpOn ? 9 : 0) + 2 + pip + 4;
+      touch.style.setProperty('--statH', lift + 'px');
+    };
+    const xp0 = D.getElementById('xpBar');
+    c.sharedTouch.xpOn = !!(xp0 && xp0.style.display !== 'none');
+    if (!c.sharedTouch.xpOn) {
+      // Before a survival world has placed the status bar, the xp bar is part of the normal survival HUD.
+      c.sharedTouch.xpOn = true;
+    }
+    matchSurvivalLift();
+    W.addEventListener('resize', matchSurvivalLift);
     c.addCleanup(() => {
-      originals.forEach(o => {
-        Array.from(o.b.attributes).forEach(a => o.b.removeAttribute(a.name));
-        o.attrs.forEach(a => o.b.setAttribute(a[0],a[1]));
-        o.b.innerHTML = o.html;
-      });
-      touch.removeAttribute('data-z-layout-current');
-      if (base) { if (c.sharedTouch.baseStyle == null) base.removeAttribute('style'); else base.setAttribute('style',c.sharedTouch.baseStyle); }
-      if (knob) { if (c.sharedTouch.knobStyle == null) knob.removeAttribute('style'); else knob.setAttribute('style',c.sharedTouch.knobStyle); }
+      W.removeEventListener('resize', matchSurvivalLift);
+      touch.style.removeProperty('--statH');
       if (!c.sharedTouch.hadTouch) D.body.classList.remove('touch');
-      D.body.classList.remove('glx-zombies-shared-touch');
     });
-    D.body.classList.add('glx-zombies-shared-touch');
     renderControlLabels();
   }
 
@@ -923,7 +902,7 @@
     if (Math.abs(c.camera.fov-fov)>.001) { c.camera.fov=fov; c.camera.updateProjectionMatrix(); }
     if (c.viewmodels) [212,213].forEach(id => {
       const v=c.viewmodels[id]; if(!v)return;
-      const hx=id===212?.15:.16, hy=id===212?-.075:-.12, hz=id===212?-.34:-.32;
+      const hx=id===212?.27:.30, hy=id===212?-.145:-.18, hz=id===212?-.34:-.32;
       const a=c.aimBlend;
       const melee=c.meleeAnim>0?Math.sin((1-c.meleeAnim/.22)*Math.PI):0;
       v.holder.position.set(hx*(1-a)-.08*melee, hy+( (id===212?-.045:-.065)-hy)*a, hz);

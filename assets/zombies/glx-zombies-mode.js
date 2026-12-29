@@ -114,6 +114,9 @@
  function spawn(kind,position){
    var c=G.c,T=G.T,r=c.game.round;
    if(c.game.dogRound)kind='dog';
+   var lookKind=null;
+   if(kind==='waitress'||kind==='mechanic'||kind==='townsman'){lookKind=kind;kind='walker';}
+   else if(kind==='female_runner'){lookKind=kind;kind='runner';}
    if(!kind||(!c.game.dogRound&&kind==='dog')){
      var roll=Math.random();
      kind=r>=5&&roll<.09?'brute':r>=3&&roll<.25?'crawler':r>=3&&roll<.62?'runner':roll<.15?'runner':'walker';
@@ -125,7 +128,14 @@
      else{w=chooseWindow();if(w)pos=vec(w.data.outside);else pos=directSpot();}
    }
    if(!pos)return null;
-   var v=c.models.createZombie(c,kind);
+   var look=kind;
+   if(kind!=='dog'&&c.models.hasLook){
+     var faces=kind==='runner'?['female_runner','runner']:kind==='walker'?['waitress','mechanic','townsman','walker']:[];
+     var ready=faces.filter(function(k){return k===kind||c.models.hasLook(k);});
+     if(ready.length>1)look=ready[Math.floor(Math.random()*ready.length)];
+   }
+   if(lookKind)look=lookKind;
+   var v=c.models.createZombie(c,kind,look);
    var root=v.root;root.position.copy(pos);G.group.add(root);
    var base=kind==='dog'?65:kind==='crawler'?65:kind==='runner'?80:kind==='brute'?260:100;
    var scale=r<=9?1+(r-1)*.45:4.6*Math.pow(1.1,r-9);
@@ -254,11 +264,15 @@
  function animate(e,dt,t){
    var c=G.c,A=W.__glxZombiesAni;
    e.flinch=Math.max(0,(e.flinch||0)-dt);
-   if(e.kind==='dog'){e.v.animate(e,dt,t);return;}
+   if(e.kind==='dog'){e.v.animate(e,dt,t,c.player.position);return;}
    var d=dist(e.root.position,c.player.position);
    c.models.updateLod(e.v,d);
    e.root.visible=d<75;
    if(d>55)return;
+   if(A&&A.poseDedicated){
+     if(!e.zgSpawnSeen){e.zgSpawnSeen=true;if(A.enabled()&&e.state==='hunt')A.triggerSpawn(e);}
+     if(A.poseDedicated(e,c.player.position,dt))return;
+   }
    e.root.updateMatrixWorld(true);
    if(A&&A.samplePose){
      var desired=e.rippingBoard?'rip_board':e.speed>2.3?'sprint':'walk';
@@ -371,8 +385,13 @@
    e.age+=dt;
    if(e.dead){e.fall+=dt;if(e.fall>1.5)remove(e);return;}
    e.attack-=dt;e.lungeCd-=dt;
-   if(e.stun>0){e.stun-=dt;e.moving=false;return;}
+   if(e.stun>0){
+     if(W.__glxZombiesAni&&W.__glxZombiesAni.cancelMelee&&W.__glxZombiesAni.enabled&&W.__glxZombiesAni.enabled())W.__glxZombiesAni.cancelMelee(e);
+     e.stun-=dt;e.moving=false;return;
+   }
    var d=dist(pos,p),dy=Math.abs(p.y-pos.y);
+   var ZA=W.__glxZombiesAni,fair=!!(ZA&&ZA.meleeStep&&ZA.enabled&&ZA.enabled());
+   if(ZA&&ZA.speedStep)ZA.speedStep(e,c.game.round);
    if(e.state==='barrier'){
      var w=e.window,inside=vec(w.data.inside),outside=vec(w.data.outside);
      e.root.rotation.y=Math.atan2(inside.x-outside.x,inside.z-outside.z);
@@ -394,8 +413,38 @@
      if(e.cross>=1){e.state='hunt';e.window=null;}
      return;
    }
+   if(fair){
+     if(e.lunge>0){e.lunge=0;var zl=e.v['wr'+'ap'];if(zl)zl.position.y=0;}
+     var zr=ZA.meleeStep(e,p,dt,!G.over&&e.age>=.55);
+     if(zr>=0){
+       var zc=ZA.combat;
+       if(zc.started&&e.kind==='dog'){var au=audio();if(au)au.playZombieDog('lunge',{dist:d,mob:e});}
+       if(zc.leap>0){
+         var ox=pos.x,oz=pos.z;
+         c.map.moveEntity(pos,pos.x+Math.sin(zc.yaw)*zc.leap,pos.z+Math.cos(zc.yaw)*zc.leap,.25,false);
+         var gh=c.map.groundAt(pos.x,pos.z,pos.y+.05);
+         if(pos.y-gh>1)pos.y=Math.max(gh,pos.y-9*dt);else pos.y=gh;
+         e.moving=Math.hypot(pos.x-ox,pos.z-oz)>.0001;
+       }
+       if(zc.contact){
+         if(ZA.checkMelee(e,p)&&c.map.clearLine(pos,p,.05)){
+           // A pack cannot land several separate strikes in the same instant.
+           if(!(G.zgGraceUntil>G.c.time) || G.zgGraceUntil>G.c.time+.31){
+             hurt(e.kind==='brute'?38:e.kind==='dog'?25:20);
+             G.zgGraceUntil=G.c.time+.30;
+           }
+         }
+       }
+       if(zc.leap>0)return;
+       if(zr===1||zr===2||zr===4){
+         e.moving=false;
+         if(zr===4||zr===1)e.root.rotation.y=zc.yaw;
+         return;
+       }
+     }
+   }
    var reach=e.kind==='dog'?1.35:e.kind==='brute'?1.8:1.45;
-   if(d<reach&&dy<1.35){
+   if(!fair&&d<reach&&dy<1.35){
      e.moving=false;e.root.rotation.y=Math.atan2(p.x-pos.x,p.z-pos.z);
      e.lunge=0;
      if(e.attack<=0){
@@ -405,7 +454,7 @@
      }
      return;
    }
-   if(e.kind==='dog'){
+   if(e.kind==='dog'&&!fair){
      if(e.lunge>0){
        e.lunge-=dt;
        stepTo(e,p,8.5,dt);

@@ -54,6 +54,15 @@
    });
    jobs.push(load('assets/models/hound.glb?v=1.2.398').then(function(g){st.assets.dog=g;}));
    await Promise.all(jobs);
+   // Variety faces load after the match is ready so start-up stays the same speed.
+   st.varietyPending={};
+   ['waitress','female_runner','mechanic','townsman'].forEach(function(k){
+     st.varietyPending[k]=load('assets/zombies/models/zombie_'+k+'.glb?v=1.2.401').then(function(g){
+       if(!S||S!==st)return;
+       prep(T,g.scene);
+       st.assets[k]={near:g.scene,far:g.scene,full:g.scene,variety:true};
+     }).catch(function(){});
+   });
    if(ctx.signal.aborted){mod.dispose(ctx);return;}
    makeDogMaterial(st);
    ctx.models=mod;
@@ -93,13 +102,15 @@
    var root=new S.T.Group();root.add(g.scene.clone(true));root.name='glx-'+kind;
    return root;
   },
-  createZombie(ctx,variant){
+  createZombie(ctx,variant,look){
    var T=S.T,st=S,root=new T.Group();
    if(variant==='dog')return createDog(st);
-   var a=st.assets[variant]||st.assets.walker;
+   var key=(look&&st.assets[look])?look:variant;
+   var a=st.assets[key]||st.assets[variant]||st.assets.walker;
    var near=clone(T,a.near),far=clone(T,a.far);
    root.add(near);root.add(far);far.visible=false;
-   root.name='glx-zombie-'+variant;
+   root.name='glx-zombie-'+(a&&a.variety?key:variant);
+   root.userData.variety=a&&a.variety?key:variant;
    var bones={};
    root.traverse(function(o){if(o.isBone){
      var list=bones[o.name]||(bones[o.name]=[]);
@@ -107,6 +118,7 @@
    }});
    return {root:root,near:near,far:far,bones:bones};
   },
+  hasLook(look){return !!(S&&S.assets[look]&&S.assets[look].variety);},
   updateLod(v,d){
    if(!v||!v.far)return;
    v.near.visible=d<18;v.far.visible=d>=18;
@@ -238,6 +250,8 @@
    var pg=new T.BufferGeometry();pg.setAttribute('position',new T.Float32BufferAttribute(pts,3));st.ownedGeo.push(pg);
    if(!st.emberMat){st.emberMat=new T.PointsMaterial({color:0xff8a25,size:.09,map:st.glowTex,transparent:true,blending:T.AdditiveBlending,depthWrite:false});st.ownedMats.push(st.emberMat);}
    var embers=new T.Points(pg,st.emberMat);embers.frustumCulled=false;root.add(embers);
+   var dogRest=[];
+   model.traverse(function(o){if(o.isBone)dogRest.push({bone:o,q:o.quaternion.clone()});});
    var mixer=new T.AnimationMixer(model),actions={};
    g.animations.forEach(function(c){actions[c.name]=mixer.clipAction(c);});
    var current=null;
@@ -250,10 +264,23 @@
    play('run');
    root.name='glx-zombie-dog-comet-collie';
    root.userData.sourceMob='nm28';
+   root.userData.dogRest=dogRest;
    return {root:root,wrap:wrap,dog:true,animate:function(e,dt,t){
-     if(e.dead){wrap.rotation.z=Math.min(Math.PI/2,wrap.rotation.z+dt*5);aura.visible=false;embers.visible=false;mixer.stopAllAction();return;}
-     play(e.lunge>0?'attack':(e.moving?'run':'idle'));
-     mixer.update(dt*(e.moving?1.25:1));
+     var playerPos=arguments[3];
+     var AN=W.__glxZombiesAni,custom=false;
+     if(AN&&AN.poseDedicated&&playerPos){
+       if(!e.zgSpawnSeen&&AN.enabled()){e.zgSpawnSeen=true;AN.triggerSpawn(e);}
+       custom=AN.poseDedicated(e,playerPos,dt);
+     }
+     if(e.dead){
+       aura.visible=false;embers.visible=false;
+       if(custom)return;
+       root.children[0].rotation.z=Math.min(Math.PI/2,root.children[0].rotation.z+dt*5);mixer.stopAllAction();return;
+     }
+     if(!custom){
+       play(e.lunge>0?'attack':(e.moving?'run':'idle'));
+       mixer.update(dt*(e.moving?1.25:1));
+     }
      var a=pg.attributes.position;
      for(var i=0;i<N;i++){
        var f=(t*1.3+i/N)%1,ang=i*2.399+t*2;
