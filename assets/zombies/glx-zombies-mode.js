@@ -49,8 +49,8 @@
  function beginRound(r){
    var c=G.c,g=c.game;
    g.round=r;g.dogRound=r>0&&r%5===0;
-   G.intermission=0;G.spawnTimer=r===1?1.2:1;
-   var counts=[0,6,8,13,18,24];
+   G.intermission=0;G.spawnTimer=r===1?.7:.8;
+   var counts=[0,8,11,16,22,28];
    G.total=g.dogRound?Math.min(16,6+Math.floor(r/5)*2):(r<=5?counts[r]:Math.min(60,24+(r-5)*4));
    G.toSpawn=G.total;g.remaining=G.total;
    G.maxAmmoDropped=false;
@@ -65,7 +65,7 @@
      var a=audio();if(a)a.playDogRoundStart(r);
    }else{
      restoreAtmosphere();
-     banner('ROUND '+r,r===1?'Survive Clyde Shopping Centre':'Hold out against the horde',2.6);
+     banner('ROUND '+r,r===1?'Singer entrance: along, then down escalators':'Hold out against the horde',3.4);
      cue('roundStart',{round:r});
    }
    c.api.emit('round:start',{round:r,dogRound:g.dogRound});
@@ -141,6 +141,11 @@
    var scale=r<=9?1+(r-1)*.45:4.6*Math.pow(1.1,r-9);
    var speed=kind==='dog'?Math.min(5.6,4.4+r*.06):kind==='runner'?Math.min(4.1,2.65+r*.1):kind==='crawler'?1.25:kind==='brute'?1.65:Math.min(2.5,1.35+r*.12);
    speed*=.92+Math.random()*.16;
+   // v1.2.402: varieties are not just skins.
+   if(look==='female_runner')speed*=1.12;
+   else if(look==='waitress')speed*=1.05;
+   else if(look==='mechanic'){base*=1.35;speed*=.92;}
+   else if(look==='townsman'){base*=1.15;}
    var e={id:++G.serial,kind:kind,g:root,root:root,v:v,hp:Math.round(base*scale),maxHp:Math.round(base*scale),
      dead:false,alive:true,speed:speed,runner:kind==='runner',state:w?'barrier':'hunt',window:w,
      rip:0,cross:0,attack:1,path:null,pathTime:Math.random()*.3,fall:0,moving:false,
@@ -532,7 +537,7 @@
        if(d.id==='speedcola')pl.reloadMultiplier=.5;
        if(d.id==='staminup')pl.speed=5.1;
        if(d.id==='doubletap'){
-         [212,213].forEach(function(id){c.weapons[id].rate*=.65;c.weapons[id].damage*=1.5;});
+         [212,213,214].forEach(function(id){c.weapons[id].rate*=.65;c.weapons[id].damage*=1.5;});
        }
        cue('perk',{id:d.id});banner(d.name.toUpperCase(),'Perk acquired',1.8);
      },2.6);
@@ -583,6 +588,7 @@
  }
  function takeBox(){
    var c=G.c,id=G.box.weapon,w=c.weapons[id];
+   w.owned=true;
    c.guns.refill(id);
    if(!w.mysteryBoost){w.mysteryBoost=true;w.damage*=1.5;}
    c.guns.equip(id);
@@ -703,19 +709,20 @@
  var mod={
   init:function(c){
    var T=c.THREE,group=new T.Group();group.name='glx-zombies-gameplay';c.scene.add(group);
-   G={c:c,T:T,group:group,zombies:[],windows:c.models.windows(),drops:[],unlocked:{start:true},
+   G={c:c,T:T,group:group,zombies:[],windows:c.models.windows(),drops:[],unlocked:(W.__glxZombies402&&W.__glxZombies402.oldMap)?{start:true}:{start:true,upper:true},
      toSpawn:0,total:0,intermission:0,spawnTimer:1,serial:0,hurtTime:10,instaTime:0,doubleTime:0,
      box:{state:'idle',time:0,index:0,uses:0,weapon:213},repairTime:0,soundTime:2,
      baseFog:.0105,fogMix:0,flashTime:0,subs:[],effects:[]};
    c.game.zombies=G.zombies;
    c.weapons[212].damage=35;c.weapons[213].damage=105;
+   if(!(W.__glxZombies402&&W.__glxZombies402.oldMap)&&c.map.openDoor)c.map.openDoor('upper_south'); // Singer route down escalators is open from spawn
    c.weapons[212].autoFire=true;c.weapons[213].autoFire=true;
    c.traceCustom=shootTrace;
    makeOverlay(c);
    G.grenades=[];c.game.grenades={lethal:4,tactical:3};
 
    // Supplemental fill keeps the white mall architecture readable under the volcanic sky.
-   G.zombieLight=new T.HemisphereLight(0xd9e2ff,0x8b5140,.85);
+   G.zombieLight=new T.HemisphereLight(0xffe3c2,0x8b5140,.95);
    G.zombieLight.userData.clydeFill=true;group.add(G.zombieLight);G.baseLight=.85;
    G.localLight=new T.PointLight(0xffd9b0,1.05,24,1.3);group.add(G.localLight);
    G.lavaLight=new T.PointLight(0xff641c,2.2,25,1.4);
@@ -742,6 +749,28 @@
      if(W.__zombiesUI)W.__zombiesUI.triggerHitmarker(ev.headshot);
    }));
    G.subs.push(c.api.on('gun:fire',function(ev){
+     if(ev.id===214){
+       // Clyde Ray Gun: green energy bolt, red when Pack-a-Punched, splash on impact.
+       var T2=G.T,col=ev.packed?0xff2a18:0x2dff5e;
+       var end=ev.hit?ev.hit.point:ev.origin.clone().addScaledVector(ev.direction,ev.range||60);
+       var bolt=new T2.Mesh(new T2.SphereGeometry(.09,10,8),
+         new T2.MeshBasicMaterial({color:col,transparent:true,opacity:.95,blending:T2.AdditiveBlending,depthWrite:false}));
+       bolt.scale.set(1,1,3.2);bolt.position.copy(end);
+       bolt.lookAt(end.clone().add(ev.direction));G.group.add(bolt);
+       G.effects.push({object:bolt,life:.16});
+       var ring=new T2.Mesh(new T2.TorusGeometry(.42,.05,8,24),
+         new T2.MeshBasicMaterial({color:col,transparent:true,opacity:.9,blending:T2.AdditiveBlending,depthWrite:false}));
+       ring.position.copy(end);ring.lookAt(end.clone().sub(ev.direction));G.group.add(ring);
+       G.effects.push({object:ring,life:.3});
+       var splash=ev.packed?170:95,radius=ev.packed?3.1:2.5;
+       G.zombies.slice().forEach(function(e){
+         if(e.dead||(ev.entity&&e===ev.entity))return;
+         var q=e.root.position.clone();q.y+=.8;
+         var d=q.distanceTo(end);
+         if(d<=radius)damage(e,Math.round(splash*(1-.55*d/radius)),false);
+       });
+       return;
+     }
      if(!ev.hit)return;
      var T=G.T,geo=new T.BufferGeometry();
      var start=ev.origin.clone().addScaledVector(ev.direction,.6);
@@ -829,7 +858,7 @@
        G.forceDirect=false;
        var e=spawn(c.game.dogRound?'dog':null);
        if(e){G.toSpawn--;}
-       G.spawnTimer=c.game.dogRound?.75:Math.max(1.1,3-c.game.round*.16);
+       G.spawnTimer=c.game.dogRound?.65:Math.max(.85,2.3-c.game.round*.15);
      }
    }
    if(G.zombies.some(function(e){return !e.dead&&e.state==='hunt';}))c.map.updateFlow(pos,t,false);
@@ -859,7 +888,7 @@
    var bp=c.models.props().box;
    if(G.box.state==='rolling'){
      G.box.time-=dt;
-     if(G.box.time<=0){G.box.state='offer';G.box.time=10;G.box.weapon=Math.random()<.5?212:213;}
+     if(G.box.time<=0){G.box.state='offer';G.box.time=10;var roll=Math.random();G.box.weapon=roll<.32?214:roll<.66?212:213;}
    }else if(G.box.state==='offer'){
      G.box.time-=dt;
      if(G.box.time<=0){G.box.state='idle';if(G.box.uses>=4)moveBox();}
