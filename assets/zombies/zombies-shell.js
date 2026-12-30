@@ -42,11 +42,26 @@
   }
 
   if (W.__glxZombies) return;
+  // v1.2.402 Zombies update. Off switches: ?oldZombiesMap=1 (old ground spawn),
+  // ?noZombiesArms=1, ?noTapFire=1, ?noZombiesArt=1. Same names on window.
+  const Z402 = {
+    version: '1.2.402',
+    oldMap: /[?&]oldZombiesMap=1/.test(W.location.search) || !!W.__oldZombiesMap,
+    noArms: /[?&]noZombiesArms=1/.test(W.location.search) || !!W.__noZombiesArms,
+    noTapFire: /[?&]noTapFire=1/.test(W.location.search) || !!W.__noTapFire,
+    noArt: /[?&]noZombiesArt=1/.test(W.location.search) || !!W.__noZombiesArt
+  };
+  W.__glxZombies402 = Z402;
+  // game.html still carries GAME_VERSION 1.2.401 in its const; the Zombies release
+  // version is shown on the version tag until the next full game.html release.
+  (function showVersion(){ const t=D.getElementById('verTag'); if(t)t.textContent=Z402.version;
+    else W.setTimeout(showVersion,500); })();
 
   const ORDER = ['earth', 'streetview', 'skulpter', 'modelz', 'animations', 'visualz', 'muzic', 'bugz', 'dezign'];
   const GUN_DEFS = {
     pistol: {id: 212, key: 'pistol', name: 'Highland pistol', dmg: 7, range: 36, rate: 0.25, mag: 12, rl: 1.6, kick: 0.035, reserve: 60},
-    rifle: {id: 213, key: 'rifle', name: 'Highland rifle', dmg: 20, range: 72, rate: 1.0, mag: 5, rl: 2.4, kick: 0.08, reserve: 40}
+    rifle: {id: 213, key: 'rifle', name: 'Highland rifle', dmg: 20, range: 72, rate: 1.0, mag: 5, rl: 2.4, kick: 0.08, reserve: 40},
+    raygun: {id: 214, key: 'raygun', name: 'Clyde Ray Gun', dmg: 120, range: 60, rate: 0.45, mag: 20, rl: 2.2, kick: 0.06, reserve: 160}
   };
   const modules = new Map();
   const listeners = new Map();
@@ -360,6 +375,7 @@
     if (id == null) return ctx && ctx.guns ? ctx.gunId : 212;
     if (id === 212 || id === '212' || id === 'pistol' || id === 'PISTOL') return 212;
     if (id === 213 || id === '213' || id === 'rifle' || id === 'musket' || id === 'MUSKET') return 213;
+    if (id === 214 || id === '214' || id === 'raygun' || id === 'ray') return 214;
     throw new Error('Unknown Glencraft gun: ' + id);
   }
   function defs() {
@@ -374,13 +390,13 @@
     return out;
   }
   function gunSound(id, kind) {
-    const d = GUN_DEFS[id === 212 ? 'pistol' : 'rifle'];
+    const d = GUN_DEFS[id === 212 ? 'pistol' : id === 214 ? 'raygun' : 'rifle'];
     if (audio.cue('gun.' + kind, {id: id, key: d.key})) return;
     const base = 'assets/guns/', q = '?g1129';
-    if (kind === 'fire') audio.play(base + 'gun_' + d.key + '_shot.mp3' + q, {volume: id === 212 ? 0.85 : 1});
+    if (kind === 'fire') audio.play(base + 'gun_' + (id === 214 ? 'rifle' : d.key) + '_shot.mp3' + q, {volume: id === 212 ? 0.85 : 1});
     else if (kind === 'dry') audio.play(base + 'gun_dry.mp3' + q, {volume: 0.9});
     else if (kind === 'reload') {
-      if (id === 212) audio.play(base + 'gun_pistol_reload.mp3' + q, {volume: 0.9});
+      if (id === 212 || id === 214) audio.play(base + 'gun_pistol_reload.mp3' + q, {volume: 0.9});
       else {
         const t = ctx.weapons[id].reloadTotal;
         audio.play(base + 'gun_rifle_bolt.mp3' + q, {volume: .8});
@@ -388,6 +404,149 @@
         audio.play(base + 'gun_rifle_bolt.mp3' + q, {volume: .8, delay: Math.max(.3, t - .5)});
       }
     }
+  }
+
+  // Procedural Clyde Ray Gun matching the reference sheet: red bulb body, cream/gold
+  // frame, wooden grip, glowing green cell and coil fins. Pack-a-Punch turns it
+  // red/black with red cell and fins (see pack()).
+  function makeRayGun(T) {
+    const g = new T.Group(); g.name = 'glx-clyde-ray-gun';
+    const mats = {
+      bulb: new T.MeshStandardMaterial({color: 0xb3202a, roughness: .32, metalness: .15}),
+      frame: new T.MeshStandardMaterial({color: 0xe8dcc0, roughness: .45, metalness: .35}),
+      gold: new T.MeshStandardMaterial({color: 0xc9962e, roughness: .3, metalness: .75}),
+      wood: new T.MeshStandardMaterial({color: 0x6e3b1e, roughness: .7, metalness: 0}),
+      dark: new T.MeshStandardMaterial({color: 0x1c1e22, roughness: .5, metalness: .5}),
+      glow: new T.MeshStandardMaterial({color: 0x1d5c2a, emissive: 0x2dff5e, emissiveIntensity: 2.2, roughness: .3})
+    };
+    g.userData.rayMats = mats;
+    const add = (geo, mat, x, y, z, rx, ry, rz) => {
+      const m = new T.Mesh(geo, mat); m.position.set(x, y, z);
+      m.rotation.set(rx || 0, ry || 0, rz || 0); m.frustumCulled = false; g.add(m); return m;
+    };
+    // Barrel points -z. Bulb at the back, coils toward the muzzle.
+    const bulb = add(new T.SphereGeometry(.055, 18, 14), mats.bulb, 0, .01, .10); bulb.scale.set(.85, 1, 1.45);
+    add(new T.CylinderGeometry(.02, .026, .035, 14), mats.gold, 0, .01, .185, Math.PI/2);
+    add(new T.BoxGeometry(.052, .075, .15), mats.frame, 0, 0, -.005);
+    add(new T.CylinderGeometry(.021, .021, .012, 16), mats.dark, .028, -.005, -.01, 0, 0, Math.PI/2);
+    add(new T.TorusGeometry(.026, .006, 8, 20), mats.gold, 0, -.062, .015);
+    const grip = add(new T.BoxGeometry(.034, .115, .05), mats.wood, 0, -.085, .055); grip.rotation.x = .28;
+    add(new T.BoxGeometry(.04, .02, .056), mats.gold, 0, -.145, .072);
+    // Green cell on top in a gold cage.
+    add(new T.CylinderGeometry(.02, .02, .11, 14), mats.glow, 0, .062, .01, Math.PI/2);
+    [-.045, .01, .065].forEach(z => add(new T.TorusGeometry(.024, .005, 8, 18), mats.gold, 0, .062, z));
+    // Coil fins along the barrel with glow rings between them.
+    add(new T.CylinderGeometry(.017, .017, .17, 12), mats.dark, 0, .012, -.155, Math.PI/2);
+    for (let i = 0; i < 6; i++) {
+      const z = -.095 - i * .024, r = .036 - i * .0012;
+      add(new T.CylinderGeometry(r, r, .007, 20), mats.gold, 0, .012, z, Math.PI/2);
+      if (i < 5) add(new T.TorusGeometry(.02, .0045, 8, 18), mats.glow, 0, .012, z - .012);
+    }
+    add(new T.CylinderGeometry(.012, .04, .045, 18), mats.gold, 0, .012, -.255, Math.PI/2);
+    const muzzle = new T.Object3D(); muzzle.position.set(0, .012, -.29); g.add(muzzle);
+    g.userData.muzzle = muzzle; g.userData.gun = 214; g.userData.raygun = true;
+    const rig = new T.Group(); rig.name = 'ray-rig';
+    // animateGun moves userData.rig; keep model parts under it like the other guns.
+    const parts = g.children.slice(); parts.forEach(o => rig.add(o)); g.add(rig);
+    g.userData.rig = rig;
+    return g;
+  }
+
+  // First-person arms for Zombies, in the same style as survival __fpa (linen
+  // sleeves, skin hands with fingers, two-bone reach to the grip). The survival
+  // rig itself is bound to the survival camera/globals and cannot run here, so
+  // these arms are driven by Zombies state: aim blend, recoil, reload, bob.
+  function makeArms(c) {
+    const T = c.THREE;
+    const skin = new T.MeshStandardMaterial({color: 0xd4a07a, roughness: .62, metalness: .02});
+    const cv = D.createElement('canvas'); cv.width = cv.height = 128;
+    const gg = cv.getContext('2d'); gg.fillStyle = '#efe7d8'; gg.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 700; i++) { const v = 200 + Math.random() * 40 | 0;
+      gg.fillStyle = 'rgba(' + v + ',' + (v-8) + ',' + (v-20) + ',.35)';
+      gg.fillRect(Math.random()*128, Math.random()*128, 1 + Math.random()*2, 1); }
+    const fabric = new T.CanvasTexture(cv); fabric.wrapS = fabric.wrapT = T.RepeatWrapping;
+    const sleeve = new T.MeshStandardMaterial({map: fabric, roughness: .9});
+    function limb(r0, r1, mat) {
+      const geo = new T.CylinderGeometry(r1, r0, 1, 10, 1); geo.translate(0, .5, 0);
+      const m = new T.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = 3; return m;
+    }
+    function hand(side) {
+      const h = new T.Group();
+      const palm = new T.Mesh(new T.BoxGeometry(.062, .085, .026), skin);
+      palm.position.y = .04; palm.frustumCulled = false; palm.renderOrder = 3; h.add(palm);
+      for (let i = 0; i < 4; i++) {
+        const f = limb(.0075, .006, skin);
+        f.position.set((i - 1.5) * .019, .082, .004); f.scale.y = .052;
+        f.rotation.x = 1.55; h.add(f);
+      }
+      const th = limb(.0085, .007, skin);
+      th.position.set(side * .034, .025, .012); th.scale.y = .05;
+      th.rotation.set(.8, 0, side * .8); h.add(th);
+      return h;
+    }
+    function arm(side) {
+      const a = new T.Group();
+      const up = limb(.062, .052, sleeve), fo = limb(.047, .032, skin), cuff = limb(.056, .052, sleeve);
+      const el = new T.Mesh(new T.SphereGeometry(.052, 12, 9), sleeve);
+      el.frustumCulled = false; el.renderOrder = 3;
+      const h = hand(side);
+      a.add(up, el, fo, cuff, h);
+      a.userData = {side: side, up: up, el: el, fo: fo, cuff: cuff, h: h};
+      return a;
+    }
+    const root = new T.Group(); root.name = 'glx-zombies-arms';
+    const R = arm(1), L = arm(-1); root.add(R, L);
+    c.viewCamera.add(root);
+    const V = (x,y,z) => new T.Vector3(x,y,z), Y = V(0,1,0), q = new T.Quaternion(), dv = V(0,0,0);
+    function aim(m, from, to) {
+      m.position.copy(from); dv.subVectors(to, from);
+      const len = Math.max(.001, dv.length()); m.scale.y = len;
+      q.setFromUnitVectors(Y, dv.divideScalar(len)); m.quaternion.copy(q);
+    }
+    function solve(a, S, Tgt) {
+      const LU = .34, LF = .33, p = a.userData;
+      const d = Tgt.clone().sub(S); let len = d.length();
+      const mx = LU + LF - .01;
+      if (len > mx) { S = Tgt.clone().addScaledVector(d, -mx / len); d.multiplyScalar(mx / len); len = mx; }
+      const dir = d.clone().normalize();
+      const ca = Math.max(-1, Math.min(1, (LU*LU + len*len - LF*LF) / (2 * LU * len)));
+      const sa = Math.sqrt(Math.max(0, 1 - ca * ca));
+      let perp = V(a.userData.side * .65, -1, .3);
+      perp.sub(dir.clone().multiplyScalar(perp.dot(dir)));
+      if (perp.lengthSq() < 1e-6) perp = V(a.userData.side, -1, 0);
+      perp.normalize();
+      const E = S.clone().addScaledVector(dir, LU * ca).addScaledVector(perp, LU * sa);
+      aim(p.up, S, E); p.el.position.copy(E); aim(p.fo, E, Tgt);
+      const fdir = Tgt.clone().sub(E).normalize();
+      p.cuff.position.copy(E); p.cuff.scale.y = .09;
+      q.setFromUnitVectors(Y, fdir); p.cuff.quaternion.copy(q);
+      p.h.position.copy(Tgt);
+      p.h.quaternion.copy(q); p.h.rotateX(-1.15);
+    }
+    return {
+      root: root,
+      update(c, dt) {
+        if (Z402.noArms) { root.visible = false; return; }
+        root.visible = true;
+        const id = c.gunId, v = c.viewmodels[id], w = c.weapons[id];
+        if (!v || !w) return;
+        const hp = v.holder.position;
+        const aimB = c.aimBlend || 0;
+        const bob = c.player.moving ? Math.sin(c.time * 9) * .008 : Math.sin(c.time * 1.7) * .003;
+        const dip = w.reloadLeft > 0 ? Math.sin(Math.min(1, 1 - w.reloadLeft / w.reloadTotal) * Math.PI) : 0;
+        const kick = (w.recoil || 0) * .035;
+        const gripR = V(hp.x + .01, hp.y - .055 + bob - dip * .03, hp.z + .055 + kick);
+        solve(R, V(.21, -.38, .06), gripR);
+        // Left hand: foregrip on rifle/ray gun, support under pistol when aiming/reloading.
+        const two = id !== 212 || aimB > .25 || dip > 0;
+        L.visible = two;
+        if (two) {
+          const fore = id === 212 ? V(hp.x - .035, hp.y - .075 + bob - dip * .12, hp.z + .03 + kick)
+            : V(hp.x - .015, hp.y - .045 + bob, hp.z - (id === 214 ? .10 : .17) + kick);
+          solve(L, V(-.19, -.37, .04), fore);
+        }
+      }
+    };
   }
 
   function makeGuns(c) {
@@ -405,16 +564,16 @@
     c.occluders = new Set();
     const ray = new T.Raycaster();
 
-    [212, 213].forEach(id => {
+    [212, 213, 214].forEach(id => {
       const d = c.weaponDefs[id];
-      c.weapons[id] = {id: id, key: d.key, name: d.name, owned: true, ammo: d.mag, reserve: d.reserve,
+      c.weapons[id] = {id: id, key: d.key, name: d.name, owned: id !== 214, ammo: d.mag, reserve: d.reserve,
         capacity: d.mag, damage: d.dmg, range: d.range, rate: d.rate, reloadDuration: d.rl,
         cooldown: 0, reloadLeft: 0, reloadTotal: d.rl, packed: false, recoil: 0, autoReload: 0};
       const holder = new T.Group();
       holder.name = 'glx-zombies-' + d.key;
       holder.position.set(id === 212 ? .27 : .30, id === 212 ? -.145 : -.18, id === 212 ? -.34 : -.32);
       holder.rotation.y = id === 212 ? .28 : .08;
-      const model = makeItemMesh(id);
+      const model = id === 214 ? makeRayGun(T) : makeItemMesh(id);
       model.rotation.set(0, 0, 0);
       model.position.set(0, 0, 0);
       model.visible = true;
@@ -423,12 +582,12 @@
       holder.visible = id === c.gunId;
       c.viewCamera.add(holder);
       c.viewmodels[id] = {holder: holder, model: model};
-      if (W.__c322 && W.__c322.load) safe('load gun', () => W.__c322.load(d.key));
+      if (id !== 214 && W.__c322 && W.__c322.load) safe('load gun', () => W.__c322.load(d.key));
     });
 
     function prepare(id) {
       const v = c.viewmodels[id], n = c.weaponDefs[id].key, C = W.__c322;
-      if (!v || !C) return;
+      if (!v || !C || id === 214) return;
       const u = v.model.userData;
       if (!u.c322 && C.ok && C.ok[n] && C.swap) {
         try {
@@ -511,14 +670,14 @@
     }
 
     const api = {
-      ids: Object.freeze({PISTOL: 212, MUSKET: 213, RIFLE: 213}),
+      ids: Object.freeze({PISTOL: 212, MUSKET: 213, RIFLE: 213, RAYGUN: 214}),
       get current() { return c.gunId; },
       snapshot(id) {
         const w = c.weapons[resolveGun(id)];
         return Object.assign({}, w, {reloading: w.reloadLeft > 0,
           reloadProgress: w.reloadLeft > 0 ? 1 - w.reloadLeft / w.reloadTotal : 0});
       },
-      all() { return [api.snapshot(212), api.snapshot(213)]; },
+      all() { return [api.snapshot(212), api.snapshot(213), api.snapshot(214)]; },
       viewmodel(id) { return c.viewmodels[resolveGun(id)]; },
       setTargets(list) { c.targets = new Set(list || []); },
       addOccluder(o) { if (o) c.occluders.add(o); },
@@ -530,11 +689,12 @@
         const old = c.weapons[c.gunId];
         old.reloadLeft = 0; old.autoReload = 0;
         c.gunId = id;
-        [212, 213].forEach(k => { c.viewmodels[k].holder.visible = k === id; });
+        [212, 213, 214].forEach(k => { c.viewmodels[k].holder.visible = k === id; });
         emit('gun:equip', {id: id, weapon: api.snapshot(id)});
         return true;
       },
-      toggle() { return api.equip(c.gunId === 212 ? 213 : 212); },
+      toggle() { const owned = [212, 213, 214].filter(k => c.weapons[k].owned);
+        const i = owned.indexOf(c.gunId); return api.equip(owned[(i + 1) % owned.length]); },
       reload(id) {
         if (state !== 'playing') return false;
         id = resolveGun(id);
@@ -578,7 +738,11 @@
         const w = c.weapons[resolveGun(id)];
         if (w.packed) return false;
         w.packed = true;
-        w.name = w.id === 212 ? 'Hellfire Highland Pistol' : 'Inferno Highland Rifle';
+        w.name = w.id === 212 ? 'Hellfire Highland Pistol' : w.id === 214 ? 'Clyde Ray Gun Mk II' : 'Inferno Highland Rifle';
+        if (w.id === 214) { const m = c.viewmodels[214].model.userData.rayMats;
+          if (m) { m.bulb.color.setHex(0x2a0505); m.bulb.emissive = new T.Color(0x7a0d08);
+            m.frame.color.setHex(0x241016); m.gold.color.setHex(0x3a3f46);
+            m.glow.emissive.setHex(0xff2a18); m.glow.color.setHex(0x5c140d); } }
         w.damage *= 2;
         w.capacity *= 2;
         w.range *= 1.25;
@@ -589,7 +753,7 @@
         return true;
       },
       refill(id) {
-        const ids = id == null ? [212, 213] : [resolveGun(id)];
+        const ids = id == null ? [212, 213, 214] : [resolveGun(id)];
         ids.forEach(k => {
           const w = c.weapons[k];
           w.ammo = w.capacity;
@@ -599,7 +763,7 @@
         emit('gun:refill', {weapons: api.all()});
       },
       update(dt, animate) {
-        [212, 213].forEach(id => {
+        [212, 213, 214].forEach(id => {
           prepare(id);
           const w = c.weapons[id];
           w.cooldown = Math.max(0, w.cooldown - dt);
@@ -900,12 +1064,13 @@
     const base = c.baseFov || settings().fov;
     const fov = base + (Math.min(base,52)-base)*c.aimBlend;
     if (Math.abs(c.camera.fov-fov)>.001) { c.camera.fov=fov; c.camera.updateProjectionMatrix(); }
-    if (c.viewmodels) [212,213].forEach(id => {
+    if (c.viewmodels) [212,213,214].forEach(id => {
       const v=c.viewmodels[id]; if(!v)return;
       const hx=id===212?.27:.30, hy=id===212?-.145:-.18, hz=id===212?-.34:-.32;
       const a=c.aimBlend;
       const melee=c.meleeAnim>0?Math.sin((1-c.meleeAnim/.22)*Math.PI):0;
-      v.holder.position.set(hx*(1-a)-.08*melee, hy+( (id===212?-.045:-.065)-hy)*a, hz);
+      const bob402 = c.player.moving ? Math.sin((c.time||0)*9)*.008 : Math.sin((c.time||0)*1.7)*.003;
+      v.holder.position.set(hx*(1-a)-.08*melee, hy+( (id===212?-.045:-.065)-hy)*a + bob402, hz);
       v.holder.rotation.set(-.35*melee,(id===212?.28:.08)*(1-a),.45*melee);
     });
   }
@@ -992,6 +1157,8 @@
     input.held = new Map();
     let look = null, stick = null;
     const shared = c.sharedTouch && c.sharedTouch.element;
+    const tapPointers = new Map(); // pointerId -> {x,y,look:boolean}
+    c.tapPointers402 = tapPointers;
     if (c.sharedTouch) c.sharedTouch.captures = new Map();
     const resetStick = () => {
       if (stick && W.__glxSharedJoystick) W.__glxSharedJoystick.reset();
@@ -1014,7 +1181,7 @@
     c.control = control;
 
     function clear() {
-      input.keys = {}; input.mouseFire = false; input.touchFire = false; input.padFire = false;
+      input.keys = {}; input.mouseFire = false; input.touchFire = false; input.padFire = false; input.tapFire = false; tapPointers.clear();
       input.moveX = 0; input.moveY = 0; input.touchX = 0; input.touchY = 0; input.padX = 0; input.padY = 0;
       input.sprint = false; input.interactHeld = false; input.aim = false; input.touchAim = false; input.jump = false;
       if (input.held) input.held.clear();
@@ -1029,6 +1196,7 @@
       c.lastPadMoving = false;
     }
     c.clearInput = clear;
+    listen(W, 'blur', function () { input.tapFire = false; input.mouseFire = false; tapPointers.clear(); });
 
     const events = ['keydown','keyup','keypress','mousedown','mouseup','mousemove','click','dblclick',
       'contextmenu','wheel','pointerdown','pointermove','pointerup','pointercancel',
@@ -1065,6 +1233,14 @@
               }
             } else if (!btn && (target.id === 'lookZone' || target.id === 'rStick' || target.closest('#rStick'))) {
               if(!look){look={id:id,x:e.clientX,y:e.clientY};try{target.setPointerCapture(id);}catch(_){}}
+              // v1.2.402: tap anywhere to shoot, hold to keep shooting.
+              // Dragging past a threshold turns this pointer into look-only.
+              if (!Z402.noTapFire) { tapPointers.set(id,{x:e.clientX,y:e.clientY,look:false});
+                input.tapFire = true; c.guns.fire(); }
+            } else if (!btn && !Z402.noTapFire) {
+              // Second finger anywhere else on screen also shoots while held.
+              tapPointers.set(id,{x:e.clientX,y:e.clientY,look:false});
+              input.tapFire = true; c.guns.fire();
             }
           } else if(type==='pointermove' && inPlaying()){
             if(stick&&stick.id===id){
@@ -1073,6 +1249,11 @@
               if(Math.hypot(v.x,v.y)<.15)input.sprint=false;
               syncMovement(c);
             }else if(look&&look.id===id){
+              const tp=tapPointers.get(id);
+              if(tp&&!tp.look&&Math.hypot(e.clientX-tp.x,e.clientY-tp.y)>16){
+                tp.look=true;
+                if(!Array.from(tapPointers.values()).some(q=>!q.look))input.tapFire=false;
+              }
               const st=typeof SET!=='undefined'&&SET?SET:{};
               const k=.0034*(st.sens==null?1.8:+st.sens)*(st.tlook||1)*(input.aim?.65:1);
               api.look((e.clientX-look.x)*k,(e.clientY-look.y)*k*.85);
@@ -1084,6 +1265,7 @@
               input.touchX=0;input.touchY=0;input.sprint=false;syncMovement(c);
             }
             if(look&&look.id===id)look=null;
+            if(tapPointers.delete(id)&&!Array.from(tapPointers.values()).some(q=>!q.look))input.tapFire=false;
             releaseAction(c,'touch:'+id,type==='pointercancel');
           }
           if(e.cancelable && type!=='mousemove')e.preventDefault();
@@ -1111,6 +1293,7 @@
               if (code === 'KeyR') c.guns.reload();
               if (code === 'Digit1') c.guns.equip(212);
               if (code === 'Digit2') c.guns.equip(213);
+              if (code === 'Digit3') c.guns.equip(214);
               if (code === 'KeyQ') c.guns.toggle();
               if (code === 'Space') input.jump = true;
               if (code === 'KeyF' || code === 'KeyE') { input.interactHeld = true; api.interact('press'); }
@@ -1140,6 +1323,11 @@
           e.stopImmediatePropagation();
           return;
         }
+        if (inPlaying() && e.pointerType === 'touch' && !Z402.noTapFire &&
+            !(target.closest && target.closest('button'))) {
+          tapPointers.set(e.pointerId,{x:e.clientX,y:e.clientY,look:false});
+          input.tapFire = true; c.guns.fire();
+        }
         if (target === c.canvas && inPlaying() && e.pointerType === 'mouse') {
           if (c.canvas.requestPointerLock) {
             try {
@@ -1159,6 +1347,8 @@
         input.mouseFire = true; c.guns.fire();
       }
       if (type === 'mouseup' && e.button === 0) input.mouseFire = false;
+      if ((type === 'pointerup' || type === 'pointercancel') && tapPointers.delete(e.pointerId) &&
+          !Array.from(tapPointers.values()).some(q => !q.look)) input.tapFire = false;
       if (type === 'wheel' && inPlaying()) c.guns.toggle();
       if (type === 'contextmenu') e.preventDefault();
 
@@ -1274,10 +1464,34 @@
       const canvas = el('canvas'); canvas.id = 'glxZombiesCanvas'; canvas.tabIndex = 0;
       const hud = el('div'); hud.id = 'glxZombiesHud';
       overlay.appendChild(canvas); overlay.appendChild(hud); D.body.appendChild(overlay);
+      if (!Z402.noArt) {
+        // Painterly CAYDE look: one static 256px canvas tile (canvas weave +
+        // visible brush strokes) as a soft-light overlay. No shader pass, no
+        // per-frame cost; off with ?noZombiesArt=1.
+        const pc = D.createElement('canvas'); pc.width = pc.height = 256;
+        const pg = pc.getContext('2d');
+        pg.fillStyle = 'rgba(128,110,92,1)'; pg.fillRect(0,0,256,256);
+        for (let i=0;i<260;i++){ const x=Math.random()*256,y=Math.random()*256,l=18+Math.random()*46;
+          const warm=Math.random()>.45;
+          pg.strokeStyle=warm?'rgba(255,190,130,'+(.05+Math.random()*.10)+')':'rgba(70,84,110,'+(.05+Math.random()*.10)+')';
+          pg.lineWidth=2+Math.random()*5; pg.lineCap='round';
+          pg.beginPath(); pg.moveTo(x,y); pg.lineTo(x+l,y+(Math.random()-.5)*10); pg.stroke(); }
+        for (let y=0;y<256;y+=2){ pg.fillStyle='rgba(0,0,0,.05)'; pg.fillRect(0,y,256,1); }
+        for (let x=0;x<256;x+=2){ pg.fillStyle='rgba(255,255,255,.04)'; pg.fillRect(x,0,1,256); }
+        const art = el('div'); art.id = 'glxZombiesArt402';
+        art.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:5;' +
+          'background-image:url(' + pc.toDataURL() + ');background-size:256px 256px;' +
+          'mix-blend-mode:soft-light;opacity:.85';
+        overlay.appendChild(art);
+        const vig = el('div');
+        vig.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:6;' +
+          'background:radial-gradient(ellipse at center,transparent 58%,rgba(26,10,4,.42) 100%)';
+        overlay.appendChild(vig);
+      }
       const phone = isPhone();
       const renderer = new T.WebGLRenderer({canvas: canvas, antialias: !phone, powerPreference: 'high-performance'});
       renderer.toneMapping = T.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.05;
+      renderer.toneMappingExposure = Z402.noArt ? 1.05 : 1.14;
       const sc = new T.Scene();
       sc.background = new T.Color(0x160906);
       sc.fog = new T.Fog(0x160906, 12, phone ? 65 : 110);
@@ -1293,7 +1507,7 @@
         player: {position: new T.Vector3(0, 0, 0), yaw: 0, pitch: 0, eye: 1.62, vy: 0,
           grounded: true, health: 100, maxHealth: 100, speed: 4.2, moving: false,
           sprinting: false, reloadMultiplier: 1, headshotMultiplier: 2},
-        input: {keys: {}, moveX: 0, moveY: 0, mouseFire: false, touchFire: false, padFire: false,
+        input: {keys: {}, moveX: 0, moveY: 0, mouseFire: false, touchFire: false, padFire: false, tapFire: false,
           jump: false, sprint: false, interactHeld: false, padPrev: [], padUsed: false},
         audio: audio
       };
@@ -1325,6 +1539,7 @@
 
       c.baseFov = c.camera.fov;
       c.guns = makeGuns(c);
+    c.arms402 = makeArms(c);
       buildHud(c);
       mountSharedTouch(c);
       installInput(c);
@@ -1384,7 +1599,8 @@
       const anim = modules.get('animations');
       c.guns.update(dt, !(anim && anim.updateGun));
       const i = c.input;
-      if (i.mouseFire || i.touchFire || i.padFire) {
+      if (c.arms402) safe('arms402', () => c.arms402.update(c, dt));
+      if (i.mouseFire || i.touchFire || i.padFire || i.tapFire) {
         const w = c.weapons[c.gunId];
         // Semi-automatic weapons fire once per press; repeat only while autoFire is enabled.
         if (w.autoFire || c.player.autoFire) c.guns.fire();

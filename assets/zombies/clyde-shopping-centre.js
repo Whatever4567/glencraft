@@ -73,7 +73,7 @@
     materials.lava=lavaMat;ownMaterials.push(lavaMat);
 
     var signs=A.shops.slice(0,112).map(function(s){return {n:s.n,bg:s.bg,fg:s.fg};});
-    ['SYLVANIA WAY','BRITANNIA WAY','CARINTHIA WAY','CLYDE MARKET HALL','UPPER FLOOR','CAR PARK','EMERGENCY EXIT','CLYDE SHOPPING CENTRE','PACK-A-PUNCH','EVACUATION POINT','CLOSED','WEST WING','EAST WING','TO UPPER FLOOR','INFORMATION'].forEach(function(n){signs.push({n:n,bg:'#123b9c',fg:'#ffffff'});});
+    ['SYLVANIA WAY','BRITANNIA WAY','CARINTHIA WAY','CLYDE MARKET HALL','UPPER FLOOR','CAR PARK','EMERGENCY EXIT','CLYDE SHOPPING CENTRE','PACK-A-PUNCH','EVACUATION POINT','CLOSED','WEST WING','EAST WING','TO UPPER FLOOR','INFORMATION','SINGER STATION','UPPER KILBOWIE','ESCALATORS DOWN','TO SINGER STATION','SWAN BRIDGE','BREAD','SUPERCUTS','BARBER','BEAUTY'].forEach(function(n){signs.push({n:n,bg:'#123b9c',fg:'#ffffff'});});
     var atlas=document.createElement('canvas');atlas.width=2048;atlas.height=2048;
     var ag=atlas.getContext('2d');
     signs.forEach(function(s,i){
@@ -1192,6 +1192,30 @@
       sign(label,x,y,z-.06,w,w/8,PI);
       [-1,1].forEach(function(s){beam('silver',[x+s*w*.38,y+w/16,z-.03],[x+s*w*.38,y+2.8,z-.03],.018,{seg:5});});
     }
+    // v1.2.402 Singer Station route: enter at the upper gallery, go along
+    // Upper Kilbowie, then down the south escalators into Sylvania Way.
+    hanging('SINGER STATION',0,8.2,20.5,6.4);
+    hanging('UPPER KILBOWIE',-12,8.2,12,5.6);
+    hanging('ESCALATORS DOWN',-6.35,8.0,3.2,5.6);
+    hanging('SYLVANIA WAY',0,8.2,-8,5.2);
+    hanging('SWAN BRIDGE',0,3.9,-20,5.2);
+    // Upper Kilbowie gallery units at the top of the escalators.
+    sign('BREAD',-13.5,8.0,19.8,3.4,.62,0);
+    sign('SUPERCUTS',-20,8.0,19.8,4.2,.62,0);
+    sign('BARBER',13.5,8.0,19.8,3.4,.62,0);
+    sign('BEAUTY',20,8.0,19.8,3.4,.62,0);
+    // Lift beside the gallery, as at the real entrance.
+    block('silver',6.2,8.2,5,9.4,19.2,21.4,{collide:false});
+    slab('glass',7.2,7.0,19.15,1.5,3.4,.08);
+    slab('blue',7.2,9.0,19.1,1.7,.35,.08);
+    solid(6.2,19.2,8.2,21.4,5,9.4);
+    // Painted route chevrons on the gallery floor: west, then north, then down.
+    function chevron(x,z,ry){
+      slab('blue',x,5.03,z,.7,.03,.18,{ry:ry});
+      slab('blue',x,5.03,z,.7,.03,.18,{ry:ry+2.2});
+    }
+    chevron(-4,20,2.6);chevron(-8,20,2.6);chevron(-12,16,.6);chevron(-12,10,.6);
+    chevron(-11,5,.6);chevron(-8,2.8,2.9);
     hanging('SYLVANIA WAY',0,3.9,0,5.2);
     hanging('CLYDE MARKET HALL',0,3.9,-33,5.2);
     hanging('UPPER FLOOR',-6.35,3.8,15.5,4.6);
@@ -1582,7 +1606,9 @@
     var rayId=1;
 
     var map={
-      object:root,anchors:A,spawn:{position:A.spawn.slice(),yaw:0},
+      object:root,anchors:A,spawn:(W.__glxZombies402&&W.__glxZombies402.oldMap)
+        ?{position:A.spawn.slice(),yaw:0}
+        :{position:[0,5,20],yaw:0}, // v1.2.402 Singer Station entrance, upper gallery
       colliders:colliders,floors:floors,doors:doorObjects,
       heightAt:function(x,z){return groundAt(x,z,ctx.player.position.y);},
       groundAt:groundAt,surfaces:surfaces,blocked:blocked,moveEntity:moveEntity,

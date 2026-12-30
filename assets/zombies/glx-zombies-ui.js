@@ -28,7 +28,8 @@
 
   var GUNS = {
     212: {id:212, key:'pistol', item:'IT.PISTOL', name:'Highland pistol', upgradedName:'Highland Reaper', mag:12, reserve:60, reloadMs:1600, damage:7, range:36, rate:0.25},
-    213: {id:213, key:'musket', item:'IT.MUSKET', name:'Highland musket', upgradedName:'Highland Thunderbolt', mag:5, reserve:30, reloadMs:2400, damage:20, range:72, rate:1.0}
+    213: {id:213, key:'musket', item:'IT.MUSKET', name:'Highland musket', upgradedName:'Highland Thunderbolt', mag:5, reserve:30, reloadMs:2400, damage:20, range:72, rate:1.0},
+    214: {id:214, key:'raygun', item:'IT.RAYGUN', name:'Clyde Ray Gun', upgradedName:'Clyde Ray Gun Mk II', mag:20, reserve:160, reloadMs:2200, damage:120, range:60, rate:0.45}
   };
   var PERKS = {
     juggernaut:{name:'Juggernaut Armor', description:'Max Health', color:'#ff5148', cost:2500, icon:'<path d="m24 5 15 7-2 21-13 10-13-10-2-21Z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M21 14h6v7h7v6h-7v9h-6v-9h-7v-6h7Z" fill="currentColor"/>'},
@@ -87,6 +88,7 @@
     var s = String(v === undefined || v === null ? '' : v).toLowerCase().replace(/^it\./, '');
     if (s === '212' || s === 'pistol' || s === 'highland pistol') return 212;
     if (s === '213' || s === 'musket' || s === 'rifle' || s === 'highland musket' || s === 'highland rifle') return 213;
+    if (s === '214' || s === 'raygun' || s === 'ray' || s === 'clyde ray gun') return 214;
     return s || null;
   }
   function nativeName(id) {
@@ -116,7 +118,8 @@
   }
   function ammo(v) { return v === Infinity ? Infinity : Math.max(0, Math.floor(num(v, 0))); }
   function ammoText(v) { return v === Infinity ? '\u221e' : fmt(v); }
-  function icon(g) { return g && (g.id === 213 || g.key === 'musket' || g.kind === 'musket' || g.kind === 'rifle') ? MUSKET : PISTOL; }
+  var RAYGUN = svg('<circle cx="26" cy="20" r="13" fill="currentColor"/><rect x="34" y="13" width="30" height="14" fill="currentColor"/><path d="M70 8v24M80 9v22M90 10v20M100 11v18" stroke="currentColor" stroke-width="5"/><path d="M104 14l12 6-12 6Z" fill="currentColor"/><rect x="42" y="2" width="26" height="8" rx="4" fill="#2dff5e"/><path d="M30 32l7 14h10l-6-15Z" fill="currentColor"/>', '0 0 120 48');
+  function icon(g) { return g && (g.id === 214 || g.key === 'raygun') ? RAYGUN : g && (g.id === 213 || g.key === 'musket' || g.kind === 'musket' || g.kind === 'rifle') ? MUSKET : PISTOL; }
   function gunName(g) { return g.upgraded ? g.upgradedName : g.name; }
   function perkId(v) {
     if (v && typeof v === 'object') v = v.id;
@@ -236,7 +239,7 @@
       '<div class="gz-right"><div class="gz-scorewrap"><div class="gz-popups" data-gz="popups" aria-hidden="true"></div><div class="gz-score"><div class="gz-crest">' + CREST + '</div><div class="gz-scoretext"><span class="gz-player" data-gz="player">Survivor</span><span class="gz-points" data-gz="points">500</span></div></div></div>' +
       '<div class="gz-weapon" data-gz="weapon"><div class="gz-weapontop"><div class="gz-namegroup"><span class="gz-weaponname" data-gz="weaponName"></span><span class="gz-pap">PACK-A-PUNCH</span></div><button type="button" class="gz-reload" data-gz="reload"><span data-gz="reloadLabel">RELOAD</span><kbd data-gz="reloadKey">R</kbd></button></div>' +
       '<div class="gz-weaponmain"><div class="gz-weaponicon" data-gz="weaponIcon"></div><div class="gz-ammo" data-gz="ammo"><span class="gz-clip" data-gz="clip"></span><span class="gz-slash">/</span><span class="gz-reserve" data-gz="reserve"></span></div></div>' +
-      '<div class="gz-reloadtrack"><div class="gz-reloadfill" data-gz="reloadFill"></div></div><div class="gz-slots" data-gz="slots"><button type="button" class="gz-slot" data-slot="0"><span class="gz-slot-icon"></span><span class="gz-slot-copy"><span class="gz-slot-name"></span><span class="gz-slot-ammo"></span></span></button><button type="button" class="gz-slot" data-slot="1"><span class="gz-slot-icon"></span><span class="gz-slot-copy"><span class="gz-slot-name"></span><span class="gz-slot-ammo"></span></span></button></div></div></div>' +
+      '<div class="gz-reloadtrack"><div class="gz-reloadfill" data-gz="reloadFill"></div></div><div class="gz-slots" data-gz="slots"><button type="button" class="gz-slot" data-slot="0"><span class="gz-slot-icon"></span><span class="gz-slot-copy"><span class="gz-slot-name"></span><span class="gz-slot-ammo"></span></span></button><button type="button" class="gz-slot" data-slot="1"><span class="gz-slot-icon"></span><span class="gz-slot-copy"><span class="gz-slot-name"></span><span class="gz-slot-ammo"></span></span></button><button type="button" class="gz-slot" data-slot="2"><span class="gz-slot-icon"></span><span class="gz-slot-copy"><span class="gz-slot-name"></span><span class="gz-slot-ammo"></span></span></button></div></div></div>' +
       '<div class="gz-promptwrap" data-gz="promptWrap" hidden><button type="button" class="gz-prompt" data-gz="prompt"><kbd class="gz-key" data-gz="promptKey">E</kbd><span class="gz-prompticon" data-gz="promptIcon"></span><span class="gz-promptcopy"><span class="gz-promptline"><span class="gz-promptlabel" data-gz="promptLabel"></span><span class="gz-cost" data-gz="promptCost"></span></span><span class="gz-promptsub" data-gz="promptSub"></span></span><span class="gz-barrier"><span class="gz-barrierfill" data-gz="barrierFill" style="display:block;width:100%"></span></span></button></div>' +
       '<div class="gz-overlay" data-gz="pauseOverlay" role="dialog" aria-modal="true" aria-label="Zombies paused" hidden><div class="gz-pausebody"><div class="gz-pausetitle">PAUSED</div>' +
       (W.__glxZombies && W.__glxZombies.controlSettings || '') + '<div class="gz-overactions"><button type="button" class="gz-big gz-primary" data-gz="resume">RESUME</button><button type="button" class="gz-big" data-gz="leave">MAIN MENU</button></div></div></div>' +
@@ -306,7 +309,7 @@
     show(refs.weapon,!!g);
     if (!g) return;
     text(refs.weaponName,gunName(g));
-    var iconKey = (g.id === 213 || g.key === 'musket' || g.kind === 'musket' || g.kind === 'rifle') ? 'musket' : 'pistol';
+    var iconKey = g.id === 214 ? 'raygun' : (g.id === 213 || g.key === 'musket' || g.kind === 'musket' || g.kind === 'rifle') ? 'musket' : 'pistol';
     if (refs.weaponIcon.__gzIcon !== iconKey) { refs.weaponIcon.innerHTML = icon(g); refs.weaponIcon.__gzIcon = iconKey; }
     text(refs.clip,ammoText(g.clip)); text(refs.reserve,ammoText(g.reserve));
     cls(refs.weapon,'gz-upgraded',g.upgraded);
@@ -316,7 +319,7 @@
     text(refs.reloadLabel,S.reloading ? 'RELOADING' : (g.clip <= 0 && g.reserve <= 0 ? 'NO AMMO' : 'RELOAD'));
     refs.slot.forEach(function (el,i) {
       var w = S.weapons[i]; show(el,!!w); if (!w) return;
-      var key = icon(w) === MUSKET ? 'musket' : 'pistol';
+      var key = w.id === 214 ? 'raygun' : icon(w) === MUSKET ? 'musket' : 'pistol';
       var ic = el.firstChild;
       if (ic.__gzIcon !== key) { ic.innerHTML = icon(w); ic.__gzIcon = key; }
       text(el.querySelector('.gz-slot-name'),gunName(w));
@@ -635,7 +638,7 @@
     if (opts.round !== undefined) S.round=Math.max(1,Math.floor(num(opts.round,1)));
     if (opts.points !== undefined) S.points=Math.max(0,Math.round(num(opts.points,500)));
     S.stats.totalPoints=S.points;
-    if (Array.isArray(opts.loadout) && opts.loadout.length) S.weapons=opts.loadout.slice(0,2).map(function(g){return normalizeGun(g);});
+    if (Array.isArray(opts.loadout) && opts.loadout.length) S.weapons=opts.loadout.slice(0,3).map(function(g){return normalizeGun(g);});
     if (root) {
       clearEffects(); setReloading(false);
       Object.keys(powerTimers).forEach(function(k){W.clearTimeout(powerTimers[k]);delete powerTimers[k];});
@@ -673,7 +676,7 @@
     if(clip!==undefined)obj.clip=clip;
     if(reserve!==undefined)obj.reserve=reserve;
     if(index<0){
-      index=S.weapons.length<2?S.weapons.length:S.index;
+      index=S.weapons.length<3?S.weapons.length:S.index;
       S.weapons[index]=normalizeGun(obj);
     }else S.weapons[index]=normalizeGun(obj,S.weapons[index]);
     if(S.index!==index && S.reloading)setReloading(false);
@@ -683,7 +686,7 @@
   }
   function setLoadout(guns,index) {
     if(!Array.isArray(guns))return;
-    S.weapons=guns.slice(0,2).map(function(g){return normalizeGun(g);});
+    S.weapons=guns.slice(0,3).map(function(g){return normalizeGun(g);});
     S.index=clamp(Math.floor(num(index,0)),0,Math.max(0,S.weapons.length-1));
     setReloading(false);
     if(root)renderWeapon();
