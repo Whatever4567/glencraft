@@ -124,21 +124,21 @@ var GUNS = [
 ];
 
 var GUN_MODELS = {
-  smg_dalmuir:{file:'smg_corrie_rattler', length:0.52, pap:['pap_a_221afff2a5.jpg','pap_e_a257765aed.jpg']},
-  smg_mountblow:{file:'smg_wee_bairn', length:0.46, pap:['pap_a_0d7067d763.jpg','pap_e_31ff4882ea.jpg']},
-  ar_duntocher:{file:'ar_cairngorm', length:0.66, pap:['pap_a_9c00cadffb.jpg','pap_e_3d8c4f5b11.jpg']},
-  ar_faifley:{file:'ar_thistle', length:0.68, pap:['pap_a_e531fa5985.jpg','pap_e_f21257240b.jpg']},
-  lmg_ironworks:{file:'lmg_ben_nevis', length:0.78, pap:['pap_a_3f06848f8b.jpg','pap_e_984898aea2.jpg']},
-  sg_coachman:{file:'shotgun_stag_pump', length:0.7, pap:['pap_a_3f06848f8b.jpg','pap_e_984898aea2.jpg']},
-  sg_clydeside:{file:'shotgun_twa_barrel', length:0.7, pap:['pap_a_3f06848f8b.jpg','pap_e_984898aea2.jpg']},
-  sn_kilpatrick:{file:'sniper_loch_watcher', length:0.82, pap:['pap_a_3f06848f8b.jpg','pap_e_984898aea2.jpg']},
-  br_hardgate:{file:'burst_skye', length:0.66, pap:['pap_a_e7122b423a.jpg','pap_e_570424c53a.jpg']},
-  lmg_boghead:{file:'lmg_braemar', length:0.78, pap:['pap_a_e7122b423a.jpg','pap_e_570424c53a.jpg']},
-  rv_benlomond:{file:'revolver_auld_six', length:0.32, pap:['pap_a_e7122b423a.jpg','pap_e_570424c53a.jpg']},
-  mp_rampage:{file:'mpistol_midge', length:0.36, pap:['pap_a_e7122b423a.jpg','pap_e_570424c53a.jpg']},
-  mr_sylvania:{file:'marksman_monarch', length:0.76, pap:['pap_a_e7122b423a.jpg','pap_e_570424c53a.jpg']},
-  xb_banishment:{file:'crossbow_wildcat', length:0.62, pap:['pap_a_8a06c4344d.jpg','pap_e_ed9f8a70ef.jpg']},
-  raygun:{file:'raygun', length:0.36, pap:['pap_a_0fdc5fc202.jpg','pap_e_1c69b9b111.jpg']}
+  smg_dalmuir:{file:'smg_corrie_rattler', length:0.52, pap:['pap_a_dc4603a067.jpg','pap_e_593875a78e.jpg']},
+  smg_mountblow:{file:'smg_wee_bairn', length:0.46, pap:['pap_a_b8b4f53092.jpg','pap_e_57c37527af.jpg']},
+  ar_duntocher:{file:'ar_cairngorm', length:0.66, pap:['pap_a_689fdb313c.jpg','pap_e_6ed54fff37.jpg']},
+  ar_faifley:{file:'ar_thistle', length:0.68, pap:['pap_a_c062c98497.jpg','pap_e_0f5c23ce61.jpg']},
+  lmg_ironworks:{file:'lmg_ben_nevis', length:0.78, pap:['pap_a_b25fffff92.jpg','pap_e_5b1f09f011.jpg']},
+  sg_coachman:{file:'shotgun_stag_pump', length:0.7, pap:['pap_a_3ddba40f69.jpg','pap_e_2b26f0eee4.jpg']},
+  sg_clydeside:{file:'shotgun_twa_barrel', length:0.7, pap:['pap_a_714b6ea349.jpg','pap_e_dd5821272c.jpg']},
+  sn_kilpatrick:{file:'sniper_loch_watcher', length:0.82, pap:['pap_a_a5d478901f.jpg','pap_e_4a52cdecb5.jpg']},
+  br_hardgate:{file:'burst_skye', length:0.66, pap:['pap_a_07a484d295.jpg','pap_e_896fadac9d.jpg']},
+  lmg_boghead:{file:'lmg_braemar', length:0.78, pap:['pap_a_cb8c36cc72.jpg','pap_e_f706e837af.jpg']},
+  rv_benlomond:{file:'revolver_auld_six', length:0.32, pap:['pap_a_41aa35c57f.jpg','pap_e_f6c2cc4c03.jpg']},
+  mp_rampage:{file:'mpistol_midge', length:0.36, pap:['pap_a_e87897f0c6.jpg','pap_e_6846ebfb27.jpg']},
+  mr_sylvania:{file:'marksman_monarch', length:0.76, pap:['pap_a_4ed4dad770.jpg','pap_e_0a7147b2d2.jpg']},
+  xb_banishment:{file:'crossbow_wildcat', length:0.62, pap:['pap_a_9949e30df6.jpg','pap_e_c4bde983c4.jpg']},
+  raygun:{file:'raygun', length:0.36, pap:['pap_a_53808b0a7d.jpg','pap_e_54308c9b07.jpg']}
 };
 GUNS.forEach(function(g){var m=GUN_MODELS[g.key];if(m)g.model={key:m.file,length:m.length,pap:m.pap};});
 

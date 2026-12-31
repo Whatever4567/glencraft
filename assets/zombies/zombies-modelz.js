@@ -31,14 +31,14 @@
    function load(url){return new Promise(function(resolve,reject){loader.load(url,resolve,undefined,function(e){reject(new Error('Could not load '+url));});});}
    var jobs=[];
    ['mystery_box','pack_a_punch','perk_machine','window_barricade'].forEach(function(k){
-     jobs.push(load('assets/zombies/models/'+k+'.glb?v=1.2.398').then(function(g){st.assets[k]=g;prep(T,g.scene);}));
+     jobs.push(load('assets/zombies/models/'+k+'.glb?v=1.2.404').then(function(g){st.assets[k]=g;prep(T,g.scene);}));
    });
    ['walker','runner','crawler','brute'].forEach(function(k){
      var base='assets/zombies/models/';
      jobs.push(Promise.all([
-       load(base+'zombie_'+k+'.glb?v=1.2.398'),
-       load(base+'lod/zombie_'+k+'_near.glb?v=1.2.398'),
-       load(base+'lod/zombie_'+k+'_far.glb?v=1.2.398')
+       load(base+'zombie_'+k+'.glb?v=1.2.404'),
+       load(base+'lod/zombie_'+k+'_near.glb?v=1.2.404'),
+       load(base+'lod/zombie_'+k+'_far.glb?v=1.2.404')
      ]).then(function(gs){
        prep(T,gs[0].scene);
        var mats={};
@@ -57,7 +57,7 @@
    // Variety faces load after the match is ready so start-up stays the same speed.
    st.varietyPending={};
    ['waitress','female_runner','mechanic','townsman'].forEach(function(k){
-     st.varietyPending[k]=load('assets/zombies/models/zombie_'+k+'.glb?v=1.2.401').then(function(g){
+     st.varietyPending[k]=load('assets/zombies/models/zombie_'+k+'.glb?v=1.2.404').then(function(g){
        if(!S||S!==st)return;
        prep(T,g.scene);
        st.assets[k]={near:g.scene,far:g.scene,full:g.scene,variety:true};

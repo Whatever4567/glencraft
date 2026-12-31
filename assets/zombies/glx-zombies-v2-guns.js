@@ -3,6 +3,7 @@
 var N = W.__glxZombiesV2Parts = W.__glxZombiesV2Parts || {};
 
 var GUN_DIR='assets/zombies/models/guns/';
+var GUN_VERSION='?v=1.2.404';
 var GLB_CACHE={},TEX_CACHE={};
 
 function createGunSystem(S) {
@@ -52,7 +53,7 @@ function createGunSystem(S) {
   }
   function gunTex(name){
     if(TEX_CACHE[name])return TEX_CACHE[name];
-    var t=new T.TextureLoader().load(GUN_DIR+name);
+    var t=new T.TextureLoader().load(GUN_DIR+name+GUN_VERSION);
     t.flipY=false;
     if(T.SRGBColorSpace)t.colorSpace=T.SRGBColorSpace;else t.encoding=T.sRGBEncoding;
     return TEX_CACHE[name]=t;
@@ -177,7 +178,7 @@ function createGunSystem(S) {
     if(!T.GLTFLoader)return Promise.resolve(null);
     var L=new T.GLTFLoader();
     if(W.MeshoptDecoder)L.setMeshoptDecoder(W.MeshoptDecoder);
-    return GLB_CACHE[url]=new Promise(function(res){L.load(url,function(x){res(x.scene);},undefined,function(){delete GLB_CACHE[url];res(null);});});
+    return GLB_CACHE[url]=new Promise(function(res){L.load(url+GUN_VERSION,function(x){res(x.scene);},undefined,function(){delete GLB_CACHE[url];res(null);});});
   }
   var rayFx=null;
   function loadRayFx(){
@@ -185,7 +186,7 @@ function createGunSystem(S) {
     loadGlb(GUN_DIR+'raygun_bolt.glb').then(function(s){rayFx.bolt=s;});
     loadGlb(GUN_DIR+'raygun_bolt_pap.glb').then(function(s){rayFx.boltPap=s;});
     S.raySplash=[0,1].map(function(i){
-      var t=new T.TextureLoader().load(GUN_DIR+(i?'raygun_splash_pap.png':'raygun_splash.png'));
+      var t=new T.TextureLoader().load(GUN_DIR+(i?'raygun_splash_pap.png':'raygun_splash.png')+GUN_VERSION);
       var m=new T.SpriteMaterial({map:t,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
       owned.mat.push(m);c.addCleanup(function(){t.dispose();});return m;
     });

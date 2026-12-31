@@ -119,7 +119,7 @@
   function ammo(v) { return v === Infinity ? Infinity : Math.max(0, Math.floor(num(v, 0))); }
   function ammoText(v) { return v === Infinity ? '\u221e' : fmt(v); }
   var RAYGUN = svg('<circle cx="26" cy="20" r="13" fill="currentColor"/><rect x="34" y="13" width="30" height="14" fill="currentColor"/><path d="M70 8v24M80 9v22M90 10v20M100 11v18" stroke="currentColor" stroke-width="5"/><path d="M104 14l12 6-12 6Z" fill="currentColor"/><rect x="42" y="2" width="26" height="8" rx="4" fill="#2dff5e"/><path d="M30 32l7 14h10l-6-15Z" fill="currentColor"/>', '0 0 120 48');
-  function icon(g) { if (g && String(g.id) === '4099') return '<img src="assets/zombies/models/guns/raygun_box_icon.png" alt="" style="width:100%;height:100%;object-fit:contain">'; return g && g.id === 214 ? RAYGUN : g && (g.id === 213 || g.key === 'musket' || g.key === 'rifle' || g.kind === 'musket' || g.kind === 'rifle') ? MUSKET : PISTOL; }
+  function icon(g) { if (g && String(g.id) === '4099') return '<img src="assets/zombies/models/guns/raygun_box_icon.png?v=1.2.404" alt="" style="width:100%;height:100%;object-fit:contain">'; return g && g.id === 214 ? RAYGUN : g && (g.id === 213 || g.key === 'musket' || g.key === 'rifle' || g.kind === 'musket' || g.kind === 'rifle') ? MUSKET : PISTOL; }
   function gunName(g) { return g.upgraded ? g.upgradedName : g.name; }
   function perkId(v) {
     if (v && typeof v === 'object') v = v.id;
