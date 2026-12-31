@@ -5,49 +5,100 @@
   var D = W.document || null;
   var MAX_VOICES = 12;
   var FADE = 2.5;
-  var FILES = [
-    'round_start', 'round_end', 'game_over',
-    'zombie_groan_1', 'zombie_groan_2', 'zombie_groan_3',
-    'zombie_snarl_1', 'zombie_snarl_2', 'zombie_sprint_1', 'zombie_sprint_2',
-    'gun1_fire', 'gun1_reload', 'gun2_fire', 'gun2_reload',
-    'gun_pap_fire', 'gun1_pap_fire', 'gun2_pap_fire',
-    'mystery_box_jingle', 'mystery_box_laugh', 'pack_a_punch_jingle', 'pack_a_punch_upgrade',
-    'perk_ironheart', 'perk_quickhand', 'perk_revive', 'perk_doublefire', 'perk_drink',
-    'points_gain', 'buy_confirm', 'buy_denied', 'powerup_pickup',
-    'lava_crackle_loop', 'dark_town_ambience_loop', 'zombies_tension_bed_loop',
-    'dog_round_start', 'dog_round_end',
-    'zombie_dog_bark_1', 'zombie_dog_bark_2', 'zombie_dog_snarl_1',
-    'zombie_dog_lunge', 'zombie_dog_death',
-    'zombie_brute_roar', 'zombie_crawler_hiss', 'zombie_runner_shriek'
-  ];
+
+  // Number of variants behind every event. Audio files are numbered _01; box, crossbow and perks _1.
+  var COUNTS = { 'zombie_male_growl': 8, 'zombie_male_breath': 8, 'zombie_male_moan_distant': 8, 'zombie_male_snarl_close': 8, 'zombie_male_attack_scream': 8, 'zombie_male_pain': 8, 'zombie_male_death_gurgle': 8, 'zombie_female_growl': 8, 'zombie_female_breath': 8, 'zombie_female_moan_distant': 8, 'zombie_female_snarl_close': 8, 'zombie_female_attack_scream': 8, 'zombie_female_pain': 8, 'zombie_female_death_gurgle': 8, 'zombie_brute_growl': 5, 'zombie_brute_breath': 5, 'zombie_brute_moan_distant': 5, 'zombie_brute_snarl_close': 5, 'zombie_brute_attack_scream': 5, 'zombie_brute_pain': 5, 'zombie_brute_death_gurgle': 5, 'zombie_runner_growl': 5, 'zombie_runner_breath': 5, 'zombie_runner_moan_distant': 5, 'zombie_runner_snarl_close': 5, 'zombie_runner_attack_scream': 5, 'zombie_runner_pain': 5, 'zombie_runner_death_gurgle': 5, 'zombie_crawler_growl': 5, 'zombie_crawler_breath': 5, 'zombie_crawler_moan_distant': 5, 'zombie_crawler_snarl_close': 5, 'zombie_crawler_attack_scream': 5, 'zombie_crawler_pain': 5, 'zombie_crawler_death_gurgle': 5, 'hellhound_bark': 8, 'hellhound_snarl': 6, 'hellhound_pant': 4, 'hellhound_bite_snap': 5, 'hellhound_yelp': 6, 'hellhound_death': 5, 'hellhound_spawn': 3, 'gore_bullet_flesh': 8, 'gore_headshot': 6, 'gore_limb_tear': 5, 'gore_melee_hit': 6, 'barricade_rip': 6, 'barricade_repair': 5, 'gun1_fire': 4, 'gun1_pap_fire': 4, 'gun2_fire': 5, 'gun2_pap_fire': 5, 'gun1_reload': 2, 'gun2_reload': 2, 'amb_drone_loop': 1, 'amb_flicker_buzz_loop': 1, 'amb_wind_loop': 1, 'lava_crackle_loop': 1, 'amb_distant_scream': 6, 'amb_glass_crunch': 5, 'amb_far_bang': 6, 'round_start': 2, 'round_end': 2, 'dog_round_start': 2, 'dog_round_end': 2, 'game_over': 2, 'music_tension_loop': 1, 'pack_a_punch_jingle': 2, 'pack_a_punch_upgrade': 2, 'powerup_pickup': 2, 'points_gain': 3, 'buy_confirm': 3, 'buy_denied': 3, 'perk_drink': 2, 'perks/perk_ironclad_idle_loop': 1, 'perks/perk_ironclad_buy': 2, 'perks/perk_slick_hands_idle_loop': 1, 'perks/perk_slick_hands_buy': 2, 'perks/perk_hair_trigger_idle_loop': 1, 'perks/perk_hair_trigger_buy': 2, 'perks/perk_revive_core_idle_loop': 1, 'perks/perk_revive_core_buy': 2, 'perks/perk_highland_stride_idle_loop': 1, 'perks/perk_highland_stride_buy': 2, 'perks/perk_shock_pulse_idle_loop': 1, 'perks/perk_shock_pulse_buy': 2, 'box/spin': 3, 'box/lid_creak': 3, 'box/lid_close': 2, 'box/cycle_tick': 4, 'box/reveal_choir': 3, 'box/teddy_laugh': 3, 'box/teddy_shake': 3, 'box/fly_off': 3, 'box/land_thud': 3, 'crossbow/draw_release': 4, 'crossbow/flight': 4, 'crossbow/impact': 4, 'crossbow/burn_loop': 3, 'crossbow/burn_scream_male': 2, 'crossbow/burn_scream_female': 2 };
+  var CACHE_BUDGET = 64 * 1024 * 1024;
+  var VARIANTS = Object.create(null);
+  Object.keys(COUNTS).forEach(function (key) {
+    var list = [], side = key.indexOf('/') >= 0;
+    for (var i = 1; i <= COUNTS[key]; i++) {
+      if (/_loop$/.test(key) && COUNTS[key] === 1) list.push(key);
+      else list.push(key + '_' + (side ? i : (i < 10 ? '0' + i : '' + i)));
+    }
+    VARIANTS[key] = list;
+  });
+  var LOOP_FILES = {
+    zombies_tension_bed_loop: 'music_tension_loop',
+    lava_crackle_loop: 'lava_crackle_loop',
+    flicker_buzz_loop: 'amb_flicker_buzz_loop'
+  };
+  var AMB_BED = { drone: 'amb_drone_loop', wind: 'amb_wind_loop' };
+
   var GUNS = {
     '212': 'pistol', 'pistol': 'pistol', 'gun1': 'pistol', 'it.pistol': 'pistol', 'highland pistol': 'pistol',
     '213': 'rifle', 'musket': 'rifle', 'rifle': 'rifle', 'gun2': 'rifle', 'it.musket': 'rifle',
     'highland rifle': 'rifle', 'highland musket': 'rifle'
   };
-  var PERKS = {
-    ironheart: 'ironheart', juggernaut: 'ironheart', juggernog: 'ironheart', ironclad: 'ironheart',
-    quickhand: 'quickhand', sleight: 'quickhand', speedcola: 'quickhand', swiftload: 'quickhand',
-    revive: 'revive', quickrevive: 'revive', revivecore: 'revive',
-    doublefire: 'doublefire', doubletap: 'doublefire', twinshot: 'doublefire',
+  var CROSSBOW_IDS = Object.create(null);
+  ['crossbow', '4014', 'xb_banishment', 'reiver crossbow', 'reiver cataclysm', 'it.crossbow', 'firebolt'].forEach(function (k) { CROSSBOW_IDS[k] = true; });
+  var PERKS = Object.assign(Object.create(null), {
+    ironclad: 'ironclad', ironheart: 'ironclad', juggernaut: 'ironclad', juggernog: 'ironclad', jugg: 'ironclad',
+    ironbark: 'ironclad', packhorse: 'ironclad', bareknuckle: 'ironclad',
+    slickhands: 'slick_hands', quickhand: 'slick_hands', sleight: 'slick_hands', speedcola: 'slick_hands',
+    quickdraw: 'slick_hands', frostweb: 'slick_hands',
+    twinshot: 'hair_trigger', doublefire: 'hair_trigger', doubletap: 'hair_trigger',
+    hairtrigger: 'hair_trigger', hawkeye: 'hair_trigger',
+    revivecore: 'revive_core', revive: 'revive_core', quickrevive: 'revive_core',
+    secondwind: 'revive_core', everafter: 'revive_core',
+    highlandstride: 'highland_stride', staminup: 'highland_stride', stamina: 'highland_stride',
+    shockpulse: 'shock_pulse', shockproof: 'shock_pulse', staticflux: 'shock_pulse',
     drink: 'drink'
-  };
-  var ZOMBIES = {
-    groan: ['zombie_groan_1', 'zombie_groan_2', 'zombie_groan_3'],
-    snarl: ['zombie_snarl_1', 'zombie_snarl_2'],
-    sprint: ['zombie_sprint_1', 'zombie_sprint_2'],
-    brute: ['zombie_brute_roar'],
-    crawler: ['zombie_crawler_hiss'],
-    shriek: ['zombie_runner_shriek']
-  };
-  var DOGS = Object.assign(Object.create(null), {
-    bark: ['zombie_dog_bark_1', 'zombie_dog_bark_2'],
-    snarl: ['zombie_dog_snarl_1'],
-    lunge: ['zombie_dog_lunge'],
-    death: ['zombie_dog_death']
   });
-  var MAX_DOG_VOICES = 3, DOG_COOLDOWN = 140;
-  var lastDog = -1e9, nextBark = 0, dogPending = [];
+
+  var VOICES = ['male', 'female', 'brute', 'runner', 'crawler'];
+  var ZOMBIE_EVENTS = ['growl', 'breath', 'moan_distant', 'snarl_close', 'attack_scream', 'pain', 'death_gurgle'];
+  var ZOMBIES = Object.assign(Object.create(null), {
+    growl: 'growl', breath: 'breath', moan_distant: 'moan_distant', moan: 'moan_distant',
+    snarl_close: 'snarl_close', snarl: 'snarl_close', attack_scream: 'attack_scream', attack: 'attack_scream',
+    scream: 'attack_scream', sprint: 'attack_scream', pain: 'pain', hit: 'pain', hurt: 'pain',
+    death_gurgle: 'death_gurgle', death: 'death_gurgle', die: 'death_gurgle',
+    groan: '@ambient', brute: '@ambient', crawler: '@ambient', shriek: 'attack_scream'
+  });
+  var KIND_VOICE = Object.assign(Object.create(null), { brute: 'brute', crawler: 'crawler', shriek: 'runner', sprint: 'runner' });
+  var DOGS = Object.assign(Object.create(null), {
+    bark: 'bark', snarl: 'snarl', pant: 'pant', bite_snap: 'bite_snap', bite: 'bite_snap', lunge: 'bite_snap',
+    attack: 'bite_snap', yelp: 'yelp', pain: 'yelp', hit: 'yelp', death: 'death', spawn: 'spawn'
+  });
+  var GORE = Object.assign(Object.create(null), {
+    bullet_flesh: 'bullet_flesh', flesh: 'bullet_flesh', bullet: 'bullet_flesh', hit: 'bullet_flesh',
+    headshot: 'headshot', limb_tear: 'limb_tear', limb: 'limb_tear', tear: 'limb_tear',
+    melee_hit: 'melee_hit', melee: 'melee_hit', knife: 'melee_hit'
+  });
+  var BARRICADE = Object.assign(Object.create(null), {
+    rip: 'barricade_rip', barricade_rip: 'barricade_rip', tear: 'barricade_rip', break: 'barricade_rip',
+    repair: 'barricade_repair', barricade_repair: 'barricade_repair', rebuild: 'barricade_repair', fix: 'barricade_repair'
+  });
+  var AMBIENT = Object.assign(Object.create(null), {
+    distant_scream: 'amb_distant_scream', scream: 'amb_distant_scream',
+    glass_crunch: 'amb_glass_crunch', glass: 'amb_glass_crunch',
+    far_bang: 'amb_far_bang', bang: 'amb_far_bang'
+  });
+  var BOX = Object.assign(Object.create(null), {
+    lid_creak: 'lid_creak', open: 'lid_creak', lidcreak: 'lid_creak',
+    spin: 'spin', spinmusic: 'spin',
+    cycle_tick: 'cycle_tick', cycletick: 'cycle_tick', tick: 'cycle_tick',
+    reveal: 'reveal', finalreveal: 'reveal', reveal_choir: 'reveal', land: 'reveal',
+    teddy_laugh: 'teddy_laugh', laugh: 'teddy_laugh', bearlaugh: 'teddy_laugh',
+    teddy_shake: 'teddy_shake', shake: 'teddy_shake',
+    fly_off: 'fly_off', flyoff: 'fly_off', move: 'fly_off',
+    land_thud: 'land_thud', landthud: 'land_thud', arrive: 'land_thud',
+    lid_close: 'lid_close', lidclose: 'lid_close', close: 'lid_close'
+  });
+  var BOX_FILES = {
+    lid_creak: 'box/lid_creak', spin: 'box/spin', cycle_tick: 'box/cycle_tick', reveal: 'box/reveal_choir',
+    teddy_laugh: 'box/teddy_laugh', teddy_shake: 'box/teddy_shake', fly_off: 'box/fly_off',
+    land_thud: 'box/land_thud', lid_close: 'box/lid_close'
+  };
+  // Mystery Box cue clock from the box animation, in ms from purchase.
+  var BOX_OPEN = 1400, BOX_SPIN = 5500, BOX_OFFER = 4500;
+  var BOX_TICKS = [1400, 1499, 1603, 1715, 1834, 1961, 2096, 2240, 2393, 2556, 2730, 2915, 3112, 3322, 3545, 3783, 4036, 4306, 4594, 4900, 5400, 5900, 6400];
+  var CROSSBOW = Object.assign(Object.create(null), {
+    draw: 'draw_release', draw_release: 'draw_release', release: 'draw_release', fire: 'draw_release',
+    flight: 'flight', impact: 'impact', hit: 'impact', burn_scream: 'burn_scream', scream: 'burn_scream'
+  });
+  var MAX_DOG_VOICES = 3, DOG_COOLDOWN = 140, MAX_BURNS = 3;
+  var lastDog = -1e9, dogPending = [];
 
   var baseOverride = null;
   var audio = null, external = null;
@@ -55,6 +106,7 @@
   var buses = {}, modeGain = null;
   var buffers = Object.create(null), loading = Object.create(null), fallback = Object.create(null);
   var voices = [], loops = Object.create(null);
+  var packedBytes = Object.create(null), usedAt = Object.create(null), cacheBytes = 0, useClock = 0;
   var active = false, exiting = false, initialized = false;
   var generation = 0, pathVersion = 0, serial = 0;
   var poll = null, exitTimer = null, suspendTimer = null, fadeTimer = null;
@@ -131,14 +183,25 @@
   function clearCache() {
     pathVersion++;
     buffers = Object.create(null);
+    packedBytes = Object.create(null); usedAt = Object.create(null); cacheBytes = 0;
     loading = Object.create(null);
     fallback = Object.create(null);
   }
   function url(name) {
     var embedded = W.__glxZombiesAudioData;
-    if (embedded && typeof embedded[name] === 'string') return embedded[name];
-    return base() + name + '.ogg';
+    if (embedded) {
+      var short = name.slice(name.lastIndexOf('/') + 1);
+      if (typeof embedded[name] === 'string') return embedded[name];
+      if (name.indexOf('/') >= 0 && typeof embedded[short] === 'string') return embedded[short];
+    }
+    var b = base();
+    if (name.indexOf('/') >= 0) {
+      // box/, perks/ and crossbow/ sit beside the audio/ folder.
+      if (/(^|\/)audio\/$/.test(b)) b = b.slice(0, -6);
+    }
+    return b + name + '.ogg';
   }
+
 
   function gameState() {
     var st = { paused: false, muted: false, sfx: 1, music: 1, scale: 1 };
@@ -266,7 +329,7 @@
   }
   function load(name) {
     base();
-    if (buffers[name]) return Promise.resolve({ buffer: buffers[name] });
+    if (buffers[name]) { usedAt[name] = ++useClock; return Promise.resolve({ buffer: buffers[name] }); }
     if (fallback[name]) return Promise.resolve({ fallback: true });
     if (loading[name]) return loading[name];
     var u = url(name), version = pathVersion;
@@ -275,18 +338,24 @@
       return Promise.resolve({ fallback: true });
     }
     var context = audio;
-    var p = Promise.resolve().then(function () {
+    var stored = packedBytes[name];
+    var p = (stored ? Promise.resolve(stored) : Promise.resolve().then(function () {
       return W.fetch(u);
     }).then(function (r) {
       if (!r || !r.ok) throw new Error('Audio load failed: ' + u);
       return r.arrayBuffer();
-    }).then(function (data) {
+    })).then(function (data) {
       if (context !== audio || version !== pathVersion) return null;
-      return decode(data);
+      // Keep the small encoded file so an evicted sound can be decoded again without the network.
+      packedBytes[name] = data;
+      return decode(data && typeof data.slice === 'function' ? data.slice(0) : data);
     }).then(function (buffer) {
       if (version !== pathVersion) return null;
       if (!buffer) return null;
       buffers[name] = buffer;
+      usedAt[name] = ++useClock;
+      cacheBytes += bufferBytes(buffer);
+      evict(name);
       delete loading[name];
       return { buffer: buffer };
     }).catch(function (e) {
@@ -299,6 +368,70 @@
     });
     loading[name] = p;
     return p;
+  }
+
+  function bufferBytes(b) { return (b.length || 0) * (b.numberOfChannels || 1) * 4; }
+  function evict(keep) {
+    var budget = W.__glxZombiesAudioCacheMB > 0 ? W.__glxZombiesAudioCacheMB * 1048576 : CACHE_BUDGET;
+    if (cacheBytes <= budget) return;
+    var busy = Object.create(null);
+    voices.forEach(function (v) { if (v.source && v.source.buffer) busy[v.file || v.name] = 1; });
+    Object.keys(buffers).filter(function (n) {
+      return n !== keep && !busy[n] && n !== AMB_BED.drone && n !== AMB_BED.wind && n !== 'music_tension_loop';
+    }).sort(function (a, b) { return (usedAt[a] || 0) - (usedAt[b] || 0); }).forEach(function (n) {
+      if (cacheBytes <= budget * 0.85) return;
+      cacheBytes -= bufferBytes(buffers[n]);
+      delete buffers[n]; delete usedAt[n];
+    });
+  }
+
+  // Low-priority background decoding, one file at a time.
+  var warmQueue = [], warmSet = Object.create(null), warming = false;
+  function warm(name) {
+    if (!name || buffers[name] || loading[name] || fallback[name] || warmSet[name]) return;
+    warmSet[name] = 1; warmQueue.push(name);
+    if (warmQueue.length > 80) delete warmSet[warmQueue.shift()];
+    if (!warming) pumpWarm();
+  }
+  function pumpWarm() {
+    if (!warmQueue.length || disabled()) { warming = false; return; }
+    warming = true;
+    var n = warmQueue.shift(); delete warmSet[n];
+    load(n).then(function () { pumpWarm(); }, function () { warming = false; });
+  }
+  function clearWarm() { warmQueue = []; warmSet = Object.create(null); }
+
+  // Pick a variant: never the one just used for this event.
+  function pick(list, key) {
+    base();
+    var last = lastVariant[key], all = [], ready = [];
+    for (var i = 0; i < list.length; i++) {
+      if (list.length > 1 && list[i] === last) continue;
+      all.push(list[i]);
+      if (buffers[list[i]]) ready.push(list[i]);
+    }
+    if (!all.length) all = list;
+    // Use a decoded clip when one is ready so the sound is never late.
+    var from = ready.length ? ready : all;
+    var name = from[Math.floor(Math.random() * from.length)];
+    if (active && audio && list.length > 1) {
+      var missing = list.filter(function (n) { return !buffers[n] && n !== name; });
+      if (missing.length && (ready.length < 3 || Math.random() < 0.25)) warm(missing[Math.floor(Math.random() * missing.length)]);
+    }
+    lastVariant[key] = name;
+    return name;
+  }
+  function variants(key) { return VARIANTS[key] || null; }
+  function jitterRate(amount) { var a = amount == null ? 0.05 : amount; return 1 + (Math.random() * 2 - 1) * a; }
+  function jitterGain(dbAmount) { var a = dbAmount == null ? 2.5 : dbAmount; return Math.pow(10, (Math.random() * 2 - 1) * a / 20); }
+  function sfx(key, o, opts) {
+    var list = variants(key);
+    if (!list) return no();
+    var name = pick(list, key);
+    o.file = name;
+    o.rate = o.fixedRate ? (o.rate || 1) : (o.rate || 1) * jitterRate(o.pitch);
+    o.volume = vol(opts, o.volume == null ? 0.7 : o.volume) * jitterGain(o.level);
+    return play(name, opts ? positional(opts, o) : o);
   }
 
   function distanceGain(dist) {
@@ -320,7 +453,8 @@
   function remove(v) {
     var i = voices.indexOf(v);
     if (i >= 0) voices.splice(i, 1);
-    if (v.loop && loops[v.name] === v) delete loops[v.name];
+    if (v.loop && loops[v.key || v.name] === v) delete loops[v.key || v.name];
+    if (v.onFinish) { var f = v.onFinish; v.onFinish = null; f(v); }
   }
   function finish(v) {
     if (!v || v.done) return;
@@ -334,6 +468,9 @@
     if (v.source) {
       v.source.onended = null;
       try { v.source.stop(); } catch (_) {}
+    }
+    if (v.extra) {
+      try { v.extra.stop(); } catch (_) {}
     }
     disconnect(v);
     updateDuck();
@@ -419,6 +556,7 @@
   }
 
   function busFor(v) {
+    if (v.loop && v.bus) return v.bus;
     if (v.loop) return v.name === 'zombies_tension_bed_loop' ? 'music' : 'ambience';
     return v.musical && buses.jingle ? 'jingle' : 'sfx';
   }
@@ -475,7 +613,7 @@
     });
     if (voices.length < MAX_VOICES) return true;
     // Background loops are retained. Steal the lowest-priority, oldest effect.
-    var candidates = voices.filter(function (v) { return !v.loop && !v.done; });
+    var candidates = voices.filter(function (v) { return (!v.loop || v.stealable) && !v.done; });
     candidates.sort(function (a, b) {
       if (a.stopping !== b.stopping) return a.stopping ? -1 : 1;
       if (a.priority !== b.priority) return a.priority - b.priority;
@@ -492,7 +630,9 @@
       id: ++serial, name: name, loop: !!isLoop, done: false, stopping: false,
       group: o.group || '', priority: o.priority == null ? 2 : o.priority,
       volume: o.volume == null ? 1 : o.volume, level: isLoop ? 0 : 1,
-      rate: o.rate || 1, duck: !!o.duck, musical: !!o.musical, nodes: []
+      rate: o.rate || 1, duck: !!o.duck, musical: !!o.musical, nodes: [],
+      kind: o.kind || '', file: o.file || LOOP_FILES[name] || name,
+      key: o.key || name, bus: o.bus || null, stealable: !!o.stealable, onFinish: o.onFinish || null
     };
     if (data.buffer && audio && chains.length) {
       var src = audio.createBufferSource();
@@ -502,7 +642,17 @@
       v.source = src;
       v.gain = gainNode(isLoop ? 0 : v.volume, null);
       src.connect(v.gain);
+      if (data.layer) {
+        var ex = audio.createBufferSource(), lg = gainNode(data.layerGain || 0.7, v.gain);
+        ex.buffer = data.layer; ex.loop = true; ex.connect(lg);
+        v.extra = ex; v.nodes.push(ex, lg);
+      }
       var end = v.gain;
+      if (o.cutoff && audio.createBiquadFilter) {
+        var cf = audio.createBiquadFilter();
+        cf.type = 'lowpass'; cf.frequency.value = o.cutoff; cf.Q.value = 0.5;
+        end.connect(cf); end = cf; v.nodes.push(cf); v.cutoff = cf;
+      }
       if (!isLoop && distanceFilterNeeded(o) && audio.createBiquadFilter) {
         var f = audio.createBiquadFilter();
         f.type = 'lowpass';
@@ -518,11 +668,14 @@
       end.connect(buses[busFor(v)]);
       v.nodes.push(src, v.gain);
       voices.push(v);
-      if (isLoop) loops[name] = v;
+      if (isLoop) loops[v.key] = v;
       src.onended = function () { finish(v); };
       try {
-        src.start(audio.currentTime);
-        if (!isLoop) v.endAt = audio.currentTime + (data.buffer.duration || 0) / v.rate;
+        var when = o.at != null && o.at > audio.currentTime ? o.at : audio.currentTime;
+        v.startAt = when;
+        src.start(when);
+        if (v.extra) v.extra.start(when);
+        if (!isLoop) v.endAt = when + (data.buffer.duration || 0) / v.rate;
       } catch (e) {
         finish(v);
         return null;
@@ -530,7 +683,7 @@
     } else {
       if (typeof W.Audio !== 'function') return null;
       var media;
-      try { media = new W.Audio(url(name)); } catch (_) { return null; }
+      try { media = new W.Audio(url(name === 'dark_town_ambience_loop' ? AMB_BED.drone : v.file)); } catch (_) { return null; }
       media.preload = 'auto';
       media.loop = !!isLoop;
       try { media.playbackRate = v.rate; } catch (_) {}
@@ -538,7 +691,7 @@
       else media.__glxZombieMedia = true;
       v.media = media;
       voices.push(v);
-      if (isLoop) loops[name] = v;
+      if (isLoop) loops[v.key] = v;
       media.onended = function () { finish(v); };
       media.onerror = function () { finish(v); };
       updateHtml();
@@ -565,27 +718,46 @@
     v.target = value;
   }
   var pendingLoops = Object.create(null);
-  function startLoop(name) {
+  function loadBed() {
+    return Promise.all([load(AMB_BED.drone), load(AMB_BED.wind)]).then(function (r) {
+      var d = r[0], w = r[1];
+      if (!d) return null;
+      if (d.buffer && w && w.buffer) return { buffer: d.buffer, layer: w.buffer, layerGain: 0.75 };
+      if (d.buffer) return d;
+      if (w && w.buffer) return w;
+      return d;
+    });
+  }
+  function startLoop(name, o) {
+    o = o || {};
+    var key = o.key || name;
     if (!active || disabled()) return Promise.resolve(false);
-    if (loops[name] && !loops[name].done) {
-      loops[name].stopping = false;
-      cancel(loops[name].stopTimer);
-      loops[name].stopTimer = null;
+    if (loops[key] && !loops[key].done) {
+      loops[key].stopping = false;
+      cancel(loops[key].stopTimer);
+      loops[key].stopTimer = null;
       return Promise.resolve(true);
     }
-    if (pendingLoops[name]) return pendingLoops[name];
+    if (pendingLoops[key]) return pendingLoops[key];
     var gen = generation;
-    var p = load(name).then(function (data) {
-      if (pendingLoops[name] === p) delete pendingLoops[name];
+    var src = name === 'dark_town_ambience_loop' ? loadBed() : load(o.file || LOOP_FILES[name] || name);
+    var p = src.then(function (data) {
+      if (pendingLoops[key] === p) delete pendingLoops[key];
       if (!data || gen !== generation || !active || disabled()) return false;
-      if (loops[name] && !loops[name].done) return true;
-      if (!reserve(10)) return false;
-      var v = createVoice(name, data, { priority: 10, volume: 1 }, true);
+      if (loops[key] && !loops[key].done) return true;
+      if (o.wanted && !o.wanted()) return false;
+      var pri = o.priority == null ? 10 : o.priority;
+      if (!reserve(pri)) return false;
+      var v = createVoice(name, data, {
+        priority: pri, volume: 1, key: key, file: o.file || (name === 'dark_town_ambience_loop' ? AMB_BED.drone : LOOP_FILES[name]),
+        bus: o.bus, stealable: o.stealable, onFinish: o.onFinish, cutoff: o.cutoff, rate: o.rate, kind: o.kind
+      }, true);
       if (!v) return false;
-      loopLevel(v, name === 'lava_crackle_loop' ? lava : 1, name === 'lava_crackle_loop' ? 0.8 : 0);
+      if (o.level) loopLevel(v, o.level(), o.fade == null ? 0.4 : o.fade);
+      else loopLevel(v, name === 'lava_crackle_loop' ? lava : (gameOver && name === 'zombies_tension_bed_loop' ? 0 : 1), name === 'lava_crackle_loop' ? 0.8 : 0);
       return true;
     });
-    pendingLoops[name] = p;
+    pendingLoops[key] = p;
     return p;
   }
 
@@ -604,15 +776,19 @@
     function start(data) {
       if (!data || gen !== generation || !active || checkDisabled() || held) return false;
       var late = now() - requested;
-      if (late > (o.maxDelay || (o.duck ? 1500 : 450))) return false;
+      if (o.at != null) {
+        if (audio && audio.currentTime > o.at + 0.08) return false;
+      } else if (late > (o.maxDelay || (o.duck ? 2000 : 900))) return false;
       if (o.group) {
         voices.slice().forEach(function (v) {
-          if (!v.loop && v.group === o.group) stopVoice(v, 0.08);
+          if (!v.loop && v.group === o.group && (o.at == null || v.startAt == null || v.startAt <= o.at)) stopVoice(v, 0.08);
         });
       }
       if (o.beforeStart && !o.beforeStart()) return false;
       if (!reserve(o.priority == null ? 2 : o.priority)) return false;
-      return !!createVoice(name, data, o, false);
+      var made = createVoice(name, data, o, false);
+      if (made && o.onStart) o.onStart(made);
+      return !!made;
     }
     base();
     if (buffers[name] && audio && audio.state !== 'closed') return Promise.resolve(start({ buffer: buffers[name] }));
@@ -622,6 +798,7 @@
 
   function hardStop() {
     generation++;
+    resetExtras();
     voices.slice().forEach(finish);
     voices = [];
     loops = Object.create(null);
@@ -661,6 +838,7 @@
   }
   function syncState() {
     if (checkDisabled()) return;
+    tickExtras();
     var g = gameState();
     var shouldHold = !!(g.hidden || g.paused || g.muted);
     if (shouldHold !== held) {
@@ -697,13 +875,13 @@
     if (checkDisabled()) return Promise.resolve(false);
     if (options && options.audio && options.audio.context) attach(options.audio);
     if (options && options.basePath) setBasePath(options.basePath);
+    if (options && Object.prototype.hasOwnProperty.call(options, 'autoWire')) autoWire = !!options.autoWire;
+    if (options && Object.prototype.hasOwnProperty.call(options, 'ambienceOneShots')) ambientShots = !!options.ambienceOneShots;
     buildGraph();
     initialized = true;
     installListeners();
     if (audio && audio.state === 'suspended' && !held) safePromise(audio.resume());
-    var order = ['dark_town_ambience_loop', 'zombies_tension_bed_loop', 'gun1_fire', 'gun2_fire'].concat(FILES);
-    var seen = Object.create(null);
-    order = order.filter(function (n) { if (seen[n]) return false; seen[n] = 1; return true; });
+    var order = preloadOrder();
     var index = 0, version = base() && pathVersion;
     function worker() {
       if (index >= order.length || disabled() || version !== pathVersion) return Promise.resolve();
@@ -758,7 +936,7 @@
       var reenter = exiting;
       if (reenter) {
         voices.slice().forEach(function (v) {
-          if (!v.loop) finish(v);
+          if (!v.loop || (v.name !== 'dark_town_ambience_loop' && v.name !== 'zombies_tension_bed_loop' && v.name !== 'lava_crackle_loop')) finish(v);
           else {
             v.stopping = false;
             cancel(v.stopTimer); v.stopTimer = null;
@@ -788,6 +966,7 @@
     }
     if (!active) return Promise.resolve(false);
     active = false;
+    resetExtras();
     generation++;
     pendingLoops = Object.create(null);
     stopPolling();
@@ -805,7 +984,7 @@
 
   function stopAll() {
     hardStop();
-    lava = 0;
+    lava = 0; flicker = 0;
     if (exiting) finishExit();
     return true;
   }
@@ -851,10 +1030,63 @@
   function setPaused(v) { explicitPaused = !!v; syncState(); return explicitPaused; }
   function setMuted(v) { explicitMuted = !!v; syncState(); return explicitMuted; }
 
+  function preloadOrder() {
+    var first = [AMB_BED.drone, AMB_BED.wind, 'music_tension_loop'];
+    var keys = ['gun1_fire', 'gun2_fire', 'round_start', 'gore_bullet_flesh', 'gore_headshot', 'gore_melee_hit',
+      'zombie_male_growl', 'zombie_female_growl', 'zombie_runner_growl', 'zombie_male_pain', 'zombie_female_pain',
+      'zombie_runner_pain', 'zombie_male_death_gurgle', 'zombie_female_death_gurgle', 'zombie_runner_death_gurgle',
+      'zombie_male_attack_scream', 'zombie_female_attack_scream', 'zombie_runner_attack_scream',
+      'zombie_male_moan_distant', 'zombie_female_moan_distant', 'zombie_runner_moan_distant',
+      'zombie_male_breath', 'zombie_female_breath', 'zombie_runner_breath',
+      'zombie_male_snarl_close', 'zombie_female_snarl_close', 'zombie_runner_snarl_close',
+      'barricade_rip', 'barricade_repair', 'gun1_reload', 'gun2_reload', 'buy_confirm', 'buy_denied', 'points_gain',
+      'round_end', 'powerup_pickup', 'box/lid_creak', 'box/spin', 'box/cycle_tick', 'box/reveal_choir'];
+    var out = first.slice();
+    keys.forEach(function (k) {
+      var l = variants(k);
+      if (!l) return;
+      var n = /^gun[12]_fire$/.test(k) ? l.length : Math.min(l.length, /^box\//.test(k) || /round|powerup/.test(k) ? 1 : 2);
+      var start = Math.floor(Math.random() * l.length);
+      for (var i = 0; i < n; i++) out.push(l[(start + i) % l.length]);
+    });
+    return out;
+  }
+  var warmedSets = Object.create(null);
+  function warmSetOf(prefix) {
+    if (warmedSets[prefix] === pathVersion) return;
+    warmedSets[prefix] = pathVersion;
+    Object.keys(VARIANTS).forEach(function (k) {
+      if (k.indexOf(prefix) === 0) {
+        var l = VARIANTS[k];
+        warm(l[Math.floor(Math.random() * l.length)]);
+      }
+    });
+  }
+
+  function isCrossbow(id) {
+    if (id && typeof id === 'object') {
+      if (id.cls === 'crossbow' || id.kind === 'crossbow') return true;
+      id = id.id != null ? id.id : id.key;
+    }
+    if (id == null) return false;
+    if (CROSSBOW_IDS[String(id).toLowerCase()]) return true;
+    var V = W.__glxZombiesV2, s = V && V.session, d = s && s.guns && s.guns.defs && s.guns.defs[id];
+    return !!(d && d.cls === 'crossbow');
+  }
+  // The v2 gameplay layer reports every gun by its 212/213 profile; look at what is actually held.
+  function heldCrossbow(id) {
+    var V = W.__glxZombiesV2, s = V && V.session;
+    if (!s || !s.c || !s.guns || !s.guns.defs) return false;
+    var d = s.guns.defs[s.c.gunId];
+    return !!(d && d.cls === 'crossbow' && String(d.profile) === String(id));
+  }
   function gun(id) {
     if (id && typeof id === 'object') id = id.id != null ? id.id : id.key;
     if (id == null) return null;
-    return GUNS[String(id).toLowerCase()] || null;
+    var k = String(id).toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(GUNS, k)) return GUNS[k];
+    var V = W.__glxZombiesV2, s = V && V.session, d = s && s.guns && s.guns.defs && s.guns.defs[id];
+    return d && d.profile ? GUNS[String(d.profile)] || null : null;
   }
   function vol(o, baseVol) { return baseVol * (o && o.volume != null ? unit(o.volume) : 1); }
   function positional(o, out) {
@@ -867,67 +1099,121 @@
     return out;
   }
   function no() { return Promise.resolve(false); }
+  function ready() { return !checkDisabled() && active; }
+  function countKind(kind) {
+    var n = 0;
+    for (var i = 0; i < voices.length; i++) if (!voices[i].done && voices[i].kind === kind) n++;
+    return n;
+  }
+  function mobOf(o) { return o && (o.mob || o.zombie || o.entity || o.dog); }
+  function isDead(m) { return !!(m && typeof m === 'object' && (m.dead || m.alive === false || (m.hp != null && m.hp <= 0))); }
+  function audible(o) { return distanceGain(o.dist == null ? 0 : o.dist) > 0.015; }
 
+  function sting(key, volume, rate, priority) {
+    return sfx(key, { volume: volume, priority: priority || 9, group: 'round', duck: true, musical: true, rate: rate || 1, pitch: 0.015, level: 1 });
+  }
   function playRoundStart(roundNum) {
     var n = Number(roundNum) || 1;
-    var rate = n >= 10 ? 0.97 : 1;
-    return play('round_start', { volume: 0.85, priority: 9, group: 'round', duck: true, musical: true, rate: rate });
+    if (n >= 3) warmSetOf('zombie_crawler_');
+    if (n >= 4) warmSetOf('zombie_brute_');
+    if (n % 5 === 4) warmSetOf('hellhound_');
+    return sting('round_start', 0.85, n >= 10 ? 0.97 : 1);
   }
-  function playRoundEnd(roundNum) {
-    return play('round_end', { volume: 0.8, priority: 9, group: 'round', duck: true, musical: true });
-  }
+  function playRoundEnd(roundNum) { return sting('round_end', 0.8); }
   function playDogRoundStart(roundNum) {
     var n = Number(roundNum) || 5;
-    var rate = n >= 15 ? 0.97 : 1;
-    return play('dog_round_start', { volume: 0.85, priority: 9, group: 'round', duck: true, musical: true, rate: rate });
+    warmSetOf('hellhound_');
+    return sting('dog_round_start', 0.85, n >= 15 ? 0.97 : 1);
   }
-  function playDogRoundEnd(roundNum) {
-    return play('dog_round_end', { volume: 0.8, priority: 9, group: 'round', duck: true, musical: true });
-  }
+  function playDogRoundEnd(roundNum) { return sting('dog_round_end', 0.8); }
   function playGameOver() {
     if (checkDisabled() || !active) return no();
     gameOver = true;
+    resetExtras();
     voices.slice().forEach(function (v) {
-      if (!v.loop) stopVoice(v, 0.25);
+      if (!v.loop || v.stealable) stopVoice(v, 0.25);
     });
     if (loops.zombies_tension_bed_loop) loopLevel(loops.zombies_tension_bed_loop, 0, 1.2);
     if (loops.dark_town_ambience_loop) loopLevel(loops.dark_town_ambience_loop, 0.45, 1.2);
     if (loops.lava_crackle_loop) loopLevel(loops.lava_crackle_loop, 0, 1.2);
-    return play('game_over', { volume: 0.9, priority: 10, group: 'round', duck: true, musical: true });
+    return sting('game_over', 0.9, 1, 10);
   }
+
+  // Stable voice per mob.
+  var mobVoices = typeof WeakMap === 'function' ? new WeakMap() : null, idVoices = Object.create(null), idCount = 0;
+  function lookOf(m) {
+    var r = m && (m.root || m.g);
+    return String((r && r.userData && r.userData.variety) || (m && (m.look || m.variety)) || '').toLowerCase();
+  }
+  function voiceFor(opts, kind) {
+    var want = opts && opts.voice != null ? String(opts.voice).toLowerCase() : '';
+    if (VOICES.indexOf(want) >= 0) return want;
+    var m = mobOf(opts);
+    if (m != null) {
+      var obj = typeof m === 'object';
+      var known = obj ? (mobVoices ? mobVoices.get(m) : m.__muzicVoice) : idVoices[m];
+      if (known) return known;
+      var v;
+      var k = obj ? String(m.kind || '').toLowerCase() : '';
+      var look = obj ? lookOf(m) : '';
+      if (k === 'brute' || k === 'crawler') v = k;
+      else if (look === 'waitress' || look === 'female_runner' || look.indexOf('female') >= 0) v = 'female';
+      else if (k === 'runner') v = 'runner';
+      else if (look === 'mechanic' || look === 'townsman') v = 'male';
+      else if (KIND_VOICE[kind]) v = KIND_VOICE[kind];
+      else v = Math.random() < 0.5 ? 'male' : 'female';
+      if (obj) { if (mobVoices) mobVoices.set(m, v); else m.__muzicVoice = v; }
+      else {
+        if (++idCount > 256) { idVoices = Object.create(null); idCount = 1; }
+        idVoices[m] = v;
+      }
+      return v;
+    }
+    return KIND_VOICE[kind] || (Math.random() < 0.5 ? 'male' : 'female');
+  }
+  var lastEvent = Object.create(null);
+  function gate(key, ms) {
+    var t = now();
+    if (lastEvent[key] != null && t >= lastEvent[key] && t - lastEvent[key] < ms) return false;
+    lastEvent[key] = t;
+    return true;
+  }
+  var ZPRI = { growl: 2, breath: 1, moan_distant: 1, snarl_close: 4, attack_scream: 4, pain: 3, death_gurgle: 4 };
+  var ZVOL = { growl: 0.7, breath: 0.5, moan_distant: 0.85, snarl_close: 0.72, attack_scream: 0.75, pain: 0.62, death_gurgle: 0.72 };
 
   function playZombie(kind, opts) {
     opts = opts || {};
-    var list = ZOMBIES[String(kind || '').toLowerCase()];
-    if (!list || !active || checkDisabled()) return no();
-    var mob = opts.mob || opts.zombie || opts.entity;
-    if (mob && (mob.dead || mob.alive === false || (mob.hp != null && mob.hp <= 0))) return no();
-    if (opts.dead) return no();
-    var dist = opts.dist == null ? 0 : opts.dist;
-    if (distanceGain(dist) <= 0.015) return no();
-    var t = now();
-    var zombieVoices = voices.filter(function (v) { return !v.done && v.name.indexOf('zombie_') === 0 && v.name.indexOf('zombie_dog_') !== 0 && !v.loop; });
-    if (t - lastZombie < 110) return no();
-    if (zombieVoices.length >= 4) {
-      if (kind !== 'snarl') return no();
-      var far = zombieVoices.slice().sort(function (a, b) { return a.volume - b.volume; })[0];
-      if (far.volume > 0.5 * distanceGain(dist)) return no();
-      finish(far);
+    var k = String(kind || '').toLowerCase();
+    var ev = ZOMBIES[k];
+    if (!ev || !active || checkDisabled()) return no();
+    var mob = mobOf(opts);
+    if (ev !== 'death_gurgle' && (isDead(mob) || opts.dead)) return no();
+    var dist = opts.dist == null ? 0 : Number(opts.dist);
+    if (!audible(opts)) return no();
+    if (ev === '@ambient') {
+      var r = Math.random();
+      if (dist > 14) ev = r < 0.75 ? 'moan_distant' : 'growl';
+      else if (dist < 5) ev = r < 0.45 ? 'breath' : r < 0.8 ? 'snarl_close' : 'growl';
+      else ev = r < 0.6 ? 'growl' : r < 0.85 ? 'breath' : 'moan_distant';
     }
-    var choices = list.filter(function (n) { return n !== lastVariant[kind]; });
-    var name = choices[Math.floor(Math.random() * choices.length)] || list[0];
-    lastVariant[kind] = name;
-    lastZombie = t;
-    var rate = clamp(1 + (Math.random() * 2 - 1) * 0.08, 0.92, 1.08);
-    return play(name, positional(opts, {
-      volume: vol(opts, 0.72), rate: rate,
-      priority: kind === 'snarl' ? 4 : kind === 'sprint' ? 3 :
-        (ZOMBIES.brute === list || ZOMBIES.shriek === list) ? 4 : 2
-    }));
+    var voice = voiceFor(opts, k);
+    var t = now();
+    var reactive = ev === 'pain' || ev === 'death_gurgle' || ev === 'attack_scream';
+    if (reactive) { if (!gate('z_' + ev, ev === 'pain' ? 160 : 120)) return no(); }
+    else if (t - lastZombie < 110) return no();
+    var pri = ZPRI[ev];
+    var zs = voices.filter(function (v) { return !v.done && v.kind === 'zombie'; });
+    if (zs.length >= 4) {
+      zs.sort(function (a, b) { return a.priority - b.priority || a.volume - b.volume; });
+      if (pri < 3 || zs[0].priority > pri) return no();
+      finish(zs[0]);
+    }
+    if (!reactive) lastZombie = t;
+    return sfx('zombie_' + voice + '_' + ev, { volume: ZVOL[ev], priority: pri, kind: 'zombie' }, opts);
   }
 
   function dogVoices() {
-    return voices.filter(function (v) { return !v.done && !v.loop && v.name.indexOf('zombie_dog_') === 0; });
+    return voices.filter(function (v) { return !v.done && !v.loop && v.kind === 'dog'; });
   }
   function dogVictim(priority, volume) {
     var list = dogVoices();
@@ -939,40 +1225,30 @@
     if (v && (v.priority < priority || (priority >= 4 && v.priority === priority && v.volume < volume))) return v;
     return null;
   }
-
-  function playZombieDog(kind, opts) {
+  var DPRI = { bark: 3, snarl: 3, pant: 1, bite_snap: 4, yelp: 3, death: 4, spawn: 5 };
+  var DVOL = { bark: 0.76, snarl: 0.68, pant: 0.5, bite_snap: 0.78, yelp: 0.62, death: 0.76, spawn: 0.8 };
+  function playHellhound(kind, opts) {
     opts = opts || {};
     if (typeof kind !== 'string') return no();
-    kind = kind.toLowerCase();
-    var list = DOGS[kind];
-    if (!list || checkDisabled() || !active) return no();
+    var k = kind.toLowerCase(), ev = DOGS[k];
+    if (!ev || checkDisabled() || !active) return no();
     syncState();
     if (held) return no();
-    // A death cue is normally sent after the mob has already died.
-    if (kind !== 'death') {
-      var mob = opts.mob || opts.dog || opts.zombie || opts.entity;
-      if (mob && (mob.dead || mob.alive === false || (mob.hp != null && mob.hp <= 0))) return no();
-      if (opts.dead) return no();
-    }
-    var dist = opts.dist == null ? 0 : opts.dist;
-    if (distanceGain(dist) <= 0.015) return no();
+    if (ev !== 'death' && (isDead(mobOf(opts)) || opts.dead)) return no();
+    if (!audible(opts)) return no();
     var t = now();
-    if (t >= lastDog && t - lastDog < DOG_COOLDOWN) return no();
-
-    var priority = kind === 'lunge' || kind === 'death' ? 4 : 3;
+    if (ev === 'spawn') { if (!gate('dog_spawn', 700)) return no(); }
+    else if (t >= lastDog && t - lastDog < DOG_COOLDOWN) return no();
+    var priority = DPRI[ev];
     var o = positional(opts, {
-      volume: vol(opts, kind === 'snarl' ? 0.68 : 0.76),
-      rate: clamp(1 + (Math.random() * 2 - 1) * 0.08, 0.92, 1.08),
-      priority: priority
+      volume: vol(opts, DVOL[ev]) * jitterGain(), rate: jitterRate(), priority: priority, kind: 'dog'
     });
     var current = dogVoices().length;
     if (current >= MAX_DOG_VOICES && !dogVictim(priority, o.volume)) return no();
     if (current + dogPending.length >= MAX_DOG_VOICES && current < MAX_DOG_VOICES) return no();
-
-    var name = kind === 'bark' ? list[nextBark] : list[0];
-    if (kind === 'bark') nextBark = (nextBark + 1) % list.length;
-    lastDog = t;
-
+    var key = 'hellhound_' + ev, name = pick(variants(key), key);
+    o.file = name;
+    if (ev !== 'spawn') lastDog = t;
     var token = {};
     dogPending.push(token);
     o.beforeStart = function () {
@@ -987,51 +1263,365 @@
       if (i >= 0) dogPending.splice(i, 1);
       return result;
     }
-    return play(name, o).then(done, function (err) { done(false); throw err; });
+    var p = play(name, o).then(done, function (err) { done(false); throw err; });
+    if (k === 'lunge') {
+      // v1 lunge: a snarl under the bite.
+      sfx('hellhound_snarl', { volume: 0.45, priority: 2, kind: 'dog_layer' }, opts);
+    }
+    return p;
+  }
+  var playZombieDog = playHellhound;
+
+  function playGore(kind, opts) {
+    opts = opts || {};
+    var ev = GORE[String(kind || '').toLowerCase()];
+    if (!ev || !ready() || !audible(opts)) return no();
+    if (!gate('g_' + ev, ev === 'bullet_flesh' ? 45 : 90)) return no();
+    if (countKind('gore') >= 3) {
+      var old = voices.filter(function (v) { return v.kind === 'gore' && !v.done; })[0];
+      if (old) finish(old);
+    }
+    return sfx('gore_' + ev, { volume: ev === 'bullet_flesh' ? 0.5 : 0.65, priority: ev === 'bullet_flesh' ? 2 : 3, kind: 'gore' }, opts);
+  }
+  function playBarricade(kind, opts) {
+    opts = opts || {};
+    var key = BARRICADE[String(kind || '').toLowerCase()];
+    if (!key || !ready() || !audible(opts)) return no();
+    if (!gate(key, key === 'barricade_rip' ? 220 : 150)) return no();
+    if (countKind('barricade') >= 2) return no();
+    return sfx(key, { volume: 0.65, priority: 2, kind: 'barricade' }, opts);
+  }
+  function playAmbienceOneShot(kind, opts) {
+    opts = opts || {};
+    var key = kind == null ? ['amb_distant_scream', 'amb_glass_crunch', 'amb_far_bang'][Math.floor(Math.random() * 3)] : AMBIENT[String(kind).toLowerCase()];
+    if (!key || !ready() || gameOver) return no();
+    if (countKind('ambient') >= 1) return no();
+    var o = { volume: key === 'amb_glass_crunch' ? 0.35 : 0.45, priority: 0, kind: 'ambient' };
+    if (opts.pan == null && key === 'amb_glass_crunch') o.pan = (Math.random() * 2 - 1) * 0.7;
+    return sfx(key, o, opts);
   }
 
   function playGunFire(gunId, opts) {
     opts = opts || {};
+    if (isCrossbow(gunId) || heldCrossbow(gunId)) {
+      var shot = playCrossbow('draw', opts);
+      playCrossbow('flight', { volume: opts.volume, dist: opts.dist, pan: opts.pan });
+      return shot;
+    }
     var g = gun(gunId);
     if (!g) return no();
     var pap = !!(opts.pap || opts.packed);
-    var name = g === 'pistol' ? (pap ? 'gun1_pap_fire' : 'gun1_fire') : (pap ? 'gun2_pap_fire' : 'gun2_fire');
-    if (pap && opts.genericPap) name = 'gun_pap_fire';
-    var o = positional(opts, {
-      volume: vol(opts, g === 'pistol' ? 0.68 : 0.78),
-      priority: 6, rate: 1 + (Math.random() * 2 - 1) * 0.025
-    });
-    return play(name, o);
+    var key = (g === 'pistol' ? 'gun1' : 'gun2') + (pap ? '_pap_fire' : '_fire');
+    if (pap && opts.genericPap) key = 'gun2_pap_fire';
+    if (!ready()) return no();
+    return sfx(key, { volume: g === 'pistol' ? 0.68 : 0.78, priority: 6, kind: 'gun', level: 2 }, opts);
   }
   function playGunReload(gunId, opts) {
     opts = opts || {};
     var g = gun(gunId);
-    if (!g) return no();
+    if (!g && isCrossbow(gunId)) g = 'rifle';
+    if (!g || !ready()) return no();
     var nominal = g === 'pistol' ? 1.6 : 2.4;
     var rate = 1;
     if (opts.duration > 0) rate = clamp(nominal / Number(opts.duration), 0.5, 2);
-    return play(g === 'pistol' ? 'gun1_reload' : 'gun2_reload', {
-      volume: vol(opts, 0.65), priority: 4, group: 'reload', rate: rate
+    return sfx(g === 'pistol' ? 'gun1_reload' : 'gun2_reload', {
+      volume: 0.65, priority: 4, group: 'reload', rate: rate, fixedRate: opts.duration > 0
+    }, opts);
+  }
+
+  // ---------- Mystery Box ----------
+  var nextSpin = null;
+  function spinFile() {
+    if (!nextSpin) nextSpin = pick(variants('box/spin'), 'box/spin');
+    return nextSpin;
+  }
+  function mysteryBoxMusicMs() {
+    var f = spinFile(), b = buffers[f];
+    return b && b.duration > 0 ? Math.round(b.duration * 1000) : BOX_SPIN;
+  }
+  var BOX_CFG = {
+    lid_creak: { volume: 0.7, priority: 6, group: 'box-lid' },
+    spin: { volume: 0.75, priority: 7, group: 'box', duck: true, musical: true, fixedRate: true, level: 1 },
+    cycle_tick: { volume: 0.55, priority: 3, kind: 'tick' },
+    reveal: { volume: 0.72, priority: 7, group: 'box-reveal', duck: true, musical: true, pitch: 0.015, level: 1 },
+    teddy_laugh: { volume: 0.75, priority: 7, group: 'box-teddy', duck: true },
+    teddy_shake: { volume: 0.7, priority: 6, group: 'box-shake' },
+    fly_off: { volume: 0.75, priority: 7, group: 'box-fly' },
+    land_thud: { volume: 0.8, priority: 7, group: 'box-land' },
+    lid_close: { volume: 0.6, priority: 5, group: 'box-lid' }
+  };
+  function boxOpts(phase, at) {
+    var c = BOX_CFG[phase], o = {};
+    for (var k in c) o[k] = c[k];
+    o.kind = c.kind || 'box';
+    if (at != null) o.at = at;
+    return o;
+  }
+  function stopGroup(g, s) { voices.slice().forEach(function (v) { if (v.group === g) stopVoice(v, s == null ? 0.08 : s); }); }
+  function playMysteryBox(phase, opts) {
+    var p = BOX[String(phase == null ? '' : phase).toLowerCase()];
+    if (!p || !ready()) return no();
+    opts = opts || {};
+    var o = boxOpts(p);
+    if (p === 'spin') {
+      var f = spinFile(); nextSpin = null;
+      o.file = f; o.rate = 1; o.volume = vol(opts, o.volume) * jitterGain(1);
+      warmSetOf('box/');
+      return play(f, positional(opts, o));
+    }
+    if (p === 'lid_creak') { warm(spinFile()); warmSetOf('box/'); }
+    if (p === 'cycle_tick') {
+      var ticks = voices.filter(function (v) { return v.kind === 'tick' && !v.done; });
+      if (ticks.length >= 2) finish(ticks[0]);
+    }
+    if (p === 'teddy_laugh') { stopGroup('box', 0.1); stopGroup('box-reveal', 0.05); }
+    if (p === 'reveal') stopGroup('box', 0.12);
+    if (p === 'fly_off') stopGroup('box-shake', 0.15);
+    return sfx(BOX_FILES[p], o, opts);
+  }
+
+  var seq = null;
+  var lastSeq = null;
+  function stopMysteryBoxSequence() {
+    var s = seq || lastSeq;
+    if (!s) return false;
+    seq = null; lastSeq = null;
+    cancel(s.timer);
+    s.voices.forEach(function (v) { stopVoice(v, 0.08); });
+    return true;
+  }
+  function boxPlan(isTeddy, spinMs) {
+    var scale = spinMs / BOX_SPIN, reveal = BOX_OPEN + spinMs;
+    var plan = [['lid_creak', 0], ['spin', BOX_OPEN]];
+    BOX_TICKS.forEach(function (t, i) { plan.push(['cycle_tick', BOX_OPEN + Math.round((t - BOX_OPEN) * scale), i]); });
+    if (isTeddy) {
+      plan.push(['teddy_laugh', reveal], ['teddy_shake', reveal + 1200], ['fly_off', reveal + 2400], ['land_thud', reveal + 4820]);
+    } else plan.push(['reveal', reveal]);
+    plan.sort(function (a, b) { return a[1] - b[1]; });
+    return plan;
+  }
+  function playMysteryBoxSequence(isTeddy, opts) {
+    opts = opts || {};
+    if (!ready()) return no();
+    syncState();
+    if (held || !buildGraph()) return no();
+    stopMysteryBoxSequence();
+    var s = { timer: null, voices: [], gen: generation, items: [], i: 0 };
+    seq = s; lastSeq = s;
+    var spin = spinFile(); nextSpin = null;
+    var pre = [['lid_creak', 0], ['spin', 0], ['cycle_tick', 0], ['cycle_tick', 0]].concat(isTeddy ?
+      [['teddy_laugh'], ['teddy_shake'], ['fly_off'], ['land_thud']] : [['reveal']]);
+    var chosen = Object.create(null), tickFiles = [];
+    pre.forEach(function (c) {
+      var ph = c[0], key = BOX_FILES[ph];
+      if (ph === 'spin') chosen.spin = spin;
+      else if (ph === 'cycle_tick') tickFiles.push(pick(variants(key), key));
+      else chosen[ph] = pick(variants(key), key);
+    });
+    var files = Object.keys(chosen).map(function (k) { return chosen[k]; }).concat(tickFiles);
+    return Promise.all(files.map(load)).then(function (res) {
+      if (seq !== s || s.gen !== generation || !active || checkDisabled()) return false;
+      var data = Object.create(null);
+      files.forEach(function (f, i) { data[f] = res[i]; });
+      if (!audio || !data[spin] || !data[spin].buffer) { seq = null; return false; }
+      var spinMs = data[spin].buffer.duration > 0 ? Math.round(data[spin].buffer.duration * 1000) : BOX_SPIN;
+      var plan = boxPlan(!!isTeddy, spinMs);
+      var t0 = audio.currentTime + 0.03;
+      s.t0 = t0;
+      s.items = plan.map(function (c) {
+        var f = c[0] === 'cycle_tick' ? tickFiles[c[2] % tickFiles.length] : chosen[c[0]];
+        return { phase: c[0], file: f, data: data[f], at: t0 + c[1] / 1000, ms: c[1] };
+      });
+      s.plan = s.items.map(function (it) { return { phase: it.phase, ms: it.ms, file: it.file, at: it.at }; });
+      lastSeqPlan = s.plan;
+      function pump() {
+        s.timer = null;
+        if (seq !== s || s.gen !== generation || !active || !audio) return;
+        var horizon = audio.currentTime + 0.25;
+        while (s.i < s.items.length && s.items[s.i].at <= horizon) {
+          var it = s.items[s.i++];
+          if (!it.data || !it.data.buffer) continue;
+          var o = boxOpts(it.phase, it.at);
+          o.file = it.file;
+          o.rate = o.fixedRate ? 1 : jitterRate(o.pitch);
+          o.volume = vol(opts, o.volume) * jitterGain(o.level);
+          positional(opts, o);
+          if (it.phase === 'cycle_tick') {
+            var tk = voices.filter(function (v) { return v.kind === 'tick' && !v.done; });
+            if (tk.length >= 2) finish(tk[0]);
+          }
+          if (!reserve(o.priority)) continue;
+          var v = createVoice(it.file, it.data, o, false);
+          if (v) s.voices.push(v);
+        }
+        s.voices = s.voices.filter(function (v) { return !v.done; });
+        if (s.i < s.items.length) s.timer = later(pump, 60);
+        else seq = null;
+      }
+      pump();
+      return true;
     });
   }
-  function playMysteryBox(phase) {
-    if (phase === 'spin') return play('mystery_box_jingle', { volume: 0.75, priority: 7, group: 'box', duck: true, musical: true });
-    if (phase === 'laugh') return play('mystery_box_laugh', { volume: 0.75, priority: 7, group: 'box', duck: true });
-    return no();
+  var lastSeqPlan = null;
+  function mysteryBoxCues(isTeddy) {
+    return boxPlan(!!isTeddy, mysteryBoxMusicMs()).map(function (c) { return { phase: c[0], ms: c[1], index: c[2] == null ? -1 : c[2] }; });
   }
+
   function playPackAPunch(phase) {
-    if (phase === 'jingle') return play('pack_a_punch_jingle', { volume: 0.78, priority: 7, group: 'pap', duck: true, musical: true });
-    if (phase === 'upgrade') return play('pack_a_punch_upgrade', { volume: 0.78, priority: 7, group: 'pap-upgrade', duck: true });
+    if (!ready()) return no();
+    if (phase === 'jingle') return sfx('pack_a_punch_jingle', { volume: 0.78, priority: 7, group: 'pap', duck: true, musical: true, pitch: 0.015, level: 1 });
+    if (phase === 'upgrade') { warmSetOf('gun1_pap'); warmSetOf('gun2_pap'); return sfx('pack_a_punch_upgrade', { volume: 0.78, priority: 7, group: 'pap-upgrade', duck: true, pitch: 0.02, level: 1 }); }
     return no();
   }
-  function playPerk(perkId) {
+  function perkKey(perkId) {
+    if (perkId && typeof perkId === 'object') perkId = perkId.id != null ? perkId.id : perkId.name;
     var key = String(perkId || '').toLowerCase().replace(/[^a-z]/g, '');
     if (key.indexOf('perk') === 0) key = key.slice(4);
-    var p = PERKS[key];
-    if (!p) return no();
-    if (p === 'drink') return play('perk_drink', { volume: 0.7, priority: 5, group: 'drink' });
-    return play('perk_' + p, { volume: 0.76, priority: 7, group: 'perk', duck: true, musical: true });
+    return PERKS[key] || null;
   }
+  function playPerk(perkId) {
+    var p = perkKey(perkId);
+    if (!p || !ready()) return no();
+    if (p === 'drink') return sfx('perk_drink', { volume: 0.7, priority: 5, group: 'drink' });
+    return sfx('perks/perk_' + p + '_buy', { volume: 0.76, priority: 7, group: 'perk', duck: true, musical: true, pitch: 0.01, level: 1 });
+  }
+
+  // ---------- positional loops ----------
+  var flicker = 0, machine = Object.create(null), machineManual = Object.create(null);
+  function setFlickerBuzz(v) {
+    flicker = unit(v);
+    if (checkDisabled() || !active || gameOver) return flicker;
+    var l = loops.flicker_buzz_loop;
+    if (l && !l.done) {
+      loopLevel(l, flicker * 0.5, 0.5);
+      if (flicker === 0) l.lavaTimer = later(function () { l.lavaTimer = null; if (flicker === 0) finish(l); }, 550);
+    } else if (flicker > 0) {
+      startLoop('flicker_buzz_loop', { priority: 1, stealable: true, level: function () { return flicker * 0.5; }, wanted: function () { return flicker > 0 && !gameOver; }, fade: 0.5 });
+    }
+    return flicker;
+  }
+  function machineLevel(p) { return (machine[p] || 0) * 0.55; }
+  function machineCutoff(p) { return 1200 + 5800 * (machine[p] || 0); }
+  function applyMachine(p, value) {
+    machine[p] = value;
+    var key = 'perk_machine_' + p, l = loops[key];
+    if (checkDisabled() || !active || gameOver) return;
+    if (l && !l.done) {
+      loopLevel(l, machineLevel(p), 0.3);
+      if (l.cutoff) ramp(l.cutoff.frequency, machineCutoff(p), 0.3);
+      if (value === 0) l.lavaTimer = later(function () { l.lavaTimer = null; if (!machine[p]) finish(l); }, 350);
+    } else if (value > 0) {
+      var running = Object.keys(loops).filter(function (k) { return k.indexOf('perk_machine_') === 0; });
+      if (running.length >= 2) {
+        running.sort(function (a, b) { return (machine[a.slice(13)] || 0) - (machine[b.slice(13)] || 0); });
+        var weak = running[0];
+        if ((machine[weak.slice(13)] || 0) >= value) return;
+        finish(loops[weak]);
+      }
+      var file = 'perks/perk_' + p + '_idle_loop';
+      startLoop(key, { key: key, file: file, priority: 1, stealable: true, bus: 'jingle', cutoff: machineCutoff(p),
+        level: function () { return machineLevel(p); }, wanted: function () { return machine[p] > 0 && !gameOver; }, fade: 0.4 });
+      warm(variants('perks/perk_' + p + '_buy')[0]);
+    }
+  }
+  function setPerkMachineProximity(perkId, value) {
+    var p = perkKey(perkId);
+    if (!p || p === 'drink') return 0;
+    machineManual[p] = true;
+    var v = unit(value);
+    applyMachine(p, v);
+    return v;
+  }
+
+  // ---------- crossbow ----------
+  function burnScreamFile(m, opts) {
+    var voice = opts && opts.voice ? String(opts.voice).toLowerCase() : (m != null ? voiceFor({ mob: m }) : (Math.random() < 0.5 ? 'male' : 'female'));
+    return 'crossbow/burn_scream_' + (voice === 'female' ? 'female' : 'male');
+  }
+  function playCrossbow(kind, opts) {
+    opts = opts || {};
+    var ev = CROSSBOW[String(kind || '').toLowerCase()];
+    if (!ev || !ready() || !audible(opts)) return no();
+    if (ev === 'burn_scream') return sfx(burnScreamFile(mobOf(opts), opts), { volume: 0.7, priority: 3, kind: 'zombie' }, opts);
+    if (ev === 'draw_release') warmSetOf('crossbow/');
+    if (ev === 'impact') stopGroup('xbow-flight', 0.06);
+    var cfg = ev === 'draw_release' ? { volume: 0.75, priority: 6, kind: 'gun' } :
+      ev === 'flight' ? { volume: 0.5, priority: 2, group: 'xbow-flight', kind: 'xbow' } :
+      { volume: 0.7, priority: 4, kind: 'xbow' };
+    return sfx('crossbow/' + ev, cfg, opts);
+  }
+
+  var burns = [], burnSerial = 0;
+  function findMob(id) {
+    if (id && typeof id === 'object') return id;
+    var c = shellCtx, list = c && c.game && c.game.zombies;
+    if (list) for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === id) return list[i];
+    return null;
+  }
+  function burnDist(b) {
+    var c = shellCtx, r = b.mob && (b.mob.root || b.mob.g), pl = c && c.player && c.player.position;
+    if (r && r.position && pl) return Math.hypot(r.position.x - pl.x, r.position.z - pl.z);
+    return b.dist == null ? 0 : b.dist;
+  }
+  function burnLevel(b) { return 0.5 * distanceGain(burnDist(b)); }
+  function burnIndex(id) {
+    for (var i = 0; i < burns.length; i++) if (burns[i].id === id || (burns[i].mob && burns[i].mob === id)) return i;
+    return -1;
+  }
+  function startBurn(b) {
+    b.file = pick(variants('crossbow/burn_loop'), 'crossbow/burn_loop');
+    startLoop(b.key, { key: b.key, file: b.file, priority: 1, stealable: true, bus: 'sfx', kind: 'burn', rate: jitterRate(),
+      level: function () { return burnLevel(b); }, wanted: function () { return b.on && b.slot && !gameOver; }, fade: 0.25 });
+  }
+  function arrangeBurns() {
+    burns.sort(function (a, b) { return burnDist(a) - burnDist(b); });
+    burns.forEach(function (b, i) {
+      var slot = i < MAX_BURNS;
+      if (slot && !b.slot) { b.slot = true; startBurn(b); }
+      else if (!slot && b.slot) { b.slot = false; if (loops[b.key]) stopVoice(loops[b.key], 0.2); }
+    });
+  }
+  function setBurning(mobId, on, opts) {
+    if (mobId == null) return false;
+    var i = burnIndex(mobId);
+    if (!on) {
+      if (i < 0) return false;
+      var b = burns.splice(i, 1)[0];
+      b.on = false;
+      if (loops[b.key]) stopVoice(loops[b.key], 0.3);
+      arrangeBurns();
+      return true;
+    }
+    if (!ready() || gameOver) return false;
+    if (i >= 0) return true;
+    var mob = findMob(mobId);
+    var nb = { id: mobId, mob: mob, on: true, slot: false, key: 'burn_' + (++burnSerial), dist: opts && opts.dist,
+      voice: opts && opts.voice, screamAt: now() + 300 + Math.random() * 900 };
+    burns.push(nb);
+    arrangeBurns();
+    return true;
+  }
+  function tickBurns() {
+    if (!burns.length) return;
+    var t = now();
+    for (var i = burns.length - 1; i >= 0; i--) {
+      var b = burns[i];
+      if (b.mob && (isDead(b.mob) || (b.mob.root && b.mob.root.parent === null))) { setBurning(b.id, false); continue; }
+      var l = loops[b.key];
+      if (l && !l.done) {
+        var lv = burnLevel(b);
+        if (Math.abs(lv - (l.target || 0)) > 0.03) loopLevel(l, lv, 0.25);
+      } else if (b.slot && !pendingLoops[b.key] && voices.length < MAX_VOICES - 1) startBurn(b);
+      if (t >= b.screamAt) {
+        b.screamAt = t + 2200 + Math.random() * 3000;
+        var d = burnDist(b);
+        if (b.slot && distanceGain(d) > 0.05 && !(b.mob && b.mob.kind === 'dog') && gate('burn_scream', 1200)) {
+          playCrossbow('burn_scream', { mob: b.mob || b.id, dist: d, voice: b.voice });
+        }
+      }
+    }
+  }
+
   function throttled(key, ms) {
     var t = now();
     if (lastUi[key] != null && t - lastUi[key] < ms) return true;
@@ -1040,14 +1630,39 @@
   }
   function playPoints() {
     if (!active || checkDisabled() || throttled('points', 65)) return no();
-    return play('points_gain', { volume: 0.38, priority: 1, rate: 1 + (Math.random() * 2 - 1) * 0.04 });
+    return sfx('points_gain', { volume: 0.38, priority: 1 });
   }
-  function playBuy() { return play('buy_confirm', { volume: 0.7, priority: 5 }); }
+  function playBuy() { return ready() ? sfx('buy_confirm', { volume: 0.7, priority: 5 }) : no(); }
   function playDenied() {
     if (!active || checkDisabled() || throttled('denied', 180)) return no();
-    return play('buy_denied', { volume: 0.65, priority: 3 });
+    return sfx('buy_denied', { volume: 0.65, priority: 3 });
   }
-  function playPowerup() { return play('powerup_pickup', { volume: 0.75, priority: 6, duck: true }); }
+  function playPowerup() { return ready() ? sfx('powerup_pickup', { volume: 0.75, priority: 6, duck: true, pitch: 0.02, level: 1 }) : no(); }
+
+  // ---------- background behaviour ----------
+  var ambientShots = true, nextAmbient = 0, autoWire = true, shellCtx = null;
+  function resetExtras() {
+    if (seq) { cancel(seq.timer); seq = null; }
+    lastSeq = null; flicker = 0;
+    burns.forEach(function (b) { b.on = false; });
+    burns = [];
+    machine = Object.create(null);
+    machineManual = Object.create(null);
+    nextAmbient = 0;
+    clearWarm();
+  }
+  function tickExtras() {
+    if (!active || held || gameOver || disabled()) return;
+    var t = now();
+    if (ambientShots && !W.__noZombiesAmbientShots) {
+      if (!nextAmbient) nextAmbient = t + 9000 + Math.random() * 12000;
+      else if (t >= nextAmbient) {
+        nextAmbient = t + 14000 + Math.random() * 22000;
+        if (voices.length < MAX_VOICES - 3 && !lastDuck) playAmbienceOneShot(null);
+      }
+    }
+    tickBurns();
+  }
 
   function setLavaProximity(v) {
     var next = unit(v);
@@ -1106,7 +1721,9 @@
       loops: Object.keys(loops),
       loaded: Object.keys(buffers).length,
       fallback: Object.keys(fallback),
-      lava: lava, paused: held,
+      lava: lava, paused: held, flicker: flicker, burning: burns.length,
+      burnVoices: voices.filter(function (v) { return v.kind === 'burn'; }).length,
+      cacheMB: Math.round(cacheBytes / 104857.6) / 10, version: 2,
       masterVolume: levels.master, ambienceLevel: levels.ambience, musicLevel: levels.music,
       polling: poll !== null, contextState: audio ? audio.state : 'none',
       errors: errors.slice()
@@ -1120,6 +1737,16 @@
     playZombieDog: playZombieDog,
     playZombie: playZombie, playGunFire: playGunFire, playGunReload: playGunReload,
     playMysteryBox: playMysteryBox, playPackAPunch: playPackAPunch, playPerk: playPerk,
+    version: 2,
+    playHellhound: playHellhound, playGore: playGore, playBarricade: playBarricade,
+    playAmbienceOneShot: playAmbienceOneShot, setFlickerBuzz: function (v) { flickerManual = true; return setFlickerBuzz(v); },
+    setPerkMachineProximity: setPerkMachineProximity,
+    mysteryBoxMusicMs: mysteryBoxMusicMs, playMysteryBoxSequence: playMysteryBoxSequence,
+    stopMysteryBoxSequence: stopMysteryBoxSequence, mysteryBoxCues: mysteryBoxCues,
+    lastMysteryBoxSequence: function () { return lastSeqPlan ? lastSeqPlan.slice() : null; },
+    playCrossbow: playCrossbow, setBurning: setBurning,
+    setAmbienceOneShots: function (on) { ambientShots = !!on; return ambientShots; },
+    setAutoWire: function (on) { autoWire = !!on; return autoWire; },
     playPoints: playPoints, playBuy: playBuy, playDenied: playDenied, playPowerup: playPowerup,
     setLavaProximity: setLavaProximity,
     setAmbienceLevel: setAmbienceLevel, setMusicLevel: setMusicLevel, setMasterVolume: setMasterVolume,
@@ -1129,16 +1756,177 @@
       unsubs.forEach(function (u) { try { u(); } catch (_) {} });
       unsubs = [];
       disposeGraph();
+      shellCtx = null; watch = null;
       explicitPaused = false;
       lava = 0;
       lastUi = Object.create(null);
     }
   };
 
+  // ---------- automatic gameplay sounds ----------
+  var watch = null;
+  function distTo(c, p) {
+    var pl = c && c.player && c.player.position;
+    if (!pl || !p) return 0;
+    return Math.hypot(p.x - pl.x, p.z - pl.z);
+  }
+  function panTo(c, p) {
+    var pl = c && c.player;
+    if (!pl || !pl.position || !p || typeof pl.yaw !== 'number') return 0;
+    var dx = p.x - pl.position.x, dz = p.z - pl.position.z, d = Math.hypot(dx, dz);
+    if (d < 0.5) return 0;
+    return clamp((Math.cos(pl.yaw) * dx - Math.sin(pl.yaw) * dz) / d * 0.7, -0.7, 0.7);
+  }
+  function at(c, p, extra) {
+    var o = extra || {};
+    o.dist = distTo(c, p); o.pan = panTo(c, p);
+    return o;
+  }
+  function mobPos(e) { var r = e && (e.root || e.g); return r && r.position; }
+  function v2Session(c) {
+    var V = W.__glxZombiesV2, s = V && V.session;
+    return s && (!c || s.c === c) ? s : null;
+  }
+  function onHit(ev) {
+    if (!autoWire || !active || !ev || !ev.entity || !shellCtx) return;
+    var e = ev.entity, p = mobPos(e);
+    if (!p) return;
+    var d = distTo(shellCtx, p);
+    if (watch) watch.hit[e.id] = now();
+    if (isCrossbow(ev.id) || isCrossbow(ev.key)) return;
+    var o = { dist: d * 0.6, pan: panTo(shellCtx, p) };
+    if (ev.headshot) playGore('headshot', o);
+    else if (ev.packed && e.kind !== 'dog' && Math.random() < 0.18) playGore('limb_tear', o);
+    else playGore('bullet_flesh', o);
+  }
+  function observe(c) {
+    if (!autoWire || !c || !c.game || !c.player || !c.player.position) return;
+    var t = now();
+    if (!watch || watch.c !== c) watch = { c: c, mobs: typeof WeakMap === 'function' ? new WeakMap() : null, boards: null, hit: Object.create(null), melee: 0, slow: 0, round: c.game.round, first: true };
+    if (!watch.mobs) return;
+    var s2 = v2Session(c);
+    var melee = c.meleeAnim > watch.melee + 0.01;
+    watch.melee = c.meleeAnim || 0;
+    var list = c.game.zombies || [];
+    var ZA = W.__glxZombiesAni, info = ZA && typeof ZA.zombieInfo === 'function' && (!ZA.enabled || ZA.enabled());
+    for (var i = 0; i < list.length; i++) {
+      var e = list[i], p = mobPos(e);
+      if (!p) continue;
+      var st = watch.mobs.get(e), dog = e.kind === 'dog';
+      if (!st) {
+        st = { hp: e.hp, dead: !!e.dead, atk: false, swing: e.attackAnim || 0, close: false, painAt: 0 };
+        watch.mobs.set(e, st);
+        if (dog && !watch.first && !e.dead && !s2) playHellhound('spawn', at(c, p, { mob: e }));
+        continue;
+      }
+      if (st.dead) continue;
+      var d = distTo(c, p);
+      if (e.dead) {
+        st.dead = true;
+        if (melee && d < 3.2) playGore('melee_hit', at(c, p));
+        if (!dog) playZombie('death_gurgle', at(c, p, { mob: e }));
+        continue;
+      }
+      if (e.hp < st.hp) {
+        if (melee && d < 3.2 && !(watch.hit[e.id] && t - watch.hit[e.id] < 150)) playGore('melee_hit', at(c, p));
+        if (t > st.painAt && !e.v2burn) {
+          st.painAt = t + 900 + Math.random() * 900;
+          if (dog) playHellhound('yelp', at(c, p, { mob: e }));
+          else playZombie('pain', at(c, p, { mob: e }));
+        }
+      }
+      st.hp = e.hp;
+      var attacking = false;
+      if (d < 8) {
+        if (info) { var zi = ZA.zombieInfo(e); attacking = !!(zi && zi.attacking); }
+        if ((e.attackAnim || 0) > st.swing + 0.01) attacking = true;
+        st.swing = e.attackAnim || 0;
+      }
+      if (attacking && !st.atk && !dog) playZombie('attack_scream', at(c, p, { mob: e }));
+      st.atk = attacking;
+      if (!st.close && d < 4 && !dog) { st.close = true; if (Math.random() < 0.5) playZombie('snarl_close', at(c, p, { mob: e })); }
+      else if (st.close && d > 8) st.close = false;
+      if (dog && d < 10 && !st.pantAt) st.pantAt = t + 1500 + Math.random() * 2000;
+      if (dog && st.pantAt && t > st.pantAt) { st.pantAt = t + 4000 + Math.random() * 4000; if (d < 10) playHellhound('pant', at(c, p, { mob: e })); }
+    }
+    var wins = s2 && s2.world && s2.world.barriers ? s2.world.barriers : (c.models && typeof c.models.windows === 'function' ? c.models.windows() : null);
+    if (wins) {
+      var newRound = c.game.round !== watch.round;
+      if (!watch.boards || watch.wins !== wins) {
+        watch.boards = Object.create(null); watch.wins = wins;
+        for (var id0 in wins) watch.boards[id0] = wins[id0].boards;
+      } else {
+        for (var id in wins) {
+          var w = wins[id], was = watch.boards[id];
+          if (was === w.boards) continue;
+          watch.boards[id] = w.boards;
+          if (was == null || !w.data) continue;
+          if (w.boards < was) playBarricade('rip', at(c, w.data));
+          else if (!newRound) playBarricade('repair', at(c, w.data));
+        }
+      }
+    }
+    watch.round = c.game.round;
+    if (s2) {
+      var live = s2.burns || [];
+      for (var j = 0; j < live.length; j++) if (live[j].e && burnIndex(live[j].e) < 0) setBurning(live[j].e, true);
+      for (var q = burns.length - 1; q >= 0; q--) {
+        var bb = burns[q];
+        if (bb.mob && bb.auto && !bb.mob.v2burn) setBurning(bb.id, false);
+      }
+      for (j = 0; j < live.length; j++) { var ix = live[j].e ? burnIndex(live[j].e) : -1; if (ix >= 0) burns[ix].auto = true; }
+    }
+    watch.first = false;
+    if (t - watch.slow < 200) return;
+    watch.slow = t;
+    var pl = c.player.position, A = c.layout;
+    var perks = s2 && s2.world && s2.world.perks ? s2.world.perks : (A && A.perks);
+    if (perks && perks.length) {
+      var best = Object.create(null);
+      for (var k = 0; k < perks.length; k++) {
+        var pk = perks[k], key = perkKey(pk.id);
+        if (!key || key === 'drink') continue;
+        var dd = Math.hypot(pk.x - pl.x, pk.z - pl.z) + Math.abs((pk.y || 0) - pl.y) * 2;
+        var prox = dd >= 9 ? 0 : Math.round(Math.pow(1 - Math.max(0, dd - 1.5) / 7.5, 1.5) * 20) / 20;
+        if (!(best[key] >= prox)) best[key] = prox;
+      }
+      for (var mk in best) {
+        if (machineManual[mk]) continue;
+        if (best[mk] !== (machine[mk] || 0) || (best[mk] > 0 && !loops['perk_machine_' + mk] && !pendingLoops['perk_machine_' + mk] && voices.length < MAX_VOICES - 2)) applyMachine(mk, best[mk]);
+      }
+    }
+    if (A && !flickerManual) {
+      var near = Infinity;
+      if (A.streetlamps) for (var n = 0; n < A.streetlamps.length; n += 2) {
+        var l = A.streetlamps[n];
+        near = Math.min(near, Math.hypot(l.x - pl.x, l.z - pl.z) + Math.abs((l.y || 0) - pl.y));
+      }
+      if (A.mysteryBoxes) near = Math.min(near, Math.hypot(pl.x, pl.z - 25.3) + Math.max(0, Math.abs(pl.y - 3) - 3));
+      var fz = near >= 10 ? 0 : Math.round((1 - near / 10) * 10) / 10;
+      if (fz !== flicker) setFlickerBuzz(fz);
+    }
+    var hk = Object.keys(watch.hit);
+    if (hk.length > 64) watch.hit = Object.create(null);
+  }
+  var flickerManual = false;
+
+  function boxCue(name) {
+    return function (d) {
+      d = d || {};
+      if (name === 'vanish') return;
+      if (name === 'finalReveal') {
+        var B = W.__glxZombiesBox;
+        try { if (B && B.info && B.info().phase === 'bear') return; } catch (_) {}
+      }
+      return playMysteryBox(name, d.dist != null || d.volume != null ? d : undefined);
+    };
+  }
+
   // Optional adapter for Grook's separate Zombies shell. Registration is inert.
   var module = {
     init: function (ctx) {
       if (disabled()) return;
+      shellCtx = ctx || null; watch = null;
       if (ctx && ctx.audio && ctx.audio.context) attach(ctx.audio);
       explicitPaused = false;
       var a = ctx && ctx.audio;
@@ -1159,14 +1947,39 @@
           dogRoundStart: function (d) { return playDogRoundStart(d && d.round); },
           dogRoundEnd: function (d) { return playDogRoundEnd(d && d.round); },
           zombieDog: function (d) { return playZombieDog(d && d.kind, d); },
-          mysteryBox: function (d) { return playMysteryBox(d.phase); },
+          hellhound: function (d) { return playHellhound(d && d.kind, d); },
+          mysteryBox: function (d) { return playMysteryBox(d.phase, d.dist != null || d.volume != null ? d : undefined); },
           packAPunch: function (d) { return playPackAPunch(d.phase); },
           perk: function (d) { return playPerk(d.id); },
           points: function () { return playPoints(); },
           buy: function () { return playBuy(); },
           denied: function () { return playDenied(); },
-          powerup: function () { return playPowerup(); }
+          powerup: function () { return playPowerup(); },
+          gore: function (d) { return playGore(d.kind, d); },
+          barricade: function (d) { return playBarricade(d.kind, d); },
+          ambience: function (d) { return playAmbienceOneShot(d.kind, d); },
+          crossbow: function (d) { return playCrossbow(d.kind || d.phase, d); },
+          arrow_impact: function (d, c) {
+            var cc = c || shellCtx;
+            return playCrossbow('impact', d.at && cc ? at(cc, d.at) : {});
+          },
+          fire_burn_loop: function (d) {
+            // Per-mob burn loops are followed from the v2 session in update().
+            if (d && d.phase === 'stop') burns.slice().forEach(function (b) { if (b.auto) setBurning(b.id, false); });
+          },
+          lightning_strike: function (d, c) {
+            var cc = c || shellCtx;
+            return playHellhound('spawn', d.at && cc ? at(cc, d.at) : {});
+          }
         };
+        ['lidCreak', 'cycleTick', 'finalReveal', 'lidClose', 'bearLaugh', 'shake', 'flyOff', 'vanish', 'landThud'].forEach(function (n) {
+          cues['mysteryBox.' + n] = boxCue(n);
+        });
+        var V = W.__glxZombiesV2, P = V && V.data && V.data.PERKS;
+        if (P) Object.keys(P).forEach(function (id) {
+          var def = P[id];
+          if (def && def.jingleId && perkKey(id)) cues[def.jingleId] = function (d) { return playPerk((d && d.id) || id); };
+        });
         Object.keys(cues).forEach(function (k) { a.register('muzic.' + k, cues[k]); });
       }
       var owner = (ctx && ctx.api) || W.__glxZombies;
@@ -1175,9 +1988,11 @@
         unsubs.push(owner.on('mode:resume', function () { setPaused(false); }));
         unsubs.push(owner.on('mode:gameover', function () { playGameOver(); }));
         unsubs.push(owner.on('gun:pack', function () { playPackAPunch('upgrade'); }));
-        unsubs.push(owner.on('gun:equip', function () {
+        unsubs.push(owner.on('gun:equip', function (ev) {
           voices.slice().forEach(function (v) { if (v.group === 'reload') stopVoice(v, 0.08); });
+          if (ev && isCrossbow(ev.id)) warmSetOf('crossbow/');
         }));
+        unsubs.push(owner.on('gun:hit', onHit));
       }
       // Start the session promptly; sounds become available as they decode.
       init();
@@ -1188,6 +2003,13 @@
     },
     update: function (ctx) {
       if (!active || !ctx) return;
+      if (!held && !gameOver) {
+        shellCtx = ctx;
+        try { observe(ctx); } catch (err) {
+          if (errors.length < 20) errors.push('auto: ' + String(err && err.message || err));
+          autoWire = false;
+        }
+      }
       var value = ctx.lavaProximity;
       if (value == null && ctx.visuals) value = ctx.visuals.lavaProximity;
       if (typeof value === 'number') { setLavaProximity(value); return; }

@@ -8,8 +8,8 @@
      var A=W.__glxZombiesAni;if(!A)return;
      A.setDedicated(true);
      animSubs=[
-       c.api.on('gun:fire',function(e){A.triggerGunFire(e.id);}),
-       c.api.on('gun:reload',function(e){A.triggerGunReload(e.id,e.weapon.reloadTotal*1000);}),
+       c.api.on('gun:fire',function(e){A.triggerGunFire(c.v2hud?c.v2hud.anim(e.id):e.id);}),
+       c.api.on('gun:reload',function(e){A.triggerGunReload(c.v2hud?c.v2hud.anim(e.id):e.id,e.weapon.reloadTotal*1000);}),
        c.api.on('gun:reloaded',function(){A.cancelGunReload();}),
        c.api.on('gun:equip',function(){A.cancelGunReload();})
      ];
@@ -19,12 +19,13 @@
      var A=W.__glxZombiesAni;
      if(!A||!A.sampleGun){c.guns.animate(c.gunId);return;}
      var id=c.gunId,v=c.viewmodels[id],rig=v&&v.model.userData.rig;
-     var q=A.sampleGun(id,Math.max(.001,dt),c.player.sprinting&&c.player.moving);
+     var prof=c.v2hud?c.v2hud.anim(id):id;
+     var q=A.sampleGun(prof,Math.max(.001,dt),c.player.sprinting&&c.player.moving);
      if(rig){
        // Use weapon-specific recoil toward the camera and a clear reload motion.
        var w=c.weapons[id];
        rig.position.set(q.px,q.py,Math.max(0,Math.abs(q.pz)));
-       rig.rotation.set(w.recoil*(id===212?.22:.30)+(w.reloadLeft>0?-q.rx:0),q.ry,q.rz);
+       rig.rotation.set(w.recoil*(prof===212?.22:.30)+(w.reloadLeft>0?-q.rx:0),q.ry,q.rz);
      }
    },
    dispose:function(){
@@ -49,7 +50,7 @@
      C=c;cache={};promptKey='';
      var U=ui();if(!U)throw new Error('Zombies HUD unavailable');
      U.enter({source:'shell',round:1,points:c.game.points,touch:c.phone,touchControls:true,controller:false,animate:false});
-     U.setLoadout(c.guns.all().map(function(w){return {id:w.id,clip:w.ammo,reserve:w.reserve,mag:w.capacity};}),0);
+     U.setLoadout(c.guns.all().map(function(w){return c.v2hud?c.v2hud.weapon(w):{id:w.id,clip:w.ammo,reserve:w.reserve,mag:w.capacity};}),0);
 
      on('start',function(d,e){e.preventDefault();});
      on('weapon-swap',function(d,e){e.preventDefault();if(d.id)c.guns.equip(d.id);cache.weapon='';});
@@ -84,7 +85,9 @@
      if(changed('remaining',g.remaining))U.setRemaining(g.remaining||0);
      if(changed('points',g.points))U.setPoints(g.points);
      var key=[w.id,w.ammo,w.reserve,w.packed,w.reloadLeft>0].join('|');
-     if(changed('weapon',key)){
+     if(c.v2hud){if(c.gameplay.v2.hudDirty){c.gameplay.v2.hudDirty=false;cache.weapon='';var sl=c.guns.all();U.setLoadout(sl.map(c.v2hud.weapon),c.guns.slots().indexOf(w.id));}
+       if(changed('weapon',key)){var hw=c.v2hud.weapon(w);hw.reloading=w.reloadLeft>0;U.setWeapon(hw);}}
+     else if(changed('weapon',key)){
        c.guns.all().forEach(function(a){
          if(a.id!==w.id)U.setWeapon({id:a.id,clip:a.ammo,reserve:a.reserve,mag:a.capacity,upgraded:a.packed});
        });
@@ -92,10 +95,10 @@
      }
      var health=Math.ceil(c.player.health)+'|'+c.player.maxHealth;
      if(changed('health',health))U.setHealth(Math.ceil(c.player.health),c.player.maxHealth);
-     var perks=g.perks.map(function(p){return perkMap[p];}).filter(Boolean);
+     var perks=c.v2hud?c.v2hud.perks():g.perks.map(function(p){return perkMap[p];}).filter(Boolean);
      if(changed('perks',perks.join(',')))U.setPerks(perks);
      var p=c.gameplay&&c.gameplay.prompt;
-     var pk=p?[p.type,p.id,p.cost,p.label].join('|'):'';
+     var pk=p?[p.type,p.id,p.cost,p.label,p.state,p.subtitle,p.state==='rolling'?p.weapon:''].join('|'):'';
      if(pk!==promptKey){
        promptKey=pk;
        if(!p)U.setPrompt(null);
@@ -105,6 +108,7 @@
            cfg.state=p.label==='Rolling…'?'rolling':p.cost===null?'offer':'idle';
          }
          if(p.type==='barrier'){cfg.hold=true;cfg.holdMs=500;}
+         if(c.v2hud)c.v2hud.prompt(p,cfg);
          U.setPrompt(cfg);
        }
      }

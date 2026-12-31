@@ -87,6 +87,8 @@
      obj.position.set(d.x,d.y,d.z);
      obj.rotation.y=Math.atan2(-d.nx,-d.nz);
      obj.scale.set(1.33,1.25,1);
+     var fr=obj.getObjectByName('Frame');
+     if(fr&&fr.isMesh){st.noFrame=st.noFrame||new T.MeshBasicMaterial({visible:false});fr.material=st.noFrame;}
      st.group.add(obj);
      var planks=[];
      obj.traverse(function(o){if(/^Plank_?[1-6]$/.test(o.name))planks.push(o);});

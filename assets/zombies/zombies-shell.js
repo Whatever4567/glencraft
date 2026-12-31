@@ -60,7 +60,7 @@
   const ORDER = ['earth', 'streetview', 'skulpter', 'modelz', 'animations', 'visualz', 'muzic', 'bugz', 'dezign'];
   const GUN_DEFS = {
     pistol: {id: 212, key: 'pistol', name: 'Highland pistol', dmg: 7, range: 36, rate: 0.25, mag: 12, rl: 1.6, kick: 0.035, reserve: 60},
-    rifle: {id: 213, key: 'rifle', name: 'Highland rifle', dmg: 20, range: 72, rate: 1.0, mag: 5, rl: 2.4, kick: 0.08, reserve: 40},
+    rifle: {id: 213, key: 'rifle', name: 'Highland rifle', dmg: 20, range: 72, rate: 0.12, mag: 5, rl: 2.4, kick: 0.08, reserve: 40, autoFire: true},
     raygun: {id: 214, key: 'raygun', name: 'Clyde Ray Gun', dmg: 120, range: 60, rate: 0.45, mag: 20, rl: 2.2, kick: 0.06, reserve: 160}
   };
   const modules = new Map();
@@ -527,6 +527,7 @@
       root: root,
       update(c, dt) {
         if (Z402.noArms) { root.visible = false; return; }
+        if (c.viewMode) { root.visible = false; return; }
         root.visible = true;
         const id = c.gunId, v = c.viewmodels[id], w = c.weapons[id];
         if (!v || !w) return;
@@ -568,7 +569,7 @@
       const d = c.weaponDefs[id];
       c.weapons[id] = {id: id, key: d.key, name: d.name, owned: id !== 214, ammo: d.mag, reserve: d.reserve,
         capacity: d.mag, damage: d.dmg, range: d.range, rate: d.rate, reloadDuration: d.rl,
-        cooldown: 0, reloadLeft: 0, reloadTotal: d.rl, packed: false, recoil: 0, autoReload: 0};
+        cooldown: 0, reloadLeft: 0, reloadTotal: d.rl, packed: false, recoil: 0, autoReload: 0, autoFire: !!d.autoFire};
       const holder = new T.Group();
       holder.name = 'glx-zombies-' + d.key;
       holder.position.set(id === 212 ? .27 : .30, id === 212 ? -.145 : -.18, id === 212 ? -.34 : -.32);
@@ -796,13 +797,73 @@
     return api;
   }
 
+
+  function attachPlayerBody(c) {
+    const T = c.THREE;
+    try {
+      let src = null;
+      try { if (typeof worldModel !== 'undefined' && worldModel) src = worldModel; } catch (_) {}
+      if (!src && typeof buildPlayerModel === 'function') {
+        src = buildPlayerModel(false);
+        try { if (typeof dressModel === 'function') dressModel(src); } catch (_) {}
+      }
+      if (!src) return;
+      const body = src.clone(true);
+      body.name = 'glx-zombies-player';
+      body.visible = false;
+      body.traverse(o => { o.frustumCulled = false; });
+      c.scene.add(body);
+      c.body3p = body;
+      const gun = c.viewmodels[c.gunId] && c.viewmodels[c.gunId].model.clone(true);
+      if (gun) {
+        gun.position.set(0.28, 1.15, 0.35);
+        gun.rotation.set(-0.2, Math.PI, 0);
+        gun.scale.setScalar(1);
+        body.add(gun);
+        c.gun3p = gun;
+        c.gun3p.visible = false;
+      }
+    } catch (e) { console.error('[Zombies] player body', e); }
+  }
+
   // ---------- Movement and controls ----------
   function inPlaying() { return state === 'playing' && !!ctx; }
   function updateCamera(c, dt) {
     const p = c.player;
-    c.camera.position.set(p.position.x, p.position.y + p.eye, p.position.z);
-    c.camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ');
+    const mode = c.viewMode || 0;
+    if (!mode) {
+      c.camera.position.set(p.position.x, p.position.y + p.eye, p.position.z);
+      c.camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ');
+    } else {
+      const dist = 4.2;
+      const back = mode === 2 ? -1 : 1;
+      const cp = Math.cos(p.pitch), sp = Math.sin(p.pitch);
+      const fx = -Math.sin(p.yaw) * cp, fy = sp, fz = -Math.cos(p.yaw) * cp;
+      c.camera.position.set(
+        p.position.x - fx * dist * back,
+        p.position.y + p.eye + 0.35 - fy * dist * back,
+        p.position.z - fz * dist * back
+      );
+      c.camera.lookAt(p.position.x, p.position.y + p.eye * 0.85, p.position.z);
+    }
+    if (c.body3p) {
+      c.body3p.visible = mode !== 0;
+      c.body3p.position.copy(p.position);
+      c.body3p.rotation.y = p.yaw;
+    }
+    if (c.fpArms) c.fpArms.visible = mode === 0;
+    if (c.viewmodels) Object.keys(c.viewmodels).forEach(key => {
+      const id = Number(key);
+      const v = c.viewmodels[id];
+      if (!v) return;
+      if (mode !== 0) v.holder.visible = false;
+      else v.holder.visible = id === c.gunId;
+    });
+    if (c.gun3p) c.gun3p.visible = mode !== 0;
     c.camera.updateMatrixWorld(true);
+  }
+  function cycleZombieView(c) {
+    c.viewMode = ((c.viewMode || 0) + 1) % 3;
   }
   function move(c, dt) {
     const p = c.player, k = c.input.keys, input = c.input;
@@ -1222,7 +1283,9 @@
         if (onShared || tracked) {
           if (type === 'pointerdown' && inPlaying()) {
             const btn = target.closest('button');
-            if (btn && Object.prototype.hasOwnProperty.call(BUTTONS,btn.id)) {
+            if (btn && btn.id === 'bCam') {
+              cycleZombieView(c);
+            } else if (btn && Object.prototype.hasOwnProperty.call(BUTTONS,btn.id)) {
               try { btn.setPointerCapture(id); c.sharedTouch.captures.set(id,btn); } catch (_) {}
               c.input.padUsed = c.input.padUsed && !!(input.padX||input.padY);
               pressAction(c,'touch:'+id,BUTTONS[btn.id],true);
@@ -1266,6 +1329,7 @@
             }
             if(look&&look.id===id)look=null;
             if(tapPointers.delete(id)&&!Array.from(tapPointers.values()).some(q=>!q.look))input.tapFire=false;
+            c.input.touchFire=input.tapFire;
             releaseAction(c,'touch:'+id,type==='pointercancel');
           }
           if(e.cancelable && type!=='mousemove')e.preventDefault();
@@ -1291,9 +1355,15 @@
             input.keys[code] = true;
             if (!e.repeat) {
               if (code === 'KeyR') c.guns.reload();
+              if (c.guns.equipSlot) {
+                if (code === 'Digit1') c.guns.equipSlot(0);
+                if (code === 'Digit2') c.guns.equipSlot(1);
+                if (code === 'Digit3') c.guns.equipSlot(2);
+              } else {
               if (code === 'Digit1') c.guns.equip(212);
               if (code === 'Digit2') c.guns.equip(213);
               if (code === 'Digit3') c.guns.equip(214);
+              }
               if (code === 'KeyQ') c.guns.toggle();
               if (code === 'Space') input.jump = true;
               if (code === 'KeyF' || code === 'KeyE') { input.interactHeld = true; api.interact('press'); }
@@ -1540,6 +1610,7 @@
       c.baseFov = c.camera.fov;
       c.guns = makeGuns(c);
     c.arms402 = makeArms(c);
+    attachPlayerBody(c);
       buildHud(c);
       mountSharedTouch(c);
       installInput(c);

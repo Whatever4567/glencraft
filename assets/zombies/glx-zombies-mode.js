@@ -54,7 +54,8 @@
    G.total=g.dogRound?Math.min(16,6+Math.floor(r/5)*2):(r<=5?counts[r]:Math.min(60,24+(r-5)*4));
    G.toSpawn=G.total;g.remaining=G.total;
    G.maxAmmoDropped=false;
-   Object.keys(G.windows).forEach(function(id){
+   if(G.v2)G.v2.beginRound(r);
+   else Object.keys(G.windows).forEach(function(id){
      var w=G.windows[id];
      if(w.boards===0)c.models.setBoards(id,3);
    });
@@ -78,6 +79,7 @@
      restoreAtmosphere();
    }else cue('roundEnd',{round:c.game.round});
    banner('ROUND '+c.game.round+' SURVIVED','Get ready for the next round',3);
+   if(G.v2)G.v2.endRound(c.game.round);
  }
 
  function chooseWindow(){
@@ -124,8 +126,7 @@
    var w=null,pos=position?new T.Vector3(position[0],position[1],position[2]):null;
    if(!pos){
      if(kind==='dog')pos=directSpot();
-     else if(G.forceDirect)pos=directSpot();
-     else{w=chooseWindow();if(w)pos=vec(w.data.outside);else pos=directSpot();}
+     else{w=chooseWindow();if(w)pos=vec(w.data.outside);else return null;}
    }
    if(!pos)return null;
    var look=kind;
@@ -154,6 +155,7 @@
    // Bind the animation module to named pivots is not needed for the skinned rig.
    root.userData.glxZombie=e;
    G.zombies.push(e);
+   if(G.v2)G.v2.tune(e,r);
    if(kind!=='dog'){
      // The dedicated animation adapter drives these skinned bones.
    }else{
@@ -168,6 +170,7 @@
  }
 
  function damage(e,amount,head){
+   if(G.v2)return G.v2.damage(e,amount,head);
    if(!e||e.dead||G.over)return;
    if(G.instaTime>0)amount=e.hp;
    e.hp-=amount;e.flinch=.25;
@@ -175,6 +178,7 @@
    if(e.hp<=0)kill(e,head);
  }
  function kill(e,head){
+   if(G.v2)return G.v2.kill(e,head);
    if(e.dead)return;
    e.dead=true;e.alive=false;e.hp=0;e.fall=0;
    G.c.game.kills++;if(head)G.c.game.headshots=(G.c.game.headshots||0)+1;
@@ -216,6 +220,7 @@
    var i=G.drops.indexOf(d);if(i>=0)G.drops.splice(i,1);
  }
  function collect(d){
+   if(G.v2)return G.v2.collect(d);
    var c=G.c,type=d.kind;clearDrop(d);cue('powerup');
    if(type==='maxammo'){c.guns.refill();c.game.grenades={lethal:4,tactical:3};}
    else if(type==='instakill')G.instaTime=25;
@@ -230,6 +235,7 @@
    if(name&&W.__zombiesUI)W.__zombiesUI.setPowerup(name,type==='instakill'||type==='double'?25:3);
  }
  function hurt(n){
+   if(G.v2)return G.v2.hurt(n);
    if(!G||G.over||G.invulnerable)return;
    var p=G.c.player;
    p.health-=n;G.hurtTime=0;
@@ -272,7 +278,7 @@
    if(e.kind==='dog'){e.v.animate(e,dt,t,c.player.position);return;}
    var d=dist(e.root.position,c.player.position);
    c.models.updateLod(e.v,d);
-   e.root.visible=d<75;
+   e.root.visible=d<75&&!e.v2hidden;
    if(d>55)return;
    if(A&&A.poseDedicated){
      if(!e.zgSpawnSeen){e.zgSpawnSeen=true;if(A.enabled()&&e.state==='hunt')A.triggerSpawn(e);}
@@ -397,6 +403,8 @@
    var d=dist(pos,p),dy=Math.abs(p.y-pos.y);
    var ZA=W.__glxZombiesAni,fair=!!(ZA&&ZA.meleeStep&&ZA.enabled&&ZA.enabled());
    if(ZA&&ZA.speedStep)ZA.speedStep(e,c.game.round);
+   if(e.v2slow>0)dt*=.3;
+   if(e.state==='barrier'&&G.v2&&e.window.v2){G.v2.barrierStep(e,dt);return;}
    if(e.state==='barrier'){
      var w=e.window,inside=vec(w.data.inside),outside=vec(w.data.outside);
      e.root.rotation.y=Math.atan2(inside.x-outside.x,inside.z-outside.z);
@@ -492,6 +500,7 @@
 
    // Recover an enemy that has been stuck or left far behind.
    if(e.stuck>5||d>85){
+     if(G.v2&&G.v2.recover(e))return;
      var spot=directSpot();
      if(spot){pos.copy(spot);e.stuck=0;e.path=null;}
      else e.stuck=3;
@@ -507,6 +516,7 @@
    return Math.hypot(p.x-d.x,p.z-z);
  }
  function findInteract(){
+   if(G.v2)return G.v2.findInteract();
    var c=G.c,p=c.player.position,A=c.layout,best=null,bd=Infinity;
    function consider(type,id,d,cost,label,action,range){
      if(Math.abs(p.y-d.y)>1.6)return;
@@ -640,7 +650,7 @@
    });
    combatSound('melee');
    if(best){
-     damage(best,150+G.c.game.round*15,false);
+     damage(best,(150+G.c.game.round*15)*(G.v2&&G.v2.mods.melee||1),false);
      best.stun=Math.max(best.stun||0,.35);
      if(W.__zombiesUI)W.__zombiesUI.triggerHitmarker(false);
    }
@@ -659,7 +669,7 @@
    });
    if(gr.kind==='lethal'){
      var pd=c.player.position.distanceTo(pos);
-     if(pd<2.2)hurt(Math.round(25*(1-pd/2.2)));
+     if(pd<2.2){if(G.v2)G.v2.hurt(Math.round(25*(1-pd/2.2)),'blast');else hurt(Math.round(25*(1-pd/2.2)));}
    }
    G.group.remove(gr.object);
    gr.object.geometry.dispose();gr.object.material.dispose();
@@ -725,13 +735,11 @@
    G.zombieLight=new T.HemisphereLight(0xffe3c2,0x8b5140,.95);
    G.zombieLight.userData.clydeFill=true;group.add(G.zombieLight);G.baseLight=.85;
    G.localLight=new T.PointLight(0xffd9b0,1.05,24,1.3);group.add(G.localLight);
-   G.lavaLight=new T.PointLight(0xff641c,2.2,25,1.4);
-   G.lavaLight.position.set(c.layout.pit.x,1.5,c.layout.pit.z);group.add(G.lavaLight);
 
    G.fogColor=c.scene.fog?c.scene.fog.color.clone():new T.Color(0x392b31);
 
    // Chalk-style wall weapon markers.
-   c.layout.wallbuys.forEach(function(d){
+   if(!(W.__glxZombiesV2&&W.__glxZombiesV2.enabled()))c.layout.wallbuys.forEach(function(d){
      var cv=document.createElement('canvas');cv.width=256;cv.height=128;var x=cv.getContext('2d');
      x.fillStyle='rgba(20,22,24,.75)';x.fillRect(0,0,256,128);
      x.strokeStyle='#eee8d8';x.lineWidth=5;x.strokeRect(3,3,250,122);
@@ -772,6 +780,7 @@
        return;
      }
      if(!ev.hit)return;
+     if(!ev.hit||ev.v2)return;
      var T=G.T,geo=new T.BufferGeometry();
      var start=ev.origin.clone().addScaledVector(ev.direction,.6);
      start.y-=.12;
@@ -799,6 +808,8 @@
      collectAll:function(){G.drops.slice().forEach(collect);},
      get prompt(){return G.prompt;}
    };
+   if(W.__glxZombiesV2&&W.__glxZombiesV2.enabled())W.__glxZombiesV2.attach(c,G,{cue:cue,banner:banner,points:points,spend:spend,alive:alive,
+     spawn:spawn,directSpot:directSpot,drop:drop,clearDrop:clearDrop,restoreAtmosphere:restoreAtmosphere,traceSphere:traceSphere,distanceToDoor:distanceToDoor});
   },
   start:function(c){
    var V=W.__glxZombiesVisuals;
@@ -813,7 +824,7 @@
      V.placeLavaPool(36,-4.98,55,2.4);
      V.placeLavaPool(57,-4.98,-4,2.2);
      V.placeLavaPool(-57,-4.98,0,2.2);
-     V.placeNeonSign('packapunch',0,5.0+3.8,-49.65,0,.8);
+     V.placeNeonSign('packapunch',0,c.layout.packAPunch.y+2.7,c.layout.packAPunch.z-.6,0,.5);
    }
    G.fogColor=c.scene.fog?c.scene.fog.color.clone():new c.THREE.Color(0x392b31);
    beginRound(1);
@@ -821,6 +832,7 @@
   },
   interact:function(c,phase,dt){
    if(!G||G.over)return;
+   if(G.v2)return G.v2.interact(phase,dt);
    var p=findInteract();
    if(phase==='press'){
      G.repairTime=0;
@@ -836,11 +848,14 @@
    G.instaTime=Math.max(0,G.instaTime-dt);G.doubleTime=Math.max(0,G.doubleTime-dt);
    updateCombat(dt);
    if(G.over)return;
+   if(!G.v2){
    G.hurtTime+=dt;
    if(G.hurtTime>4&&p.health<p.maxHealth)p.health=Math.min(p.maxHealth,p.health+35*dt);
+   }
 
    // Softened tactical-drop damage.
-   if(!p.grounded){
+   if(G.v2){G.fallFrom=null;}
+   else if(!p.grounded){
      if(G.fallFrom==null)G.fallFrom=pos.y;
      G.fallFrom=Math.max(G.fallFrom,pos.y);
    }else if(G.fallFrom!=null){
@@ -854,7 +869,13 @@
    }else{
      G.spawnTimer-=dt;
      var max=c.phone?10:16;
-     if(G.toSpawn>0&&G.spawnTimer<=0&&alive()<max){
+     if(G.v2){
+       var vr=W.__glxZombiesV2.data.RULES.rounds;max=c.phone?vr.activePhone:vr.activeDesktop;
+       if(G.toSpawn>0&&G.spawnTimer<=0&&alive()<max){
+         if(G.v2.spawnNext())G.toSpawn--;
+         G.spawnTimer=c.game.dogRound?W.__glxZombiesV2.data.RULES.dogs.delay:W.__glxZombiesV2.spawnDelay(c.game.round);
+       }
+     }else if(G.toSpawn>0&&G.spawnTimer<=0&&alive()<max){
        G.forceDirect=false;
        var e=spawn(c.game.dogRound?'dog':null);
        if(e){G.toSpawn--;}
@@ -862,6 +883,7 @@
      }
    }
    if(G.zombies.some(function(e){return !e.dead&&e.state==='hunt';}))c.map.updateFlow(pos,t,false);
+   if(G.v2)for(var vi=0;vi<G.zombies.length;vi++)G.v2.enemyPre(G.zombies[vi],dt);
    G.zombies.slice().forEach(function(e){updateEnemy(e,dt);if(e.root.parent)animate(e,dt,t);});
 
    if(G.intermission<=0&&G.toSpawn===0&&alive()===0)endRound();
@@ -886,19 +908,21 @@
    });
 
    var bp=c.models.props().box;
-   if(G.box.state==='rolling'){
+   if(G.v2){}
+   else if(G.box.state==='rolling'){
      G.box.time-=dt;
      if(G.box.time<=0){G.box.state='offer';G.box.time=10;var roll=Math.random();G.box.weapon=roll<.32?214:roll<.66?212:213;}
-   }else if(G.box.state==='offer'){
+   }else if(G.box.state==='offer'&&!G.v2){
      G.box.time-=dt;
      if(G.box.time<=0){G.box.state='idle';if(G.box.uses>=4)moveBox();}
    }
    if(!bp.lid)bp.lid=bp.object.getObjectByName('Lid')||null;
-   if(bp.lid)bp.lid.rotation.x+=((G.box.state==='idle'?0:-1.35)-bp.lid.rotation.x)*Math.min(1,dt*6);
+   if(bp.lid&&!(G.v2&&G.v2.boxOwned))bp.lid.rotation.x+=((G.box.state==='idle'?0:-1.35)-bp.lid.rotation.x)*Math.min(1,dt*6);
    var pap=c.models.props().pap.object;
    if(!pap.userData.gears)pap.userData.gears=[pap.getObjectByName('Gear_L'),pap.getObjectByName('Gear_R')];
    pap.userData.gears.forEach(function(g,i){if(g)g.rotation.z+=dt*(i?1:-1)*1.5;});
 
+   if(G.v2){G.v2.update(dt,t);if(G.over)return;G.promptTime=1;}
    G.promptTime=(G.promptTime||0)-dt;
    if(G.promptTime<=0){
      G.promptTime=.1;G.prompt=findInteract();
@@ -907,8 +931,7 @@
    c.game.zone=c.layout.zones[c.map.zoneAt(pos.x,pos.y,pos.z)].name;
 
    G.localLight.position.set(pos.x,pos.y+3.2,pos.z);
-   G.lavaLight.intensity=2+Math.sin(t*5)*.2+Math.sin(t*8.3)*.15;
-   c.lavaProximity=pos.y<1&&pos.y>-1?clamp(1-Math.hypot(pos.x-c.layout.pit.x,pos.z-c.layout.pit.z)/18,0,1):0;
+   c.lavaProximity=0;
 
    var dogFog=c.game.dogRound&&!G.maxAmmoDropped;
    G.fogMix+=((dogFog?1:0)-G.fogMix)*Math.min(1,dt*2);
@@ -929,6 +952,7 @@
   },
   dispose:function(c){
    if(!G)return;
+   if(G.v2)G.v2.dispose();
    G.subs.forEach(function(f){f();});
    G.zombies.slice().forEach(remove);
    G.drops.slice().forEach(clearDrop);

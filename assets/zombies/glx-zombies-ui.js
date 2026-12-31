@@ -119,7 +119,7 @@
   function ammo(v) { return v === Infinity ? Infinity : Math.max(0, Math.floor(num(v, 0))); }
   function ammoText(v) { return v === Infinity ? '\u221e' : fmt(v); }
   var RAYGUN = svg('<circle cx="26" cy="20" r="13" fill="currentColor"/><rect x="34" y="13" width="30" height="14" fill="currentColor"/><path d="M70 8v24M80 9v22M90 10v20M100 11v18" stroke="currentColor" stroke-width="5"/><path d="M104 14l12 6-12 6Z" fill="currentColor"/><rect x="42" y="2" width="26" height="8" rx="4" fill="#2dff5e"/><path d="M30 32l7 14h10l-6-15Z" fill="currentColor"/>', '0 0 120 48');
-  function icon(g) { return g && (g.id === 214 || g.key === 'raygun') ? RAYGUN : g && (g.id === 213 || g.key === 'musket' || g.kind === 'musket' || g.kind === 'rifle') ? MUSKET : PISTOL; }
+  function icon(g) { if (g && String(g.id) === '4099') return '<img src="assets/zombies/models/guns/raygun_box_icon.png" alt="" style="width:100%;height:100%;object-fit:contain">'; return g && g.id === 214 ? RAYGUN : g && (g.id === 213 || g.key === 'musket' || g.key === 'rifle' || g.kind === 'musket' || g.kind === 'rifle') ? MUSKET : PISTOL; }
   function gunName(g) { return g.upgraded ? g.upgradedName : g.name; }
   function perkId(v) {
     if (v && typeof v === 'object') v = v.id;
@@ -309,7 +309,7 @@
     show(refs.weapon,!!g);
     if (!g) return;
     text(refs.weaponName,gunName(g));
-    var iconKey = g.id === 214 ? 'raygun' : (g.id === 213 || g.key === 'musket' || g.kind === 'musket' || g.kind === 'rifle') ? 'musket' : 'pistol';
+    var iconKey = (String(g.id) === '4099' || g.id === 214) ? 'raygun' : (g.id === 213 || g.key === 'musket' || g.key === 'rifle' || g.kind === 'musket' || g.kind === 'rifle') ? 'musket' : 'pistol';
     if (refs.weaponIcon.__gzIcon !== iconKey) { refs.weaponIcon.innerHTML = icon(g); refs.weaponIcon.__gzIcon = iconKey; }
     text(refs.clip,ammoText(g.clip)); text(refs.reserve,ammoText(g.reserve));
     cls(refs.weapon,'gz-upgraded',g.upgraded);
@@ -1000,7 +1000,29 @@
     return true;
   }
 
+  // Lets a gameplay layer add perks and power-up indicators at runtime.
+  function registerPerk(id,def){
+    id=String(id).toLowerCase().replace(/[^a-z]/g,'');
+    PERKS[id]=Object.assign({},def);
+    if(PERK_IDS.indexOf(id)<0)PERK_IDS.push(id);
+    if(root&&refs.perk){
+      var tmp=D.createElement('div');tmp.innerHTML=perkMarkup(id);var el=tmp.firstChild,old=refs.perk[id];
+      if(old){el.className=old.className;old.parentNode.replaceChild(el,old);}else refs.perks.appendChild(el);
+      refs.perk[id]=el;
+    }
+    return id;
+  }
+  function registerPower(name,color){
+    name=String(name).toUpperCase();POWERS[name]=color;
+    if(root&&refs.power&&!refs.power[name]){
+      var el=D.createElement('div');el.className='gz-power';el.hidden=true;el.style.setProperty('--pc',color);
+      var title=D.createElement('span');title.textContent=name;var count=D.createElement('b');
+      el.appendChild(title);el.appendChild(count);refs.powerups.appendChild(el);refs.power[name]={el:el,count:count};
+    }
+    return name;
+  }
   var api={
+    registerPerk:registerPerk,registerPower:registerPower,
     version:'1.0.0',enter:enter,exit:exit,isActive:function(){return active;},
     setRound:setRound,setWeapon:setWeapon,setLoadout:setLoadout,setReloading:setReloading,
     setPoints:setPoints,addPoints:addPoints,setPerks:setPerks,setPrompt:setPrompt,
