@@ -2442,6 +2442,21 @@
       };
       layout.spawnPoints=[API.spawn];
       layout.perks=API.perkMachines;
+      // v1.2.423: publish all 12 renamed perks at verified walkable floor coords (y = G+1 = 9 lower, UY+1 = 15 upper)
+      layout.v2Perks={
+        ironbark:       {x:18.5, y:UY+1, z:-51.5, ry:-Math.PI/2, zone:'upper'},
+        secondwind:     {x:0.5,  y:G+1,  z:3.5,   ry:0,          zone:'concourse'},
+        slickhands:     {x:-9.5, y:G+1,  z:6.5,   ry:Math.PI/2,  zone:'concourse'},
+        hairtrigger:    {x:9.5,  y:G+1,  z:34.5,  ry:-Math.PI/2, zone:'concourse'},
+        highlandstride: {x:9.5,  y:G+1,  z:6.5,   ry:-Math.PI/2, zone:'concourse'},
+        shockproof:     {x:-9.5, y:G+1,  z:44.5,  ry:Math.PI/2,  zone:'concourse'},
+        packhorse:      {x:9.5,  y:G+1,  z:44.5,  ry:-Math.PI/2, zone:'concourse'},
+        bareknuckle:    {x:-9.5, y:G+1,  z:24.5,  ry:Math.PI/2,  zone:'concourse'},
+        hawkeye:        {x:9.5,  y:G+1,  z:24.5,  ry:-Math.PI/2, zone:'concourse'},
+        staticflux:     {x:-9.5, y:G+1,  z:-12.5, ry:Math.PI/2,  zone:'concourse'},
+        frostweb:       {x:9.5,  y:G+1,  z:-12.5, ry:-Math.PI/2, zone:'concourse'},
+        everafter:      {x:-10.5,y:UY+1, z:-35.5, ry:0,          zone:'upper'}
+      };
       layout.mysteryBoxes=API.mysteryBoxSpots;
       layout.streetlamps=layout.streetlamps||[];
       layout.boardedWindows=API.boardedWindows;

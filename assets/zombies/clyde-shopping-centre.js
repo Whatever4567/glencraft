@@ -714,7 +714,51 @@
     shopfront('x',-1,NW_Z1,CX1,20.0,LO,'FIKA 89','plain','#3b2a22','#f0e6d2',{depth:3,shutter:true});
     shopfront('x',-1,NW_Z1,20.0,27.0,LO,'Max Spielmann','plain','#00264d','#ffffff',{depth:3});
     shopfront('x',-1,NW_Z1,27.0,EAST_END,LO,'Timpson','plain','#00264d','#ffffff',{depth:3,shutter:true});
-    block('plaster',EAST_END,EAST_END+.3,LO,LO+9.0,NW_Z0-.3,NW_Z1+.3);
+    // v1.2.423 Clyde Shopping Centre east concourse glazed entrance & atrium back wall (replaces bare plaster slab)
+    (function eastAtriumWall(){
+      var ex = EAST_END;
+      // Solid backing behind the glass and perimeter framing
+      block('charcoal', ex+.18, ex+.42, LO, LO+3.85, NW_Z0-.3, NW_Z1+.3, {collide:true});
+      // Flanking white architectural pilasters
+      [-5.35, -2.35, 2.35, 5.35].forEach(function(pz){
+        block('pillar', ex-.22, ex+.16, LO, LO+3.85, pz-.22, pz+.22, {collide:false});
+        block('charcoal', ex-.24, ex+.18, LO, LO+.18, pz-.25, pz+.25, {collide:false});
+      });
+      // Sleek charcoal kickplate & transom fascia beam
+      block('charcoal', ex-.12, ex+.16, LO, LO+.22, NW_Z0, NW_Z1, {collide:false});
+      block('charcoal', ex-.16, ex+.18, LO+3.05, LO+3.85, NW_Z0-.15, NW_Z1+.15, {collide:false});
+      block('blue', ex-.18, ex-.12, LO+3.08, LO+3.22, NW_Z0, NW_Z1, {collide:false});
+      // Glazed double sliding doors + sidelights with crisp mullions & silver push bars
+      quad('shopglass', [[ex-.04,LO+.22,NW_Z0+.2],[ex-.04,LO+.22,NW_Z1-.2],[ex-.04,LO+3.05,NW_Z1-.2],[ex-.04,LO+3.05,NW_Z0+.2]]);
+      [-3.85, -1.1, 0, 1.1, 3.85].forEach(function(mz){
+        block('charcoal', ex-.09, ex+.06, LO+.2, LO+3.06, mz-.045, mz+.045, {collide:false});
+      });
+      // Brushed silver door push bars
+      [-1.1, 1.1].forEach(function(dz){
+        block('silver', ex-.11, ex-.05, LO+1.02, LO+1.10, dz-.85, dz+.85, {collide:false});
+      });
+      // Illuminated Clyde Shopping Centre fascia sign facing west (-X)
+      var esKey = signMat('CLYDE SHOPPING CENTRE · BRITANNIA WAY', '#10243d', '#ffffff', 'plain');
+      add(esKey, new T.PlaneGeometry(7.2, 0.56), ex-.19, LO+3.52, 0, {ry: -PI/2});
+      // Arched glazed fanlight above transom matching barrel vault with white glazing mullions & twilight sky
+      var fanR = 5.3, fanSp = LO+3.85;
+      for(var fi=0; fi<18; fi++){
+        var ft0=fi/18*PI, ft1=(fi+1)/18*PI;
+        var fa=[ex-.02, fanSp+Math.sin(ft0)*fanR*.78, Math.cos(ft0)*fanR];
+        var fb=[ex-.02, fanSp+Math.sin(ft1)*fanR*.78, Math.cos(ft1)*fanR];
+        quad('endglass', [[fa[0],fanSp,fa[2]],[fa[0],fa[1],fa[2]],[fb[0],fb[1],fb[2]],[fb[0],fanSp,fb[2]]]);
+      }
+      var fpts=[];
+      for(var fk=0; fk<=28; fk++){var ft=fk/28*PI; fpts.push([ex-.10, fanSp+Math.sin(ft)*fanR*.78, Math.cos(ft)*fanR]);}
+      tube('white', fpts, .13);
+      [-3.85, -2.35, -1.1, 0, 1.1, 2.35, 3.85].forEach(function(vz){
+        var u = Math.max(-1, Math.min(1, vz / fanR));
+        var topY = fanSp + Math.sqrt(Math.max(0, 1 - u*u)) * fanR * .78;
+        beam('white', [ex-.08, fanSp, vz], [ex-.08, topY, vz], .04, {seg:5});
+      });
+      // Horizontal glazing bar across mid fanlight
+      beam('white', [ex-.08, fanSp+1.95, -4.55], [ex-.08, fanSp+1.95, 4.55], .04, {seg:5});
+    })();
 
     // Main concourse west side x=CX0, fronts face east (+X). Order from the north junction southward.
     var westShops=[
@@ -815,13 +859,23 @@
           beam('white',pt(tt,q0,baseFn(q0)),pt(tt,q1,baseFn(q1)),.035,{seg:5});
         }
       }
-      // central dark spine beam
-      var n3=Math.max(2,Math.round((a1-a0)/6));
+      // v1.2.423 smooth continuous sloped central spine beam (eliminates stepped dark slabs over escalators)
+      var n3=Math.max(2,Math.round((a1-a0)/3));
       for(var s2=0;s2<n3;s2++){
         var r0=a0+(a1-a0)*s2/n3,r1=a0+(a1-a0)*(s2+1)/n3;
         var m0=pt(PI/2,r0,baseFn(r0)),m1=pt(PI/2,r1,baseFn(r1));
-        if(dir==='x')block('spine',Math.min(r0,r1),Math.max(r0,r1),Math.min(m0[1],m1[1])-.55,Math.max(m0[1],m1[1])+.05,c-.45,c+.45,{collide:false});
-        else block('spine',c-.45,c+.45,Math.min(m0[1],m1[1])-.55,Math.max(m0[1],m1[1])+.05,Math.min(r0,r1),Math.max(r0,r1),{collide:false});
+        var hw=0.22, hd=0.22;
+        if(dir==='x'){
+          var y0b=m0[1]-hd, y1b=m1[1]-hd, y0t=m0[1]+.04, y1t=m1[1]+.04;
+          quad('white',[[r0,y0b,c-hw],[r1,y1b,c-hw],[r1,y1b,c+hw],[r0,y0b,c+hw]]);
+          quad('spine',[[r0,y0b,c-hw],[r0,y0t,c-hw],[r1,y1t,c-hw],[r1,y1b,c-hw]]);
+          quad('spine',[[r0,y0b,c+hw],[r1,y1b,c+hw],[r1,y1t,c+hw],[r0,y0t,c+hw]]);
+        }else{
+          var z0b=m0[1]-hd, z1b=m1[1]-hd, z0t=m0[1]+.04, z1t=m1[1]+.04;
+          quad('white',[[c-hw,z0b,r0],[c+hw,z0b,r0],[c+hw,z1b,r1],[c-hw,z1b,r1]]);
+          quad('spine',[[c-hw,z0b,r0],[c-hw,z0t,r0],[c-hw,z1t,r1],[c-hw,z1b,r1]]);
+          quad('spine',[[c+hw,z0b,r0],[c+hw,z1b,r1],[c+hw,z1t,r1],[c+hw,z0t,r0]]);
+        }
       }
       // perforated white steel arch ribs
       var ribs=Math.max(1,Math.round((a1-a0)/4.0));
@@ -837,31 +891,29 @@
           add('spine',hg,hp[0],hp[1]-.125,hp[2],{});
         }
       }
-      // white side soffits with recessed downlights, from vault springing out to the shop line
+      // v1.2.423 smooth sloped white side soffits & cove walls (no stair-stepped floating boxes over escalators)
       [-1,1].forEach(function(sd){
         var inner=c+sd*VR, outer=c+sd*(opt.half||5.5);
         var lo=Math.min(inner,outer),hi=Math.max(inner,outer);
-        var n4=Math.max(1,Math.round((a1-a0)/3));
+        var n4=Math.max(2,Math.round((a1-a0)/2.5));
         for(var s3=0;s3<n4;s3++){
           var u0=a0+(a1-a0)*s3/n4,u1=a0+(a1-a0)*(s3+1)/n4;
-          var bb=(baseFn(u0)+baseFn(u1))/2;
+          var b0=baseFn(u0), b1=baseFn(u1), bb=(b0+b1)/2;
           if(dir==='x'){
-            block('soffit',u0,u1,bb+SOFFIT,bb+SOFFIT+.35,lo,hi,{collide:false});
+            // Smooth sloped soffit underside + vertical inner fascia up to vault springing
+            quad('soffit',[[u0,b0+SOFFIT,lo],[u1,b1+SOFFIT,lo],[u1,b1+SOFFIT,hi],[u0,b0+SOFFIT,hi]]);
+            quad('soffit',[[u0,b0+SOFFIT,inner],[u1,b1+SOFFIT,inner],[u1,b1+SPRING,inner],[u0,b0+SPRING,inner]]);
+            quad('soffit',[[u0,b0+SHOP_H,outer-sd*.06],[u1,b1+SHOP_H,outer-sd*.06],[u1,b1+SPRING,outer-sd*.06],[u0,b0+SPRING,outer-sd*.06]]);
             var dl=s3%3===1?'flicker':'downlight';
             var cz2=(lo+hi)/2;
             cyl(dl,(u0+u1)/2,bb+SOFFIT-.02,cz2,.16,.16,.03,{seg:10});
           }else{
-            block('soffit',lo,hi,bb+SOFFIT,bb+SOFFIT+.35,u0,u1,{collide:false});
+            quad('soffit',[[lo,b0+SOFFIT,u0],[hi,b0+SOFFIT,u0],[hi,b1+SOFFIT,u1],[lo,b1+SOFFIT,u1]]);
+            quad('soffit',[[inner,b0+SOFFIT,u0],[inner,b1+SOFFIT,u1],[inner,b1+SPRING,u1],[inner,b0+SPRING,u0]]);
+            quad('soffit',[[outer-sd*.06,b0+SHOP_H,u0],[outer-sd*.06,b1+SHOP_H,u1],[outer-sd*.06,b1+SPRING,u1],[outer-sd*.06,b0+SPRING,u0]]);
             var dl2=s3%4===2?'flicker':'downlight';
             cyl(dl2,(lo+hi)/2,bb+SOFFIT-.02,(u0+u1)/2,.16,.16,.03,{seg:10});
           }
-        }
-        // cove from soffit up? side wall above shop fascia up to soffit
-        var n5=Math.max(1,Math.round((a1-a0)/4));
-        for(var s4=0;s4<n5;s4++){
-          var v0=a0+(a1-a0)*s4/n5,v1=a0+(a1-a0)*(s4+1)/n5,bv=(baseFn(v0)+baseFn(v1))/2;
-          if(dir==='x')block('soffit',v0,v1,bv+SHOP_H,bv+SPRING,outer-sd*.12,outer,{collide:false});
-          else block('soffit',outer-sd*.12,outer,bv+SHOP_H,bv+SPRING,v0,v1,{collide:false});
         }
       });
     }
@@ -900,8 +952,16 @@
       var vL=CC-VR, vR=CC+VR;
       quad('soffit',[[CX0,LO+SPRING,z0],[vL,LO+SPRING,z0],[vL,eave+rise,z0],[CX0,eave,z0]]);
       quad('soffit',[[vR,LO+SPRING,z0],[CX1,LO+SPRING,z0],[CX1,eave,z0],[vR,eave+rise,z0]]);
-      // Close the south end above the lowered shopfronts with glazed panels, so the tall end wall does not show as a pale arch.
+      // Close the south end above the lowered shopfronts with glazed panels + crisp architectural mullions & signage.
       quad('endglass',[[CX1,LO+SHOP_H,CZ1-.03],[CX0,LO+SHOP_H,CZ1-.03],[CX0,LO+9.0,CZ1-.03],[CX1,LO+9.0,CZ1-.03]]);
+      for(var sm=1; sm<6; sm++){
+        var sx = CX0 + (CX1 - CX0) * sm / 6;
+        var sp0 = prof(sm / 6);
+        beam('white', [sx, LO+SHOP_H, CZ1-.08], [sx, sp0[1], CZ1-.08], .045, {seg:5});
+      }
+      beam('white', [CX0, LO+SHOP_H+1.25, CZ1-.08], [CX1, LO+SHOP_H+1.25, CZ1-.08], .045, {seg:5});
+      var ssKey = signMat('FRANCONIA SQUARE · CLYDE SHOPPING CENTRE', '#10243d', '#ffffff', 'plain');
+      add(ssKey, new T.PlaneGeometry(6.8, 0.52), CC, LO+SHOP_H+.34, CZ1-.12, {ry: PI});
     })();
     // Opaque ceiling over the Subway pocket beside the escalators.
     block('ceil',ESC_TOP-1.3,CX0,LO+SHOP_H,LO+SHOP_H+.2,NW_Z1,NW_Z1+4.5,{collide:false});

@@ -274,7 +274,7 @@ function createWorld(S){
   var spotList=L.v2BoxSpots||DATA.BOXSPOTS||(A.route?DATA.ROUTE_BOXSPOTS:null);
   var boxSpots,prevSpots=L.mysteryBoxes;
   if(spotList&&spotList.length){
-    boxSpots=spotList.map(function(b,i){var p=A.place(b.anchor,b.offset,b.turn);p.id=b.id||('box_'+i);return p;});
+    boxSpots=spotList.map(function(b,i){var p=b.anchor?A.place(b.anchor,b.offset,b.turn):Object.assign({},b);p.id=b.id||('box_'+i);return p;});
     L.mysteryBoxes=boxSpots;
     c.models.moveBox(0);
   }else boxSpots=L.mysteryBoxes;
