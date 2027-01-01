@@ -28,9 +28,9 @@
     plain('cool',0xe0f5ff,0,.4,0xc6e5ff,1.5);
     plain('redlight',0xff4b32,0,.4,0xff3018,1.8);
     plain('glass',0x83c7c8,.2,.15);
-    plain('shopglass',0xdfe8e4,.02,.06,0x889890,.08);
+    materials.shopglass=new T.MeshBasicMaterial({color:0xdfe8e4,transparent:true,opacity:.08,depthWrite:false,side:T.DoubleSide});materials.shopglass.name='shopglass';ownMaterials.push(materials.shopglass);
     plain('water',0x162d38,.35,.18);
-    ['glass','shopglass'].forEach(function(k){var m=materials[k];m.transparent=true;m.opacity=k==='glass'?.25:.08;m.depthWrite=false;m.side=T.DoubleSide;});
+    (function(){var m=materials.glass;m.transparent=true;m.opacity=.25;m.depthWrite=false;m.side=T.DoubleSide;})();
 
     function canvasTex(c){
       var t=new T.CanvasTexture(c);
@@ -296,7 +296,7 @@
         var x=rnd()*512,y=rnd()*512,r=between(20,90),gr=g.createRadialGradient(x,y,0,x,y,r);
         gr.addColorStop(0,dark);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(x-r,y-r,r*2,r*2);
       }
-      var t=canvasTex(c),m=plain(name,0xffffff,0,.85);m.map=t;m.bumpMap=t;m.bumpScale=.01;m.side=T.DoubleSide;
+      var t=canvasTex(c),m=plain(name,0xffffff,0,.85);m.map=t;m.side=T.DoubleSide;
     }
     grime('plaster','#f1efe9','rgba(90,86,78,.08)');
     materials.plaster.emissive.setHex(0xe8e4dc);materials.plaster.emissiveIntensity=.42;
@@ -317,10 +317,9 @@
     materials.spine=new T.MeshBasicMaterial({color:0x3c4046});materials.spine.name='spine';ownMaterials.push(materials.spine);
     plain('charcoal',0x2c2f33,.2,.55);
     plain('pillar',0xf1f1ee,.02,.35);
-    plain('soffit',0xf7f6f2,0,.7,0xf4f2ec,.9);
-    plain('downlight',0xfff1d6,0,.4,0xffdca0,2.0);
-    plain('skylight',0x6f9ad0,.0,.2,0x3f6fb8,.85);
-    materials.skylight.transparent=true;materials.skylight.opacity=.62;materials.skylight.depthWrite=false;materials.skylight.side=T.DoubleSide;
+    materials.soffit=new T.MeshBasicMaterial({color:0xf6f4ee});materials.soffit.name='soffit';ownMaterials.push(materials.soffit);
+    materials.downlight=new T.MeshBasicMaterial({color:0xfff3d8});materials.downlight.name='downlight';ownMaterials.push(materials.downlight);
+    materials.skylight=new T.MeshBasicMaterial({color:0x5e8cc9,transparent:true,opacity:.58,depthWrite:false,side:T.DoubleSide});materials.skylight.name='skylight';ownMaterials.push(materials.skylight);
     var skyMat=new T.MeshBasicMaterial({color:0x2c4f92,side:T.BackSide,fog:false});ownMaterials.push(skyMat);materials.nightsky=skyMat;
     var doorObjects={};
     var logoMat=new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,color:0xffffff});
@@ -435,7 +434,7 @@
         g.font='800 '+fs+'px Arial, sans-serif';g.fillText(name,512,100,960);
       }
       var t=canvasTex(c);t.wrapS=t.wrapT=T.ClampToEdgeWrapping;
-      var m=new T.MeshStandardMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.55,roughness:.5,vertexColors:true,side:T.FrontSide});
+      var m=new T.MeshBasicMaterial({map:t,side:T.FrontSide});
       materials[key]=m;ownMaterials.push(m);signMats[key]=true;return key;
     }
 
@@ -600,7 +599,7 @@
       var t=canvasTex(c);return t;
     }
     var displayMap=displayTex();
-    materials.display=new T.MeshStandardMaterial({map:displayMap,emissive:0xffffff,emissiveMap:displayMap,emissiveIntensity:.55,roughness:.6});
+    materials.display=new T.MeshBasicMaterial({map:displayMap,color:0xeae4da});
     materials.display.name='display';materials.display.side=T.DoubleSide;ownMaterials.push(materials.display);
 
     // ---------- shopfronts ----------

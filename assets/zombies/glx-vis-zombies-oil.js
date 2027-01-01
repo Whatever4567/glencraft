@@ -6,7 +6,7 @@
   // no brush strokes or smears are baked into any material map.
   if (W.__glxZombiesOilStyle) return;
   var D = W.document;
-  var VERSION = '3.0.0';
+  var VERSION = '3.0.1';
 
   var S = {
     enabled: true,
@@ -16,6 +16,7 @@
     quadScene: null,
     quadCam: null,
     quadMat: null,
+    sizeVec: null,
     overlay: null,
     overlayDisplay: '',
     renderWrap: null,
@@ -38,68 +39,52 @@
     'void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }'
   ].join('\n');
 
-  // Crisp ink outlines from colour edges, gentle painterly tone bands, a light
-  // saturation lift and a fine canvas weave. Detail (signs, tiles, ribs) stays readable.
+  // Crisp ink outlines from depth + colour edges (6-tap forward difference), gentle
+  // painterly tone bands, light saturation lift and a trig-free fine canvas weave.
   var FRAG = [
     'uniform sampler2D tDiffuse;',
     'uniform sampler2D tDepth;',
     'uniform vec2 uTexel;',
     'uniform float uPix;',
     'uniform float uOn;',
-    'uniform float uNear;',
-    'uniform float uFar;',
     'uniform float uDepthOk;',
     'varying vec2 vUv;',
     'float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }',
-    'float linZ(vec2 uv){',
-    '  float d = texture2D(tDepth, uv).x;',
-    '  float z = d * 2.0 - 1.0;',
-    '  return (2.0 * uNear * uFar) / (uFar + uNear - z * (uFar - uNear));',
-    '}',
-    'float weave(vec2 p){',
-    '  vec2 cell = floor(p / 3.0);',
-    '  float over = mod(cell.x + cell.y, 2.0);',
-    '  float warp = sin(p.x * 2.0944);',
-    '  float weft = sin(p.y * 2.0944);',
-    '  return over < 0.5 ? warp : weft;',
-    '}',
     'void main(){',
     '  vec4 src = texture2D(tDiffuse, vUv);',
     '  if (uOn < 0.5) { gl_FragColor = src; return; }',
     '  vec2 t = uTexel * 2.2;',
+    '  vec2 uvR = vUv + vec2(t.x, 0.0);',
+    '  vec2 uvU = vUv + vec2(0.0, t.y);',
     '  float lC = lum(src.rgb);',
-    // geometry outlines from depth: silhouettes of pillars, arches, zombies, props
+    // geometry outlines from depth (3 taps: center, right, up)
     '  float inkD = 0.0;',
     '  if (uDepthOk > 0.5) {',
     '    float zC = texture2D(tDepth, vUv).x;',
-    '    float zL = texture2D(tDepth, vUv - vec2(t.x, 0.0)).x;',
-    '    float zR = texture2D(tDepth, vUv + vec2(t.x, 0.0)).x;',
-    '    float zU = texture2D(tDepth, vUv + vec2(0.0, t.y)).x;',
-    '    float zD = texture2D(tDepth, vUv - vec2(0.0, t.y)).x;',
-    '    float jump = max(max(abs(zL - zC), abs(zR - zC)), max(abs(zU - zC), abs(zD - zC)));',
+    '    float zR = texture2D(tDepth, uvR).x;',
+    '    float zU = texture2D(tDepth, uvU).x;',
+    '    float jump = max(abs(zR - zC), abs(zU - zC));',
     '    inkD = smoothstep(0.0012, 0.006, jump);',
     '  }',
-    // colour edges only where the change is strong (object borders), so tile grout and speckles stay clean
-    '  float lL = lum(texture2D(tDiffuse, vUv - vec2(t.x, 0.0)).rgb);',
-    '  float lR = lum(texture2D(tDiffuse, vUv + vec2(t.x, 0.0)).rgb);',
-    '  float lU = lum(texture2D(tDiffuse, vUv + vec2(0.0, t.y)).rgb);',
-    '  float lD = lum(texture2D(tDiffuse, vUv - vec2(0.0, t.y)).rgb);',
-    '  float gc = abs(lL + lR - 2.0 * lC) + abs(lU + lD - 2.0 * lC);',
-    '  float inkC = smoothstep(0.30, 0.55, gc) * (uDepthOk > 0.5 ? 0.45 : 1.0);',
+    // colour edges only where the change is strong (object borders), keeping tile grout clean
+    '  float lR = lum(texture2D(tDiffuse, uvR).rgb);',
+    '  float lU = lum(texture2D(tDiffuse, uvU).rgb);',
+    '  float gc = abs(lR - lC) + abs(lU - lC);',
+    '  float inkC = smoothstep(0.18, 0.36, gc) * (uDepthOk > 0.5 ? 0.45 : 1.0);',
     '  float ink = max(inkD, inkC);',
     // painterly tone bands: soft steps in brightness, hue kept
-    '  float steps = 7.0;',
-    '  float q = floor(lC * steps + 0.5) / steps;',
+    '  float q = floor(lC * 7.0 + 0.5) * 0.14285714;',
     '  float band = mix(lC, q, 0.48);',
     '  vec3 col = src.rgb * (band / max(lC, 0.002));',
     // painted colour: slightly richer, warm highlights like the CAYDE canvases
     '  float l2 = lum(col);',
     '  col = mix(vec3(l2), col, 1.14);',
     '  col += vec3(0.025, 0.014, -0.004) * smoothstep(0.35, 0.95, l2);',
-    // fine canvas weave
+    // fine canvas weave (branchless triangle wave, no sin/cos)
     '  vec2 px = gl_FragCoord.xy / max(uPix, 1.0);',
-    '  float wv = weave(px);',
-    '  col *= 1.0 + 0.016 * wv;',
+    '  vec2 wp = abs(fract(px * 0.3333333) - 0.5) * 4.0 - 1.0;',
+    '  float over = step(0.5, fract(dot(floor(px * 0.3333333), vec2(0.5))));',
+    '  col *= 1.0 + 0.016 * mix(wp.x, wp.y, over);',
     // ink lines
     '  col *= 1.0 - ink * 0.92;',
     '  gl_FragColor = vec4(clamp(col, 0.0, 1.0), src.a);',
@@ -116,8 +101,6 @@
           uPix: { value: 1 },
           uOn: { value: 1 },
           tDepth: { value: null },
-          uNear: { value: 0.05 },
-          uFar: { value: 180 },
           uDepthOk: { value: 0 }
         },
         vertexShader: VERT,
@@ -131,8 +114,9 @@
       S.quadScene = new T.Scene();
       S.quadScene.add(mesh);
       S.quadCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      S.sizeVec = new T.Vector2();
     }
-    var size = r.getDrawingBufferSize(new T.Vector2());
+    var size = r.getDrawingBufferSize(S.sizeVec);
     var w = Math.max(2, Math.floor(size.x)), h = Math.max(2, Math.floor(size.y));
     if (!S.rt || S.rt.width !== w || S.rt.height !== h) {
       if (S.rt) S.rt.dispose();
@@ -173,8 +157,6 @@
     S.quadMat.uniforms.tDiffuse.value = S.rt.texture;
     S.quadMat.uniforms.tDepth.value = S.rt.depthTexture || S.rt.texture;
     S.quadMat.uniforms.uDepthOk.value = (S.depthOk && S.rt.depthTexture) ? 1 : 0;
-    var cam = c.camera;
-    if (cam) { S.quadMat.uniforms.uNear.value = cam.near || 0.05; S.quadMat.uniforms.uFar.value = cam.far || 180; }
     S.quadMat.uniforms.uOn.value = S.enabled ? 1 : 0;
     r.render(S.quadScene, S.quadCam);
     r.autoClear = prevAuto;
