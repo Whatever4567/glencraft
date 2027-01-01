@@ -15,7 +15,7 @@
   try { base = new URL('.', document.currentScript && document.currentScript.src || location.href).href; } catch (_) { base = './'; }
   var workerUrl = base + 'glx-wasm-worker.js';
   var wasmUrl = base + 'chunk_mesher.wasm';
-  var pool = [], idle = [], queue = [], pending = new Map(), cache = new Map(), inflight = new Set();
+  var pool = [], idle = [], queue = [], pending = new Map(), cache = new Map(), inflight = new Set(), cavCache = new Map(), tblHash = '', tblHashAt = 0;
   var FQ = new Uint8Array([1,0,1, 1,0,0, 1,1,0, 1,1,1,  0,0,0, 0,0,1, 0,1,1, 0,1,0,  0,1,1, 1,1,1, 1,1,0, 0,1,0,  0,0,0, 1,0,0, 1,0,1, 0,0,1,  0,0,1, 1,0,1, 1,1,1, 0,1,1,  1,0,0, 0,0,0, 0,1,0, 1,1,0]);
   var FN = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
   var wasmBytes = null;
@@ -157,15 +157,37 @@
       flags |= 8; xn = new Uint16Array(W * H);
       for (var xb = 0; xb < W; xb++) for (var yy = 0; yy < H; yy++) xn[xb * H + yy] = XN(xb, yy) & 65535;
     }
-    var cs = null, cb = null, cX0 = 0, cZ0 = 0, cRS = 0;
+    var voxH = hash16(vox);
+    var cs = null, cb = null, cX0 = 0, cZ0 = 0, cRS = 0, cavH = 0;
     try {
-      var cav = WIN.__caveCull ? WIN.__caveCull(cx, cz) : null;
-      if (cav && cav.S) { cs = cav.S; cb = cav.B; cX0 = cav.x0; cZ0 = cav.z0; cRS = cav.RS; if (!cb) return null; }
+      if (WIN.__caveCull) {
+        var cavKey = cx + ',' + cz + ':' + W + ':' + H + ':' + D + ':' + voxH;
+        var cavEntry = cavCache.get(cavKey);
+        if (!cavEntry) {
+          var cav = WIN.__caveCull(cx, cz);
+          if (cav && cav.S) {
+            if (!cav.B) return null;
+            var csCopy = new Uint8Array(cav.S), cbCopy = new Uint8Array(cav.B);
+            cavEntry = { S: csCopy, B: cbCopy, x0: cav.x0, z0: cav.z0, RS: cav.RS, h: hash8(csCopy) + ':' + hash8(cbCopy) + ':' + cav.x0 + ':' + cav.z0 + ':' + cav.RS, at: performance.now() };
+            cavCache.set(cavKey, cavEntry);
+            if (cavCache.size > 96) {
+              var firstK = cavCache.keys().next().value;
+              if (firstK !== undefined) cavCache.delete(firstK);
+            }
+          }
+        }
+        if (cavEntry) { cs = cavEntry.S; cb = cavEntry.B; cX0 = cavEntry.x0; cZ0 = cavEntry.z0; cRS = cavEntry.RS; cavH = cavEntry.h; }
+      }
     } catch (_) { return null; }
     var TAx = WIN.__TA && WIN.__TA.on ? WIN.__TA : null;
     var lay = null;
+    var nowT = performance.now();
+    if (!tblHash || nowT - tblHashAt > 1500) {
+      tblHash = hash8(chunkST) + ',' + hash8(PLANT) + ',' + hash8(ENT) + ',' + hash8(LEAFY);
+      tblHashAt = nowT;
+    }
     var stc = new Uint8Array(chunkST);
-    var key = cx + ',' + cz + ',' + W + ',' + H + ',' + D + ',' + flags + ',' + hash16(vox) + ',' + hash8(stc) + ',' + (TAx ? 1 : 0) + ',' + (yb ? hash16(yb) : 0) + ',' + (xn ? hash16(xn) : 0) + ',' + (cs ? hash8(cs) + ':' + hash8(cb) + ':' + cX0 + ':' + cZ0 + ':' + cRS : 0) + ',' + hash8(PLANT) + ',' + hash8(ENT) + ',' + hash8(LEAFY);
+    var key = cx + ',' + cz + ',' + W + ',' + H + ',' + D + ',' + flags + ',' + voxH + ',' + (TAx ? 1 : 0) + ',' + (yb ? hash16(yb) : 0) + ',' + (xn ? hash16(xn) : 0) + ',' + cavH + ',' + tblHash;
     return { key: key, msg: { type: 'job', cx: cx, cz: cz, W: W, H: H, D: D, CH: CH, vox: vox, bx0: bx0, bz0: bz0, bw: bw, bd: bd,
       st: stc, plant: new Uint8Array(PLANT), ent: new Uint8Array(ENT), leafy: new Uint8Array(LEAFY), loggy: new Uint8Array(LOGGY),
       flags: flags, lay: lay, deferred: !!TAx, yb: yb, xn: xn, cs: cs ? new Uint8Array(cs) : null, cb: cb ? new Uint8Array(cb) : null, cX0: cX0, cZ0: cZ0, cRS: cRS,
@@ -412,13 +434,19 @@
     if (!U.on || !U.wasm || scratch()) return;
     try {
       if (typeof dirtyCh === 'undefined' || typeof P === 'undefined' || !P || !dirtyCh.size) return;
+      if (pending.size + queue.length >= 6) return;
+      var gov = WIN.__glxPerfGovernor394;
+      if (gov && gov.tier >= 2 && queue.length >= 2) return;
       var CH_ = G('CH') || 26;
       var pcx = P.x / CH_, pcz = P.z / CH_;
       var ids = Array.from(dirtyCh);
       ids.sort(function (a, b) { return Math.hypot(Math.floor(a / 64) - pcx, a % 64 - pcz) - Math.hypot(Math.floor(b / 64) - pcx, b % 64 - pcz); });
-      var n = 0;
-      for (var i = 0; i < ids.length && n < 12; i++) { request(Math.floor(ids[i] / 64), ids[i] % 64); n++; }
-      // also chunks already built that may be rebuilt soon: neighbours of dirty
+      var t0 = performance.now(), n = 0, maxN = (gov && gov.moving) ? 2 : 3;
+      for (var i = 0; i < ids.length && n < maxN; i++) {
+        if (performance.now() - t0 > 3.0) break;
+        request(Math.floor(ids[i] / 64), ids[i] % 64);
+        n++;
+      }
     } catch (e) { U.err = String(e).slice(0, 200); }
   }
 
