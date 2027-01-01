@@ -37,10 +37,10 @@
     cv.width = 96; cv.height = 76;
     var ctx = cv.getContext('2d');
     var g = ctx.createLinearGradient(0, 0, 0, 76);
-    g.addColorStop(0, '#1c2838'); g.addColorStop(1, '#0e1520');
+    g.addColorStop(0, '#2a3a4e'); g.addColorStop(1, '#17212e');
     ctx.fillStyle = g; ctx.fillRect(0, 0, 96, 76);
 
-    var cells = item.build();
+    var cells = item.build().filter(function (c) { return c[3] !== 0; });
     if (!cells.length) return cv.toDataURL('image/png');
 
     var minX = 999, maxX = -999, minY = 999, maxY = -999, minZ = 999, maxZ = -999;
@@ -50,12 +50,41 @@
       if (c[1] < minY) minY = c[1]; if (c[1] > maxY) maxY = c[1];
       if (c[2] < minZ) minZ = c[2]; if (c[2] > maxZ) maxZ = c[2];
     }
-    var cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5, cz = (minZ + maxZ) * 0.5;
-    var span = Math.max(maxX - minX + 1, maxZ - minZ + 1, (maxY - minY + 1) * 1.15, 4);
-    var sc = Math.min(6.5, 48 / span);
-
-    // Painter's sort back-to-front in isometric view
-    var sorted = cells.slice().sort(function (a, b) {
+    // v1.2.424: pick the viewing corner that shows the most of the real build (castle fronts, not cliff backs),
+    // drop hidden blocks, then fit the picture to the card.
+    var occ = new Set();
+    for (var q = 0; q < cells.length; q++) occ.add(cells[q][0] + ',' + cells[q][1] + ',' + cells[q][2]);
+    var views = [[1, 1], [-1, -1], [1, -1], [-1, 1]];
+    var bestView = views[0], bestScore = -1;
+    for (var vi = 0; vi < views.length; vi++) {
+      var fx = views[vi][0], fz = views[vi][1], score = 0;
+      for (var q2 = 0; q2 < cells.length; q2 += Math.max(1, Math.floor(cells.length / 6000))) {
+        var cc = cells[q2];
+        var X = cc[0] * fx, Z = cc[2] * fz;
+        if (occ.has(cc[0] + ',' + (cc[1] + 1) + ',' + cc[2])) continue;
+        // prefer views where upper structures (towers, roofs) are in front of the terrain mass
+        score += (cc[1] - minY) * 0.02 + (X + Z) * 0.0005;
+        if (cc[1] > minY + (maxY - minY) * 0.55) score += (X + Z) * 0.02;
+      }
+      if (score > bestScore) { bestScore = score; bestView = views[vi]; }
+    }
+    var vx = bestView[0], vz = bestView[1];
+    var vis = [];
+    for (var q3 = 0; q3 < cells.length; q3++) {
+      var c3 = cells[q3];
+      if (occ.has((c3[0] + vx) + ',' + c3[1] + ',' + c3[2]) && occ.has(c3[0] + ',' + c3[1] + ',' + (c3[2] + vz)) && occ.has(c3[0] + ',' + (c3[1] + 1) + ',' + c3[2])) continue;
+      vis.push([c3[0] * vx, c3[1], c3[2] * vz, c3[3], c3[4]]);
+    }
+    var pminX = 1e9, pmaxX = -1e9, pminY = 1e9, pmaxY = -1e9;
+    for (var q4 = 0; q4 < vis.length; q4++) {
+      var v4 = vis[q4];
+      var px0 = (v4[0] - v4[2]) * 0.86;
+      var py0 = (v4[0] + v4[2]) * 0.44 - v4[1] * 0.82;
+      if (px0 < pminX) pminX = px0; if (px0 > pmaxX) pmaxX = px0;
+      if (py0 < pminY) pminY = py0; if (py0 > pmaxY) pmaxY = py0;
+    }
+    var sc = Math.min(7, 84 / Math.max(1, pmaxX - pminX + 1.8), 64 / Math.max(1, pmaxY - pminY + 1.8));
+    var sorted = vis.sort(function (a, b) {
       return (a[0] + a[2] + a[1] * 0.01) - (b[0] + b[2] + b[1] * 0.01);
     });
 
@@ -64,16 +93,21 @@
       var r = Math.min(255, Math.max(0, Math.round(((n >> 16) & 255) * f)));
       var gr = Math.min(255, Math.max(0, Math.round(((n >> 8) & 255) * f)));
       var bl = Math.min(255, Math.max(0, Math.round((n & 255) * f)));
+      // v1.2.424: lift very dark stone so dark castles stay readable on the card
+      var lum = 0.3 * r + 0.59 * gr + 0.11 * bl;
+      if (lum < 92) {
+        var k = Math.min(2.6, 92 / Math.max(8, lum));
+        r = Math.min(255, Math.round(r * k + 14)); gr = Math.min(255, Math.round(gr * k + 14)); bl = Math.min(255, Math.round(bl * k + 16));
+      }
       return 'rgb(' + r + ',' + gr + ',' + bl + ')';
     }
 
-    var ox = 48, oy = 46;
+    var ox = 48 - (pminX + pmaxX) * 0.5 * sc, oy = 38 - (pminY + pmaxY) * 0.5 * sc;
     for (var j = 0; j < sorted.length; j++) {
       var v = sorted[j];
-      var dx = v[0] - cx, dy = v[1] - cy, dz = v[2] - cz;
-      var sx = ox + (dx - dz) * sc * 0.86;
-      var sy = oy + (dx + dz) * sc * 0.44 - dy * sc * 0.82;
-      var w = Math.max(1.6, sc * 0.92), h = Math.max(1.6, sc * 0.92);
+      var sx = ox + (v[0] - v[2]) * sc * 0.86;
+      var sy = oy + (v[0] + v[2]) * sc * 0.44 - v[1] * sc * 0.82;
+      var w = Math.max(1.2, sc * 0.92), h = Math.max(1.2, sc * 0.92);
       ctx.fillStyle = shadeHex(v[4], 1.08);
       ctx.fillRect(sx - w * 0.5, sy - h * 0.5, w, h * 0.55);
       ctx.fillStyle = shadeHex(v[4], 0.82);
@@ -280,7 +314,7 @@
   function renderTabsAndGrid() {
     var reg = WIN.__glxBuildRegistry;
     if (!reg) return;
-    var cats = ['All', 'Castles', 'Villages', 'Shrines', 'Harbours', 'Trees', 'Props'];
+    var cats = ['All', 'Castles', 'Villages', 'Landmarks', 'Trees'];
     var tabs = D.getElementById('glxCrTabs');
     var grid = D.getElementById('glxCrGrid');
     if (!tabs || !grid) return;
@@ -435,6 +469,11 @@
     } catch (e) { U.err = String(e && e.message || e); }
   }, 120);
 
+  U.onLibraryReady = function () {
+    U.thumbs = {};
+    try { if (U.drawerOpen) renderTabsAndGrid(); } catch (_) {}
+    ghostItemId = '';
+  };
   U.open = function () { setActive(true); };
   U.close = function () { setActive(false); };
   U.toggleDrawer = toggleDrawer;
