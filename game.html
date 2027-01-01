@@ -2184,7 +2184,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.422';
+const GAME_VERSION = '1.2.423';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF || isIOS) TEXSIZE = 256;   // GLX-C30 / v1.2.372: keep smaller tiles on Performance mode & iOS
 
@@ -4931,17 +4931,7 @@ function buildIcons() {
   ICONS[IT.HAGGIS] = haggisIcon('#9a5a3c', '#2b4f8a'); ICONS[IT.COOKEDHAGGIS] = haggisIcon('#5e3418', '#1d3560');
   ICONS[IT.WSEEDS] = drawIcon(g => { g.fillStyle = '#c9a25a'; for (const [x, y, a] of [[-10, -6, .3], [4, -12, -.5], [10, 4, .8], [-4, 8, -.2], [-14, 10, 1], [14, -6, .1]]) { g.beginPath(); g.ellipse(x, y, 3.5, 6, a, 0, 7); g.fill(); } });
   // GLX-FLOWERS-418: crisp custom hotbar/inventory tiles for all 8 Scottish wildflowers
-  ICONS[T.THISTLE] = drawIcon(g => {
-    g.strokeStyle = '#3d6e2c'; g.lineWidth = 4; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(0, 24); g.quadraticCurveTo(-2, 8, 0, -2); g.stroke();
-    g.fillStyle = '#4c8535';
-    g.beginPath(); g.ellipse(-10, 12, 9, 4, -0.5, 0, 7); g.fill();
-    g.beginPath(); g.ellipse(10, 8, 9, 4, 0.5, 0, 7); g.fill();
-    g.fillStyle = '#4f7a2e'; g.beginPath(); g.ellipse(0, -2, 10, 8, 0, 0, 7); g.fill();
-    g.fillStyle = '#9c4ec9';
-    for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(i * 2.5, -6); g.lineTo(i * 4.5, -22 + Math.abs(i) * 2); g.lineTo(i * 2.5 + 3, -6); g.fill(); }
-    g.fillStyle = '#d38cf5'; g.beginPath(); g.ellipse(0, -14, 8, 6, 0, 0, 7); g.fill();
-  });
+  ICONS[T.THISTLE] = 'data:image/jpeg;base64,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';   /* GLX-THISTLE420: the old thistle icon (#78) is back */
   ICONS[T.DANDELION] = drawIcon(g => {
     g.strokeStyle = '#457a2e'; g.lineWidth = 4; g.lineCap = 'round';
     g.beginPath(); g.moveTo(0, 24); g.quadraticCurveTo(3, 8, 0, -4); g.stroke();
@@ -8722,7 +8712,7 @@ function syncEntities(lists) {
    their crossed cards. No overlay, no chunk re-scan, no extra loop: the mesh lives and dies with its chunk. */
 var FOL361 = (function () {
   const U = window.__fol361 = {on: 1, chunks: 0, plants: 0, meshes: 0, byKind: {}, err: null};
-  const KINDS = {15: 'tall', 16: 'thistle', 60: 'dandelion', 61: 'daffodil', 62: 'bluebell', 238: 'fern', 239: 'reeds', 430: 'poppy', 431: 'daisy', 432: 'foxglove', 433: 'heatherBloom'};
+  const KINDS = {15: 'tall', 60: 'dandelion', 61: 'daffodil', 62: 'bluebell', 238: 'fern', 239: 'reeds', 430: 'poppy', 431: 'daisy', 432: 'foxglove', 433: 'heatherBloom'};
   const VAR = ['grass', 'bracken', 'gorse', 'bogCotton', 'heather', 'blaeShrub'];
   const VSC = [[1, 1], [1.3, 1.25], [1.2, 1.3], [1.05, 0.95], [0.78, 1.05], [0.72, 1.1]];
 
@@ -8840,7 +8830,7 @@ var FOL361 = (function () {
     var pts2 = pts.map(function (p, i) { var t = i / N; return [p[0], p[1] + (i === N ? 0 : w * 0.35 * (1 - t)), p[2]]; });
     b.strip(pts2, ws.map(function (v) { return v * 0.45; }), dx * 0.5, dz * 0.5, col, 0.7, (kTip || 1.14) * 1.03, 0.62);
   }
-  function grassTuft(sd0, blades, col) {
+  function grassTuftFar(sd0, blades, col) {
     var b = new B(), R = rng(sd0 || 11); blades = blades || 12;
     var TIP_WARM = [0.30, 0.56, 0.16];
     for (var i = 0; i < blades; i++) {
@@ -8907,7 +8897,7 @@ var FOL361 = (function () {
     }
     return b.done();
   }
-  function bluebell() {
+  function bluebellFar() {
     var b = new B();
     /* glossy arching strap leaves at the base */
     for (var lf = 0; lf < 4; lf++) {
@@ -8935,7 +8925,7 @@ var FOL361 = (function () {
     }
     b.blob(cx, cy + 0.014, cz, r * 0.30, r * 0.22, r * 0.30, centre, 1.18, 0.8);
   }
-  function dandelion() {
+  function dandelionFar() {
     var b = new B(); var top = b.stem(0, 0, 0.38, 0.014, STEM, 0.025, 1.1);
     leafFan(b, 6, 0.18, 0.038, GREEN_D, 0.22);
     /* double-ring yellow starburst petals */
@@ -8943,7 +8933,7 @@ var FOL361 = (function () {
     head(b, top[0], top[1] + 0.016, top[2], 8, 0.11, 0.03, [0.99, 0.86, 0.18], [0.86, 0.60, 0.06], 0.045);
     return b.done();
   }
-  function daffodil() {
+  function daffodilFar() {
     var b = new B(); var top = b.stem(0, 0, 0.64, 0.016, STEM, 0.06, 0.2);
     blade(b, 0, 0, 2.0, 0.54, 0.024, 0.22, GREEN, 1.12);
     blade(b, 0, 0, 4.4, 0.48, 0.024, 0.26, GREEN, 1.12);
@@ -9017,7 +9007,7 @@ var FOL361 = (function () {
   }
 
 
-  function poppy() {
+  function poppyFar() {
     var b = new B(), R = rng(430);
     leafFan(b, 5, 0.24, 0.048, GREEN_D, 0.38);
     for (var s = 0; s < 2; s++) {
@@ -9033,7 +9023,7 @@ var FOL361 = (function () {
     }
     return b.done();
   }
-  function daisy() {
+  function daisyFar() {
     var b = new B();
     leafFan(b, 6, 0.22, 0.044, GREEN, 0.35);
     var spots = [[0, 0, 0.66, 0.05, 0.2], [-0.12, 0.08, 0.54, 0.09, 2.2], [0.11, -0.09, 0.50, 0.08, 4.1]];
@@ -9048,7 +9038,7 @@ var FOL361 = (function () {
     }
     return b.done();
   }
-  function foxglove() {
+  function foxgloveFar() {
     var b = new B(), R = rng(432);
     leafFan(b, 6, 0.28, 0.068, GREEN_D, 0.36);
     var top = b.stem(0, 0, 1.08, 0.020, STEM, 0.06, 0.9);
@@ -9060,7 +9050,7 @@ var FOL361 = (function () {
     b.blob(top[0], top[1] + 0.04, top[2], 0.028, 0.052, 0.028, [0.90, 0.38, 0.76], 1.2, 0.85);
     return b.done();
   }
-  function heatherBloom() {
+  function heatherBloomFar() {
     var b = new B(), R = rng(433), wood = [0.36, 0.25, 0.16];
     leafFan(b, 6, 0.18, 0.036, GREEN_D, 0.42);
     for (var s = 0; s < 6; s++) {
@@ -9075,11 +9065,384 @@ var FOL361 = (function () {
     return b.done();
   }
 
-  let GEO = null, MAT = null;
-  function geos() { if (GEO) return GEO; GEO = {grass: grassTuft(11, 10), grassB: grassTuft(29, 11), thistle: thistle(), heather: heather(), bluebell: bluebell(),
-      dandelion: dandelion(), daffodil: daffodil(), fern: fern(1), bracken: fern(1.15, [0.30, 0.42, 0.15]), reeds: reeds(),
+
+  /* ===================== GLX-FOL420 (v1.2.420): 4K UHD sculpted ground foliage =====================
+     Properly sculpted wildflowers and grass for the near LOD. Everything is still merged into the
+     chunk's FOL361 mesh (one draw per chunk for the near set, one for the far set), vertex coloured,
+     with the same aHeight root-anchored GPU bend. Built once per page, never per frame. */
+  function frameAt(yaw, pitch) {
+    var fx = Math.cos(yaw) * Math.cos(pitch), fy = Math.sin(pitch), fz = Math.sin(yaw) * Math.cos(pitch);
+    var rx = -Math.sin(yaw), rz = Math.cos(yaw);
+    var ux = rz * fy - 0 * fz, uy = 0 * fx - rx * fy, uz = rx * fz - rz * fx;
+    /* make sure u points upward */
+    if (uy < 0) { ux = -ux; uy = -uy; uz = -uz; }
+    return {f: [fx, fy, fz], r: [rx, 0, rz], u: [ux, uy, uz]};
+  }
+  function shade(col, k) { return [col[0] * k, col[1] * k, col[2] * k]; }
+  function mix3(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+
+  /* Round stem / stalk along a polyline with a real tube (sides 3 or 4). */
+  B.prototype.tube = function (pts, radii, sides, col, k0, k1, bias) {
+    var n = pts.length, rings = [];
+    for (var i = 0; i < n; i++) {
+      var a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+      var tx = b[0] - a[0], ty = b[1] - a[1], tz = b[2] - a[2];
+      var l = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1; tx /= l; ty /= l; tz /= l;
+      var hx = 0, hy = 0, hz = 1; if (Math.abs(tz) > 0.9) { hx = 1; hz = 0; }
+      var ux = ty * hz - tz * hy, uy = tz * hx - tx * hz, uz = tx * hy - ty * hx;
+      l = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1; ux /= l; uy /= l; uz /= l;
+      var vx = ty * uz - tz * uy, vy = tz * ux - tx * uz, vz = tx * uy - ty * ux;
+      var ring = [];
+      for (var s = 0; s < sides; s++) {
+        var an = s / sides * Math.PI * 2 + 0.4, c = Math.cos(an) * radii[i], d = Math.sin(an) * radii[i];
+        ring.push([pts[i][0] + ux * c + vx * d, pts[i][1] + uy * c + vy * d, pts[i][2] + uz * c + vz * d]);
+      }
+      rings.push(ring);
+    }
+    for (var i2 = 0; i2 < n - 1; i2++) {
+      var t0 = i2 / (n - 1), t1 = (i2 + 1) / (n - 1), ka = k0 + (k1 - k0) * t0, kb = k0 + (k1 - k0) * t1;
+      for (var s2 = 0; s2 < sides; s2++) {
+        var s3 = (s2 + 1) % sides;
+        var p0 = rings[i2][s2], p1 = rings[i2][s3], p2 = rings[i2 + 1][s3], p3 = rings[i2 + 1][s2];
+        this.tri(p0, p1, p2, col, col, col, ka, ka, kb, bias == null ? 0.45 : bias);
+        this.tri(p0, p2, p3, col, col, col, ka, kb, kb, bias == null ? 0.45 : bias);
+      }
+    }
+    return pts[n - 1];
+  };
+
+  /* Curved petal / leaf / blade surface.
+     o: origin, yaw: direction, pitch: elevation of the growth direction.
+     len, wid: size. segs: length segments. cols: 1 (flat strip) or 2 (centre ridge, 2 columns).
+     shape(t) -> half width factor. bend(t) -> extra lift along the up axis (curl).
+     cup: edge lift across the width (positive = cupped up, negative = reflexed).
+     twist: rolls the surface along its length. tip: 0 pointed, 1 rounded, 2 notched.
+     colBase/colTip colours, kBase/kTip brightness. edgeK: edge darkening/lightening. */
+  B.prototype.leaf = function (o, yaw, pitch, len, wid, segs, cols, shape, bend, cup, twist, tip, colBase, colTip, kBase, kTip, bias, edgeWave) {
+    var F = frameAt(yaw, pitch), f = F.f, r = F.r, u = F.u;
+    var rows = segs + 1, nc = cols === 2 ? 3 : 2;
+    var P = [], K = [], C = [];
+    for (var i = 0; i < rows; i++) {
+      var t = i / segs;
+      var w = wid * shape(t);
+      if (i === segs && tip === 0) w = 0;
+      var bl = bend ? bend(t) : 0;
+      var tw = twist ? twist * t : 0;
+      var ct = Math.cos(tw), st = Math.sin(tw);
+      var row = [], kk = [], cc = [];
+      for (var c = 0; c < nc; c++) {
+        var s = nc === 3 ? (c - 1) : (c * 2 - 1);
+        var across = s * w;
+        var lift = cup * w * (nc === 3 ? (c === 1 ? -0.15 : 1) : 0.0) + bl;
+        if (nc === 3 && c === 1) lift = bl + cup * w * -0.12;
+        var ax = across * ct + lift * st, ay = lift * ct - across * st;
+        var along = t * len;
+        if (i === segs && tip === 2 && c !== 1 && nc === 3) along -= len * 0.12;
+        if (i === segs && tip === 2 && nc === 2) along -= len * 0.0;
+        if (edgeWave && c !== 1 && i > 0 && i < segs) along += Math.sin(i * 2.7 + s) * edgeWave * len;
+        row.push([o[0] + f[0] * along + r[0] * ax + u[0] * ay, o[1] + f[1] * along + r[1] * ax + u[1] * ay, o[2] + f[2] * along + r[2] * ax + u[2] * ay]);
+        var edge = (nc === 3 && c === 1) ? 1.06 : 0.94;
+        kk.push((kBase + (kTip - kBase) * t) * edge);
+        cc.push(mix3(colBase, colTip, t));
+      }
+      P.push(row); K.push(kk); C.push(cc);
+    }
+    for (var q = 0; q < segs; q++) {
+      for (var c2 = 0; c2 < nc - 1; c2++) {
+        var a0 = P[q][c2], a1 = P[q][c2 + 1], b1 = P[q + 1][c2 + 1], b0 = P[q + 1][c2];
+        var degenTop = (q === segs - 1) && tip === 0;
+        if (degenTop && nc === 2) { this.tri(a0, a1, b0, C[q][c2], C[q][c2 + 1], C[q + 1][c2], K[q][c2], K[q][c2 + 1], K[q + 1][c2], bias); continue; }
+        if (degenTop && nc === 3) {
+          if (c2 === 0) this.tri(a0, a1, P[q + 1][1], C[q][0], C[q][1], C[q + 1][1], K[q][0], K[q][1], K[q + 1][1], bias);
+          else this.tri(a0, a1, P[q + 1][1], C[q][1], C[q][2], C[q + 1][1], K[q][1], K[q][2], K[q + 1][1], bias);
+          continue;
+        }
+        this.tri(a0, a1, b1, C[q][c2], C[q][c2 + 1], C[q + 1][c2 + 1], K[q][c2], K[q][c2 + 1], K[q + 1][c2 + 1], bias);
+        this.tri(a0, b1, b0, C[q][c2], C[q + 1][c2 + 1], C[q + 1][c2], K[q][c2], K[q + 1][c2 + 1], K[q + 1][c2], bias);
+      }
+    }
+  };
+
+  /* Revolved flower tube: bells, trumpets, foxglove tubes. Profile: [t, radius, flare].
+     axis: direction of the mouth from the base (unit vector). spots: dark speckles on the inside/lower lip. */
+  B.prototype.revolve = function (base, axis, len, prof, sides, col, kBase, kMouth, bias, wobble, spotCol) {
+    var ax = axis, up = Math.abs(ax[1]) > 0.92 ? [1, 0, 0] : [0, 1, 0];
+    var ux = up[1] * ax[2] - up[2] * ax[1], uy = up[2] * ax[0] - up[0] * ax[2], uz = up[0] * ax[1] - up[1] * ax[0];
+    var l = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1; ux /= l; uy /= l; uz /= l;
+    var vx = ax[1] * uz - ax[2] * uy, vy = ax[2] * ux - ax[0] * uz, vz = ax[0] * uy - ax[1] * ux;
+    var rings = [];
+    for (var p = 0; p < prof.length; p++) {
+      var ring = [];
+      for (var s = 0; s < sides; s++) {
+        var an = s / sides * Math.PI * 2;
+        var rr = prof[p][1] * (1 + (wobble || 0) * Math.cos(an * (prof[p][2] || 5)) * prof[p][0]);
+        var fl = (prof[p][3] || 0) * Math.cos(an * (prof[p][2] || 5)) * len;
+        var d = prof[p][0] * len + fl;
+        ring.push([base[0] + ax[0] * d + ux * Math.cos(an) * rr + vx * Math.sin(an) * rr,
+                   base[1] + ax[1] * d + uy * Math.cos(an) * rr + vy * Math.sin(an) * rr,
+                   base[2] + ax[2] * d + uz * Math.cos(an) * rr + vz * Math.sin(an) * rr]);
+      }
+      rings.push(ring);
+    }
+    for (var p2 = 0; p2 < prof.length - 1; p2++) {
+      var t0 = prof[p2][0], t1 = prof[p2 + 1][0];
+      var k0 = kBase + (kMouth - kBase) * t0, k1 = kBase + (kMouth - kBase) * t1;
+      for (var s2 = 0; s2 < sides; s2++) {
+        var s3 = (s2 + 1) % sides;
+        var c = (spotCol && ((s2 * 7 + p2 * 3) % 5 === 0) && t1 > 0.45) ? spotCol : col;
+        this.tri(rings[p2][s2], rings[p2][s3], rings[p2 + 1][s3], c, c, c, k0, k0, k1, bias);
+        this.tri(rings[p2][s2], rings[p2 + 1][s3], rings[p2 + 1][s2], c, c, c, k0, k1, k1, bias);
+      }
+    }
+  };
+
+  /* ---- shapes ---- */
+  var shPetal = function (t) { return Math.sin(Math.PI * Math.pow(Math.min(1, t * 0.92 + 0.06), 0.75)); };
+  var shOval = function (t) { return Math.pow(Math.sin(Math.PI * Math.min(1, t * 0.96 + 0.02)), 0.6); };
+  var shBlade = function (t) { return Math.pow(1 - t, 0.8) * (0.55 + 0.45 * Math.min(1, t * 6)); };
+  var shLance = function (t) { return Math.sin(Math.PI * Math.pow(t, 0.8)) * (1 - 0.25 * t); };
+  var shStrap = function (t) { return (0.7 + 0.3 * Math.sin(Math.PI * t)) * (1 - Math.pow(t, 6)); };
+
+  var LEAF_C = [0.22, 0.42, 0.14], LEAF_L = [0.33, 0.55, 0.20], LEAF_D = [0.15, 0.31, 0.10], STEM_C = [0.27, 0.45, 0.17];
+
+  function stemCurve(b, x0, z0, h, r, col, lean, dir, curve) {
+    var pts = [], rr = [], dx = Math.cos(dir), dz = Math.sin(dir);
+    for (var i = 0; i <= 3; i++) { var t = i / 3; var o = lean * Math.pow(t, curve || 1.6); pts.push([x0 + dx * o, h * t, z0 + dz * o]); rr.push(r * (1 - 0.38 * t)); }
+    b.tube(pts, rr, 3, col, 0.7, 1.02, 0.45);
+    return pts[3];
+  }
+  function basalLeaf(b, x, z, ang, len, wid, pitch, col, jag) {
+    b.leaf([x, 0.01, z], ang, pitch, len, wid, 3, 2, jag ? function (t) { return shLance(t) * (1 + 0.22 * Math.sin(t * 22)); } : shLance, function (t) { return -len * 0.35 * t * t; }, 0.35, 0.25, 0, col, shade(col, 1.18), 0.62, 1.08, 0.6);
+  }
+
+  /* ---------------- grass ---------------- */
+  function grassBladeHD(b, bx, bz, ang, h, w, bend, col, tipCol, segs) {
+    b.leaf([bx, 0, bz], ang, Math.PI / 2 - 0.08, h, w, segs, 2, shBlade, function (t) { return 0; }, 0.55, 0.0, 0, col, tipCol, 0.58, 1.12, 0.62);
+    /* droop the upper part outward by re-bending: done by a second pitch via bend on the forward axis.
+       leaf() bends along u which for near-vertical pitch points backward; use negative bend to arc forward */
+  }
+  function grassHD(sd0, tall) {
+    var b = new B(), R = rng(sd0 || 11);
+    var base = [0.22, 0.46, 0.14], mid = [0.30, 0.56, 0.18], lite = [0.40, 0.66, 0.24], tipY = [0.50, 0.70, 0.26], dry = [0.58, 0.56, 0.26];
+    var n = tall ? 16 : 13;
+    for (var i = 0; i < n; i++) {
+      var ang = i / n * Math.PI * 2 + (R() - 0.5) * 0.5, rr = 0.015 + R() * (tall ? 0.10 : 0.12);
+      var h = tall ? (1.05 + R() * 0.55) : (0.42 + R() * 0.40);
+      var pick = R();
+      var c0 = pick < 0.3 ? base : pick < 0.65 ? mid : lite;
+      var ct = R() < 0.14 ? dry : (R() < 0.5 ? tipY : lite);
+      var bendAmt = 0.25 + R() * (tall ? 0.55 : 0.45);
+      var pitch = Math.PI / 2 - (0.10 + R() * 0.28);
+      b.leaf([Math.cos(ang) * rr, 0, Math.sin(ang) * rr], ang, pitch, h, (tall ? 0.030 : 0.034) + R() * 0.012, tall ? 4 : 3, 2, shBlade,
+        (function (ba, hh) { return function (t) { return -ba * hh * t * t; }; })(bendAmt, h), 0.5, (R() - 0.5) * 0.6, 0, c0, ct, 0.55, 1.12, 0.62);
+    }
+    /* inner upright blades */
+    var m = tall ? 6 : 5;
+    for (var k = 0; k < m; k++) {
+      var a2 = k / m * Math.PI * 2 + R() * 0.5, h2 = tall ? (1.25 + R() * 0.35) : (0.55 + R() * 0.25);
+      b.leaf([0, 0, 0], a2, Math.PI / 2 - 0.04 - R() * 0.08, h2, 0.03, tall ? 4 : 3, 2, shBlade,
+        (function (hh) { return function (t) { return -0.12 * hh * t * t; }; })(h2), 0.5, 0, 0, mid, lite, 0.6, 1.1, 0.62);
+    }
+    if (tall) {
+      /* seed heads on two slender culms */
+      for (var s = 0; s < 2; s++) {
+        var sa = R() * Math.PI * 2, sh = 1.45 + R() * 0.25;
+        var top = stemCurve(b, Math.cos(sa) * 0.04, Math.sin(sa) * 0.04, sh, 0.008, [0.30, 0.48, 0.18], 0.14, sa, 1.8);
+        for (var q = 0; q < 4; q++) {
+          var yy = top[1] - 0.02 - q * 0.035, aa = sa + q * 1.9;
+          b.leaf([top[0] * (1 - q * 0.02), yy, top[2] * (1 - q * 0.02)], aa, 0.9 - q * 0.12, 0.05, 0.012, 1, 1, shOval, null, 0, 0, 0, [0.52, 0.58, 0.26], [0.62, 0.60, 0.30], 0.9, 1.12, 0.6);
+        }
+      }
+    }
+    return b.done();
+  }
+
+  /* ---------------- dandelion ---------------- */
+  function dandelionHD() {
+    var b = new B(), R = rng(60);
+    for (var i = 0; i < 6; i++) {
+      var a = i / 6 * Math.PI * 2 + 0.3;
+      b.leaf([0, 0.012, 0], a, 0.22 + R() * 0.15, 0.20 + R() * 0.06, 0.040, 4, 2, function (t) { return shLance(t) * (0.72 + 0.28 * Math.abs(Math.sin(t * 17))); }, function (t) { return -0.05 * t * t; }, 0.3, 0, 0, LEAF_D, LEAF_L, 0.66, 1.08, 0.6);
+    }
+    var top = stemCurve(b, 0, 0, 0.40, 0.011, [0.36, 0.50, 0.20], 0.03, 1.1, 1.5);
+    var hx = top[0], hy = top[1], hz = top[2];
+    var Y = [0.98, 0.80, 0.06], Y2 = [1.0, 0.88, 0.16], YO = [0.95, 0.72, 0.05];
+    for (var k = 0; k < 21; k++) {
+      var aa = k / 21 * Math.PI * 2 + (R() - 0.5) * 0.12, ring = k % 2;
+      var pitch = ring ? 0.42 : 0.16;
+      b.leaf([hx + Math.cos(aa) * 0.012, hy + (ring ? 0.012 : 0.004), hz + Math.sin(aa) * 0.012], aa, pitch, ring ? 0.085 : 0.12, 0.011, 2, 1, shStrap, function (t) { return -0.012 * t * t; }, 0, 0, 2, YO, Y2, 0.86, 1.14, 0.7);
+    }
+    b.blob(hx, hy + 0.012, hz, 0.030, 0.016, 0.030, [0.98, 0.80, 0.10], 1.15, 0.85);
+    return b.done();
+  }
+
+  /* ---------------- daffodil ---------------- */
+  function daffodilHD() {
+    var b = new B(), R = rng(61);
+    for (var i = 0; i < 3; i++) {
+      var a = 1.6 + i * 1.9;
+      b.leaf([Math.cos(a) * 0.03, 0, Math.sin(a) * 0.03], a, 1.25, 0.56 - i * 0.06, 0.026, 3, 2, shStrap, function (t) { return -0.10 * t * t; }, 0.45, 0.1, 0, [0.20, 0.40, 0.22], [0.30, 0.52, 0.28], 0.62, 1.08, 0.6);
+    }
+    var top = stemCurve(b, 0, 0, 0.66, 0.013, [0.30, 0.48, 0.22], 0.07, 0.2, 1.7);
+    var hx = top[0], hy = top[1], hz = top[2], face = 0.2;
+    /* papery spathe at the neck */
+    b.leaf([hx - 0.02, hy - 0.05, hz], face + 2.6, 0.9, 0.07, 0.014, 1, 1, shLance, null, 0, 0, 0, [0.62, 0.56, 0.36], [0.70, 0.62, 0.40], 0.9, 1.0, 0.6);
+    var PALE = [0.99, 0.93, 0.46], PALE2 = [1.0, 0.97, 0.70];
+    for (var k = 0; k < 6; k++) {
+      var aa = face + k / 6 * Math.PI * 2 + Math.PI / 6;
+      b.leaf([hx + Math.cos(aa) * 0.02, hy, hz + Math.sin(aa) * 0.02], aa, 0.10 + (k % 2) * 0.06, 0.135, 0.046, 3, 2, function (t) { return Math.sin(Math.PI * Math.pow(Math.min(1, t * 0.85 + 0.12), 0.55)) * (t > 0.85 ? 1.25 - t : 1); }, function (t) { return -0.018 * t * t * t; }, 0.22, (k % 2 ? 0.18 : -0.18), 0, PALE, PALE2, 0.9, 1.08, 0.62);
+    }
+    /* trumpet corona: tube that widens, with a frilled rim */
+    var F = frameAt(face, 0.10), f = F.f;
+    b.revolve([hx, hy + 0.004, hz], f, 0.085, [[0, 0.030], [0.45, 0.036], [0.85, 0.046], [1.0, 0.056, 6, 0.05]], 8, [0.99, 0.70, 0.06], 0.82, 1.22, 0.45, 0.05);
+    return b.done();
+  }
+
+  /* ---------------- bluebell ---------------- */
+  function bluebellHD() {
+    var b = new B(), R = rng(62);
+    for (var i = 0; i < 4; i++) {
+      var a = i * 1.57 + 0.35;
+      b.leaf([0, 0.005, 0], a, 1.05 - i * 0.08, 0.40 + R() * 0.08, 0.024, 4, 2, shStrap, function (t) { return -0.20 * t * t; }, 0.5, 0.15, 0, [0.18, 0.40, 0.16], [0.30, 0.54, 0.22], 0.6, 1.1, 0.6);
+    }
+    var B1 = [0.30, 0.32, 0.80], B2 = [0.40, 0.42, 0.92], B3 = [0.36, 0.36, 0.86];
+    for (var s = 0; s < 2; s++) {
+      var dir = s * 2.6 + 0.6, dx = Math.cos(dir), dz = Math.sin(dir), h = 0.66 + s * 0.07, arch = 0.24 + s * 0.05;
+      var pts = [], rr = [];
+      for (var i2 = 0; i2 <= 5; i2++) { var t = i2 / 5; pts.push([(s * 0.05 - 0.025) + dx * arch * t * t * 1.2, h * (1.25 * t - 0.25 * t * t) * 0.92, dz * arch * t * t * 1.2]); rr.push(0.010 * (1 - 0.4 * t)); }
+      b.tube(pts, rr, 3, [0.28, 0.46, 0.20], 0.7, 1.0, 0.45);
+      var bells = 5;
+      for (var j = 0; j < bells; j++) {
+        var t2 = 0.62 + j * 0.095; if (t2 > 1.0) t2 = 1.0 - (j - bells + 1) * 0.0;
+        var idx = t2 * 5, i0 = Math.min(4, Math.floor(idx)), fr = idx - i0;
+        var px = pts[i0][0] + (pts[i0 + 1][0] - pts[i0][0]) * fr, py = pts[i0][1] + (pts[i0 + 1][1] - pts[i0][1]) * fr, pz = pts[i0][2] + (pts[i0 + 1][2] - pts[i0][2]) * fr;
+        var side = (j % 2 ? 1 : -1), ox = dx * 0.035 - dz * side * 0.02, oz = dz * 0.035 + dx * side * 0.02;
+        /* short drooping pedicel */
+        var ped = [[px, py, pz], [px + ox * 0.6, py - 0.012, pz + oz * 0.6], [px + ox, py - 0.035, pz + oz]];
+        b.tube(ped, [0.004, 0.0035, 0.003], 3, [0.30, 0.46, 0.22], 0.8, 1.0, 0.45);
+        var col = j % 2 ? B2 : (j % 3 ? B1 : B3);
+        /* bell hanging down: axis points downward, mouth flares and tips curl back */
+        b.revolve([px + ox, py - 0.03, pz + oz], [ox * 1.2, -1, oz * 1.2], 0.105 - j * 0.004, [[0, 0.012], [0.25, 0.030], [0.6, 0.036], [0.86, 0.040], [1.0, 0.050, 6, 0.0]], 6, col, 0.78, 1.2, 0.42, 0.06);
+      }
+    }
+    return b.done();
+  }
+
+  /* ---------------- poppy ---------------- */
+  function poppyHD() {
+    var b = new B(), R = rng(430);
+    for (var i = 0; i < 5; i++) {
+      var a = i * 1.26 + 0.2;
+      b.leaf([0, 0.01, 0], a, 0.35, 0.22, 0.040, 4, 2, function (t) { return shLance(t) * (0.7 + 0.3 * Math.abs(Math.sin(t * 15))); }, function (t) { return -0.06 * t * t; }, 0.3, 0, 0, [0.24, 0.40, 0.18], [0.36, 0.52, 0.24], 0.66, 1.06, 0.6);
+    }
+    var RED = [0.86, 0.07, 0.06], RED2 = [0.98, 0.20, 0.12], REDD = [0.62, 0.04, 0.06];
+    for (var s = 0; s < 2; s++) {
+      var ox = s ? 0.11 : -0.04, oz = s ? -0.08 : 0.04, h = s ? 0.60 : 0.78, dir = s * 2.1 + 0.5;
+      var top = stemCurve(b, ox, oz, h, 0.010, [0.36, 0.50, 0.24], 0.07, dir, 1.4);
+      var hx = top[0], hy = top[1], hz = top[2];
+      if (s) { /* nodding bud on the second stem */
+        b.revolve([hx, hy, hz], [Math.cos(dir) * 0.5, 0.85, Math.sin(dir) * 0.5], 0.07, [[0, 0.018], [0.5, 0.030], [1, 0.012]], 5, [0.40, 0.52, 0.24], 0.8, 1.05, 0.45, 0);
+        continue;
+      }
+      for (var p = 0; p < 4; p++) {
+        var aa = p / 4 * Math.PI * 2 + 0.35, outer = p % 2 === 0;
+        b.leaf([hx + Math.cos(aa) * 0.012, hy, hz + Math.sin(aa) * 0.012], aa, outer ? 0.55 : 0.95, outer ? 0.15 : 0.135, outer ? 0.095 : 0.085, 3, 2,
+          function (t) { return Math.pow(Math.sin(Math.PI * Math.min(1, 0.18 + t * 0.82)), 0.45) * (0.55 + 0.45 * t); },
+          function (t) { return 0.02 * Math.sin(t * 9); }, outer ? 0.30 : 0.42, outer ? 0.10 : -0.08, 1, p === 3 ? REDD : RED, RED2, 0.78, 1.16, 0.55, 0.05);
+      }
+      /* dark centre boss with a ring of stamens */
+      b.blob(hx, hy + 0.03, hz, 0.030, 0.024, 0.030, [0.10, 0.07, 0.12], 1.1, 0.7);
+      for (var st = 0; st < 8; st++) { var sa = st / 8 * Math.PI * 2; b.blob(hx + Math.cos(sa) * 0.036, hy + 0.024, hz + Math.sin(sa) * 0.036, 0.006, 0.012, 0.006, [0.16, 0.10, 0.20], 1.2, 0.8); }
+      b.blob(hx, hy + 0.052, hz, 0.020, 0.007, 0.020, [0.42, 0.36, 0.30], 1.15, 0.9);
+    }
+    return b.done();
+  }
+
+  /* ---------------- daisy ---------------- */
+  function daisyHD() {
+    var b = new B(), R = rng(431);
+    for (var i = 0; i < 6; i++) {
+      var a = i * 1.05 + 0.4;
+      b.leaf([0, 0.008, 0], a, 0.18, 0.16 + R() * 0.05, 0.034, 3, 2, function (t) { return shOval(t) * (t < 0.35 ? 0.55 + t : 1); }, function (t) { return -0.03 * t * t; }, 0.25, 0, 1, [0.20, 0.40, 0.14], [0.32, 0.52, 0.20], 0.66, 1.06, 0.6);
+    }
+    var spots = [[0, 0, 0.64, 0.04, 0.2], [-0.12, 0.08, 0.52, 0.08, 2.2], [0.11, -0.09, 0.48, 0.07, 4.1]];
+    for (var s = 0; s < spots.length; s++) {
+      var sp = spots[s], top = stemCurve(b, sp[0], sp[1], sp[2], 0.008, STEM_C, sp[3], sp[4], 1.5);
+      var hx = top[0], hy = top[1], hz = top[2];
+      var W0 = [0.93, 0.93, 0.90], W1 = [1.0, 1.0, 0.99];
+      var n = 15;
+      for (var p = 0; p < n; p++) {
+        var aa = p / n * Math.PI * 2 + s * 0.3;
+        b.leaf([hx + Math.cos(aa) * 0.028, hy, hz + Math.sin(aa) * 0.028], aa, 0.10 + (p % 2) * 0.05, 0.085, 0.014, 2, 1, shStrap, function (t) { return -0.006 * t * t; }, 0, 0, 2, W0, W1, 0.86, 1.08, 0.7);
+      }
+      /* domed yellow disc */
+      b.revolve([hx, hy - 0.004, hz], [0, 1, 0], 0.026, [[0, 0.030], [0.55, 0.031], [1.0, 0.018]], 8, [0.98, 0.76, 0.08], 0.85, 1.2, 0.5, 0);
+      b.blob(hx, hy + 0.024, hz, 0.018, 0.008, 0.018, [0.92, 0.66, 0.05], 1.18, 0.9);
+    }
+    return b.done();
+  }
+
+  /* ---------------- foxglove ---------------- */
+  function foxgloveHD() {
+    var b = new B(), R = rng(432);
+    for (var i = 0; i < 6; i++) {
+      var a = i * 1.05 + 0.2;
+      b.leaf([0, 0.01, 0], a, 0.30 + R() * 0.2, 0.30 + R() * 0.06, 0.070, 4, 2, shLance, function (t) { return -0.08 * t * t; }, 0.22, 0, 0, [0.20, 0.36, 0.15], [0.32, 0.48, 0.22], 0.64, 1.06, 0.6);
+    }
+    var top = stemCurve(b, 0, 0, 1.12, 0.016, [0.32, 0.46, 0.20], 0.05, 0.9, 1.5);
+    var FX = [0.80, 0.36, 0.70], FX2 = [0.90, 0.52, 0.80], SPOT = [0.42, 0.10, 0.36];
+    for (var k = 0; k < 11; k++) {
+      var t = k / 10, yy = 0.40 + t * 0.60, a2 = 0.9 + (k % 2 ? 0.55 : -0.55) + (k % 3) * 0.25, dx = Math.cos(a2), dz = Math.sin(a2);
+      var sz = 1.0 - t * 0.42;
+      var bx = top[0] * (yy / 1.12) + dx * 0.02, bz = top[2] * (yy / 1.12) + dz * 0.02;
+      /* short stalk */
+      b.tube([[bx, yy + 0.02, bz], [bx + dx * 0.035, yy + 0.012, bz + dz * 0.035]], [0.005, 0.004], 3, STEM_C, 0.8, 1.0, 0.45);
+      /* horizontal tube, slightly drooping, flared spotted mouth with a lower lip */
+      var axis = [dx, -0.28, dz], al = Math.sqrt(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]); axis = [axis[0] / al, axis[1] / al, axis[2] / al];
+      b.revolve([bx + dx * 0.03, yy + 0.012, bz + dz * 0.03], axis, 0.11 * sz, [[0, 0.012], [0.3, 0.026 * sz + 0.004], [0.7, 0.036 * sz + 0.004], [1.0, 0.046 * sz + 0.004], [1.06, 0.052 * sz + 0.004]], 6, k % 2 ? FX : FX2, 0.86, 1.14, 0.42, 0.03, SPOT);
+      /* small sepal */
+      b.leaf([bx, yy + 0.02, bz], a2 + 3.14, 0.4, 0.03, 0.010, 1, 1, shLance, null, 0, 0, 0, LEAF_D, LEAF_C, 0.8, 1.0, 0.6);
+    }
+    /* unopened buds at the tip */
+    for (var q = 0; q < 4; q++) {
+      var yb = 1.03 + q * 0.035, ab = 0.9 + q * 1.7;
+      b.blob(top[0] + Math.cos(ab) * 0.018, yb, top[2] + Math.sin(ab) * 0.018, 0.014, 0.024, 0.014, q % 2 ? FX2 : [0.72, 0.46, 0.66], 1.15, 0.85);
+    }
+    return b.done();
+  }
+
+  /* ---------------- heather sprig ---------------- */
+  function heatherBloomHD() {
+    var b = new B(), R = rng(433), wood = [0.34, 0.24, 0.15];
+    var P1 = [0.70, 0.30, 0.66], P2 = [0.80, 0.40, 0.76], P3 = [0.60, 0.22, 0.58];
+    for (var s = 0; s < 6; s++) {
+      var a = s / 6 * Math.PI * 2 + R() * 0.4, dx = Math.cos(a), dz = Math.sin(a), rr = 0.02 + R() * 0.05, h = 0.52 + R() * 0.24, lean = 0.10 + R() * 0.08;
+      var pts = [], rad = [];
+      for (var i = 0; i <= 3; i++) { var t = i / 3; pts.push([dx * rr + dx * lean * t * t, h * t, dz * rr + dz * lean * t * t]); rad.push(0.008 * (1 - 0.4 * t)); }
+      b.tube(pts, rad, 3, wood, 0.75, 1.0, 0.45);
+      /* tiny needle leaves on the lower stem */
+      for (var lf = 0; lf < 3; lf++) { var la = a + lf * 2.1, lt = 0.12 + lf * 0.08; b.leaf([dx * rr + dx * lean * lt * lt, h * lt, dz * rr + dz * lean * lt * lt], la, 0.5, 0.035, 0.006, 1, 1, shBlade, null, 0, 0, 0, [0.20, 0.34, 0.14], [0.26, 0.40, 0.18], 0.8, 1.0, 0.6); }
+      /* dense raceme of tiny urn bells toward the top */
+      for (var k = 0; k < 7; k++) {
+        var ft = 0.45 + k * 0.08, px = dx * rr + dx * lean * ft * ft, pz = dz * rr + dz * lean * ft * ft, side = k % 3;
+        var oa = a + side * 2.094, ox = Math.cos(oa) * 0.018, oz = Math.sin(oa) * 0.018;
+        var col = (k + s) % 3 === 0 ? P1 : ((k + s) % 3 === 1 ? P2 : P3);
+        b.revolve([px + ox, h * ft + 0.012, pz + oz], [ox * 6, -0.8, oz * 6], 0.030, [[0, 0.008], [0.5, 0.015], [0.9, 0.013], [1.0, 0.009]], 4, col, 0.82, 1.18, 0.45, 0);
+      }
+      b.blob(pts[3][0], pts[3][1] + 0.01, pts[3][2], 0.012, 0.016, 0.012, P2, 1.15, 0.85);
+    }
+    return b.done();
+  }
+
+  let GEO = null, MAT = null, GEOF = null;
+  function geosFar() { if (GEOF) return GEOF; GEOF = {grass: grassTuftFar(11, 10), grassB: grassTuftFar(29, 11), grassLong: grassTuftFar(29, 11), thistle: thistle(), heather: heather(), bluebell: bluebellFar(),
+      dandelion: dandelionFar(), daffodil: daffodilFar(), fern: fern(1), bracken: fern(1.15, [0.30, 0.42, 0.15]), reeds: reeds(),
       gorse: gorse(), bogCotton: bogCotton(), blaeShrub: blaeShrub(),
-      poppy: poppy(), daisy: daisy(), foxglove: foxglove(), heatherBloom: heatherBloom()}; return GEO; }
+      poppy: poppyFar(), daisy: daisyFar(), foxglove: foxgloveFar(), heatherBloom: heatherBloomFar()}; return GEOF; }
+  function geos() { if (GEO) return GEO; const F = geosFar(); GEO = {grass: grassHD(11, false), grassB: grassHD(29, false), grassLong: grassHD(47, true), thistle: F.thistle, heather: F.heather, bluebell: bluebellHD(),
+      dandelion: dandelionHD(), daffodil: daffodilHD(), fern: F.fern, bracken: F.bracken, reeds: F.reeds,
+      gorse: F.gorse, bogCotton: F.bogCotton, blaeShrub: F.blaeShrub,
+      poppy: poppyHD(), daisy: daisyHD(), foxglove: foxgloveHD(), heatherBloom: heatherBloomHD()}; return GEO; }
   function mat() { if (MAT) return MAT; MAT = new THREE.MeshLambertMaterial({vertexColors: true, side: THREE.DoubleSide});
     MAT.userData.fol361 = 1;
     // Settings > Disable foliage: follow the shared tall grass material, which GLX-FOL1224 switches off and on
@@ -9087,44 +9450,55 @@ var FOL361 = (function () {
     return MAT; }
   const tint = new THREE.Color();
   function variantAt(x, z) { try { const C = window.__c149; if (C && typeof C.variantAt === 'function') { const v = C.variantAt(x, z) | 0; return v >= 0 && v < 6 ? v : 0; } } catch (_) {} return 0; }
-  function build(grp, lists) {
-    const G = geos();
-    // Pass 1: count exact total vertices so we pre-allocate exact Float32Arrays (zero JS array push / GC churn!)
-    let totalVerts = 0, count = 0;
-    const items = [];
-    for (const key in lists) {
-      const id = +key, kind = KINDS[id]; if (!kind) continue;
-      const arr = lists[key];
-      for (let i = 0; i < arr.length; i += 3) {
-        const x = arr[i], y = arr[i + 1], z = arr[i + 2];
-        const j = ((x * 73856093) ^ (z * 19349663)) >>> 0;
-        let pw = PLANT_W[id] || 1, ph = PLANT_H[id] || 1;
-        let gname = kind;
-        if (kind === 'tall') { const v = variantAt(x, z); gname = v === 0 ? (((j >> 9) & 1) ? 'grassB' : 'grass') : VAR[v]; ph *= VSC[v][0]; pw *= VSC[v][1];
-          try { if (y + 1 < H && world[(x * H + y + 1) * D + z] === 15) ph *= 1.45; } catch (_) {} }
-        const g = G[gname]; if (!g) continue;
-        totalVerts += g.attributes.position.count;
-        items.push(x, y, z, j, pw, ph, gname);
-        count++; U.byKind[gname] = (U.byKind[gname] || 0) + 1;
-      }
-    }
-    if (!count) return null;
+  /* GLX-FOL420: distance LOD. Near chunks get the sculpted flowers / grass, farther chunks keep the
+     lighter v1.2.419 shapes. Two merged meshes per chunk at most (near set + far set), chosen by chunk
+     distance inside the existing C88 plant cull timer (4 times a second), no per-frame work. */
+  const LOD_R = () => (window.__folLod420R || ((typeof touchMode !== 'undefined' && touchMode) ? 22 : 30));
+  const _lodV420 = new THREE.Vector3();
+  function foliageDist(grp) {
+    /* GLX-FOL420: measure from the foliage mesh itself in world space. Stored chunk centres were
+       unreliable once the scratch chunk was moved under earth324, so close plants flipped back to the far mesh. */
+    let mesh = null;
+    for (const m of grp.children) if (m && m.userData && m.userData.f420lod && m.geometry) { mesh = m; if (m.userData.f420lod === 1) break; }
+    if (!mesh || !mesh.geometry) return null;
+    if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+    const bs = mesh.geometry.boundingSphere;
+    if (!bs) return null;
+    mesh.updateWorldMatrix(true, false);
+    _lodV420.copy(bs.center).applyMatrix4(mesh.matrixWorld);
+    return Math.hypot(_lodV420.x - P.x, _lodV420.z - P.z);
+  }
+  function chunkNear(grp) {
+    try {
+      if (window.__noFolLod420) return true;
+      if (typeof P === 'undefined' || !P) return true;
+      const d = foliageDist(grp);
+      if (d == null) return true;
+      return d < LOD_R() + CH * 0.71;
+    } catch (_) { return true; }
+  }
+  function fillMesh(items, G, lod) {
+    let totalVerts = 0;
+    for (let idx = 0; idx < items.length; idx += 8) { if (items[idx + 7] === 0) continue; totalVerts += G[items[idx + 6]].attributes.position.count; }
+    if (!totalVerts) return null;
     const pos = new Float32Array(totalVerts * 3);
     const nor = new Float32Array(totalVerts * 3);
     const col = new Float32Array(totalVerts * 3);
     const hgt = new Float32Array(totalVerts);
     let ptr3 = 0, ptr1 = 0;
-    for (let idx = 0; idx < items.length; idx += 7) {
+    for (let idx = 0; idx < items.length; idx += 8) {
+      if (items[idx + 7] === 0) continue;
       const x = items[idx], y = items[idx + 1], z = items[idx + 2], j = items[idx + 3], pw = items[idx + 4], ph = items[idx + 5], gname = items[idx + 6];
       const g = G[gname];
       const yaw = (j % 628) / 100, cs = Math.cos(yaw), sn = Math.sin(yaw);
-      const isG = (gname === 'grass' || gname === 'grassB');
+      const isG = (gname === 'grass' || gname === 'grassB' || gname === 'grassLong');
       const fk = isG ? 1 : (gname === 'bluebell' || gname === 'dandelion' || gname === 'daffodil' || gname === 'poppy' || gname === 'daisy' || gname === 'foxglove' || gname === 'heatherBloom' || gname === 'fern' || gname === 'bracken' ? 1.38 : 1.22);
       const sx = pw * (isG ? 1.38 : fk), sy = ph * (isG ? 1.28 : fk), sz = sx;
       const px = x + 0.5 + ((j >> 3) % 20 - 10) / 100, pz = z + 0.5 + ((j >> 6) % 20 - 10) / 100;
       let tr = 1, tg = 1, tb = 1;
       if (isG && window.__bioTintC) { tint.setRGB(1, 1, 1); try { window.__bioTintC(tint, x, z); tr = tint.r; tg = tint.g; tb = tint.b; } catch (_) {} }
       const gp = g.attributes.position.array, gn = g.attributes.normal.array, gc = g.attributes.color.array;
+      const hRef = gname === 'grassLong' ? 1.7 : 0.85;
       for (let k = 0; k < gp.length; k += 3) {
         const lx = gp[k] * sx, ly = gp[k + 1] * sy, lz = gp[k + 2] * sz;
         pos[ptr3]     = cs * lx + sn * lz + px;
@@ -9137,7 +9511,7 @@ var FOL361 = (function () {
         col[ptr3]     = gc[k] * tr;
         col[ptr3 + 1] = gc[k + 1] * tg;
         col[ptr3 + 2] = gc[k + 2] * tb;
-        hgt[ptr1++]   = ly > 0.85 ? 1.0 : (ly < 0 ? 0.0 : ly / 0.85);
+        hgt[ptr1++]   = ly > hRef ? 1.0 : (ly < 0 ? 0.0 : ly / hRef);
         ptr3 += 3;
       }
     }
@@ -9147,10 +9521,63 @@ var FOL361 = (function () {
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setAttribute('aHeight', new THREE.BufferAttribute(hgt, 1));
     geo.computeBoundingSphere();
-    const mesh = new THREE.Mesh(geo, mat()); mesh.name = 'foliage3d361'; mesh.userData.fol3d361 = 1; mesh.frustumCulled = true;
-    grp.add(mesh); U.chunks++; U.plants += count; U.meshes++;
+    const mesh = new THREE.Mesh(geo, mat()); mesh.name = 'foliage3d361'; mesh.userData.fol3d361 = 1; mesh.userData.f420lod = lod; mesh.frustumCulled = true;
     return mesh;
   }
+  function build(grp, lists) {
+    const GN = geos(), GF = geosFar();
+    let count = 0;
+    const items = [];
+    for (const key in lists) {
+      const id = +key, kind = KINDS[id]; if (!kind) continue;
+      const arr = lists[key];
+      for (let i = 0; i < arr.length; i += 3) {
+        const x = arr[i], y = arr[i + 1], z = arr[i + 2];
+        const j = ((x * 73856093) ^ (z * 19349663)) >>> 0;
+        let pw = PLANT_W[id] || 1, ph = PLANT_H[id] || 1;
+        let gname = kind, skip = 0;
+        if (kind === 'tall') {
+          const v = variantAt(x, z); gname = v === 0 ? (((j >> 9) & 1) ? 'grassB' : 'grass') : VAR[v]; ph *= VSC[v][0]; pw *= VSC[v][1];
+          try {
+            const below = y - 1 >= 0 ? world[(x * H + y - 1) * D + z] : 0;
+            if (below === 15) skip = 1;   // upper half of two-block grass: drawn by the lower half as one long plant
+            else if (y + 1 < H && world[(x * H + y + 1) * D + z] === 15) { ph *= 1.45; if (v === 0) gname = 'grassLong'; }
+          } catch (_) {}
+        }
+        if (skip) continue;
+        if (!GN[gname]) continue;
+        items.push(x, y, z, j, pw, ph, gname, 1);
+        count++; U.byKind[gname] = (U.byKind[gname] || 0) + 1;
+      }
+    }
+    if (!count) return null;
+    // chunk centre, from the first plant (chunks are CH x CH)
+    try { const x0 = items[0], z0 = items[2]; grp.userData.f420cx = Math.floor(x0 / CH) * CH + CH / 2; grp.userData.f420cz = Math.floor(z0 / CH) * CH + CH / 2; } catch (_) {}
+    const near = chunkNear(grp);
+    const mn = fillMesh(items, GN, 1), mf = fillMesh(items, GF, 2);
+    if (mn) { mn.visible = near; grp.add(mn); U.meshes++; }
+    if (mf) { mf.visible = !near; grp.add(mf); U.meshes++; }
+    U.chunks++; U.plants += count;
+    return mn || mf;
+  }
+  U.lodUpdate = function (grp, nearChunk) {
+    try {
+      let mn = null, mf = null;
+      for (const m of grp.children) { if (m.userData.f420lod === 1) mn = m; else if (m.userData.f420lod === 2) mf = m; }
+      if (!mn && !mf) return;
+      /* Decide from the mesh's world position, not the C88 chunk flag. Surface chunks can be keyed as
+         scratch id 65, and that id decodes to the wrong centre, which forced nearby plants onto the far mesh. */
+      const d = foliageDist(grp);
+      const cullR = ((typeof touchMode !== 'undefined' && touchMode) ? 34 : 44) + CH * 0.71;
+      let near, inRange;
+      if (d == null) { near = !!(nearChunk && chunkNear(grp)); inRange = !!nearChunk; }
+      else { inRange = d < cullR; near = inRange && (window.__noFolLod420 || d < LOD_R() + CH * 0.71); }
+      if (!inRange) { if (mn) mn.visible = false; if (mf) mf.visible = false; return; }
+      if (mn) mn.visible = !!near;
+      if (mf) mf.visible = !near;
+      if (!mn && mf) mf.visible = true;
+    } catch (_) {}
+  };
   U.is3D = id => !!KINDS[id];
   U.build = build;
   U.mat = mat;
@@ -18450,7 +18877,11 @@ void main() {
     return c; }
   // biome ground + plants
   function paintGnd(k, S) { const N = Math.min(S.dirt.width, TEXSIZE), u = N / 256; sd = 31 + k.length * 71;
-    if (k === 'podzol_top' || k === 'podzol_side') { const [c, g] = recol(S.dirt, '#5c3a20', 1.15, N);
+    if (k === 'podzol_top') {   /* GLX-PODZOL420: the old procedural podzol top is retired; use the newer podzol_top-sw2 map (GLX-TEXSWEEP2 draws the same map) */
+      const c = cvs(256), g = c.getContext('2d'); g.fillStyle = '#5a3a22'; g.fillRect(0, 0, 256, 256);
+      const im = new Image(); im.decoding = 'async'; im.onload = () => { try { g.drawImage(im, 0, 0, 256, 256); const t = texCache[k]; if (t && t.image === c) t.needsUpdate = true; if (window.__TA && __TA.flush) __TA.flush(); } catch (_) {} };
+      im.src = 'assets/tex/podzol_top-sw2.webp'; return c; }
+    if (k === 'podzol_side') { const [c, g] = recol(S.dirt, '#5c3a20', 1.15, N);
       const needles = (y0, y1) => { g.lineCap = 'round'; for (let n = 0; n < 420; n++) { const x = rnd() * N, y = y0 + rnd() * (y1 - y0), a = rnd() * 6.3, l = (6 + rnd() * 9) * u, v = rnd();
         g.strokeStyle = v < .45 ? `rgba(${150 + rnd() * 40 | 0},${84 + rnd() * 30 | 0},${36},.9)` : v < .8 ? 'rgba(92,56,28,.9)' : 'rgba(40,26,14,.85)'; g.lineWidth = 1.5 * u; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } };
       if (k === 'podzol_top') { needles(0, N); for (let n = 0; n < 6; n++) { g.fillStyle = 'rgba(60,40,22,.6)'; g.fillRect(rnd() * N, rnd() * N, (10 + rnd() * 16) * u, 3 * u); } return c; }
@@ -19125,8 +19556,29 @@ function c86() {
 (function c88() {
   const NEAR = () => (window.__plantNear || (touchMode ? 34 : 44));
   function cull() { if (!started || typeof chunkObjs === 'undefined') return; const r = NEAR() + CH * 0.71, px = P.x, pz = P.z; let on = 0, off = 0;
-    for (const [id, g] of chunkObjs) { const cx = Math.floor(id / 64) * CH + CH / 2, cz = (id % 64) * CH + CH / 2, near = Math.hypot(cx - px, cz - pz) < r;
-      for (const m of g.children) if ((m.isInstancedMesh && m.geometry === crossGeo) || m.userData.fol3d361) { if (!near) { if (m.visible) { m.visible = false; m.userData.c88 = 1; } off++; } else { if (m.userData.c88) { m.visible = true; m.userData.c88 = 0; } on++; } } }
+    const groups = [];
+    const seenG = new Set();
+    for (const [id, g] of chunkObjs) { if (g) seenG.add(g); groups.push([id, g]); }
+    /* GLX-FOL420: surface chunks are built as scratch id 65, then moved under earth324 and dropped from chunkObjs.
+       chunkObjs is usually NOT empty (caves / other chunks), so the old "only if empty" walk never reached the
+       surface foliage and close plants stayed on the far mesh chosen at build time. Always walk earth324. */
+    try {
+      const er = scene.getObjectByName('earth324');
+      if (er) for (const g of er.children) if (g && g.children && g.children.length && !seenG.has(g)) { seenG.add(g); groups.push([null, g]); }
+    } catch (_) {}
+    try { if (typeof blockGroup !== 'undefined' && blockGroup) for (const g of blockGroup.children) if (g && g.children && g.children.length && !seenG.has(g)) { seenG.add(g); groups.push([null, g]); } } catch (_) {}
+    for (const [id, g] of groups) {
+      let cx, cz;
+      if (id != null) { cx = Math.floor(id / 64) * CH + CH / 2; cz = (id % 64) * CH + CH / 2; }
+      else {
+        const lx = g.userData.f420cx != null ? g.userData.f420cx : CH * 1.5, lz = g.userData.f420cz != null ? g.userData.f420cz : CH * 1.5;
+        const e = g.matrixWorld ? g.matrixWorld.elements : null;
+        if (e) { cx = e[0] * lx + e[8] * lz + e[12]; cz = e[2] * lx + e[10] * lz + e[14]; }
+        else { cx = g.position.x + lx; cz = g.position.z + lz; }
+      }
+      const near = Math.hypot(cx - px, cz - pz) < r;
+      for (const m of g.children) if ((m.isInstancedMesh && m.geometry === crossGeo) || (m.userData.fol3d361 && !m.userData.f420lod)) { if (!near) { if (m.visible) { m.visible = false; m.userData.c88 = 1; } off++; } else { if (m.userData.c88) { m.visible = true; m.userData.c88 = 0; } on++; } }
+      try { if (typeof FOL361 !== 'undefined' && FOL361 && FOL361.lodUpdate) FOL361.lodUpdate(g, near); } catch (_) {} }   /* GLX-FOL420: near/far foliage LOD on the same timer */
     window.__plantCull = {on, off}; }
   setInterval(cull, 250);
 })();
@@ -28866,7 +29318,7 @@ body.touch:not(.inmenu) #fsBtn{top:calc(8px + var(--sat))!important;right:calc(1
   // [scale height, scale width] per variant
   const SC = [[1, 1], [1.3, 1.25], [1.2, 1.3], [1.05, 0.95], [0.78, 1.05], [0.72, 1.1]];
   // per biome: list of [variant, share] (oak keeps the liked grass with a little bracken)
-  const MIX = {oak: [[0, .86], [1, .14]], pine: [[5, .55], [1, .45]], birch: [[1, .55], [0, .45]], rowan: [[2, .45], [1, .35], [0, .2]], alder: [[3, .7], [0, .3]],
+  const MIX = {oak: [[0, .96], [1, .04]], pine: [[5, .55], [1, .45]], birch: [[1, .14], [0, .86]], rowan: [[2, .50], [1, .10], [0, .40]],   /* GLX-FERN420: fewer ferns (bracken) out in open grassland; pine woods keep theirs */ alder: [[3, .7], [0, .3]],
     yew: [[5, .5], [0, .5]], juniper: [[4, .6], [3, .4]], hawthorn: [[2, .5], [0, .5]], blackthorn: [[2, .4], [0, .6]]};
   const hs = (x, z, s) => { let h = Math.imul(x, 374761393) ^ Math.imul(z, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   function variantAt(x, z) { const B = window.__bio; if (!B || !B.info.on) return 0; const L = MIX[B.at(x, z)]; if (!L) return 0; let q = hs(x, z, 77); for (const [v, p] of L) { if (q < p) return v; q -= p; } return L[L.length - 1][0]; }
@@ -101752,7 +102204,7 @@ try {
       im.decoding = 'async';
       im.onload = function () { IMG[f] = im; if (--left === 0) { U.loaded = 1; pass(); } };
       im.onerror = function () { ERR('load', f); if (--left === 0) { U.loaded = 1; pass(); } };
-      im.src = 'assets/tex/' + f + '-1478.webp?v=' + v;
+      im.src = 'assets/tex/' + (f === 'heather' && !WIN.__noHeatherPurple420 ? 'heather-purple-420' : f + '-1478') + '.webp?v=' + v;   /* GLX-HEATHER420: photo heather graded to the original purple heather */
     });
   }
   function boot() {
@@ -121934,8 +122386,24 @@ html.glx-ph339-on.glx-ph339-compass #glx-map-btn-338,html.glx-c336-compass-opt #
       '}'
     ].join('\n');
     if (sh.vertexShader.indexOf('#include <beginnormal_vertex>') >= 0) sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(vec3(normal.x * 0.25, abs(normal.y) + 0.78, normal.z * 0.25));');
+    /* GLX-FOL420: DoubleSide flips the normal on back faces. Grass blades and stems are thin and often show the back,
+       so the upward normal became downward and Lambert lit them almost black. Undo that flip so both sides stay lit from above. */
+    /* GLX-FOL420: Lambert can still leave thin grass blades nearly black when the lit result is tiny.
+       Add a green lift from the vertex colour so short and long grass stay lush instead of black. */
+    if (sh.fragmentShader.indexOf('totalEmissiveRadiance') >= 0 && sh.fragmentShader.indexOf('glxFolLift420') < 0) {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * 0.62; // glxFolLift420');
+    }
+    if (sh.fragmentShader.indexOf('#include <normal_fragment_begin>') >= 0 && sh.fragmentShader.indexOf('glxFolBack420') < 0) {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n  if (!gl_FrontFacing) normal = -normal; // glxFolBack420\n#endif');
+    }
     if (sh.vertexShader.indexOf('#include <begin_vertex>') >= 0) sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', body);
-    if (sh.vertexShader.indexOf('vLightBack') >= 0) sh.vertexShader = sh.vertexShader.replace(/vLightBacks*=/g, 'vLightBack = vLightFront; //');
+    /* GLX-FOL420: Lambert lights DoubleSide in the vertex shader. Back faces use vLightBack, which is lit from the
+       opposite normal. The old replace only matched "vLightBack =", not "vLightBack +=", so grass blades seen from
+       behind stayed black. Copy the front lighting onto the back so both sides of blades and stems stay green. */
+    if (sh.vertexShader.indexOf('vLightBack') >= 0) {
+      sh.vertexShader = sh.vertexShader.replace(/vLightBack\s*\+=/g, 'vLightBack = vLightFront; //');
+      sh.vertexShader = sh.vertexShader.replace(/vIndirectBack\s*\+=/g, 'vIndirectBack = vIndirectFront; //');
+    }
   }
 
   function hookFolMat() {
