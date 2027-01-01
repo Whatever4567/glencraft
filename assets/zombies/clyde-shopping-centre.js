@@ -28,9 +28,9 @@
     plain('cool',0xe0f5ff,0,.4,0xc6e5ff,1.5);
     plain('redlight',0xff4b32,0,.4,0xff3018,1.8);
     plain('glass',0x83c7c8,.2,.15);
-    plain('shopglass',0x49636a,.25,.18);
+    plain('shopglass',0xdfe8e4,.02,.06,0x889890,.08);
     plain('water',0x162d38,.35,.18);
-    ['glass','shopglass'].forEach(function(k){var m=materials[k];m.transparent=true;m.opacity=k==='glass'?.25:.38;m.depthWrite=false;m.side=T.DoubleSide;});
+    ['glass','shopglass'].forEach(function(k){var m=materials[k];m.transparent=true;m.opacity=k==='glass'?.25:.08;m.depthWrite=false;m.side=T.DoubleSide;});
 
     function canvasTex(c){
       var t=new T.CanvasTexture(c);
@@ -298,8 +298,10 @@
       }
       var t=canvasTex(c),m=plain(name,0xffffff,0,.85);m.map=t;m.bumpMap=t;m.bumpScale=.01;m.side=T.DoubleSide;
     }
-    grime('plaster','#e3e1dc','rgba(70,62,52,.18)');
-    grime('ceil','#d9d8d3','rgba(50,46,40,.2)');
+    grime('plaster','#f1efe9','rgba(90,86,78,.08)');
+    materials.plaster.emissive.setHex(0xe8e4dc);materials.plaster.emissiveIntensity=.42;
+    grime('ceil','#eceae4','rgba(80,76,70,.08)');
+    materials.ceil.emissive.setHex(0xe4e0d8);materials.ceil.emissiveIntensity=.35;
     plain('blood',0x5c0b0b,0,.28,0x1a0000,.6);
     plain('tinsel',0xd4b04a,.45,.35,0x3a2a08,.6);
     plain('tinselRed',0xb3202a,.4,.35,0x2a0505,.6);
@@ -311,45 +313,61 @@
     plain('goldglow',0xffc24a,.3,.3,0xffa826,2.4);
     plain('goldwire',0xf0b43c,.55,.3,0xff9a1e,1.7);
     plain('spiralblue',0x3f6fd8,.3,.3,0x2a55c8,1.6);
-    plain('spine',0x3a3d42,.35,.5);
+    plain('spine',0x3a3d42,.25,.55,0x34383e,.55);
+    materials.spine=new T.MeshBasicMaterial({color:0x3c4046});materials.spine.name='spine';ownMaterials.push(materials.spine);
     plain('charcoal',0x2c2f33,.2,.55);
     plain('pillar',0xf1f1ee,.02,.35);
-    plain('soffit',0xecebe7,0,.7);
+    plain('soffit',0xf7f6f2,0,.7,0xf4f2ec,.9);
     plain('downlight',0xfff1d6,0,.4,0xffdca0,2.0);
-    plain('skylight',0xbcd6ee,.05,.12,0x6f9fd6,.55);
-    materials.skylight.transparent=true;materials.skylight.opacity=.34;materials.skylight.depthWrite=false;materials.skylight.side=T.DoubleSide;
-    var skyMat=new T.MeshBasicMaterial({color:0x2a4a86,side:T.BackSide,fog:false});ownMaterials.push(skyMat);materials.nightsky=skyMat;
+    plain('skylight',0x6f9ad0,.0,.2,0x3f6fb8,.85);
+    materials.skylight.transparent=true;materials.skylight.opacity=.62;materials.skylight.depthWrite=false;materials.skylight.side=T.DoubleSide;
+    var skyMat=new T.MeshBasicMaterial({color:0x2c4f92,side:T.BackSide,fog:false});ownMaterials.push(skyMat);materials.nightsky=skyMat;
     var doorObjects={};
     var logoMat=new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,color:0xffffff});
     ownMaterials.push(logoMat);
 
     // ---------- floor textures ----------
     (function terrazzoTex(){
+      // Crisp cream speckled terrazzo-marble bays framed by dark charcoal tile border strips.
       var c=document.createElement('canvas');c.width=c.height=1024;var g=c.getContext('2d');
-      var bay=256,band=30;
-      g.fillStyle='#34373b';g.fillRect(0,0,1024,1024);
-      for(var by=0;by<4;by++)for(var bx=0;bx<4;bx++){
-        var x0=bx*bay+band/2,y0=by*bay+band/2,s=bay-band;
-        g.fillStyle='#e6e1d6';g.fillRect(x0,y0,s,s);
-        for(var n=0;n<1500;n++){
-          var t=rnd();
-          g.fillStyle=t<.38?'rgba(120,118,112,.55)':t<.7?'rgba(160,156,146,.55)':t<.9?'rgba(70,70,72,.5)':'rgba(250,248,240,.8)';
-          var sz=between(1.5,6.5);
-          g.save();g.translate(x0+rnd()*s,y0+rnd()*s);g.rotate(rnd()*3);
-          g.beginPath();g.moveTo(0,0);g.lineTo(sz*between(.6,1.6),sz*.3);g.lineTo(sz*.5,sz*between(.6,1.3));g.closePath();g.fill();g.restore();
-        }
-        g.fillStyle='rgba(255,255,255,.06)';g.fillRect(x0,y0,s,3);
+      var bay=512,band=64,tile=32;
+      g.fillStyle='#3b3e43';g.fillRect(0,0,1024,1024);
+      // charcoal border strips built from square tiles with fine grout
+      for(var ty=0;ty<1024;ty+=tile)for(var tx=0;tx<1024;tx+=tile){
+        var inBandX=(tx%bay)<band/2||(tx%bay)>=bay-band/2;
+        var inBandY=(ty%bay)<band/2||(ty%bay)>=bay-band/2;
+        if(!inBandX&&!inBandY)continue;
+        var v=Math.floor(between(-5,5));
+        g.fillStyle='rgb('+(60+v)+','+(63+v)+','+(68+v)+')';
+        g.fillRect(tx+1,ty+1,tile-2,tile-2);
+        for(var q=0;q<26;q++){g.fillStyle=rnd()>.5?'rgba(120,124,128,.22)':'rgba(24,26,28,.28)';g.fillRect(tx+2+rnd()*(tile-4),ty+2+rnd()*(tile-4),between(1,3),between(1,2));}
       }
-      g.strokeStyle='rgba(20,21,23,.55)';g.lineWidth=2;
-      for(var k=0;k<=4;k++){g.beginPath();g.moveTo(k*bay,0);g.lineTo(k*bay,1024);g.stroke();g.beginPath();g.moveTo(0,k*bay);g.lineTo(1024,k*bay);g.stroke();}
-      var t2=canvasTex(c),m=plain('terrazzo',0xffffff,.04,.26);m.map=t2;m.bumpMap=t2;m.bumpScale=.006;
+      for(var by=0;by<2;by++)for(var bx=0;bx<2;bx++){
+        var x0=bx*bay+band/2,y0=by*bay+band/2,s=bay-band;
+        g.fillStyle='#ebe6db';g.fillRect(x0,y0,s,s);
+        // marble chips: grey, charcoal, warm beige and white flecks
+        for(var n=0;n<5200;n++){
+          var t=rnd();
+          g.fillStyle=t<.30?'rgba(128,126,120,.62)':t<.58?'rgba(168,164,154,.6)':t<.76?'rgba(74,74,78,.62)':t<.9?'rgba(196,188,172,.6)':'rgba(252,250,244,.9)';
+          var sz=between(1.6,7.5);
+          g.save();g.translate(x0+rnd()*s,y0+rnd()*s);g.rotate(rnd()*3);
+          g.beginPath();g.moveTo(0,0);g.lineTo(sz*between(.6,1.7),sz*.25);g.lineTo(sz*between(.3,.8),sz*between(.6,1.4));g.closePath();g.fill();g.restore();
+        }
+        // faint large tile joints inside the cream bays
+        g.strokeStyle='rgba(150,146,136,.35)';g.lineWidth=1.5;
+        for(var k=1;k<4;k++){
+          g.beginPath();g.moveTo(x0+s*k/4,y0);g.lineTo(x0+s*k/4,y0+s);g.stroke();
+          g.beginPath();g.moveTo(x0,y0+s*k/4);g.lineTo(x0+s,y0+s*k/4);g.stroke();
+        }
+      }
+      var t2=canvasTex(c),m=plain('terrazzo',0xffffff,.04,.22);m.map=t2;
     })();
     (function greyTileTex(){
       var c=document.createElement('canvas');c.width=c.height=512;var g=c.getContext('2d');
       g.fillStyle='#3d3f43';g.fillRect(0,0,512,512);
       for(var y=0;y<4;y++)for(var x=0;x<4;x++){
         var v=Math.floor(between(-7,7));
-        g.fillStyle='rgb('+(80+v)+','+(82+v)+','+(86+v)+')';g.fillRect(x*128+2,y*128+2,124,124);
+        g.fillStyle='rgb('+(62+v)+','+(64+v)+','+(68+v)+')';g.fillRect(x*128+2,y*128+2,124,124);
         for(var n=0;n<260;n++){g.fillStyle=rnd()>.5?'rgba(150,152,155,.25)':'rgba(30,31,33,.3)';g.fillRect(x*128+rnd()*124,y*128+rnd()*124,between(1,4),between(1,3));}
       }
       var t=canvasTex(c),m=plain('greytile',0xffffff,.05,.4);m.map=t;
@@ -392,6 +410,22 @@
       }else if(style==='boots'){
         g.fillStyle='#0a2a6b';g.fillRect(0,0,1024,192);
         g.fillStyle='#ffffff';g.font='italic 700 124px Georgia, serif';g.fillText('Boots',512,100);
+      }else if(style==='supercuts'){
+        g.fillStyle='#d6001c';g.fillRect(0,0,1024,192);
+        g.fillStyle='#ffffff';g.font='900 124px Arial, sans-serif';g.fillText('supercuts',512,100,940);
+      }else if(style==='bakery'){
+        g.fillStyle='#f3e3c3';g.fillRect(0,0,1024,192);
+        g.fillStyle='#6b3a1e';g.fillRect(0,0,1024,10);g.fillRect(0,182,1024,10);
+        g.font='700 128px Georgia, serif';g.fillText('Bakery',512,100,900);
+      }else if(style==='florist'){
+        g.fillStyle='#2f5d3a';g.fillRect(0,0,1024,192);
+        g.fillStyle='#f6efe2';g.font='italic 700 104px Georgia, serif';g.fillText('Abidaisy Flowers',512,100,940);
+      }else if(style==='scotts'){
+        g.fillStyle='#1d1b1e';g.fillRect(0,0,1024,192);
+        g.fillStyle='#f2c6d4';g.font='600 92px Georgia, serif';g.fillText('Scotts Brows & Beauty',512,100,940);
+      }else if(style==='skills'){
+        g.fillStyle='#1f4f9a';g.fillRect(0,0,1024,192);
+        g.fillStyle='#ffffff';g.font='800 112px Arial, sans-serif';g.fillText('Skills Scotland',512,100,940);
       }else if(style==='info'){
         g.fillStyle='#111214';g.fillRect(0,0,1024,192);
         g.fillStyle='#ffffff';g.beginPath();g.arc(512,96,80,0,PI*2);g.fill();
@@ -413,12 +447,14 @@
     var CZ1=104;
     var EAST_END=36;
     var SHOP_H=4.3;
-    function terrazzo(x0,x1,z0,z1,y){flat('terrazzo',x0,x1,z0,z1,y+.004,{tile:4.8});}
+    function terrazzo(x0,x1,z0,z1,y){flat('terrazzo',x0,x1,z0,z1,y+.004,{tile:8.4});}
 
     // ---------- floors ----------
     floor(ARCH_X,ESC_TOP+.05,NW_Z0,NW_Z1,UP);
     flat('greytile',ARCH_X,ESC_TOP,NW_Z0,NW_Z0+2.2,UP+.003,{tile:2.0});
-    terrazzo(ARCH_X,ESC_TOP,NW_Z0+2.2,NW_Z1,UP);
+    terrazzo(ARCH_X,ESC_TOP,NW_Z0+2.2,NW_Z1-2.6,UP);
+    // Alan Barber Shop side walkway: dark charcoal square tiles
+    flat('greytile',ARCH_X,ESC_TOP,NW_Z1-2.6,NW_Z1,UP+.003,{tile:2.0});
     floor(ESC_BOT-.05,EAST_END,NW_Z0,NW_Z1,LO);
     terrazzo(ESC_BOT,EAST_END,NW_Z0,NW_Z1,LO);
     floor(ESC_TOP-1,CX0,NW_Z1,NW_Z1+4.2,LO);
@@ -548,6 +584,25 @@
       for(var i=0;i<n;i++)slab('tint',x+between(-spread,spread),y+.025,z+between(-spread,spread),between(.15,.35),.01,between(.2,.3),{ry:rnd()*PI,color:[0xd8d2c0,0xa89f8c,0x7a2a2a,0x2f4f7a][i%4]});
     }
 
+    function displayTex(){
+      var c=document.createElement('canvas');c.width=512;c.height=512;var g=c.getContext('2d');
+      g.fillStyle='#f3e2c4';g.fillRect(0,0,512,512);
+      var cols=['#c4473a','#2f5f9a','#d8a23a','#3d7a4a','#8a4d78','#e8e0d2','#b5653a','#1f3d66'];
+      for(var row=0;row<4;row++){
+        var y=40+row*112;
+        g.fillStyle='#6b5340';g.fillRect(16,y+78,480,10);
+        for(var col=0;col<8;col++){
+          g.fillStyle=cols[(row*3+col)%cols.length];
+          g.fillRect(28+col*60,y+18,42,58);
+          g.fillStyle='rgba(255,255,255,.28)';g.fillRect(32+col*60,y+22,10,50);
+        }
+      }
+      var t=canvasTex(c);return t;
+    }
+    var displayMap=displayTex();
+    materials.display=new T.MeshStandardMaterial({map:displayMap,emissive:0xffffff,emissiveMap:displayMap,emissiveIntensity:.55,roughness:.6});
+    materials.display.name='display';materials.display.side=T.DoubleSide;ownMaterials.push(materials.display);
+
     // ---------- shopfronts ----------
     var shopSerial=0;
     // axis 'x': front runs along X at z=at, face=+1 faces +Z. axis 'z': front runs along Z at x=at, face=+1 faces +X.
@@ -568,7 +623,7 @@
         quad(mat,pts);
       }
       // interior shell
-      B(a0,a1,0,SHOP_H,-depth,-depth+.15,'tint',{collide:false,color:0x8d857a});
+      B(a0,a1,0,SHOP_H,-depth,-depth+.15,'tint',{collide:false,color:0xd8cbb4});
       B(a0,a0+.15,0,SHOP_H,-depth,0,'tint',{collide:false,color:0xbdb8ae});
       B(a1-.15,a1,0,SHOP_H,-depth,0,'tint',{collide:false,color:0xbdb8ae});
       B(a0,a1,SHOP_H-.1,SHOP_H,-depth,0,'ceil',{collide:false});
@@ -597,6 +652,7 @@
         }
       }else{
         Q('shopglass',a0+.12,a1-.12,.25,3.3,.0);
+        Q('display',a0+.22,a1-.22,.32,3.05,-.48);
         var n=Math.max(1,Math.round(w/2.2));
         for(var m2=0;m2<=n;m2++){var mx=a0+.12+(w-.24)*m2/n;B(mx-.05,mx+.05,.1,3.3,-.06,.08,'charcoal',{collide:false});}
         B(a0+.1,a1-.1,0,.25,-.08,.1,'charcoal',{collide:false});
@@ -617,21 +673,24 @@
     }
 
     // Northern walkway north side z=-5.5, fronts face +Z (south).
-    wallRun('x',NW_Z0-.15,ARCH_X,ESC_BOT,UP,UP+9.0,holesNU);
+    // Keep the upper wall above the Level 1 shopfronts so the shop glass and displays stay visible.
+    wallRun('x',NW_Z0-.15,ARCH_X,ESC_BOT,UP+SHOP_H,UP+9.0,[]);
     wallRun('x',NW_Z0-.15,ESC_BOT,EAST_END,LO,LO+9.0,holesNL);
-    shopfront('x',1,NW_Z0,ARCH_X,-46.7,UP,'Superdrug','plain','#e5007e','#ffffff',{depth:3});
-    shopfront('x',1,NW_Z0,-44.3,-36.2,UP,'Superdrug','plain','#e5007e','#ffffff',{depth:3});
-    shopfront('x',1,NW_Z0,-33.8,-31.0,UP,'Superdrug','plain','#e5007e','#ffffff',{depth:3});
-    shopfront('x',1,NW_Z0,-31.0,ESC_BOT,UP,'Primark','plain','#1aa7d9','#ffffff',{depth:3,shutter:true});
+    // v1.2.406 Level 1 entrance walkway, north side: the real Level 1 units from the UK Mapper Level 1 plan.
+    shopfront('x',1,NW_Z0,ARCH_X,-46.7,UP,'Bakery','bakery','#f3e3c3','#6b3a1e',{depth:3});
+    shopfront('x',1,NW_Z0,-44.3,-40.3,UP,'Abidaisy Flowers','florist','#2f5d3a','#f6efe2',{depth:3});
+    shopfront('x',1,NW_Z0,-40.3,-36.2,UP,'Scotts Brows & Beauty','scotts','#1d1b1e','#f2c6d4',{depth:3});
+    shopfront('x',1,NW_Z0,-33.8,-31.0,UP,'Supercuts','supercuts','#d6001c','#ffffff',{depth:3});
+    shopfront('x',1,NW_Z0,-31.0,ESC_BOT,UP,'Closed Unit','plain','#4a4d52','#cfd2d6',{depth:3,shutter:true});
     shopfront('x',1,NW_Z0,ESC_BOT,12.0,LO,'Primark','plain','#1aa7d9','#ffffff',{depth:3});
     shopfront('x',1,NW_Z0,12.0,22.8,LO,'Home Bargains','plain','#e2231a','#ffffff',{depth:3,shutter:true});
     shopfront('x',1,NW_Z0,25.2,EAST_END,LO,'PureGym','plain','#111111','#00b5e2',{depth:3});
 
     // Upper walkway south side z=+5.5 before the escalators: Alan Barber Shop, front faces north (-Z).
-    wallRun('x',NW_Z1+.15,ARCH_X,ESC_TOP,UP,UP+9.0,[]);
+    wallRun('x',NW_Z1+.15,ARCH_X,ESC_TOP,UP+SHOP_H,UP+9.0,[]);
+    // v1.2.406 Level 1 entrance walkway, south side: Alan Barber Shop then Skills Scotland (UK Mapper Level 1).
     shopfront('x',-1,NW_Z1,ARCH_X+1,-41.0,UP,'Alan Barber Shop','barber','#0d0d0d','#d8b25a',{depth:3});
-    shopfront('x',-1,NW_Z1,-41.0,-35.5,UP,'Supercuts','plain','#d6001c','#ffffff',{depth:3,shutter:true});
-    shopfront('x',-1,NW_Z1,-35.5,ESC_TOP,UP,'Abidaisy Flowers','plain','#7a3a3a','#ffffff',{depth:3});
+    shopfront('x',-1,NW_Z1,-41.0,ESC_TOP,UP,'Skills Scotland','skills','#1f4f9a','#ffffff',{depth:3});
 
     // Lower pocket south side beside the escalators: Subway, front faces north.
     shopfront('x',-1,NW_Z1+4.2,ESC_TOP-1,-19.0,LO,'Subway','subway','#0b6b34','#ffc600',{depth:3});
@@ -762,7 +821,7 @@
           var hp=pt(h/28*PI,along,base);
           var hg=new T.CircleGeometry(.055,8);
           if(dir==='x')hg.rotateY(PI/2);
-          add('spine',hg,hp[0]+(dir==='z'?.0:0),hp[1]-.0,hp[2],{});
+          add('spine',hg,hp[0],hp[1]-.125,hp[2],{});
         }
       }
       // white side soffits with recessed downlights, from vault springing out to the shop line
@@ -807,10 +866,11 @@
       roundSolid(x,z,.22,y,y+h);
     }
     var holeXs=A.windows.filter(function(w){return w.nz===-1;}).map(function(w){return w.x;});
-    for(var px=ARCH_X+3;px<ESC_TOP-1;px+=4.0){
-      if(!holeXs.some(function(hx){return Math.abs(hx-px)<2.0;}))pillar(px,NW_Z0+.35,UP,SHOP_H);
-      pillar(px,NW_Z1-.35,UP,SHOP_H);
-    }
+    // Level 1 columns sit on the shop divisions so they do not cover the shop signs.
+    [-46.7,-44.3,-40.3,-36.2,-33.8,-31.0,-29.5,-12.0].forEach(function(px){
+      if(px<ESC_BOT-0.2 && !holeXs.some(function(hx){return Math.abs(hx-px)<1.6;}))pillar(px,NW_Z0+.35,UP,SHOP_H);
+    });
+    [-51.0,-41.0,ESC_TOP].forEach(function(px){pillar(px,NW_Z1-.35,UP,SHOP_H);});
     for(var pz=NW_Z1+6;pz<CZ1-2;pz+=4.0){pillar(CX0+.35,pz,LO,SHOP_H);pillar(CX1-.35,pz,LO,SHOP_H);}
     for(var pe=CX1+3;pe<EAST_END-1;pe+=4.0){pillar(pe,NW_Z1-.35,LO,SHOP_H);if(!holeXs.some(function(hx){return Math.abs(hx-pe)<2.0;}))pillar(pe,NW_Z0+.35,LO,SHOP_H);}
 
@@ -899,30 +959,30 @@
       frame(x,y,z,ry,function(){
         var m='goldwire';
         var body=[[-.9,.1],[-.5,.32],[.3,.34],[.75,.2],[.7,-.12],[.1,-.2],[-.6,-.16],[-.9,.1]];
-        for(var i=0;i<body.length-1;i++)beam(m,[body[i][0],body[i][1],0],[body[i+1][0],body[i+1][1],0],.025,{seg:5});
+        for(var i=0;i<body.length-1;i++)beam(m,[body[i][0],body[i][1],0],[body[i+1][0],body[i+1][1],0],.055,{seg:5});
         // neck and head
-        beam(m,[.62,.22],[1.0,.75,.0],.03,{seg:5});
-        beam(m,[1.0,.75],[1.38,.66,0],.03,{seg:5});
-        beam(m,[1.38,.66],[1.05,.55,0],.025,{seg:5});
-        beam(m,[1.05,.55],[.62,.22,0],.025,{seg:5});
+        beam(m,[.62,.22],[1.0,.75,.0],.06,{seg:5});
+        beam(m,[1.0,.75],[1.38,.66,0],.06,{seg:5});
+        beam(m,[1.38,.66],[1.05,.55,0],.05,{seg:5});
+        beam(m,[1.05,.55],[.62,.22,0],.05,{seg:5});
         // antlers
-        beam(m,[1.0,.8],[.9,1.35,0],.02,{seg:4});
-        beam(m,[.93,1.1],[.7,1.3,0],.018,{seg:4});
-        beam(m,[.92,1.22],[1.12,1.42,0],.018,{seg:4});
-        beam(m,[1.08,.8],[1.2,1.3,0],.02,{seg:4});
-        beam(m,[1.16,1.08],[1.38,1.2,0],.018,{seg:4});
+        beam(m,[1.0,.8],[.9,1.35,0],.042,{seg:4});
+        beam(m,[.93,1.1],[.7,1.3,0],.038,{seg:4});
+        beam(m,[.92,1.22],[1.12,1.42,0],.038,{seg:4});
+        beam(m,[1.08,.8],[1.2,1.3,0],.042,{seg:4});
+        beam(m,[1.16,1.08],[1.38,1.2,0],.038,{seg:4});
         // front legs stretched forward
-        beam(m,[.6,-.05],[1.05,-.3,0],.025,{seg:4});
-        beam(m,[1.05,-.3],[1.45,-.22,0],.022,{seg:4});
-        beam(m,[.55,-.12],[.95,-.48,0],.025,{seg:4});
-        beam(m,[.95,-.48],[1.35,-.42,0],.022,{seg:4});
+        beam(m,[.6,-.05],[1.05,-.3,0],.05,{seg:4});
+        beam(m,[1.05,-.3],[1.45,-.22,0],.045,{seg:4});
+        beam(m,[.55,-.12],[.95,-.48,0],.05,{seg:4});
+        beam(m,[.95,-.48],[1.35,-.42,0],.045,{seg:4});
         // back legs stretched back
-        beam(m,[-.7,-.05],[-1.15,-.35,0],.025,{seg:4});
-        beam(m,[-1.15,-.35],[-1.6,-.28,0],.022,{seg:4});
-        beam(m,[-.6,-.14],[-1.0,-.52,0],.025,{seg:4});
-        beam(m,[-1.0,-.52],[-1.45,-.5,0],.022,{seg:4});
+        beam(m,[-.7,-.05],[-1.15,-.35,0],.05,{seg:4});
+        beam(m,[-1.15,-.35],[-1.6,-.28,0],.045,{seg:4});
+        beam(m,[-.6,-.14],[-1.0,-.52,0],.05,{seg:4});
+        beam(m,[-1.0,-.52],[-1.45,-.5,0],.045,{seg:4});
         // tail
-        beam(m,[-.9,.15],[-1.1,.35,0],.02,{seg:4});
+        beam(m,[-.9,.15],[-1.1,.35,0],.042,{seg:4});
         // inner glow strands
         beam('goldglow',[-.5,.08],[.4,.08,0],.012,{seg:4});
         beam('silver',[0,.34,0],[0,1.6,0],.01,{seg:4});
