@@ -827,3 +827,7 @@ Raindrop streak shader is code only; no third-party files.
 ## v1.2.318 Glencraft Theme refined deeper lead (GLX-THEMEV4, `music/main-warm/01_glencraft_theme_v4.ogg`)
 
 Original music by Frankie Maxwell, built on his own `music/main-warm/01_glencraft_theme_v3.ogg` and remastered from his own `music/main-warm/01_glencraft_theme.ogg`. The deeper lead melody is kept, with a little more clarity, a wider cinematic reverb blend, a touch more deep bass weight and gentle section lifts, then run through the same pro mastering chain as v1.2.312 and v1.2.315 (dynamic EQ, warmth, reverb, multiband compression and true-peak limiting, done in code with NumPy/SciPy, Spotify Pedalboard and LSP/Dragonfly plugins, used as tools; not shipped). No third-party audio.
+
+## v1.2.407 area music (GLX-AREA-MUSIC-V2)
+
+Five original area music tracks in music/area-v2/. Sampled instruments use the FluidR3_GM SoundFont by Frank Wen and contributors (MIT licence), rendered with FluidSynth. Additional bass, whistle, bell and texture layers were synthesised for these tracks.
