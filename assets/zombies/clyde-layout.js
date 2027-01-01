@@ -85,4 +85,13 @@
     v2Trap: {id:'trap_mall', name:'Electric Trap', anchor:'trap_hall', switchAnchor:'trap_switch', width:8, depth:3, cost:1000, active:25, cooldown:35, playerDamage:30, tick:.25},
     route: {hall: {x:5.5, z0:-52, z1:-29.5, y:5, h:4.6}, mall: {x:5.6, z0:5.5, z1:104, y:0, h:4.6}}
   };
+  var query=(W.location&&W.location.search)||'';
+  if(!W.__noClydebankDoorUfo&&!/[?&]noClydebankDoorUfo=1(?:&|$)/.test(query)){
+    var L=W.__glxZombiesTownAnchors;
+    L.zones.westforecourt={id:'westforecourt',name:'Clydebank West Forecourt'};
+    L.doors.push({id:'clydebank_west_entrance',name:'Clydebank Entrance',x:-51.9,y:5,z:0,
+      along:'z',width:4.2,cost:750,zone:'westforecourt'});
+    L.v2Doors=(L.v2Doors||[]).concat(['clydebank_west_entrance']);
+    L.bounds.minX=-78;
+  }
 })(window);

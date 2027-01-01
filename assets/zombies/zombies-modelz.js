@@ -115,14 +115,14 @@
        texs.forEach(function(t){t.dispose();});geos.forEach(function(g){g.dispose();});
      }
      st.discardHands=discardHands;
-     var anchorPath='assets/zombies/models/fp-hands/grip_anchors.json?v=1.2.410';
+     var anchorPath='assets/zombies/models/fp-hands/grip_anchors.json?v=1.2.414';
      var anchorJob=W.fetch(anchorPath).then(function(r){
        if(!r.ok)throw new Error('Could not load grip anchors');
        return r.json();
      });
      // The animation module includes the grip anchors for offline play.
      anchorJob=anchorJob.catch(function(){return null;});
-     Promise.all([load('assets/zombies/models/fp-hands/fp_hands_4k.glb?v=1.2.410'),anchorJob]).then(function(res){
+     Promise.all([load('assets/zombies/models/fp-hands/fp_hands_4k.glb?v=1.2.414'),anchorJob]).then(function(res){
        var hands=res[0].scene;
        if(S!==st||ctx.signal.aborted){discardHands(hands);return;}
        var current=G.fpHandsInfo();

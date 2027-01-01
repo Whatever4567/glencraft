@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="en-GB">
 <head>
-<script src="assets/zombies/zombies-shell.js?v=1.2.408" data-glx-zombies-track></script>
-<link rel="stylesheet" href="assets/zombies/glx-zombies-ui.css?v=1.2.408">
+<script src="assets/zombies/zombies-shell.js?v=1.2.414" data-glx-zombies-track></script>
+<link rel="stylesheet" href="assets/zombies/glx-zombies-ui.css?v=1.2.414">
 <script>/* Lobby gate: decide the game before any menu DOM, audio or Glencraft boot. */
 (function(){
   var s=(typeof location!=='undefined'&&location.search)||'';
@@ -2181,7 +2181,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.413';
+const GAME_VERSION = '1.2.414';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF || isIOS) TEXSIZE = 256;   // GLX-C30 / v1.2.372: keep smaller tiles on Performance mode & iOS
 
@@ -55611,6 +55611,9 @@ window.PATCH_NOTES = [ {"v":"v1.2.408","d":"2027-01-01","notes":["Zombies: updat
  {v:'v0.9.51', d:'2026-10-22', notes:['More realistic graphics and movement.','New atmospheric soundtrack.','Giant huntsman spiders in caves.','The Backrooms painting is gone.']},
  {v:'v0.9.50', d:'2026-10-22', notes:['Bridging like in Bedrock: place blocks out from an edge, with a ghost preview.','"Pre-Alpha" badge on the title screen.']}
 ];
+</script>
+<script id="glx-patch-notes-414">
+window.PATCH_NOTES = [{"v": "v1.2.414", "d": "2027-01-01", "notes": ["Zombies: upgraded 4K first-person hands and V3 animations, with 171 clips and more realistic movement.", "Zombies: open the Clydebank entrance barrier door for 750 points to reach the outside forecourt and see the cloaked UFO in the sky.", "Upgraded mall audio and acoustics, plus stronger Zombies combat feel.", "Fixed normal Glencraft lag caused by repeated render work building up over time.", "Zombies: optional Clydebank Shopping Centre block map available with ?zombiesMap=clydebank. The live shopping centre map stays the default."]}, {"v": "v1.2.412", "d": "2027-01-01", "notes": ["Zombies: breach drama, combat feel, and Clydebank HUD with bespoke perk icons."]}, {"v": "v1.2.410", "d": "2027-01-01", "notes": ["Zombies: new V2 zombie animations, gore physics, and realistic barrier plank pulls.", "Zombies: crisp 4K UHD Highland first-person hands grip all 17 guns."]}].concat(window.PATCH_NOTES || []);
 </script>
 <script id="glx-patch-notes-411">
 window.PATCH_NOTES = [{"v": "v1.2.411", "d": "2027-01-01", "notes": ["Music: all five area tracks are replaced with new 80s, 90s and early 2000s music featuring analog synths and bigger melodic lifts.", "Zombies: new 3D Clyde Shopping Centre acoustics, voices matched to zombie models, distinct weapon sounds and music for different mall areas.", "New crisp sound details follow flickering lights, reloads, barricades, footsteps and Survival environments.", "Updated audio replaces existing files and removes 150 unused voice variants."]}].concat(window.PATCH_NOTES || []);
@@ -121831,11 +121834,18 @@ html.glx-ph339-on.glx-ph339-compass #glx-map-btn-338,html.glx-c336-compass-opt #
   }
   function hookRender() {
     try {
-      if (typeof renderer === 'undefined' || !renderer || !renderer.render || renderer.render._fb394) return;
+      if (typeof renderer === 'undefined' || !renderer || !renderer.render) return;
+      if (renderer.render._fb394) { renderer._fb394Installed = 1; return; }
+      /* Root lag fix: the 1 s maintenance interval re-ran this hook whenever another script had wrapped
+         renderer.render on top, which hid _fb394 and stacked a fresh duplicate wrapper every time (the mob-lag
+         governor did the same, so the two kept leap-frogging and the per-frame render chain grew without bound).
+         Once installed, this hook stays in the chain underneath later wrappers, so never install it twice. */
+      if (renderer._fb394Installed) return;
       var rr = renderer.render;
       var w = function (sc, cam) { if (typeof camera !== 'undefined' && cam === camera) tick(); return rr.apply(this, arguments); };
       w._fb394 = 1;
       renderer.render = w;
+      renderer._fb394Installed = 1;
     } catch (e) { U.err = 'render ' + e; }
   }
   hookSolid(); hookRender();
@@ -266466,7 +266476,10 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
   }
   function hookRender() {
     try {
-      if (typeof renderer === 'undefined' || !renderer || typeof renderer.render !== 'function' || renderer.render.__mobLag391) return;
+      if (typeof renderer === 'undefined' || !renderer || typeof renderer.render !== 'function') return;
+      if (renderer.render.__mobLag391) { renderer.__mobLag391Installed = 1; return; }
+      /* Root lag fix: see glx-foliage-bend-394. Install the governor wrapper once per renderer, never re-stack it. */
+      if (renderer.__mobLag391Installed) return;
       var orig = renderer.render;
       var w = function (sc, cam) {
         try { if (typeof scene !== 'undefined' && sc === scene && typeof camera !== 'undefined' && cam === camera) govern(cam); } catch (_) {}
@@ -266474,6 +266487,7 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
       };
       w.__mobLag391 = 1;
       renderer.render = w;
+      renderer.__mobLag391Installed = 1;
     } catch (e) { U.err = String(e); }
   }
 
@@ -268583,27 +268597,29 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
   U.damage = function (n) { hurtTree(n); };
   U.sonic = onSonic;
 })(window);
-</script><script src="assets/zombies/clyde-layout.js?v=1.2.408"></script>
-<script src="assets/zombies/zombies-shell.js?v=1.2.408"></script>
-<script src="assets/zombies/zombies-streetview.js?v=1.2.408"></script>
-<script src="assets/zombies/clyde-shopping-centre.js?v=1.2.408"></script>
-<script src="assets/zombies/zombies-modelz.js?v=1.2.410"></script>
-<script src="assets/zombies/glx-ani-zombies-bo3.js?v=1.2.413"></script>
-<script src="assets/zombies/glx-vis-zombies.js?v=1.2.408"></script>
-<script src="assets/zombies/glx-vis-zombies-oil.js?v=1.2.408"></script>
-<script src="assets/zombies/glx-zombies-v2-data.js?v=1.2.408"></script>
-<script src="assets/zombies/glx-zombies-v2-guns.js?v=1.2.408"></script>
-<script src="assets/zombies/glx-zombies-v2-world.js?v=1.2.408"></script>
-<script src="assets/zombies/glx-zombies-v2.js?v=1.2.410"></script>
-<script src="assets/zombies/glx-ani-zombies-box.js?v=1.2.408"></script>
-<script src="assets/zombies/glx-ani-zombies-props.js?v=1.2.410"></script>
-<script src="assets/zombies/glx-ani-zombies-guns.js?v=1.2.413"></script>
-<script src="assets/zombies/zombies-audio-loader.js?v=1.2.411"></script>
-<script src="assets/zombies/zombies-acoustics-v3.js?v=1.2.411"></script>
-<script src="assets/zombies/glx-zombies-mode.js?v=1.2.410"></script>
-<script src="assets/zombies/glx-zombies-ui.js?v=1.2.408"></script>
-<script src="assets/zombies/zombies-adapters.js?v=1.2.410"></script>
-<script src="assets/zombies/glx-zombies-feel.js?v=1.2.412"></script>
+</script><script src="assets/zombies/clyde-layout.js?v=1.2.414"></script>
+<script src="assets/zombies/glx-clydebank-door-ufo.js?v=1.2.414"></script>
+<script src="assets/zombies/zombies-shell.js?v=1.2.414"></script>
+<script src="assets/zombies/zombies-streetview.js?v=1.2.414"></script>
+<script src="assets/zombies/clyde-shopping-centre.js?v=1.2.414"></script>
+<script src="assets/zombies/zombies-clydebank-map.js?v=1.2.414" defer></script>
+<script src="assets/zombies/zombies-modelz.js?v=1.2.414"></script>
+<script src="assets/zombies/glx-ani-zombies-bo3.js?v=1.2.414"></script>
+<script src="assets/zombies/glx-vis-zombies.js?v=1.2.414"></script>
+<script src="assets/zombies/glx-vis-zombies-oil.js?v=1.2.414"></script>
+<script src="assets/zombies/glx-zombies-v2-data.js?v=1.2.414"></script>
+<script src="assets/zombies/glx-zombies-v2-guns.js?v=1.2.414"></script>
+<script src="assets/zombies/glx-zombies-v2-world.js?v=1.2.414"></script>
+<script src="assets/zombies/glx-zombies-v2.js?v=1.2.414"></script>
+<script src="assets/zombies/glx-ani-zombies-box.js?v=1.2.414"></script>
+<script src="assets/zombies/glx-ani-zombies-props.js?v=1.2.414"></script>
+<script src="assets/zombies/glx-ani-zombies-guns.js?v=1.2.414"></script>
+<script src="assets/zombies/zombies-audio-loader.js?v=1.2.414"></script>
+<script src="assets/zombies/zombies-acoustics-v3.js?v=1.2.414"></script>
+<script src="assets/zombies/glx-zombies-mode.js?v=1.2.414"></script>
+<script src="assets/zombies/glx-zombies-ui.js?v=1.2.414"></script>
+<script src="assets/zombies/zombies-adapters.js?v=1.2.414"></script>
+<script src="assets/zombies/glx-zombies-feel.js?v=1.2.414"></script>
 <script id="glx-area-music-v2">
 /* GLX-AREA-MUSIC-V2: hype area music variety for the Firmament disc world.
    Five original seamless loops (music/area-v2/), streamed with plain <audio> elements:
@@ -268792,7 +268808,7 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
     if (!this.ensure()) return;
     if (this.area === area) return;
     this.area = area;
-    try { this.a.src = BASE + FILES[area] + '?v=1.2.411'; this.a.load(); } catch (e) { ERR('load', e); }
+    try { this.a.src = BASE + FILES[area] + '?v=1.2.414'; this.a.load(); } catch (e) { ERR('load', e); }
   };
   Deck.prototype.play = function () {
     try {
@@ -269043,5 +269059,5 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
   try { if (DOC) DOC.addEventListener('visibilitychange', function () { tick(); }, { passive: true }); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 </script>
-<script src="assets/crisp-foley/glx-crisp-foley-v1.js?v=1.2.411"></script>
+<script src="assets/crisp-foley/glx-crisp-foley-v1.js?v=1.2.414"></script>
 </html>

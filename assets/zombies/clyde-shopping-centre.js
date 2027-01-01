@@ -876,7 +876,12 @@
     // ---------- entrance arch (west, upper level), damaged and flickering ----------
     (function(){
       var x=ARCH_X;
-      block('plaster',x-.4,x,UP,UP+9.2,NW_Z0-.3,NW_Z1+.3);
+      if(W.__glxClydebankDoorUfo&&!W.__glxClydebankDoorUfo.disabled()&&A.doors.some(function(d){return d.id===W.__glxClydebankDoorUfo.id;})){
+        // Clear passage through the west entrance wall: 4.2 m wide, 3.05 m high.
+        block('plaster',x-.4,x,UP,UP+9.2,NW_Z0-.3,-2.1);
+        block('plaster',x-.4,x,UP,UP+9.2,2.1,NW_Z1+.3);
+        block('plaster',x-.4,x,UP+3.05,UP+9.2,-2.1,2.1);
+      }else block('plaster',x-.4,x,UP,UP+9.2,NW_Z0-.3,NW_Z1+.3);
       // glazed arch fan above the doors
       for(var i=0;i<18;i++){
         var t0=i/18*PI,t1=(i+1)/18*PI;
@@ -1060,6 +1065,11 @@
       f.emissiveIntensity=v;f.color.setScalar(v>1?1:.25);
       c0+=dt;
     }
+
+    var clydeExit=W.__glxClydebankDoorUfo?W.__glxClydebankDoorUfo.build({
+      ctx:ctx,root:root,anchors:A,floor:floor,solid:solid,doors:doorObjects,
+      geometries:geometries,materials:ownMaterials,textures:ownTextures
+    }):null;
 
     flush();
 
@@ -1315,7 +1325,7 @@
       return Math.abs(y-b.y)<.9;
     }
 
-    function zoneAt(x,y,z){return 'start';}
+    function zoneAt(x,y,z){return clydeExit&&x<ARCH_X-.4?'westforecourt':'start';}
 
     // Fast analytical bullet tests against the same collision volumes.
     function rayDistance(origin,dir,max){
@@ -1370,7 +1380,7 @@
 
     var map={
       object:root,anchors:A,spawn:{position:A.spawn.slice(),yaw:A.spawnYaw||0},
-      colliders:colliders,floors:floors,doors:doorObjects,
+      colliders:colliders,floors:floors,doors:doorObjects,clydeExit:clydeExit,
       heightAt:function(x,z){return groundAt(x,z,ctx.player.position.y);},
       groundAt:groundAt,surfaces:surfaces,blocked:blocked,moveEntity:moveEntity,
       canMove:function(x,z,p){return !blocked(x,z,p.position.y,.32);},
@@ -1391,12 +1401,26 @@
         // A purchased area opens every gate leading into that same area.
         A.doors.forEach(function(other){if(other.zone===d.data.zone&&other.id!==id)map.openDoor(other.id);});
       },
+      closeDoor:function(id){
+        var d=doorObjects[id];if(!d||!d.open||id!=='clydebank_west_entrance')return false;
+        var p=ctx.player.position,c=d.collider;
+        if(p.x>c.minX-.4&&p.x<c.maxX+.4&&p.z>c.minZ-.4&&p.z<c.maxZ+.4&&Math.abs(p.y-d.data.y)<2)return false;
+        d.open=false;d.collider.disabled=false;navVersion++;return true;
+      },
       update:function(dt,elapsed){
         lavaMat.uniforms.time.value=elapsed||0;
         updateFlicker(dt);
+        if(clydeExit)clydeExit.update(dt);
         Object.keys(doorObjects).forEach(function(id){
           var d=doorObjects[id];
-          if(d.open&&d.amount<1){
+          if(clydeExit&&id===clydeExit.id){
+            var target=d.open?1:0;
+            if(d.amount!==target){
+              d.amount=d.open?Math.min(1,d.amount+dt*1.5):Math.max(0,d.amount-dt*1.5);
+              d.group.position.y=d.amount*d.amount*(3-2*d.amount)*3.3;
+              d.group.visible=d.amount<1;
+            }
+          }else if(d.open&&d.amount<1){
             d.amount=Math.min(1,d.amount+dt*1.8);
             d.group.position.y=d.amount*3.5;
             if(d.amount>=1)d.group.visible=false;
