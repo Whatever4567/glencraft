@@ -1,4 +1,88 @@
 (function (W) {
   'use strict';
-  W.__glxZombiesTownAnchors = {"name":"Clyde Shopping Centre","origin":{"x":0,"y":0,"z":0},"bounds":{"minX":-76,"maxX":76,"minZ":-76,"maxZ":76,"minY":-9,"maxY":30},"spawn":[0,0,30],"spawnYaw":0,"mall":{"minX":-42,"maxX":42,"minZ":-50,"maxZ":22},"zones":{"start":{"id":"start","name":"Clyde Shopping Centre"}},"units":[{"id":"unit_0","level":0,"side":-1,"z0":-12,"z1":-5,"z":-8.5,"y":-5,"front":-9,"dir":1,"depth":5,"zone":"start","shop":81,"locked":true,"wrecked":false},{"id":"unit_1","level":0,"side":-1,"z0":-19,"z1":-12,"z":-15.5,"y":-5,"front":-9,"dir":1,"depth":5,"zone":"start","shop":82,"locked":true,"wrecked":true},{"id":"unit_2","level":0,"side":-1,"z0":-26,"z1":-19,"z":-22.5,"y":-5,"front":-9,"dir":1,"depth":5,"zone":"start","shop":83,"locked":true,"wrecked":false},{"id":"unit_3","level":0,"side":-1,"z0":-38,"z1":-31,"z":-34.5,"y":-5,"front":-9,"dir":1,"depth":5,"zone":"start","shop":84,"locked":true,"wrecked":true},{"id":"unit_4","level":0,"side":-1,"z0":-45,"z1":-38,"z":-41.5,"y":-5,"front":-9,"dir":1,"depth":5,"zone":"start","shop":12,"locked":true,"wrecked":false},{"id":"unit_5","level":0,"side":1,"z0":-12,"z1":-5,"z":-8.5,"y":-5,"front":9,"dir":-1,"depth":5,"zone":"start","shop":8,"locked":true,"wrecked":true},{"id":"unit_6","level":0,"side":1,"z0":-19,"z1":-12,"z":-15.5,"y":-5,"front":9,"dir":-1,"depth":5,"zone":"start","shop":0,"locked":true,"wrecked":false},{"id":"unit_7","level":0,"side":1,"z0":-26,"z1":-19,"z":-22.5,"y":-5,"front":9,"dir":-1,"depth":5,"zone":"start","shop":1,"locked":true,"wrecked":true},{"id":"unit_8","level":0,"side":1,"z0":-38,"z1":-31,"z":-34.5,"y":-5,"front":9,"dir":-1,"depth":5,"zone":"start","shop":5,"locked":true,"wrecked":false},{"id":"unit_9","level":0,"side":1,"z0":-45,"z1":-38,"z":-41.5,"y":-5,"front":9,"dir":-1,"depth":5,"zone":"start","shop":49,"locked":true,"wrecked":true}],"doors":[],"windows":[{"id":"hole_hall_w","zone":"start","x":-6.3,"y":0,"z":13.5,"nx":-1,"nz":0,"width":2.4,"exterior":true,"outside":[-7.3,0,13.5],"inside":[-5,0,13.5]},{"id":"hole_hall_e","zone":"start","x":6.3,"y":0,"z":13.5,"nx":1,"nz":0,"width":2.4,"exterior":true,"outside":[7.3,0,13.5],"inside":[5,0,13.5]},{"id":"hole_mall_w","zone":"start","x":-9,"y":-5,"z":-28.5,"nx":-1,"nz":0,"width":2.4,"exterior":true,"outside":[-10,-5,-28.5],"inside":[-7.7,-5,-28.5]},{"id":"hole_mall_e","zone":"start","x":9,"y":-5,"z":-28.5,"nx":1,"nz":0,"width":2.4,"exterior":true,"outside":[10,-5,-28.5],"inside":[7.7,-5,-28.5]}],"escalators":[{"id":"clyde","x":[-1.5,1.5],"z0":-4.5,"z1":6,"y0":-5,"y1":0}],"ramps":[{"id":"deck_west","axis":"x","a0":-18,"a1":-43,"c0":39,"c1":46,"y0":0,"y1":-5,"kind":"ramp"},{"id":"deck_east","axis":"x","a0":18,"a1":43,"c0":39,"c1":46,"y0":0,"y1":-5,"kind":"ramp"},{"id":"deck_stairs","axis":"z","a0":46,"a1":57,"c0":-5,"c1":5,"y0":0,"y1":-5,"kind":"stairs"}],"stairs":[],"perks":[],"mysteryBoxes":[{"id":"route_box_west","x":-8.2,"y":-5,"z":-8.5,"ry":1.5707963267948966,"zone":"start"}],"packAPunch":{"x":0,"y":-5,"z":-48.7,"ry":0,"zone":"start"},"walls":[],"powers":[],"streetlamps":[{"x":-17,"y":0,"z":27},{"x":17,"y":0,"z":27},{"x":-17,"y":0,"z":35},{"x":17,"y":0,"z":35},{"x":-17,"y":0,"z":43},{"x":17,"y":0,"z":43},{"x":-28,"y":-5,"z":58},{"x":28,"y":-5,"z":58},{"x":0,"y":-5,"z":68},{"x":-57,"y":-5,"z":30},{"x":57,"y":-5,"z":30},{"x":-57,"y":-5,"z":-20},{"x":57,"y":-5,"z":-20},{"x":-40,"y":-5,"z":-65},{"x":40,"y":-5,"z":-65},{"x":0,"y":-5,"z":-65},{"x":-57,"y":-5,"z":10},{"x":57,"y":-5,"z":10}],"lavaBeds":[],"drops":[],"lootStashes":[],"wallbuys":[],"wings":[{"id":"southwest","x0":-70,"x1":-49,"z0":62,"z1":72,"face":"north"},{"id":"southeast","x0":49,"x1":70,"z0":62,"z1":72,"face":"north"},{"id":"northwest","x0":-73,"x1":-63,"z0":-60,"z1":-30,"face":"east"},{"id":"northeast","x0":63,"x1":73,"z0":-60,"z1":-30,"face":"west"}],"shops":[{"n":"Primark","k":"big","bg":"#1aa7d9","fg":"#ffffff"},{"n":"Boots","k":"pharm","bg":"#0b2d6b","fg":"#ffffff"},{"n":"JD Sports","k":"clothes","bg":"#111111","fg":"#ffcc00"},{"n":"Argos","k":"tech","bg":"#d42114","fg":"#ffffff"},{"n":"TJ Hughes","k":"big","bg":"#c8102e","fg":"#ffffff"},{"n":"Superdrug","k":"pharm","bg":"#d6006e","fg":"#ffffff"},{"n":"The Works","k":"big","bg":"#e3e0d8","fg":"#c8102e"},{"n":"Dunelm","k":"big","bg":"#f08a00","fg":"#ffffff"},{"n":"Home Bargains","k":"big","bg":"#e2231a","fg":"#ffffff"},{"n":"New Look","k":"clothes","bg":"#111111","fg":"#ffffff"},{"n":"Game XP","k":"tech","bg":"#5e5e5e","fg":"#ffffff"},{"n":"Reverence Music","k":"tech","bg":"#4a6a4a","fg":"#ffffff"},{"n":"Clydebank Post Office","k":"bank","bg":"#e10a0a","fg":"#ffd400"},{"n":"Glamour","k":"salon","bg":"#e6a6c4","fg":"#3a1a2a"},{"n":"Gifto Cards & Gifts","k":"cards","bg":"#6e4a3a","fg":"#ffffff"},{"n":"BHF Furniture Store","k":"big","bg":"#6e4a3a","fg":"#ffffff"},{"n":"Poundland","k":"big","bg":"#5aa832","fg":"#ffffff"},{"n":"OneBeyond","k":"tech","bg":"#4e3a2a","fg":"#ffffff"},{"n":"Home Plus","k":"big","bg":"#3a5a5a","fg":"#ffffff"},{"n":"Clyde Shopmobility","k":"bank","bg":"#4a6a4a","fg":"#ffffff"},{"n":"Mr Cooper","k":"clothes","bg":"#4e3a2a","fg":"#ffffff"},{"n":"Boots World of Hearing","k":"bank","bg":"#3e5a6e","fg":"#ffffff"},{"n":"Image Wear","k":"clothes","bg":"#6e6a3a","fg":"#ffffff"},{"n":"Chest, Heart, & Stroke Scotland","k":"clothes","bg":"#5a4a6e","fg":"#ffffff"},{"n":"Holland & Barrett","k":"pharm","bg":"#006241","fg":"#ffffff"},{"n":"CEX","k":"tech","bg":"#e2231a","fg":"#ffffff"},{"n":"Fixstation","k":"tech","bg":"#3a5a5a","fg":"#ffffff"},{"n":"Moda","k":"clothes","bg":"#3a5a5a","fg":"#ffffff"},{"n":"O2","k":"tech","bg":"#0019a5","fg":"#ffffff"},{"n":"EE","k":"tech","bg":"#007b85","fg":"#ffe800"},{"n":"Hays Travel","k":"bank","bg":"#3a2c7a","fg":"#ffffff"},{"n":"TUI","k":"bank","bg":"#0a2b5c","fg":"#d40e14"},{"n":"The Perfume Shop","k":"jewel","bg":"#2b2b2b","fg":"#ffffff"},{"n":"Now Hair & Beauty","k":"salon","bg":"#5e5e5e","fg":"#ffffff"},{"n":"Mobile Solutions","k":"tech","bg":"#5e5e5e","fg":"#ffffff"},{"n":"Bonmarché","k":"clothes","bg":"#5a4a6e","fg":"#ffffff"},{"n":"Ramsdens","k":"jewel","bg":"#5b2c83","fg":"#ffffff"},{"n":"EDEN Mobility","k":"bank","bg":"#2e3e5e","fg":"#ffffff"},{"n":"e-Vapes","k":"shop","bg":"#2e3e5e","fg":"#ffffff"},{"n":"Crafty Affair","k":"cards","bg":"#6e6a3a","fg":"#ffffff"},{"n":"Savers","k":"big","bg":"#e5007e","fg":"#ffffff"},{"n":"Clydebank Babywear","k":"bank","bg":"#6e6a3a","fg":"#ffffff"},{"n":"Semichem","k":"big","bg":"#6e4a3a","fg":"#ffffff"},{"n":"News & Magz","k":"cards","bg":"#6e6a3a","fg":"#ffffff"},{"n":"C&C Jewelry","k":"jewel","bg":"#4a6a4a","fg":"#ffffff"},{"n":"The Fragrance Shop","k":"jewel","bg":"#111111","fg":"#ffffff"},{"n":"Officers Club","k":"clothes","bg":"#1a1a1a","fg":"#ffffff"},{"n":"Barrhead Travel","k":"bank","bg":"#00205b","fg":"#ffffff"},{"n":"Deichmann","k":"clothes","bg":"#e2001a","fg":"#ffffff"},{"n":"Card Factory","k":"cards","bg":"#e4007c","fg":"#ffffff"},{"n":"Trespass","k":"clothes","bg":"#1a1a1a","fg":"#ffffff"},{"n":"Celtic Shop","k":"clothes","bg":"#00843d","fg":"#ffffff"},{"n":"Boots Opticians","k":"bank","bg":"#0b2d6b","fg":"#ffffff"},{"n":"PANDORA","k":"jewel","bg":"#111111","fg":"#ffffff"},{"n":"B & M","k":"big","bg":"#4b2b7f","fg":"#ffffff"},{"n":"Jupiter Beds and Furniture Clydebank","k":"bank","bg":"#4e3a2a","fg":"#ffffff"},{"n":"Aland's Barber Shop","k":"salon","bg":"#5e5e5e","fg":"#ffffff"},{"n":"Ladbrokes","k":"bank","bg":"#e2231a","fg":"#ffffff"},{"n":"Harvey & Thompson","k":"jewel","bg":"#00205b","fg":"#ffffff"},{"n":"TSB","k":"bank","bg":"#0a3a7a","fg":"#ffffff"},{"n":"Royal Bank of Scotland","k":"bank","bg":"#1d2b5c","fg":"#ffffff"},{"n":"Cash Generator","k":"jewel","bg":"#f5a800","fg":"#1a1a1a"},{"n":"Gold Gaming","k":"bank","bg":"#2e3e5e","fg":"#ffffff"},{"n":"Clyde Market Hall 36 SWS","k":"clothes","bg":"#3e5a6e","fg":"#ffffff"},{"n":"Clyde Market Hall 41 SWS","k":"clothes","bg":"#7a3a3a","fg":"#ffffff"},{"n":"St. Margaret of Scotland Hospice","k":"clothes","bg":"#6e6a3a","fg":"#ffffff"},{"n":"Abidaisy Flowers","k":"cards","bg":"#7a3a3a","fg":"#ffffff"},{"n":"Supercuts","k":"salon","bg":"#d6001c","fg":"#ffffff"},{"n":"Alan Barber Shop","k":"salon","bg":"#6e6a3a","fg":"#ffffff"},{"n":"Max Spielmann","k":"bank","bg":"#00264d","fg":"#ffffff"},{"n":"Timpson","k":"bank","bg":"#00264d","fg":"#ffffff"},{"n":"Pure Gym","k":"gym","bg":"#111111","fg":"#00b5e2"},{"n":"Specsavers","k":"bank","bg":"#00843d","fg":"#ffffff"},{"n":"Beautiful Nails","k":"salon","bg":"#6e6a3a","fg":"#ffffff"},{"n":"Debra","k":"clothes","bg":"#5a2a82","fg":"#ffffff"},{"n":"Discount Fashion","k":"clothes","bg":"#3a5a5a","fg":"#ffffff"},{"n":"The Entertainer","k":"big","bg":"#ffcc00","fg":"#c8102e"},{"n":"Tenpin","k":"gym","bg":"#4a6a4a","fg":"#ffffff"},{"n":"Perfect Tan","k":"salon","bg":"#7a3a3a","fg":"#ffffff"},{"n":"eurochange","k":"bank","bg":"#00843d","fg":"#ffffff"},{"n":"Scotts Brows & Beauty","k":"salon","bg":"#2e3e5e","fg":"#ffffff"},{"n":"Subway","k":"food","bg":"#008938","fg":"#ffc600"},{"n":"Wilko","k":"shop","bg":"#e30613","fg":"#ffffff"},{"n":"Farmfoods","k":"food","bg":"#ffd200","fg":"#d71920"},{"n":"Iceland","k":"food","bg":"#d42114","fg":"#ffffff"}],"v2Route":true,"route":{"hall":{"x":6.3,"z0":6,"z1":22,"y":0,"h":4.6},"mall":{"x":9,"z0":-49.5,"z1":-4.5,"y":-5,"h":4.6}}};
+  // v1.2.405 real Clyde Shopping Centre interior (plan metres, 1 unit = 1 m).
+  // Game frame: +X = east, +Z = south, +Y = up. Upper entrance level y = 5, lower concourse y = 0.
+  // Northern east-west entrance walkway runs along X at z -5.5..5.5 (upper level), west arch at x = -52.
+  // Escalators descend eastward x -29.5..-8 beside Subway (south side). Main north-south concourse runs
+  // along +Z at x 0.4..11.6 under the glazed barrel vault. East arm continues to PureGym.
+  var wins = [
+    {id:'hole_arch_north', zone:'start', x:-45.5, y:5, z:-5.5, nx:0, nz:-1, width:2.4, exterior:true, outside:[-45.5,5,-7.2], inside:[-45.5,5,-4.2]},
+    {id:'hole_walkway_north', zone:'start', x:-35.0, y:5, z:-5.5, nx:0, nz:-1, width:2.4, exterior:true, outside:[-35.0,5,-7.2], inside:[-35.0,5,-4.2]},
+    {id:'hole_east_arm_north', zone:'start', x:24.0, y:0, z:-5.5, nx:0, nz:-1, width:2.4, exterior:true, outside:[24.0,0,-7.2], inside:[24.0,0,-4.2]},
+    {id:'hole_concourse_south', zone:'start', x:8.6, y:0, z:104.0, nx:0, nz:1, width:2.4, exterior:true, outside:[8.6,0,105.7], inside:[8.6,0,102.7]}
+  ];
+  var G = {};
+  function a(name, x, y, z, ry, label) { G[name] = {label:label || name, x:x, y:y, z:z, ry:ry, zone:'start'}; }
+  var E = Math.PI / 2, Wp = -Math.PI / 2, Nn = Math.PI, Ss = 0;
+  // Upper entrance walkway walls (south wall faces north: ry PI; north wall faces south: ry 0)
+  a('arch', -48.5, 5, 5.3, Nn, 'Entrance Walkway');
+  a('arch_east', -48.5, 5, -5.3, Ss, 'Entrance Walkway');
+  a('hallway_west', -42.0, 5, 5.3, Nn, 'Entrance Walkway');
+  a('hallway_east', -40.5, 5, -5.3, Ss, 'Superdrug');
+  a('hallway_north', -33.0, 5, -5.3, Ss, 'Superdrug');
+  a('escalator_foot', -31.0, 5, 5.3, Nn, 'Alan Barber Shop');
+  a('perk_slickhands', -37.5, 5, 5.3, Nn, 'Alan Barber Shop');
+  // Lower level by the escalator foot and Subway
+  a('escalator_head', -3.0, 0, -5.3, Ss, 'Escalator Foot');
+  a('perk_ironbark', -5.5, 0, 5.3, Nn, 'Subway');
+  a('perk_secondwind', 15.5, 0, -5.3, Ss, 'Primark');
+  a('subway', -1.5, 0, 5.3, Nn, 'Subway');
+  a('breaker_a', -4.5, 0, 5.3, Nn, 'Subway');
+  a('atrium_east', 20.0, 0, -5.3, Ss, 'Primark');
+  // Main concourse west side (wall x = 0.4, faces east) and east side (wall x = 11.6, faces west)
+  a('atrium_west', 0.6, 0, 15.0, E, 'Farmfoods');
+  a('farmfoods', 0.6, 0, 19.5, E, 'Farmfoods');
+  a('breaker_b', 0.6, 0, 23.0, E, 'Farmfoods');
+  a('west_lane', 0.6, 0, 30.0, E, 'Celtic');
+  a('wilko', 0.6, 0, 36.0, E, 'Warren James');
+  a('breaker_c', 0.6, 0, 40.0, E, 'Warren James');
+  a('west_wing', 0.6, 0, 52.0, E, 'Trespass');
+  a('upper_west', 0.6, 0, 84.0, E, 'JD Sports');
+  a('east_lane', 11.4, 0, 14.0, Wp, 'B&M');
+  a('atrium_north', 11.4, 0, 20.0, Wp, 'New Look');
+  a('east_wing', 11.4, 0, 33.0, Wp, 'Boots');
+  a('perk_hairtrigger', 11.4, 0, 27.0, Wp, 'Boots');
+  a('perk_highlandstride', 11.4, 0, 45.0, Wp, 'Card Factory');
+  a('perk_packhorse', 11.4, 0, 70.0, Wp, 'Officers Club');
+  a('box_east', 11.4, 0, 52.0, Wp, 'Deichmann');
+  a('box_west', 0.6, 0, 66.0, E, 'Barrhead Travel');
+  a('perk_shockproof', 0.6, 0, 72.0, E, 'Closed Unit');
+  a('perk_quickdraw', 0.6, 0, 76.0, E, 'Closed Unit');
+  // South end wall of the concourse (z = 104, faces north)
+  a('lower_mall', 6.0, 0, 60.0, Nn, 'Main Concourse');
+  a('trap_hall', 6.0, 0, 56.0, Ss, 'Main Concourse');
+  a('trap_switch', 9.8, 0, 58.5, Wp, 'Main Concourse');
+  a('box_north', 0.6, 0, 90.0, Math.PI/2, 'Main Concourse');
+  a('pap_route', 11.3, 0, 90.0, -Math.PI/2, 'Main Concourse');
+  a('perk_hawkeye', 0.6, 0, 95.0, Math.PI/2, 'Main Concourse');
+  a('perk_staticflux', 11.4, 0, 95.0, -Math.PI/2, 'Main Concourse');
+  a('perk_frostweb', 0.6, 0, 100.0, Math.PI/2, 'Main Concourse');
+  a('perk_everafter', 11.4, 0, 100.0, -Math.PI/2, 'Main Concourse');
+  a('perk_bareknuckle', 11.4, 0, 96.0, Wp, 'SemiChem');
+  a('upper_east', 11.4, 0, 80.0, Wp, 'Costa');
+
+  W.__glxZombiesTownAnchors = {
+    name: 'Clyde Shopping Centre',
+    origin: {x:0, y:0, z:0},
+    bounds: {minX:-70, maxX:70, minZ:-30, maxZ:130, minY:-9, maxY:30},
+    spawn: [-48.5, 5, 0],
+    spawnYaw: -Math.PI / 2,
+    mall: {minX:-52, maxX:36, minZ:-5.5, maxZ:104},
+    zones: {start: {id:'start', name:'Clyde Shopping Centre'}},
+    units: [],
+    doors: [],
+    windows: wins,
+    escalators: [{id:'clyde', x:[-1.6, 1.6], z0:-29.5, z1:-8, y0:5, y1:0, axis:'x'}],
+    ramps: [], stairs: [], perks: [],
+    mysteryBoxes: [{id:'route_box_west', x:0.9, y:0, z:66, ry:Math.PI/2, zone:'start'}],
+    packAPunch: {x:6.0, y:0, z:103.0, ry:Math.PI, zone:'start'},
+    walls: [], powers: [],
+    streetlamps: [],
+    lavaBeds: [], drops: [], lootStashes: [], wallbuys: [], wings: [],
+    shops: [],
+    v2Route: true,
+    gameplayAnchors: G,
+    v2Trap: {id:'trap_mall', name:'Electric Trap', anchor:'trap_hall', switchAnchor:'trap_switch', width:8, depth:3, cost:1000, active:25, cooldown:35, playerDamage:30, tick:.25},
+    route: {hall: {x:5.5, z0:-52, z1:-29.5, y:5, h:4.6}, mall: {x:5.6, z0:5.5, z1:104, y:0, h:4.6}}
+  };
 })(window);
