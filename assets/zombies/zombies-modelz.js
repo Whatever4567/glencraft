@@ -95,6 +95,44 @@
      planks.sort(function(a,b){return a.name.localeCompare(b.name);});
      st.windows[d.id]={data:d,object:obj,planks:planks,boards:6};
    });
+   // Load the first-person hands without holding up the start of a match.
+   var G=W.__glxZombiesGunsAni;
+   if(G&&G.bindFpHands&&ctx.viewScene&&!(G.enabled&&!G.enabled())){
+     G.attach(ctx);
+     function discardHands(r){
+       if(!r)return;
+       if(r.parent)r.parent.remove(r);
+       var geos=new Set(),mats=new Set(),texs=new Set();
+       r.traverse(function(o){
+         if(o.geometry)geos.add(o.geometry);
+         if(o.material)[].concat(o.material).forEach(function(m){mats.add(m);});
+         if(o.isSkinnedMesh&&o.skeleton&&o.skeleton.boneTexture)o.skeleton.dispose();
+       });
+       mats.forEach(function(m){
+         Object.keys(m).forEach(function(k){if(m[k]&&m[k].isTexture)texs.add(m[k]);});
+         m.dispose();
+       });
+       texs.forEach(function(t){t.dispose();});geos.forEach(function(g){g.dispose();});
+     }
+     st.discardHands=discardHands;
+     var anchorPath='assets/zombies/models/fp-hands/grip_anchors.json?v=1.2.410';
+     var anchorJob=W.fetch(anchorPath).then(function(r){
+       if(!r.ok)throw new Error('Could not load grip anchors');
+       return r.json();
+     });
+     // The animation module includes the grip anchors for offline play.
+     anchorJob=anchorJob.catch(function(){return null;});
+     Promise.all([load('assets/zombies/models/fp-hands/fp_hands_4k.glb?v=1.2.410'),anchorJob]).then(function(res){
+       var hands=res[0].scene;
+       if(S!==st||ctx.signal.aborted){discardHands(hands);return;}
+       var current=G.fpHandsInfo();
+       if(current&&current.bound){discardHands(hands);return;}
+       hands.traverse(function(o){if(o.isMesh)o.frustumCulled=false;});
+       if(!G.bindFpHands(hands,res[1])){discardHands(hands);return;}
+       st.fpHands=hands;
+       ctx.viewScene.add(hands);
+     }).catch(function(err){if(S===st&&!ctx.signal.aborted)console.warn('[Zombies] First-person hands unavailable',err);});
+   }
    st.glow=null;
   },
   createProp(ctx,kind){
@@ -146,6 +184,11 @@
   },
   dispose(ctx){
    if(!S)return;var st=S;S=null;
+   if(st.fpHands){
+     var HG=W.__glxZombiesGunsAni;
+     if(HG&&HG.bindFpHands)HG.bindFpHands(null);
+     st.discardHands(st.fpHands);st.fpHands=null;
+   }
    if(st.group.parent)st.group.parent.remove(st.group);
    var geos=new Set(),mats=new Set(),texs=new Set();
    Object.keys(st.assets).forEach(function(k){

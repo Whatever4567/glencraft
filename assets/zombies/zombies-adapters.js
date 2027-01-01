@@ -17,6 +17,10 @@
    play:function(e,name){return W.__glxZombiesAni&&W.__glxZombiesAni.setZombieState(e,name);},
    updateGun:function(c,dt){
      var A=W.__glxZombiesAni;
+     var GA=W.__glxZombiesGunsAni;if(GA&&GA.attach)GA.attach(c);
+     if(A&&A.playerFootAudio)A.playerFootAudio(c,dt);
+     if(A&&A.syncBarrierRules)A.syncBarrierRules();
+     var PA=W.__glxZombiesPropsAni;if(PA&&PA.attach)PA.attach(c);
      if(!A||!A.sampleGun){c.guns.animate(c.gunId);return;}
      var id=c.gunId,v=c.viewmodels[id],rig=v&&v.model.userData.rig;
      var prof=c.v2hud?c.v2hud.anim(id):id;

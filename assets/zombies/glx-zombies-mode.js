@@ -164,6 +164,7 @@
    return e;
  }
  function remove(e){
+   if(W.__glxZombiesAni&&W.__glxZombiesAni.releaseMob)W.__glxZombiesAni.releaseMob(e);
    if(e.root.parent)e.root.parent.remove(e.root);
    e.root.traverse(function(o){if(o.isSkinnedMesh&&o.skeleton)o.skeleton.boneTexture&&o.skeleton.dispose&&o.skeleton.dispose();});
    var i=G.zombies.indexOf(e);if(i>=0)G.zombies.splice(i,1);
@@ -411,8 +412,10 @@
      e.moving=false;
      if(w.boards>0){
        e.rippingBoard=true;e.rip+=dt;
-       if(e.rip>(e.kind==='brute'?.25:.55)){
-         e.rip=0;c.models.setBoards(w.data.id,w.boards-1);
+       var zRipT=(ZA&&ZA.barrierRipDuration&&ZA.enabled&&ZA.enabled())?ZA.barrierRipDuration(e,c.game.round):(e.kind==='brute'?.25:.55);
+       e.ripProgress=Math.min(1,e.rip/zRipT);
+       if(e.rip>zRipT){
+         e.rip=0;e.ripProgress=0;c.models.setBoards(w.data.id,w.boards-1);
        }
        return;
      }
@@ -754,6 +757,7 @@
 
    G.subs.push(c.api.on('gun:hit',function(ev){
      damage(ev.entity,ev.damage,ev.headshot);
+     if(ev.entity&&W.__glxZombiesAni&&W.__glxZombiesAni.triggerZoneHit&&W.__glxZombiesAni.enabled&&W.__glxZombiesAni.enabled())W.__glxZombiesAni.triggerZoneHit(ev.entity,ev);
      if(W.__zombiesUI)W.__zombiesUI.triggerHitmarker(ev.headshot);
    }));
    G.subs.push(c.api.on('gun:fire',function(ev){
@@ -920,7 +924,8 @@
    if(bp.lid&&!(G.v2&&G.v2.boxOwned))bp.lid.rotation.x+=((G.box.state==='idle'?0:-1.35)-bp.lid.rotation.x)*Math.min(1,dt*6);
    var pap=c.models.props().pap.object;
    if(!pap.userData.gears)pap.userData.gears=[pap.getObjectByName('Gear_L'),pap.getObjectByName('Gear_R')];
-   pap.userData.gears.forEach(function(g,i){if(g)g.rotation.z+=dt*(i?1:-1)*1.5;});
+   var PA=W.__glxZombiesPropsAni;
+   if(!(PA&&PA.enabled&&PA.enabled()&&PA.info&&PA.info().pap))pap.userData.gears.forEach(function(g,i){if(g)g.rotation.z+=dt*(i?1:-1)*1.5;});
 
    if(G.v2){G.v2.update(dt,t);if(G.over)return;G.promptTime=1;}
    G.promptTime=(G.promptTime||0)-dt;

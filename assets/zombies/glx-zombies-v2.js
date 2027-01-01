@@ -425,8 +425,11 @@ function attach(c,G,H){
     pos.x=d.outside[0];pos.y=d.y;pos.z=d.outside[2];
     if(b.boards>0){
       e.rippingBoard=true;e.rip+=dt;
+      var ZA=W.__glxZombiesAni;
       var tt=e.kind==='brute'?RULES.barrier.bruteTearTime:RULES.barrier.tearTime;
-      if(e.rip>=tt){e.rip=0;setBoards(d.id,b.boards-1);c.api.emit('v2:board',{id:d.id,boards:b.boards});}
+      if(ZA&&ZA.barrierRipDuration&&ZA.enabled&&ZA.enabled())tt=ZA.barrierRipDuration(e,c.game.round);
+      e.ripProgress=Math.min(1,e.rip/tt);
+      if(e.rip>=tt){e.rip=0;e.ripProgress=0;setBoards(d.id,b.boards-1);c.api.emit('v2:board',{id:d.id,boards:b.boards});}
       e.v2hidden=b.boards>3;
       return true;
     }
