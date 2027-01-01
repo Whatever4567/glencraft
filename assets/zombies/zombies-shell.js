@@ -1129,12 +1129,15 @@
     if (Math.abs(c.camera.fov-fov)>.001) { c.camera.fov=fov; c.camera.updateProjectionMatrix(); }
     if (c.viewmodels) [212,213,214].forEach(id => {
       const v=c.viewmodels[id]; if(!v)return;
-      const hx=id===212?.27:.30, hy=id===212?-.145:-.18, hz=id===212?-.34:-.32;
+      const asp=(c.viewCamera&&c.viewCamera.aspect)||1, hy=id===212?-.145:-.18, hz=id===212?-.34:-.32;
+      const hx=(id===212?.27:.30)*(c.viewCamera&&asp<2.05?asp/2.05:1);
       const a=c.aimBlend;
+      const ap=id===212?[.02133,-.08083,-.26,.004677]:(id===213?[-.01317,-.08383,-.3783,0]:null);
+      const adsX=ap?ap[0]:0, adsY=ap?ap[1]:(id===212?-.045:-.065), adsZ=ap?ap[2]:hz, adsRx=ap?ap[3]:0;
       const melee=c.meleeAnim>0?Math.sin((1-c.meleeAnim/.22)*Math.PI):0;
-      const bob402 = c.player.moving ? Math.sin((c.time||0)*9)*.008 : Math.sin((c.time||0)*1.7)*.003;
-      v.holder.position.set(hx*(1-a)-.08*melee, hy+( (id===212?-.045:-.065)-hy)*a + bob402, hz);
-      v.holder.rotation.set(-.35*melee,(id===212?.28:.08)*(1-a),.45*melee);
+      const bob402 = (c.player.moving ? Math.sin((c.time||0)*9)*.008 : Math.sin((c.time||0)*1.7)*.003) * (1 - .75*a);
+      v.holder.position.set(hx*(1-a)+adsX*a-.08*melee, hy+(adsY-hy)*a + bob402, hz+(adsZ-hz)*a);
+      v.holder.rotation.set(adsRx*a-.35*melee,(id===212?.28:.08)*(1-a),.45*melee);
     });
   }
 

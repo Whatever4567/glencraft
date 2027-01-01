@@ -3,7 +3,7 @@
 var N = W.__glxZombiesV2Parts = W.__glxZombiesV2Parts || {};
 
 var GUN_DIR='assets/zombies/models/guns/';
-var GUN_VERSION='?v=1.2.404';
+var GUN_VERSION='?v=1.2.421';
 var GLB_CACHE={},TEX_CACHE={};
 
 function createGunSystem(S) {
@@ -620,6 +620,25 @@ function createGunSystem(S) {
     for(var i=0;i<slots.length;i++)applyStats(c.weapons[slots[i]]);
   }
 
+  // Sight-aligned ADS holder pose [x, y, z, rotX] per weapon ID from gun_sight_lines.json.
+  var ADS_POSE={
+    4001:[.00472,-.08871,-.28371,.035325],
+    4002:[.00837,-.12748,-.26,.056915],
+    4003:[.01052,-.15954,-.28,0],
+    4004:[0,-.11593,-.33295,-.012078],
+    4005:[0,-.17333,-.40824,0],
+    4006:[0,-.09711,-.37457,.032481],
+    4007:[0,-.13785,-.41882,.027454],
+    4008:[.00832,-.16281,-.40835,0],
+    4009:[.00481,-.11139,-.38901,.060406],
+    4010:[0,-.09982,-.39656,.017436],
+    4011:[0,-.13506,-.26,.093951],
+    4012:[0,-.17672,-.25,.059882],
+    4013:[.00533,-.08098,-.40243,0],
+    4014:[0,-.09554,-.27139,.056531],
+    4099:[.04022,-.11869,-.28,.075817]
+  };
+
   // Places custom viewmodels and applies per-gun zoom after the shell's view pass.
   function viewPass(){
     var id=c.gunId,w=c.weapons[id],v=c.viewmodels[id],a=c.aimBlend||0;
@@ -629,8 +648,12 @@ function createGunSystem(S) {
       var small=defs[id].profile===212;
       var hx=small?.27:.30,hy=small?-.145:-.18,hz=small?-.34:-.32;
       var m=c.meleeAnim>0?Math.sin((1-c.meleeAnim/.22)*Math.PI):0;
-      v.holder.position.set(hx*(1-a)-.08*m,hy+((small?-.045:-.065)-hy)*a,hz);
-      v.holder.rotation.set(-.35*m,(small?.28:.08)*(1-a),.45*m);
+      var asp=c.viewCamera.aspect||1;
+      if(asp<2.05)hx*=asp/2.05;
+      var ap=ADS_POSE[id];
+      var adsX=ap?ap[0]:0,adsY=ap?ap[1]:(small?-.045:-.135),adsZ=ap?ap[2]:hz,adsRx=ap?ap[3]:0;
+      v.holder.position.set(hx*(1-a)+adsX*a-.08*m,hy+(adsY-hy)*a,hz+(adsZ-hz)*a);
+      v.holder.rotation.set(adsRx*a-.35*m,(small?.28:.08)*(1-a),.45*m);
     }
     var z=w.def.zoom;
     if(z&&z!==52&&a>0){

@@ -1080,8 +1080,17 @@
     }
 
     var R = h.arms[0];
+    var hSize = (p.size > .1 && p.size < 1) ? LM.min(1 / p.size, 1.85) : 1;
+    g.handSize = hSize;
     tmul(g.rootBase, p.right, R.socketInv);
-    tmul(g.rightHand, p.right, R.socketToHand);
+    if (hSize !== 1) {
+      g.rootBase[7] = hSize;
+      rotV(g.rootBase, R.socket.global[0] * hSize, R.socket.global[1] * hSize, R.socket.global[2] * hSize);
+      g.rootBase[0] = p.right[0] - vx;
+      g.rootBase[1] = p.right[1] - vy;
+      g.rootBase[2] = p.right[2] - vz;
+    }
+    tmul(g.rightHand, g.rootBase, R.h.global);
 
     for (var f = 0; f < 30; f++) {
       var fg = h.fingers[f], side = fg.side, fi = fg.f, ji = fg.j - 1;
@@ -1489,11 +1498,15 @@
   var ROOT = tf(), ROOTINV = tf(), DESIRED = tf(), RIGHT = tf(), TMP = tf(), TMP2 = tf(), TMP3 = tf();
   var ARM = tf(), FORE = tf(), HAND = tf(), TURN = tf(), MOVE = tf(), PIVOT = tf();
   var FING = tf(), FING2 = tf(), SPREAD = tf();
+  var CAM_ACC = tf(), CAM_STEP = tf(), CAM_H2C = tf(), CAM_C2H = tf();
+  var SH_R = [0, 0, 0], SH_L = [0, 0, 0], POLE_R = [0, 0, 0], POLE_L = [0, 0, 0];
+  var SR_CAM = [.22, -.27, .14], SL_CAM = [-.22, -.27, .14];
+  var SR_GUN = [0, 0, 0], SL_GUN = [0, 0, 0];
 
-  function solveArm(ar, desired, side, sway, kick) {
+  function solveArm(ar, desired, side, sway, kick, sh, pole) {
     var a = ar.a.global, f = ar.f.global, hh = ar.h.global;
     var l1 = ar.l1, l2 = ar.l2;
-    var sx = a[0], sy = a[1] + sway, sz = a[2];
+    var sx = sh ? sh[0] : a[0], sy = (sh ? sh[1] : a[1]) + sway, sz = sh ? sh[2] : a[2];
     var tx = desired[0], ty = desired[1], tz = desired[2];
     var dx = tx - sx, dy = ty - sy, dz = tz - sz;
     var d = LM.sqrt(dx * dx + dy * dy + dz * dz);
@@ -1506,8 +1519,10 @@
       d = fit;
     }
 
-    /* Keep the elbow in the authored bend plane. */
-    var bx = f[0] - a[0], by = f[1] - a[1], bz = f[2] - a[2];
+    /* Keep the elbow in the anatomical downward-outward bend plane. */
+    var bx = pole ? pole[0] : f[0] - a[0];
+    var by = pole ? pole[1] : f[1] - a[1];
+    var bz = pole ? pole[2] : f[2] - a[2];
     var dot = bx * ux + by * uy + bz * uz;
     bx -= ux * dot; by -= uy * dot; bz -= uz * dot;
     var bn = LM.sqrt(bx * bx + by * by + bz * bz);
@@ -1547,6 +1562,18 @@
     FORE[0] = ex; FORE[1] = ey; FORE[2] = ez; FORE[7] = f[7];
     tcopy(HAND, desired);
     HAND[7] = hh[7];
+
+    /* Share forearm pronation twist along local +Y so the wrist never pinches. */
+    tinv(TMP, FORE); tmul(TMP2, TMP, HAND);
+    var twY = TMP2[4], twW = TMP2[6];
+    var twN = LM.sqrt(twY * twY + twW * twW);
+    if (twN > 1e-5) {
+      if (twW < 0) { twY = -twY; twW = -twW; }
+      var twAng = 2 * LM.atan2(twY / twN, twW / twN) * .65;
+      tid(TMP3); TMP3[4] = LM.sin(twAng * .5); TMP3[6] = LM.cos(twAng * .5);
+      tmul(TMP, FORE, TMP3);
+      FORE[3] = TMP[3]; FORE[4] = TMP[4]; FORE[5] = TMP[5]; FORE[6] = TMP[6];
+    }
 
     twrite(ar.a.o, ARM, false);
     tinv(TMP, ARM); tmul(TMP2, TMP, FORE);
@@ -1920,7 +1947,7 @@
     saveHands(h, g.frame);
     h.lastG = g;
 
-    var p = g.p, size = 1;
+    var p = g.p, size = g.handSize || 1;
     tcopy(ROOT, g.rootBase);
     ROOT[7] = size;
     twrite(h.root, ROOT, true);
@@ -1935,7 +1962,7 @@
     TMP[0] = p.right[0] + vx - .004 * kick;
     TMP[1] = p.right[1] + vy + .002 * kick;
     TMP[2] = p.right[2] + vz;
-    TMP[7] = 1;
+    TMP[7] = size;
 
     if (g.kind === 'pump') pumpSupport(g);
     else { targetSupport(g, LEFT); leftCurl = 1; }
@@ -1961,17 +1988,43 @@
 
     /* Arrange arm evaluation after preserving the right-hand target. */
     tmul(RIGHT, ROOTINV, TMP);
-    tmul(TMP2, LEFT, h.arms[1].socketToHand);
+    tcopy(TMP, LEFT);
+    TMP[7] = size;
+    tmul(TMP2, TMP, h.arms[1].socketToHand);
     tmul(DESIRED, ROOTINV, TMP2);
     RIGHT[7] = h.arms[0].h.global[7];
     DESIRED[7] = h.arms[1].h.global[7];
+
+    /* Anchor both shoulders in camera space so ADS keeps the left arm clear of the sights. */
+    var cam = c && c.viewCamera ? c.viewCamera : null, cur = g.frame, hops = 0;
+    tid(CAM_ACC);
+    while (cur && cur !== cam && hops < 12) {
+      tread(CAM_STEP, cur, false);
+      tmul(CAM_ACC, CAM_STEP, CAM_ACC);
+      cur = cur.parent; hops++;
+    }
+    if (cam && cur === cam) {
+      tmul(CAM_H2C, CAM_ACC, ROOT);
+      tinv(CAM_C2H, CAM_H2C);
+      tpoint(SH_R, CAM_C2H, SR_CAM);
+      tpoint(SH_L, CAM_C2H, SL_CAM);
+      rotV(CAM_C2H, .45, -1, .12); POLE_R[0] = vx; POLE_R[1] = vy; POLE_R[2] = vz;
+      rotV(CAM_C2H, -.45, -1, .12); POLE_L[0] = vx; POLE_L[1] = vy; POLE_L[2] = vz;
+    } else {
+      SR_GUN[0] = p.right[0] - .34; SR_GUN[1] = p.right[1] - .14; SR_GUN[2] = p.right[2] + .16;
+      SL_GUN[0] = p.right[0] - .34; SL_GUN[1] = p.right[1] - .14; SL_GUN[2] = p.right[2] - .28;
+      tpoint(SH_R, ROOTINV, SR_GUN);
+      tpoint(SH_L, ROOTINV, SL_GUN);
+      rotV(ROOTINV, 0, -1, .45); POLE_R[0] = vx; POLE_R[1] = vy; POLE_R[2] = vz;
+      rotV(ROOTINV, 0, -1, -.45); POLE_L[0] = vx; POLE_L[1] = vy; POLE_L[2] = vz;
+    }
 
     /* solveArm shares scratch transforms, so keep both targets in dedicated storage. */
     tcopy(RIGHT_TARGET, RIGHT);
     tcopy(LEFT_TARGET, DESIRED);
     var sway = LM.sin(clock * 1.65) * .0012;
-    solveArm(h.arms[0], RIGHT_TARGET, 0, sway, .07 * kick);
-    solveArm(h.arms[1], LEFT_TARGET, 1, sway, .025 * kick);
+    solveArm(h.arms[0], RIGHT_TARGET, 0, sway, .07 * kick, SH_R, POLE_R);
+    solveArm(h.arms[1], LEFT_TARGET, 1, sway, .025 * kick, SH_L, POLE_L);
 
     var tension = LM.abs(kick);
     var reloadBell = r >= 0 ? bell(r) : 0;
