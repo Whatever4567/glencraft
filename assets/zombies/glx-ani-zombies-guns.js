@@ -145,6 +145,11 @@
     z.on('gun:reload', onReload);
     z.on('gun:reloaded', onReloadDone);
     z.on('gun:equip', onReloadEnd);
+    z.on('gun:dry', onDry);
+    z.on('player:melee', function () { v3Start('melee'); });
+    z.on('perk:bought', function () { v3Start('sip'); });
+    z.on('pap:done', function () { v3Start('pap'); });
+    z.on('grenade:throw', function () { v3Start('throw'); });
   }
 
 
@@ -1668,6 +1673,211 @@
     if (o && o.updateMatrixWorld) o.updateMatrixWorld(true);
   }
 
+
+  /* ======================= V3: 4K FIRST-PERSON HANDS REALISM ======================= */
+  var v3 = {
+    ads: -1, adsW: 0,
+    yawP: null, pitchP: null, lagX: 0, lagY: 0, lagVX: 0, lagVY: 0,
+    pyP: null, vyP: 0, air: 0, landT: 0, landPow: 0, drop: 0, dropV: 0,
+    act: '', actT: 0, actD: 1, idleT: 0,
+    dryT: -1, drySlide: 0,
+    meleeSeen: 0, perkN: -1, packN: -1, grenN: -1,
+    weight: 1
+  };
+  var V3_ACT_D = { melee: .46, sip: 1.55, pap: 1.70, throw: .72, inspect: 2.40 };
+  function v3Weight(id, g) {
+    var k = g && g.kind;
+    if (+id === 4099 || k === 'ray') return 1.35;
+    if (k === 'lmg' || k === 'belt') return 1.45;
+    if (k === 'pump' || k === 'break') return 1.30;
+    if (+id === 212 || +id === 4011 || +id === 4012 || k === 'slide' || k === 'revolver') return .72;
+    if (k === 'boltaction') return 1.20;
+    return 1;
+  }
+  function v3Start(name) {
+    if (isOff()) return false;
+    v3.act = name; v3.actT = 0; v3.actD = V3_ACT_D[name] || 1;
+    U.v3Actions = (U.v3Actions || 0) + 1;
+    return true;
+  }
+  function v3Cancel() { v3.act = ''; v3.actT = 0; }
+  function onDry(ev) { v3.dryT = 0; U.dryClicks = (U.dryClicks || 0) + 1; }
+
+  /* Detect game-driven actions from live context state (no new loops). */
+  function v3Detect(c, dt, firing, reloading, sprinting) {
+    var gm = c.game;
+    if (typeof c.meleeAnim === 'number') {
+      if (c.meleeAnim > .2 && v3.meleeSeen <= .2) v3Start('melee');
+      v3.meleeSeen = c.meleeAnim;
+    }
+    if (gm) {
+      if (gm.perks && typeof gm.perks.length === 'number') {
+        if (v3.perkN >= 0 && gm.perks.length > v3.perkN) v3Start('sip');
+        v3.perkN = gm.perks.length;
+      }
+      if (typeof gm.packCount === 'number') {
+        if (v3.packN >= 0 && gm.packCount > v3.packN) v3Start('pap');
+        v3.packN = gm.packCount;
+      }
+      var gr = gm.grenades;
+      if (gr && typeof gr === 'object') {
+        var n = (+gr.lethal || 0) + (+gr.tactical || 0);
+        if (v3.grenN >= 0 && n < v3.grenN) v3Start('throw');
+        v3.grenN = n;
+      }
+    }
+    if (v3.act === 'inspect' && (firing || reloading || sprinting)) v3Cancel();
+    if (v3.act && v3.act !== 'inspect' && reloading && v3.act !== 'pap') v3Cancel();
+    /* Idle inspect after a calm spell. */
+    if (!v3.act && !firing && !reloading && !sprinting && v3.adsW < .1) {
+      v3.idleT += dt;
+      if (v3.idleT > 9) { v3Start('inspect'); v3.idleT = 0; }
+    } else if (firing || reloading || sprinting) v3.idleT = 0;
+  }
+
+  /* Camera-turn lag, jump lift and landing drop. Returns nothing; fills v3 fields. */
+  function v3Motion(c, dt, w) {
+    var cam = c.viewCamera || c.camera;
+    var yaw = null, pitch = null;
+    if (c.player && typeof c.player.yaw === 'number') { yaw = c.player.yaw; pitch = +c.player.pitch || 0; }
+    else if (cam && cam.rotation) { yaw = cam.rotation.y; pitch = cam.rotation.x; }
+    if (yaw !== null) {
+      if (v3.yawP !== null) {
+        var dy = yaw - v3.yawP;
+        if (dy > LM.PI) dy -= TAU_V3; else if (dy < -LM.PI) dy += TAU_V3;
+        var dp = pitch - v3.pitchP;
+        var tight = 1 - .7 * v3.adsW;
+        var tx = clamp(-dy * 1.3 * w * tight, -.14, .14);
+        var ty = clamp(dp * 1.05 * w * tight, -.11, .11);
+        /* Damped spring toward the turn lag target; heavier guns lag more and settle slower. */
+        var f = 16 / w, dampK = 2 * .78 * f;
+        v3.lagVX += ((tx - v3.lagX) * f * f - dampK * v3.lagVX) * dt; v3.lagX += v3.lagVX * dt;
+        v3.lagVY += ((ty - v3.lagY) * f * f - dampK * v3.lagVY) * dt; v3.lagY += v3.lagVY * dt;
+      }
+      v3.yawP = yaw; v3.pitchP = pitch;
+    }
+    var pl = c.player;
+    if (pl && pl.position) {
+      var y = pl.position.y;
+      if (v3.pyP !== null && dt > 0) {
+        var vy = (y - v3.pyP) / dt;
+        var grounded = pl.grounded !== false;
+        if (!grounded) v3.air = 1;
+        if (v3.air && grounded) {
+          v3.landPow = clamp(-v3.vyP / 7, .15, 1.4);
+          v3.landT = .0001;
+          v3.air = 0;
+        }
+        if (grounded && LM.abs(vy) < .05) v3.air = 0;
+        v3.vyP = vy;
+        var target = 0;
+        if (!grounded) target = clamp(vy * .006 * w, -.03, .035);
+        if (v3.landT > 0) {
+          v3.landT += dt;
+          var lu = v3.landT / .42;
+          if (lu >= 1) v3.landT = 0;
+          else target -= LM.sin(LM.PI * lu) * .035 * v3.landPow * w * (1 - .5 * lu);
+        }
+        v3.drop = damp_v3(v3.drop, target, 14, dt);
+      }
+      v3.pyP = y;
+    }
+  }
+  var TAU_V3 = LM.PI * 2;
+  function damp_v3(a, b, l, dt) { return b + (a - b) * LM.exp(-l * dt); }
+
+  /* Per-frame V3 offsets in rig space: [pitch, yaw, twist, x, y, z] for the gun, plus hand action weights. */
+  var V3O = [0, 0, 0, 0, 0, 0];
+  var V3H = { leftX: 0, leftY: 0, leftZ: 0, leftOn: 0, gunDrop: 0, gunSide: 0, curl: 0, slash: 0 };
+  function v3Actions(dt, r) {
+    var H = V3H;
+    H.leftOn = 0; H.gunDrop = 0; H.gunSide = 0; H.curl = 0; H.slash = 0;
+    H.leftX = 0; H.leftY = 0; H.leftZ = 0;
+    if (v3.dryT >= 0) {
+      v3.dryT += dt;
+      if (v3.dryT > .22) v3.dryT = -1;
+    }
+    if (!v3.act) return;
+    v3.actT += dt;
+    var u = v3.actT / v3.actD;
+    if (u >= 1) { v3Cancel(); return; }
+    if (v3.act === 'melee') {
+      /* Left-to-right forearm slash with follow-through and recovery. */
+      var wind = ease(clamp(u / .22, 0, 1)) * (1 - ease(clamp((u - .22) / .26, 0, 1)));
+      var sw = ease(clamp((u - .22) / .26, 0, 1)) * (1 - ease(clamp((u - .62) / .38, 0, 1)));
+      H.slash = sw; H.leftOn = ease(clamp(u / .12, 0, 1)) * (1 - ease(clamp((u - .8) / .2, 0, 1)));
+      H.leftX = -.16 * wind + .34 * sw;
+      H.leftY = .10 * wind - .06 * sw;
+      H.leftZ = .10 * wind - .22 * sw;
+      H.gunDrop = .35 * H.leftOn; H.gunSide = .05 * H.leftOn;
+    } else if (v3.act === 'sip') {
+      /* Perk bottle: raise, twist cap off, tilt for a sip, toss aside. */
+      var raise = ease(clamp(u / .22, 0, 1)) * (1 - ease(clamp((u - .80) / .20, 0, 1)));
+      var twist = bell(clamp((u - .22) / .18, 0, 1));
+      var tilt = ease(clamp((u - .42) / .12, 0, 1)) * (1 - ease(clamp((u - .66) / .12, 0, 1)));
+      H.leftOn = raise;
+      H.leftX = -.10 * raise; H.leftY = .20 * raise + .05 * tilt; H.leftZ = -.06 * raise;
+      H.curl = twist;
+      H.gunDrop = .55 * raise; H.gunSide = .04 * raise;
+    } else if (v3.act === 'pap') {
+      /* Hands-together knuckle flex while the gears spin, then the upgraded weapon snaps in. */
+      var tog = ease(clamp(u / .18, 0, 1)) * (1 - ease(clamp((u - .62) / .14, 0, 1)));
+      var snap = ease(clamp((u - .76) / .10, 0, 1)) * (1 - ease(clamp((u - .86) / .14, 0, 1)));
+      var flex = bell(clamp((u - .30) / .26, 0, 1));
+      H.leftOn = tog;
+      H.leftX = .12 * tog; H.leftY = .06 * tog + .015 * flex; H.leftZ = -.10 * tog;
+      H.curl = flex;
+      H.gunDrop = .7 * tog + .25 * (1 - ease(clamp((u - .76) / .24, 0, 1))) * (u > .62 ? 1 : 0) - .12 * snap;
+    } else if (v3.act === 'throw') {
+      var pull = ease(clamp(u / .30, 0, 1)) * (1 - ease(clamp((u - .42) / .18, 0, 1)));
+      var flick = ease(clamp((u - .42) / .16, 0, 1)) * (1 - ease(clamp((u - .70) / .30, 0, 1)));
+      H.leftOn = ease(clamp(u / .15, 0, 1)) * (1 - ease(clamp((u - .8) / .2, 0, 1)));
+      H.leftX = -.08 * pull + .06 * flick; H.leftY = .12 * pull + .16 * flick; H.leftZ = .16 * pull - .34 * flick;
+      H.gunDrop = .3 * H.leftOn;
+    } else if (v3.act === 'inspect') {
+      var look = ease(clamp(u / .18, 0, 1)) * (1 - ease(clamp((u - .80) / .20, 0, 1)));
+      H.gunSide = 0; H.inspect = look;
+    }
+  }
+
+  function v3ApplyGun(g, id) {
+    var inner = g.inner;
+    if (!inner) return;
+    var w = v3.weight;
+    var O = V3O, H = V3H;
+    var pitch = v3.lagY + H.gunDrop * -.0;
+    var yaw = v3.lagX;
+    var twist = -v3.lagX * .6;
+    var px = v3.lagX * .05, py = v3.drop + v3.lagY * .04, pz = 0;
+    /* ADS: centre the weapon and calm it. */
+    if (v3.adsW > .001) {
+      var a = v3.adsW;
+      yaw *= 1 - .6 * a; pitch *= 1 - .6 * a;
+    }
+    if (H.gunDrop) { py -= .07 * H.gunDrop; pitch -= .25 * H.gunDrop; px += H.gunSide; }
+    if (v3.act === 'inspect' && H.inspect) {
+      yaw += .42 * H.inspect; twist += .55 * H.inspect; pitch += .10 * H.inspect;
+      px += .02 * H.inspect; py += .03 * H.inspect;
+    }
+    if (v3.dryT >= 0) {
+      var dk = LM.sin(LM.PI * clamp(v3.dryT / .22, 0, 1));
+      pitch += .018 * dk; pz += .004 * dk;
+    }
+    if (pitch === 0 && yaw === 0 && twist === 0 && px === 0 && py === 0 && pz === 0) return;
+    tid(MOVE);
+    teuler(MOVE, pitch, yaw, twist);
+    var qx = MOVE[3], qy = MOVE[4], qz = MOVE[5], qw = MOVE[6];
+    var iq = inner.quaternion;
+    /* Pre-multiply the V3 turn onto the already placed gun rotation. */
+    var ax = iq.x, ay = iq.y, az = iq.z, aw = iq.w;
+    setQ(iq,
+      qw * ax + qx * aw + qy * az - qz * ay,
+      qw * ay - qx * az + qy * aw + qz * ax,
+      qw * az + qx * ay - qy * ax + qz * aw,
+      qw * aw - qx * ax - qy * ay - qz * az);
+    inner.position.x += px; inner.position.y += py; inner.position.z += pz;
+  }
+
   function animateFpHands(id, rec, dt, vm, c) {
     var h = fp.full, model = vm.model;
     if (!gunReady(model, id)) return;
@@ -1697,6 +1907,16 @@
     }
 
     placeGun(g, c, dt, t, r, kick);
+    v3.weight = v3Weight(id, g);
+    var adsGoal = v3.ads >= 0 ? v3.ads : (fpManual.set ? fpManual.aiming : clamp(+c.aimBlend || 0, 0, 1));
+    v3.adsW = damp_v3(v3.adsW, adsGoal, 16, dt);
+    if (v3.adsW < .001 && !adsGoal) v3.adsW = 0;
+    var plS = c.player;
+    var sprintingNow = fpManual.set ? fpManual.sprinting : !!(plS && plS.sprinting && plS.moving);
+    v3Detect(c, dt, t >= 0 && t < .2, r >= 0, sprintingNow);
+    v3Motion(c, dt, v3.weight);
+    v3Actions(dt, r);
+    v3ApplyGun(g, id);
     saveHands(h, g.frame);
     h.lastG = g;
 
@@ -1720,6 +1940,12 @@
     if (g.kind === 'pump') pumpSupport(g);
     else { targetSupport(g, LEFT); leftCurl = 1; }
     if (r >= 0) leftReload(g, r);
+
+    if (V3H.leftOn > .001 && r < 0) {
+      LEFT[0] += V3H.leftX * V3H.leftOn;
+      LEFT[1] += V3H.leftY * V3H.leftOn;
+      LEFT[2] += V3H.leftZ * V3H.leftOn;
+    }
 
     if (fpWasReload && r < 0) {
       tcopy(LEFT_CANCEL, LEFT_PREV);
@@ -1769,6 +1995,9 @@
         } else {
           add = leftBase + (sn0 * FINGER_COS[fg.f] + cs0 * FINGER_SIN[fg.f]) * .008;
         }
+        if (fg.side === 0 && v3.adsW > .01) add += .06 * v3.adsW;
+        if (fg.side === 1 && V3H.curl > 0) add += .35 * V3H.curl * V3H.leftOn;
+        if (fg.side === 1 && V3H.slash > 0) add -= .25 * V3H.slash;
         if (add) {
           tid(SPREAD);
           teuler(SPREAD, add * (fg.f === 4 ? .65 : 1), 0, fg.f === 4 && fg.j === 1 ? add * (fg.side === 0 ? .5 : -.5) : 0);
@@ -1808,6 +2037,21 @@
   function restoreInactiveHands() {
     if (hiddenFp) { hiddenFp.visible = hiddenFpVis; hiddenFp = null; }
   }
+  A.setAds = function (v) { v3.ads = (v === null || v === undefined || v === false) ? -1 : clamp(+v || 0, 0, 1); return v3.ads; };
+  A.triggerMelee = function () { return v3Start('melee'); };
+  A.triggerPerkSip = function () { return v3Start('sip'); };
+  A.triggerPapCrack = function () { return v3Start('pap'); };
+  A.triggerThrow = function () { return v3Start('throw'); };
+  A.triggerInspect = function () { return v3Start('inspect'); };
+  A.triggerDryClick = function () { onDry(null); return true; };
+  A.cancelFpAction = function () { v3Cancel(); return true; };
+  A.fpV3Info = function () {
+    return { action: v3.act, actionU: v3.act ? +(v3.actT / v3.actD).toFixed(4) : 0, ads: +v3.adsW.toFixed(4),
+      lagX: +v3.lagX.toFixed(5), lagY: +v3.lagY.toFixed(5), drop: +v3.drop.toFixed(5), weight: v3.weight,
+      dry: v3.dryT >= 0 ? 1 : 0, landT: +v3.landT.toFixed(4) };
+  };
+  if (!W.__glxZombiesGuns) W.__glxZombiesGuns = A;
+
   A.restoreFpHands = function () {
     restoreAll();
     if (fp && fp.full) {

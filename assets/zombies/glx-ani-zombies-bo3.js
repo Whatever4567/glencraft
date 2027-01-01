@@ -931,6 +931,140 @@
     o[22] = 1.38 * fw; o[23] = -.24 * fw;
   });
 
+
+  /* ---- V3 REALISM LIBRARY: extra authored clips appended after the V2 set (existing indices unchanged) ---- */
+  buildLowerWalk('walk_heel_scuff',      { thighR: .36, thighL: .30, kneeR: .22, kneeL: .30, kneeBaseR: .10, kneeBaseL: .04, bob: .016, surge: .010, asym: .14, splay: .05, ankR: .08, ankL: .22, stride: .84 });
+  buildLowerWalk('walk_knock_kneed',     { thighR: .42, thighL: .40, kneeR: .50, kneeL: .46, bob: .026, splay: -.05, outR: -.03, outL: -.02, asym: .10, stride: .90 });
+  buildLowerWalk('walk_wide_bow_leg',    { thighR: .44, thighL: .46, kneeR: .36, kneeL: .40, baseDrop: .038, bob: .030, splay: .20, outR: .10, outL: .11, stride: 1.00 });
+  buildLowerWalk('walk_forward_sag',     { thighR: .38, thighL: .34, kneeR: .48, kneeL: .44, kneeBaseR: .22, kneeBaseL: .20, baseDrop: .055, bob: .020, splay: .06, stride: .86 });
+  buildLowerWalk('walk_quick_patter',    { thighR: .30, thighL: .32, kneeR: .56, kneeL: .54, bob: .014, surge: .020, asym: .06, splay: .03, stride: .72 });
+  buildLowerWalk('walk_long_reaching',   { thighR: .62, thighL: .58, kneeR: .40, kneeL: .36, bob: .034, surge: .030, splay: .05, stride: 1.12 });
+  buildLowerWalk('walk_side_list_left',  { thighR: .48, thighL: .30, kneeR: .46, kneeL: .24, hipDrop: .050, dropPh: 2.2, asym: .30, bob: .030, splay: .08, outL: .10, stride: .90 });
+  buildLowerWalk('walk_toe_drag_right',  { thighR: .22, thighL: .50, kneeR: .08, kneeL: .56, kneeBaseR: .06, hipDrop: .044, dropPh: .6, asym: -.28, bob: .026, ankR: .04, stride: .82 });
+  buildLowerRun('run_low_crouch_dash',   { thighR: .70, thighL: .72, knee: 1.02, baseDrop: .080, bob: .034, surge: .030, bias: .16, stride: 1.10 });
+  buildLowerRun('run_high_knee_charge',  { thighR: .92, thighL: .90, knee: 1.10, baseDrop: .046, bob: .056, surge: .026, bias: .10, stride: 1.20 });
+  buildLowerRun('run_loping_bound',      { thighR: .78, thighL: .62, knee: .84, baseDrop: .050, bob: .066, surge: .040, asym: .36, bias: .08, stride: 1.24 });
+  buildLowerRun('run_stiff_leg_rush', { thighR: .64, thighL: .66, knee: .42, baseDrop: .040, bob: .030, bias: .06, stride: 1.04 });
+  compileLut('lowerCrawl', 'crawl_one_arm_twist', CH_LOW, true, function (u, ph, o) { o[0] = LM.sin(ph) * .026; o[1] = LM.max(0, LM.sin(ph * 2)) * .050; });
+  compileLut('lowerCrawl', 'crawl_belly_squirm',  CH_LOW, true, function (u, ph, o) { o[0] = LM.sin(ph * 3) * .014; o[1] = LM.sin(ph) * .030; });
+  /* Injured-leg drag gaits: index 0 = left leg hurt, index 1 = right leg hurt. Kept out of healthy pools. */
+  V2_GROUPS.limp = [];
+  buildLowerWalk('limp_drag_left_leg',  { thighR: .52, thighL: .16, kneeR: .56, kneeL: .08, kneeBaseL: .10, hipDrop: .070, dropPh: 3.1, asym: .30, bob: .030, splay: .07, ankL: .04, stride: .80 });
+  V2_GROUPS.lowerWalk.pop(); V2_GROUPS.limp.push(V2_CATALOG[V2_CATALOG.length - 1]); V2_CATALOG[V2_CATALOG.length - 1].group = 'limp';
+  buildLowerWalk('limp_drag_right_leg', { thighR: .16, thighL: .52, kneeR: .08, kneeL: .56, kneeBaseR: .10, hipDrop: .070, dropPh: .0, asym: -.30, bob: .030, splay: .07, ankR: .04, stride: .80 });
+  V2_GROUPS.lowerWalk.pop(); V2_GROUPS.limp.push(V2_CATALOG[V2_CATALOG.length - 1]); V2_CATALOG[V2_CATALOG.length - 1].group = 'limp';
+
+  buildUpper('up_arms_crossed_guard', function (u, ph, o) {
+    var s = LM.sin(ph), c = LM.cos(ph);
+    o[0] = .30 + .04 * c; o[1] = .08 * s; o[2] = .04 * s;
+    o[4] = -.92 + .05 * s; o[5] = -.62; o[6] = .30; o[10] = -1.10;
+    o[7] = -.96 - .05 * s; o[8] = .62; o[9] = -.30; o[11] = -1.10;
+  });
+  buildUpper('up_one_arm_sky_reach', function (u, ph, o) {
+    var s = LM.sin(ph);
+    o[0] = .22 + .05 * s; o[2] = -.10 + .06 * s;
+    o[4] = -2.30 + .12 * s; o[5] = -.10; o[6] = -.20; o[10] = -.20;
+    o[7] = -.10 - .16 * s; o[9] = .18; o[11] = -.30;
+  });
+  buildUpper('up_shoulder_hitch_twitch', function (u, ph, o) {
+    var s = LM.sin(ph), tw = LM.max(0, LM.sin(ph * 4)) * LM.max(0, LM.sin(ph * 4));
+    o[0] = .36 + .03 * s - .05 * tw; o[2] = .10 * tw;
+    o[4] = -1.00 + .10 * s; o[6] = -.18 - .16 * tw; o[10] = -.40;
+    o[7] = -.80 - .08 * s; o[9] = .20; o[11] = -.50;
+  });
+  buildUpper('up_claw_hands_low', function (u, ph, o) {
+    var s = LM.sin(ph);
+    o[0] = .50 + .05 * s; o[1] = .10 * s;
+    o[4] = -.46 + .18 * s; o[6] = -.34; o[10] = -.70;
+    o[7] = -.42 - .18 * s; o[9] = .34; o[11] = -.70;
+  });
+  buildUpper('up_back_bent_drag_arms', function (u, ph, o) {
+    var s = LM.sin(ph), c = LM.cos(ph);
+    o[0] = -.16 + .04 * c; o[1] = .12 * s; o[2] = .06 * s;
+    o[4] = .22 + .20 * s; o[6] = -.12; o[10] = -.16;
+    o[7] = .26 - .20 * s; o[9] = .12; o[11] = -.16;
+  });
+  buildUpper('up_trembling_outstretch', function (u, ph, o) {
+    var s = LM.sin(ph), tr = LM.sin(ph * 7) * .035;
+    o[0] = .40 + .04 * s;
+    o[4] = -1.46 + tr; o[5] = -.06; o[6] = -.08; o[10] = -.22 + tr;
+    o[7] = -1.42 - tr; o[8] = .06; o[9] = .08; o[11] = -.22 - tr;
+  });
+
+  buildHead('hd_slow_circle_turn', function (u, ph, o) { o[0] = .02 + .12 * LM.sin(ph); o[1] = .16 * LM.cos(ph); o[2] = .20 * LM.sin(ph + 1.2); });
+  buildHead('hd_snap_look_behind', function (u, ph, o) { var k = LM.max(0, LM.sin(ph * .5)); k = k * k * k; o[0] = -.06; o[1] = .62 * k - .10; o[2] = .08 * k; });
+  buildHead('hd_chin_to_chest_bob', function (u, ph, o) { o[0] = .34 + .10 * LM.sin(ph * 2); o[1] = .04 * LM.sin(ph); o[2] = -.04; });
+  buildHead('hd_jaw_hang_tilt', function (u, ph, o) { o[0] = -.18 + .04 * LM.sin(ph); o[1] = .06 * LM.cos(ph); o[2] = .30 + .05 * LM.sin(ph * 2); });
+
+  buildIdle('idle_listen_freeze',  function (u, ph, o) { var s = LM.sin(ph * .5); o[0] = .16; o[2] = .04 * s; o[5] = -.30; o[6] = .30 * s; o[8] = -.60; o[11] = -.60; o[14] = -.40; o[15] = -.40; o[18] = .10; o[19] = .10; });
+  buildIdle('idle_sway_weight_shift', function (u, ph, o) { var s = LM.sin(ph); o[0] = .26 + .02 * s; o[2] = .14 * s; o[3] = -.02; o[8] = -.70; o[11] = -.50; o[14] = -.30; o[15] = -.36; o[17] = .06 * s; o[18] = .12 + .06 * s; o[19] = .12 - .06 * s; });
+  buildIdle('idle_claw_flex',     function (u, ph, o) { var s = LM.sin(ph * 3); o[0] = .30; o[5] = -.10; o[8] = -1.10 + .04 * s; o[11] = -1.10 - .04 * s; o[14] = -.90 + .12 * s; o[15] = -.90 - .12 * s; o[18] = .14; o[19] = .14; });
+  buildIdle('idle_neck_crack_tilt', function (u, ph, o) { var k = LM.max(0, LM.sin(ph)); k = k * k; o[0] = .22; o[2] = .05; o[7] = .34 * k - .10; o[6] = .10 * k; o[8] = -.66; o[11] = -.40; o[14] = -.36; o[15] = -.30; o[18] = .10; o[19] = .12; });
+
+  buildAct('attack', 'atk_overhead_slam', function (u, ph, o) {
+    var up = ease(clamp(u / .42, 0, 1)) * (1 - ease(clamp((u - .46) / .16, 0, 1))), dn = ease(clamp((u - .46) / .14, 0, 1)) * (1 - ease(clamp((u - .74) / .26, 0, 1)));
+    o[0] = -.18 * up + .46 * dn; o[3] = -.06 * dn; o[4] = .10 * dn;
+    o[8] = -2.50 * up - .30 * dn; o[11] = -2.40 * up - .30 * dn; o[14] = -.30 * up; o[15] = -.30 * up;
+  });
+  buildAct('attack', 'atk_backhand_sweep', function (u, ph, o) {
+    var w = ease(clamp(u / .38, 0, 1)) * (1 - ease(clamp((u - .70) / .30, 0, 1))), sw = ease(clamp((u - .36) / .18, 0, 1));
+    o[1] = -.40 * w + .80 * sw * w; o[2] = .10 * w;
+    o[8] = -1.20 * w; o[9] = -.70 * w + 1.30 * sw * w; o[10] = -.30 * w; o[14] = -.30 * w;
+    o[11] = -.50 * w;
+  });
+  buildAct('attack', 'atk_lunge_jaw_grab', function (u, ph, o) {
+    var w = ease(clamp(u / .30, 0, 1)) * (1 - ease(clamp((u - .72) / .28, 0, 1)));
+    o[0] = .52 * w; o[4] = .34 * w; o[5] = -.46 * w;
+    o[8] = -1.50 * w; o[11] = -1.50 * w; o[9] = -.30 * w; o[12] = .30 * w; o[14] = -.20 * w; o[15] = -.20 * w;
+  });
+  buildAct('attack', 'atk_low_rake', function (u, ph, o) {
+    var w = ease(clamp(u / .34, 0, 1)) * (1 - ease(clamp((u - .72) / .28, 0, 1)));
+    o[0] = .62 * w; o[3] = -.14 * w;
+    o[8] = -.40 * w; o[10] = -.50 * w; o[14] = -.60 * w;
+    o[11] = -1.10 * w; o[13] = .60 * w; o[15] = -.40 * w;
+    o[18] = .50 * w; o[19] = .30 * w;
+  });
+
+  buildSpawn('spn_wall_slump_push', function (u, ph, o) { var k = 1 - ease(u); o[0] = -.30 * k; o[2] = .20 * k; o[3] = -.40 * k; o[8] = -.30 * k; o[11] = -1.2 * k; o[18] = .8 * k; o[19] = .6 * k; });
+  buildSpawn('spn_twitch_rise',     function (u, ph, o) { var k = 1 - ease(u), tw = LM.sin(u * 28) * k * .10; o[0] = .66 * k + tw; o[3] = -.50 * k; o[5] = -.30 * k; o[6] = tw * 2; o[8] = -1.3 * k; o[11] = -1.1 * k; o[18] = .9 * k; o[19] = .9 * k; });
+
+  buildRip('rip_shoulder_barge_board', function (u, ph, o) {
+    var g = ease(clamp(u / .35, 0, 1)), y = ease(clamp((u - .35) / .40, 0, 1)), s = ease(clamp((u - .75) / .25, 0, 1));
+    o[0] = .30 * g - .36 * y + .20 * s; o[1] = .26 * y * (1 - s); o[4] = .16 * y * (1 - s);
+    o[8] = -1.20 * g + .30 * s; o[11] = -1.10 * g + .30 * s; o[14] = -.50 * g; o[15] = -.50 * g;
+  });
+  buildRip('rip_low_plank_kick_pull', function (u, ph, o) {
+    var g = ease(clamp(u / .35, 0, 1)), y = ease(clamp((u - .35) / .40, 0, 1)), s = ease(clamp((u - .75) / .25, 0, 1));
+    o[0] = .58 * g - .20 * s; o[3] = -.16 * g;
+    o[8] = -.80 * g + .40 * y * (1 - s); o[11] = -.90 * g + .40 * y * (1 - s);
+    o[16] = -.70 * y * (1 - s); o[18] = .80 * y * (1 - s);
+  });
+  buildVault('vlt_head_first_dive', function (u, ph, o) {
+    var h = ease(clamp(u / .40, 0, 1)), l = ease(clamp((u - .55) / .45, 0, 1));
+    o[0] = .70 * h - .50 * l; o[3] = .20 * h - .26 * l; o[4] = .30 * h * (1 - l);
+    o[8] = -1.90 * h + 1.2 * l; o[11] = -1.90 * h + 1.2 * l;
+    o[16] = -.60 * h * (1 - l); o[17] = .40 * h * (1 - l); o[18] = .90 * h * (1 - l); o[19] = .50 * h * (1 - l);
+  });
+  buildVault('vlt_side_swing_over', function (u, ph, o) {
+    var h = ease(clamp(u / .45, 0, 1)), l = ease(clamp((u - .55) / .45, 0, 1));
+    o[2] = .34 * h * (1 - l); o[1] = .30 * h * (1 - l); o[3] = .16 * h - .20 * l;
+    o[8] = -1.20 * h + .8 * l; o[11] = -.60 * h + .4 * l;
+    o[17] = -.90 * h * (1 - l); o[19] = 1.10 * h * (1 - l);
+  });
+
+  buildFlinch('hit_pistol_snap_head',  function (u, ph, o) { var k = flEnv(u); o[5] = -.62 * k; o[6] = .18 * k; o[0] = -.16 * k; });
+  buildFlinch('hit_auto_stutter',      function (u, ph, o) { var k = flEnv(u), st = LM.sin(u * 40) * k * .10; o[0] = -.22 * k + st; o[5] = -.20 * k - st; o[8] = -.18 * k; o[11] = -.18 * k; });
+  buildFlinch('hit_shotgun_blast_back', function (u, ph, o) { var k = flEnv(u); o[0] = -.70 * k; o[3] = -.06 * k; o[4] = -.30 * k; o[5] = -.40 * k; o[8] = -.80 * k; o[11] = -.80 * k; o[10] = -.40 * k; o[13] = .40 * k; });
+  buildFlinch('hit_ray_energy_shudder', function (u, ph, o) { var k = flEnv(u), sh = LM.sin(u * 56) * k; o[0] = -.78 * k; o[1] = .16 * sh; o[2] = .14 * sh; o[5] = -.62 * k; o[7] = .20 * sh; o[8] = -.70 * k + .12 * sh; o[11] = -.70 * k - .12 * sh; });
+  buildFlinch('hit_near_pop_startle',  function (u, ph, o) { var k = flEnv(u); o[5] = -.18 * k; o[6] = .46 * k; o[7] = .12 * k; o[0] = -.10 * k; o[2] = -.10 * k; });
+
+  buildFall('fall_pistol_snap_back', function (u, ph, o) { var fw = fDrop(u); o[0] = -.30 * fw; o[5] = -.50 * fw; o[8] = -.60 * fw; o[11] = -.50 * fw; o[18] = .50 * fw; o[19] = .30 * fw; o[22] = -1.50 * fw; });
+  buildFall('fall_shotgun_launch_back', function (u, ph, o) { var fw = fDrop(u); o[0] = -.50 * fw; o[4] = -.40 * fw; o[8] = -1.30 * fw; o[10] = -.60 * fw; o[11] = -1.30 * fw; o[13] = .60 * fw; o[18] = .30 * fw; o[19] = .40 * fw; o[22] = -1.52 * fw; });
+  buildFall('fall_ray_shudder_drop', function (u, ph, o) { var fw = fDrop(u), sh = LM.sin(u * 30) * (1 - fw) * .2; o[0] = .40 * fw; o[2] = .10 * sh; o[3] = -.40 * fw; o[8] = -.30 * fw; o[11] = -.30 * fw; o[18] = 1.30 * fw; o[19] = 1.30 * fw; o[22] = 1.30 * fw; });
+  buildFall('fall_side_twist_left', function (u, ph, o) { var fw = fDrop(u); o[1] = .40 * fw; o[2] = .30 * fw; o[8] = -.50 * fw; o[11] = -.90 * fw; o[17] = .30 * fw; o[19] = .60 * fw; o[23] = 1.46 * fw; });
+  buildFall('fall_side_twist_right', function (u, ph, o) { var fw = fDrop(u); o[1] = -.40 * fw; o[2] = -.30 * fw; o[8] = -.90 * fw; o[11] = -.50 * fw; o[16] = -.30 * fw; o[18] = .60 * fw; o[23] = -1.46 * fw; });
+  buildFall('fall_face_plant_forward', function (u, ph, o) { var fw = fDrop(u); o[0] = .36 * fw; o[5] = .30 * fw; o[8] = -1.60 * fw; o[11] = -1.60 * fw; o[18] = .20 * fw; o[19] = .20 * fw; o[22] = 1.52 * fw; });
+
   U.clipCount = V2_CATALOG.length;
 
   /* ---- 8 UNMISTAKABLE ARCHETYPE STYLE PROFILES (selecting weighted subsets of the 120 clips) ---- */
@@ -1032,6 +1166,68 @@
     return LM.max(1.55, 2.12 - ramp + jit);
   }
 
+  /* ======================= V3: HORDE AWARENESS, WEAPON CLASS & FLOOR HEIGHT ======================= */
+  var HORDE = [], HORDE_MAX = 96;
+  function hordeRemember(m, c) {
+    if (c.hordeSeen || c.dog) return;
+    c.hordeSeen = 1;
+    if (HORDE.length >= HORDE_MAX) {
+      var old = HORDE.shift();
+      var oc = old ? (WM ? WM.get(old) : old.__gzb) : null;
+      if (oc) oc.hordeSeen = 0;
+      c.hordeSeen = 1;
+    }
+    HORDE.push(m);
+  }
+  /* Called only on a gore event (head pop / heavy blast): one cheap pass over recently posed zombies. */
+  function hordeStartle(src, radius) {
+    var g = src && (src.root || src.g || src);
+    if (!g || !g.position) return 0;
+    var sx = g.position.x, sy = g.position.y, sz = g.position.z, r2 = radius * radius, n = 0;
+    for (var i = 0; i < HORDE.length; i++) {
+      var m = HORDE[i];
+      if (!m || m === src) continue;
+      var c = WM ? WM.get(m) : m.__gzb;
+      if (!c || c.dog || c.fallOn || !c.root || !c.root.position) continue;
+      var q = c.root.position;
+      var dx = q.x - sx, dy = q.y - sy, dz = q.z - sz;
+      if (dx * dx + dy * dy + dz * dz > r2) continue;
+      if (typeof m.hp === 'number' && m.hp <= 0) continue;
+      c.startleT = .0001; c.startleD = .46;
+      /* Glance toward the blast: sign from the zombie's local side. */
+      var yw = yawOf(c.root);
+      c.startleSide = (dx * fcos(yw) - dz * fsin(yw)) >= 0 ? 1 : -1;
+      n++;
+    }
+    U.hordeStartles = (U.hordeStartles || 0) + n;
+    return n;
+  }
+  /* Weapon class from the live hit event: 1 pistol/revolver, 2 SMG/rifle/auto, 3 shotgun, 4 Ray Gun. */
+  function weaponClassOf(ev) {
+    if (!ev) return 0;
+    var id = +ev.id || 0, key = typeof ev.key === 'string' ? ev.key : '';
+    if (id === 4099 || key === 'raygun' || ev.profile === 'raygun' || ev.cls === 'wonder') return 4;
+    if (id === 4006 || id === 4007 || ev.profile === 'shotgun' || key.indexOf('sg_') === 0 || key.indexOf('shotgun') === 0) return 3;
+    if (id === 212 || id === 4011 || key.indexOf('pistol') >= 0 || key.indexOf('rv_') === 0 || key.indexOf('revolver') >= 0) return 1;
+    if (id >= 4001 || id === 213) return 2;
+    return 0;
+  }
+  var GORE_VEL = [1, .82, 1.0, 1.45, 1.7];
+  var goreVelK = 1;
+  /* Real floor under the zombie in scene space (multi-floor centres): explicit groundY wins, else world Y. */
+  var FLOOR_V = null;
+  function floorOf(m, p) {
+    if (m && typeof m.groundY === 'number' && finite(m.groundY)) return m.groundY;
+    var g = m && (m.root || m.g);
+    if (g && g.getWorldPosition && g.parent) {
+      var T = W.THREE;
+      if (!FLOOR_V && T && T.Vector3) FLOOR_V = new T.Vector3();
+      if (FLOOR_V) { g.getWorldPosition(FLOOR_V); if (finite(FLOOR_V.y)) return FLOOR_V.y; }
+    }
+    if (g && g.position && finite(g.position.y)) return g.position.y;
+    return p && finite(p.y) ? p.y : 0;
+  }
+
   /* ======================= V2: GTA-STYLE POOLED GORE & DISMEMBERMENT PHYSICS ======================= */
   var GORE_CHUNK_MAX = 24, GORE_LIMB_MAX = 12, GORE_MARK_MAX = 12;
   var gore = {
@@ -1101,10 +1297,10 @@
       var r2 = mix32(seed + i * 131 + 29);
       var r3 = mix32(seed + i * 173 + 47) - .5;
       var scv = .75 + r2 * .65;
-      sl.on = 1; sl.life = 0; sl.maxL = 4.2 + r2 * 1.4; sl.settled = 0; sl.floorY = (floorY || 0) + .035 * scv;
-      sl.vx = dx * (1.8 + r2 * 1.6) + r1 * 2.4;
-      sl.vy = 1.6 + r2 * 2.6;
-      sl.vz = dz * (1.8 + r2 * 1.6) + r3 * 2.4;
+      sl.on = 1; sl.life = 0; sl.maxL = 4.2 + r2 * 1.4; sl.settled = 0; sl.floorY = (finite(floorY) ? floorY : 0) + .035 * scv;
+      sl.vx = (dx * (1.8 + r2 * 1.6) + r1 * 2.4) * goreVelK;
+      sl.vy = (1.6 + r2 * 2.6) * (.7 + .3 * goreVelK);
+      sl.vz = (dz * (1.8 + r2 * 1.6) + r3 * 2.4) * goreVelK;
       sl.rx = (r1 * 12) + 4; sl.ry = (r3 * 12) - 3; sl.rz = (r2 * 10) + 2;
       sl.m.position.set(x + r1 * .12, y + (r2 - .3) * .12, z + r3 * .12);
       sl.m.rotation.set(r1 * 3, r2 * 3, r3 * 3);
@@ -1118,10 +1314,10 @@
     if (isGoreOff() || !goreGroup()) return;
     var sl = allocSlot(gore.limbs);
     var r1 = mix32(seed + 53) - .5, r2 = mix32(seed + 89);
-    sl.on = 1; sl.life = 0; sl.maxL = 6.5; sl.settled = 0; sl.floorY = (floorY || 0) + .055;
-    sl.vx = dx * (2.2 + r2 * 1.4) + r1 * 1.8;
-    sl.vy = (isLeg ? 1.5 : 2.1) + r2 * 1.6;
-    sl.vz = dz * (2.2 + r2 * 1.4) - r1 * 1.8;
+    sl.on = 1; sl.life = 0; sl.maxL = 6.5; sl.settled = 0; sl.floorY = (finite(floorY) ? floorY : 0) + .055;
+    sl.vx = (dx * (2.2 + r2 * 1.4) + r1 * 1.8) * goreVelK;
+    sl.vy = ((isLeg ? 1.5 : 2.1) + r2 * 1.6) * (.7 + .3 * goreVelK);
+    sl.vz = (dz * (2.2 + r2 * 1.4) - r1 * 1.8) * goreVelK;
     sl.rx = 6 + r1 * 8; sl.ry = 4 + r2 * 6; sl.rz = -5 + r1 * 7;
     sl.m.position.set(x, y, z);
     sl.m.rotation.set(r1, r2, r1 * 2);
@@ -1201,6 +1397,7 @@
     var c = m ? (WM ? WM.get(m) : m.__gzb) : null;
     if (!c) return;
     c.goreHead = 0; c.goreArmL = 0; c.goreArmR = 0; c.goreLegL = 0; c.goreLegR = 0; c.goreDirty = 1; c.whipActive = 0;
+    c.injLegL = 0; c.injLegR = 0; c.limpW = 0; c.startleT = 0;
     c.limbDmg[0] = 0; c.limbDmg[1] = 0; c.limbDmg[2] = 0; c.limbDmg[3] = 0;
     for (var z = 0; z < 12; z++) c.zoneWhip[z] = 0;
     if (c.dynCrawl) {
@@ -1278,11 +1475,12 @@
     var dx = +opts.dirX || (opts.direction && opts.direction.x) || 0;
     var dz = +opts.dirZ || (opts.direction && opts.direction.z) || 0;
     if (dx === 0 && dz === 0) { var yw = yawOf(g); dx = -fsin(yw); dz = -fcos(yw); }
-    spawnGoreChunks(p.x, p.y + 1.62 * sc, p.z, dx, dz, 5, c.seed + 701, p.y);
-    placeGroundMark(p.x + dx * .28, p.y, p.z + dz * .28, 1.15, c.seed + 709);
+    spawnGoreChunks(p.x, p.y + 1.62 * sc, p.z, dx, dz, 5, c.seed + 701, floorOf(m, p));
+    placeGroundMark(p.x + dx * .28, floorOf(m, p), p.z + dz * .28, 1.15, c.seed + 709);
     c.v2Fall = 0; /* fall_headpop_drop: instant slack knee-buckle drop */
     if (!c.fallOn) doFall(c, { headshot: true, dirX: dx, dirZ: dz, fallIdx: 0 });
     gore.headPops++;
+    hordeStartle(m, 2.5);
     return true;
   }
 
@@ -1295,6 +1493,9 @@
     c.goreLegL = 1; c.goreLegR = 1; c.goreDirty = 1;
     c.dynCrawl = 1;
     c.crawlDropT = 0;
+    c.crawlBlend = 0;
+    c.injLegL = 0; c.injLegR = 0;
+    if (c.mode !== '') { c.from.set(c.out); c.fade = 0; c.fadeD = .30; }
     c.v2LowC = pickPool([0, 1, 2], rnd(c, 41));
     c.v2Up = 17; /* up_crawl_desperate_claw */
     c.v2Hd = 12; /* hd_crawl_crane */
@@ -1310,10 +1511,10 @@
     var dx = +opts.dirX || (opts.direction && opts.direction.x) || 0;
     var dz = +opts.dirZ || (opts.direction && opts.direction.z) || 0;
     if (dx === 0 && dz === 0) { var yw = yawOf(g); dx = -fsin(yw); dz = -fcos(yw); }
-    spawnDetachedLimb(p.x - .12, p.y + .42, p.z, dx - .3, dz + .2, true, c.seed + 811, p.y);
-    spawnDetachedLimb(p.x + .12, p.y + .42, p.z, dx + .3, dz - .2, true, c.seed + 823, p.y);
-    spawnGoreChunks(p.x, p.y + .48, p.z, dx, dz, 3, c.seed + 829, p.y);
-    placeGroundMark(p.x, p.y, p.z, 1.35, c.seed + 839);
+    spawnDetachedLimb(p.x - .12, p.y + .42, p.z, dx - .3, dz + .2, true, c.seed + 811, floorOf(m, p));
+    spawnDetachedLimb(p.x + .12, p.y + .42, p.z, dx + .3, dz - .2, true, c.seed + 823, floorOf(m, p));
+    spawnGoreChunks(p.x, p.y + .48, p.z, dx, dz, 3, c.seed + 829, floorOf(m, p));
+    placeGroundMark(p.x, floorOf(m, p), p.z, 1.35, c.seed + 839);
     releaseFeet(c);
     gore.legDetaches += 2;
     gore.crawlerConverts++;
@@ -1330,17 +1531,17 @@
     if (zone === 'head') return triggerHeadPopImpl(m, opts);
     if (zone === 'armL' && !c.goreArmL) {
       c.goreArmL = 1; c.goreDirty = 1; trackGoreMob(m);
-      spawnDetachedLimb(p.x + .24, p.y + 1.24, p.z, dx + .35, dz, false, c.seed + 907, p.y);
-      spawnGoreChunks(p.x + .22, p.y + 1.26, p.z, dx, dz, 2, c.seed + 911, p.y);
-      placeGroundMark(p.x + .20, p.y, p.z, .85, c.seed + 919);
+      spawnDetachedLimb(p.x + .24, p.y + 1.24, p.z, dx + .35, dz, false, c.seed + 907, floorOf(m, p));
+      spawnGoreChunks(p.x + .22, p.y + 1.26, p.z, dx, dz, 2, c.seed + 911, floorOf(m, p));
+      placeGroundMark(p.x + .20, floorOf(m, p), p.z, .85, c.seed + 919);
       gore.armDetaches++;
       return true;
     }
     if (zone === 'armR' && !c.goreArmR) {
       c.goreArmR = 1; c.goreDirty = 1; trackGoreMob(m);
-      spawnDetachedLimb(p.x - .24, p.y + 1.24, p.z, dx - .35, dz, false, c.seed + 929, p.y);
-      spawnGoreChunks(p.x - .22, p.y + 1.26, p.z, dx, dz, 2, c.seed + 937, p.y);
-      placeGroundMark(p.x - .20, p.y, p.z, .85, c.seed + 941);
+      spawnDetachedLimb(p.x - .24, p.y + 1.24, p.z, dx - .35, dz, false, c.seed + 929, floorOf(m, p));
+      spawnGoreChunks(p.x - .22, p.y + 1.26, p.z, dx, dz, 2, c.seed + 937, floorOf(m, p));
+      placeGroundMark(p.x - .20, floorOf(m, p), p.z, .85, c.seed + 941);
       gore.armDetaches++;
       return true;
     }
@@ -1363,7 +1564,19 @@
     var dx = +ev.dirX || (dir ? dir.x : 0) || 0;
     var dz = +ev.dirZ || (dir ? dir.z : 0) || 0;
     gore.hits++;
+    /* V3: weapon-power-matched reaction. */
+    var wc = weaponClassOf(ev);
+    c.wClass = wc;
+    goreVelK = GORE_VEL[wc] || 1;
+    if (wc === 1) pow = clamp(pow * 1.12, .45, 1.9);
+    else if (wc === 3) pow = clamp(pow * 1.30, .45, 1.9);
+    else if (wc === 4) pow = clamp(pow * 1.40, .45, 1.9);
     applyZoneImpulse(m, c, zone, pow, dx, dz);
+    if (wc === 1 && zone === 'head') c.v2Flinch = 14;
+    else if (wc === 2) c.v2Flinch = 15;
+    else if (wc === 3) { c.v2Flinch = 16; if (!c.nativeCrawl && !c.dynCrawl) { c.stumbleT = .001; c.stumbleD = .78; } }
+    else if (wc === 4) c.v2Flinch = 17;
+    if (wc === 3 || wc === 4) hordeStartle(m, wc === 3 ? 2.0 : 2.5);
     doFlinch(c, { headshot: zone === 'head', power: pow, dirX: dx, dirZ: dz, keepV2Flinch: 1 });
 
     /* Pick momentum-driven directional fall if lethal */
@@ -1379,6 +1592,8 @@
         var li = zone === 'legL' ? 2 : 3;
         c.limbDmg[li] += dmg;
         if (heavy || (c.limbDmg[2] + c.limbDmg[3]) >= maxHp * .42) convertToCrawlerImpl(m, { dirX: dx, dirZ: dz });
+        else if (zone === 'legL') c.injLegL = 1;
+        else c.injLegR = 1;
       }
     }
     if (lethal && !c.fallOn) {
@@ -1393,10 +1608,19 @@
       else if (zone === 'armR') fIdx = 5;
       else if (zone === 'legL' || zone === 'legR') fIdx = 13;
       else fIdx = pickPool([3, 6, 7, 8], rnd(c, 55));
+      /* V3 weapon-matched falls (only when the zone did not already pick a signature fall). */
+      if (!c.goreHead && !(c.nativeCrawl || c.dynCrawl) && zone !== 'head') {
+        if (wc === 3) fIdx = 15;
+        else if (wc === 4) fIdx = 16;
+        else if (wc === 1 && (zone === 'chest')) fIdx = 14;
+        else if (zone === 'armL' && wc === 2) fIdx = 17;
+        else if (zone === 'armR' && wc === 2) fIdx = 18;
+      }
       c.v2Fall = fIdx;
       doFall(c, { headshot: zone === 'head', dirX: dx, dirZ: dz, fallIdx: fIdx });
     }
-    return { zone: zone, power: pow, goreHead: c.goreHead, goreArmL: c.goreArmL, goreArmR: c.goreArmR, dynCrawl: c.dynCrawl };
+    goreVelK = 1;
+    return { zone: zone, power: pow, weaponClass: wc, goreHead: c.goreHead, goreArmL: c.goreArmL, goreArmR: c.goreArmR, dynCrawl: c.dynCrawl, injLegL: c.injLegL, injLegR: c.injLegR };
   }
 
 
@@ -1771,7 +1995,10 @@
       zoneWhip: new F32(12), limbDmg: new F32(4), whipActive: 0, goreDirty: 0,
       goreHead: 0, goreArmL: 0, goreArmR: 0, goreLegL: 0, goreLegR: 0,
       nativeCrawl: 0, dynCrawl: 0, crawlDropT: -1, origKind: '', origSpeed: 0,
-      fyInit: 0, fyHalf: 0, fyY: 0, fyTop: 0, fyAir: 0, fyCross: 0, fyCrawl: 0
+      fyInit: 0, fyHalf: 0, fyY: 0, fyTop: 0, fyAir: 0, fyCross: 0, fyCrawl: 0,
+      injLegL: 0, injLegR: 0, limpW: 0, py: null, slope: 0, slopeSm: 0,
+      startleT: 0, startleD: .46, startleSide: 1, crawlBlend: 0, hordeSeen: 0,
+      dogSkidT: 0, dogSkidD: .62, dogPounceOn: 0, dogBank: 0, wClass: 0
     };
     c.cy = rnd(c, 1); c.ph = c.cy * TAU;
     c.tempo = .88 + rnd(c, 2) * .24;
@@ -1860,7 +2087,10 @@
     if (hand === 'left' || hand === 'L' || hand === 1) c.hand = 1;
     else if (hand === 'right' || hand === 'R' || hand === 0) c.hand = 0;
     else { c.swipeN++; c.hand = c.swipeN & 1; }
+    var restart = c.act === 'swipe' || c.act === 'lunge';
     startAct(c, 'swipe', Z_END); U.swipes++;
+    /* Restarting or switching hands mid-swipe crossfades from the pose on screen rather than snapping. */
+    if (restart && c.mode !== '') { c.from.set(c.out); c.fade = 0; c.fadeD = .16; }
   }
   function doRip(c) { c.ripOn = 1; c.ripT = 0; U.rips++; }
   function doFlinch(c, o) {
@@ -2398,8 +2628,18 @@
     if (mw > 0) {
       var dst = mw >= .999 ? B : V2_TMP;
       if (mw < .999) { for (var ti = 0; ti < NC; ti++) dst[ti] = 0; }
+      var limpSide = 0;
+      if (!isCrawl && (c.injLegL || c.injLegR) && V2_GROUPS.limp.length === 2) {
+        limpSide = c.injLegL && !c.injLegR ? 1 : (c.injLegR && !c.injLegL ? -1 : (c.injLegL ? 1 : 0));
+      }
+      if (limpSide) c.limpW = damp(c.limpW, 1, 5, sec); else if (c.limpW) c.limpW = damp(c.limpW, 0, 5, sec);
+      if (c.limpW < .002) c.limpW = 0;
       if (isCrawl) {
         lutSetLow(lc, c.cy, dst);
+      } else if (limpSide && c.limpW > .001) {
+        lutSetLow(lw, c.cy, dst);
+        if (run > .001) lutLerp(lr, c.cy, dst, run);
+        lutLerp(V2_GROUPS.limp[limpSide > 0 ? 0 : 1], c.cy, dst, c.limpW);
       } else if (run <= .001) {
         lutSetLow(lw, c.cy, dst);
       } else if (run >= .999) {
@@ -2472,7 +2712,39 @@
       if (!isCrawl && yv !== 0) B[GZ] += clamp(-yv * (.04 + .09 * run) * mw, -.22, .22);
     }
 
+    /* V3. Injured-leg hip drop on the hurt side, trailing knee already in the limp gait. */
+    if (!isCrawl && c.limpW > 0) {
+      var lside = c.injLegL && !c.injLegR ? 1 : -1;
+      var drop = LM.max(0, fsin(c.ph + (lside > 0 ? LM.PI : 0)));
+      B[GZ] += lside * (.11 + .07 * drop) * c.limpW * (mw > .05 ? 1 : .6);
+      B[BOB] -= .035 * drop * c.limpW;
+      B[GY] += lside * .05 * c.limpW;
+    }
+    /* V3. Missing-arm balance: lean and twist away from the lost arm, shoulder drops on that side. */
+    if (!isCrawl && (c.goreArmL !== c.goreArmR)) {
+      if (c.goreArmL) { B[GZ] -= .07; B[GY] -= .05; B[ALX] *= .3; B[EL] *= .3; }
+      else { B[GZ] += .07; B[GY] += .05; B[ARX] *= .3; B[ER] *= .3; }
+    }
+    /* V3. Uphill / downhill and stair pitch lean. */
+    if (!c.fallOn && c.slope !== 0) B[GX] += clamp(c.slope * .42, -.24, .24) * (isCrawl ? .4 : 1);
+    /* V3. Horde startle: brief involuntary glance/flinch toward a nearby head pop or blast. */
+    if (!c.fallOn && c.startleT > 0) {
+      c.startleT += sec;
+      var su3 = c.startleT / c.startleD;
+      if (su3 >= 1) c.startleT = 0;
+      else {
+        var sk = su3 < .18 ? ease(su3 / .18) : 1 - ease((su3 - .18) / .82);
+        B[HY] += .48 * sk * c.startleSide;
+        B[HX] -= .16 * sk;
+        B[GX] -= .10 * sk;
+        B[HZ] += .08 * sk * c.startleSide;
+      }
+    }
+
     /* 5. Dynamic Leg-Loss Crawler Shock-Slam Transition */
+    if (isDynCrawl) {
+      c.crawlBlend = c.crawlDropT >= 0 ? ease(clamp((c.crawlDropT + sec) / .50, 0, 1)) : 1;
+    }
     if (isDynCrawl && c.crawlDropT >= 0 && !c.fallOn) {
       c.crawlDropT += sec;
       var du = clamp(c.crawlDropT / .58, 0, 1);
@@ -2649,6 +2921,29 @@
     }
     B[BOB] += 0;
 
+    /* V3 dogs: low prowling stalk at slow speed, nose down and body lowered. */
+    var prowl = mw * (1 - ease(sp / 1.9)) * (1 - gal);
+    if (prowl > .001) {
+      B[GX] += .20 * prowl;
+      B[BOB] -= .055 * prowl;
+      B[HX] += .22 * prowl;
+      B[FLEX] += .06 * prowl;
+    }
+    /* V3 dogs: banking into turns, stronger at gallop. */
+    var dyawD = angDiff(yawOf(c.root) - c.lastYaw);
+    c.yawVel = damp(c.yawVel, clamp(dyawD / (sec > .004 ? sec : .004), -6, 6), 9, sec);
+    if (c.yawVel < 1e-4 && c.yawVel > -1e-4) c.yawVel = 0;
+    c.dogBank = damp(c.dogBank, clamp(-c.yawVel * (.035 + .045 * gal) * mw, -.30, .30), 8, sec);
+    B[GZ] += c.dogBank;
+    /* V3 dogs: head leads toward the player. */
+    if (p && !c.fallOn) {
+      var hdx = p.x - c.root.position.x, hdz = p.z - c.root.position.z;
+      if (hdx * hdx + hdz * hdz > .04) {
+        var hwant = clamp(angDiff(fastAtan2(hdx, hdz) - yawOf(c.root)), -.8, .8);
+        c.lookX = damp(c.lookX, hwant, 6, sec);
+      }
+    }
+
     setMode(c, c.fallOn ? 'collapse' : 'locomotion', .22);
     if (c.fallOn) {
       c.fallT += sec;
@@ -2685,6 +2980,28 @@
           var air = ease((c.actT - .22) / .20) * (1 - ease((c.actT - .66) / .22));
           for (var q = 0; q < 4; q++) B[DFL + q] = lerp(B[DFL + q], AT[DFL + q], air);
           AT_DOG_AIR(c, air);
+        }
+      }
+      /* V3 dogs: a pounce that misses ends in a skid and recovery crouch. */
+      if (c.act === 'pounce') c.dogPounceOn = 1;
+      else if (c.dogPounceOn) {
+        c.dogPounceOn = 0;
+        var mdx = p ? p.x - c.root.position.x : 0, mdz = p ? p.z - c.root.position.z : 0;
+        if (!c.combatHit && mdx * mdx + mdz * mdz > 1.7 * 1.7) { c.dogSkidT = .0001; U.dogSkids = (U.dogSkids || 0) + 1; }
+      }
+      if (c.dogSkidT > 0) {
+        c.dogSkidT += sec;
+        var kd = c.dogSkidT / c.dogSkidD;
+        if (kd >= 1) c.dogSkidT = 0;
+        else {
+          var sk1 = kd < .30 ? ease(kd / .30) : 1 - ease((kd - .30) / .70);
+          B[GX] += .34 * sk1;          /* chest drops, rear rises as the paws brake */
+          B[BOB] -= .07 * sk1;
+          B[FWD] += .16 * sk1;
+          B[HX] -= .22 * sk1;
+          B[DFL] += .30 * sk1; B[DFL + 1] += .30 * sk1;
+          B[DFL + 2] -= .26 * sk1; B[DFL + 3] -= .26 * sk1;
+          B[FLEX] += .10 * sk1;
         }
       }
       if (c.spawnT >= 0) {
@@ -3132,18 +3449,28 @@
       poseRestBone(R.head, O[HX]*.55, O[HY]*.65, O[HZ]*.45, J);
       if(R.neck)poseRestBone(R.neck, O[HX]*.25, O[HY]*.25, 0, J);
     }else if(dynCrawl){
-      /* Dynamically converted standing-zombie -> crawler! Pitch pelvis prone & lower cleanly to floor (minY ~ 0). */
-      var dropK = c.crawlDropT >= 0 ? ease(clamp(c.crawlDropT / .42, 0, 1)) : 1;
-      moveBone(R.pelvis, 0, -0.76 * dropK + O[BOB] * .6, O[FWD], J);
-      poseBone(R.pelvis, 1.32 * dropK, O[GY] * .25, -O[GZ] * .35, J);
-      poseBone(R.spine, -0.18 * dropK + O[GX] * .35, O[GY] * .45, O[GZ] * .55, J);
-      poseBone(R.chest, -0.16 * dropK + O[GX] * .25, O[GY] * .30 + O[CHEST], O[GZ] * .35, J);
-      poseBone(R.neck, -0.35 * dropK + O[HX] * .35, O[HY] * .35, O[HZ] * .25, J);
-      poseBone(R.head, -0.58 * dropK + O[HX] * .65, O[HY] * .65, O[HZ] * .50, J);
-      poseBone(R.armR, -1.45 * dropK + O[ARX] * 1.15, O[ARY], O[ARZ] - .14, J);
-      poseBone(R.armL, -1.45 * dropK + O[ALX] * 1.15, O[ALY], O[ALZ] + .14, J);
-      poseBoneX(R.foreR, -.22 + O[ER], J);
-      poseBoneX(R.foreL, -.22 + O[EL], J);
+      /* Dynamically converted standing zombie -> crawler. Starts from the exact standing pose and
+         eases into the prone crawl pose, so the switch never pops a joint. */
+      var kD = c.crawlBlend;
+      if (!(kD >= 0)) kD = 0; if (kD > 1) kD = 1;
+      var gyD = O[GY], gzD = O[GZ], gxD = O[GX], compD = -gxD * .55;
+      var pelY = (O[BOB]) * (1 - kD) + (-0.76 + O[BOB] * .6) * kD;
+      moveBone(R.pelvis, 0, pelY, O[FWD], J);
+      poseBone(R.pelvis, 1.32 * kD, gyD * .25, -gzD * .35, J);
+      poseBone(R.spine, gxD * .55 * (1 - kD) + (-0.18 + O[GX] * .35) * kD, gyD * .45, gzD * (.8 - .25 * kD), J);
+      poseBone(R.chest, gxD * .45 * (1 - kD) + (-0.16 + O[GX] * .25) * kD, gyD * .30 + O[CHEST], gzD * (.55 - .20 * kD), J);
+      poseBone(R.neck, O[HX] * .30 * (1 - kD) + (-0.35 + O[HX] * .35) * kD, O[HY] * .35, O[HZ] * (.30 - .05 * kD), J);
+      poseBone(R.head, O[HX] * .70 * (1 - kD) + (-0.58 + O[HX] * .65) * kD, O[HY] * .65, O[HZ] * (.70 - .20 * kD), J);
+      poseBone(R.armR, (O[ARX] + compD) * (1 - kD) + (-1.45 + O[ARX] * 1.15) * kD, O[ARY], O[ARZ] - .14 * kD, J);
+      poseBone(R.armL, (O[ALX] + compD) * (1 - kD) + (-1.45 + O[ALX] * 1.15) * kD, O[ALY], O[ALZ] + .14 * kD, J);
+      poseBoneX(R.foreR, O[ER] - .22 * kD, J);
+      poseBoneX(R.foreL, O[EL] - .22 * kD, J);
+      if (kD < .999) {
+        poseBone(R.legR, O[LRX], -gyD * .25, O[LRZ] + gzD * .35, J);
+        poseBone(R.legL, O[LLX], -gyD * .25, O[LLZ] + gzD * .35, J);
+        poseBoneX(R.shinR, O[KR], J);
+        poseBoneX(R.shinL, O[KL], J);
+      }
     }else if(!J && R.fastReady){
       var gy = O[GY], gz = O[GZ], gx = O[GX], comp = -gx * .55;
       var _pb = R.pelvis.b.position, _plp = R.pelvis.lp, _pps = R.pelvis.ps;
@@ -3372,7 +3699,8 @@
     q.lrx=O[LRX];q.lrz=O[LRZ];q.llx=O[LLX];q.llz=O[LLZ];
     q.er=O[ER];q.el=O[EL];q.kr=O[KR];q.kl=O[KL];q.fr=O[FTR];q.fl=O[FTL];
     q.fallx=O[FALLX];q.fallz=O[FALLZ];
-    if(c.fallOn){q.gx=O[FALLX];q.gz=O[FALLZ];}
+    /* Report the body's real pitch and tilt (spine lean + whole-body fall) so the collapse start is continuous. */
+    if(c.fallOn){q.gx=O[GX]+O[FALLX];q.gz=O[GZ]+O[FALLZ];}
     return q;
   }
   /* ======================= discrete footstep and landing audio ======================= */
@@ -3624,6 +3952,21 @@
       if(moved>2.5){moved=0;c.teleport=true;c.spd=0;}
     }
     c.px=pos.x;c.pz=pos.z;
+    if(!c.dog){
+      var pyv=c.py;
+      if(pyv===null){c.py=pos.y;}
+      else{
+        var dyv=c.teleport?0:pos.y-pyv;
+        c.py=pos.y;
+        if(dyv!==0||c.slope!==0){
+          var horiz=moved*sz;
+          var slp=horiz>.004?clamp(dyv/horiz,-.75,.75):0;
+          c.slope=damp(c.slope,slp,5,sec>.001?sec:.001);
+          if(c.slope<1e-4&&c.slope>-1e-4)c.slope=0;
+        }
+      }
+    }
+    if(!c.hordeSeen&&!c.dog)hordeRemember(m,c);
 
     /* Keep gameplay spawn and collapse detection independent from animation LOD. */
     if(typeof m.hp==='number'){
@@ -4394,6 +4737,18 @@
   A.clearGore = function () { clearGoreAll(); return true; };
   A.stepGore = function (dt) { stepGorePool(LM.max(.001, LM.min(.1, dt || 1/60))); return A.goreStats(); };
   A.barrierRipDuration = function (mob, round) { return barrierRipDuration(mobFrom(mob), round); };
+  A.v3Info = function (mob) {
+    try {
+      mob = mobFrom(mob); if (!mob) return null;
+      var c = WM ? WM.get(mob) : mob.__gzb;
+      if (!c) return null;
+      return { injLegL: c.injLegL, injLegR: c.injLegR, limpW: +c.limpW.toFixed(4), slope: +c.slope.toFixed(4),
+        startleT: +c.startleT.toFixed(4), startleSide: c.startleSide, crawlBlend: +c.crawlBlend.toFixed(4),
+        weaponClass: c.wClass, dogBank: +c.dogBank.toFixed(4), dogSkidT: +c.dogSkidT.toFixed(4),
+        goreArmL: c.goreArmL, goreArmR: c.goreArmR, hordeStartles: U.hordeStartles || 0, dogSkids: U.dogSkids || 0,
+      };
+    } catch (_) { return null; }
+  };
   A.clipCatalog = function () {
     var out = {}, k;
     for (k in V2_GROUPS) out[k] = V2_GROUPS[k].map(function (x) { return x.name; });
