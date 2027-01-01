@@ -63,6 +63,25 @@
        st.assets[k]={near:g.scene,far:g.scene,full:g.scene,variety:true};
      }).catch(function(){});
    });
+   // v1.2.416: 15 Clydebank, location and rare-round zombies load one at a time in the background,
+   // after the match is ready, so start-up speed and phone memory stay the same.
+   st.clydePending={};
+   (function(){
+     var queue=['loc_pub_barman','clydebank_trackie','loc_shop_clerk','clydebank_shopper','loc_transit_driver','clydebank_puffer',
+       'loc_chemist_medic','clydebank_shipyard','loc_postie','loc_gym_trainer','loc_garage_attendant','loc_ward_nurse',
+       'rare_hazmat','rare_electro','rare_titan_juggernaut'];
+     var i=0;
+     function step(){
+       if(!S||S!==st||i>=queue.length)return;
+       var k=queue[i++];
+       st.clydePending[k]=load('assets/zombies/models/zombie_'+k+'.glb?v=1.2.416').then(function(g){
+         if(!S||S!==st)return;
+         prep(T,g.scene);
+         st.assets[k]={near:g.scene,far:g.scene,full:g.scene,variety:true,clyde:true};
+       }).catch(function(){}).then(function(){setTimeout(step,120);});
+     }
+     setTimeout(step,1500);
+   })();
    if(ctx.signal.aborted){mod.dispose(ctx);return;}
    makeDogMaterial(st);
    ctx.models=mod;
@@ -151,6 +170,7 @@
    root.add(near);root.add(far);far.visible=false;
    root.name='glx-zombie-'+(a&&a.variety?key:variant);
    root.userData.variety=a&&a.variety?key:variant;
+   if(a&&a.clyde)root.userData.archetype='zombie_'+key;
    var bones={};
    root.traverse(function(o){if(o.isBone){
      var list=bones[o.name]||(bones[o.name]=[]);

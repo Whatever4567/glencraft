@@ -1,5 +1,6 @@
 (function (W) {
   'use strict';
+  // v1.2.416 reconciled interior: east-west upper Kilbowie walkway, Carinthia Square escalators.
   // v1.2.405 real Clyde Shopping Centre interior (plan metres, 1 unit = 1 m).
   // Game frame: +X = east, +Z = south, +Y = up. Upper entrance level y = 5, lower concourse y = 0.
   // Northern east-west entrance walkway runs along X at z -5.5..5.5 (upper level), west arch at x = -52.
@@ -30,9 +31,9 @@
   a('breaker_a', -4.5, 0, 5.3, Nn, 'Subway');
   a('atrium_east', 20.0, 0, -5.3, Ss, 'Primark');
   // Main concourse west side (wall x = 0.4, faces east) and east side (wall x = 11.6, faces west)
-  a('atrium_west', 0.6, 0, 15.0, E, 'Farmfoods');
-  a('farmfoods', 0.6, 0, 19.5, E, 'Farmfoods');
-  a('breaker_b', 0.6, 0, 23.0, E, 'Farmfoods');
+  a('atrium_west', 0.6, 0, 15.0, E, 'Jupiter Beds');
+  a('farmfoods', 0.6, 0, 19.5, E, 'Jupiter Beds');
+  a('breaker_b', 0.6, 0, 23.0, E, 'Jupiter Beds');
   a('west_lane', 0.6, 0, 30.0, E, 'Celtic');
   a('wilko', 0.6, 0, 36.0, E, 'Warren James');
   a('breaker_c', 0.6, 0, 40.0, E, 'Warren James');

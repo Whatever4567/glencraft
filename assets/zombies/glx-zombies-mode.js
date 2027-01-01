@@ -136,6 +136,22 @@
      if(ready.length>1)look=ready[Math.floor(Math.random()*ready.length)];
    }
    if(lookKind)look=lookKind;
+   // v1.2.416 Clydebank locals and location workers join the horde once their model has loaded.
+   var rareLook=null;
+   if(!lookKind&&kind!=='dog'&&kind!=='crawler'&&c.models.hasLook){
+     var wid=w&&w.data&&w.data.id||'';
+     var zonePool=wid==='hole_east_arm_north'?['loc_pub_barman','loc_gym_trainer','clydebank_trackie','clydebank_puffer']
+       :wid==='hole_concourse_south'?['loc_chemist_medic','loc_ward_nurse','loc_shop_clerk','clydebank_shopper']
+       :wid==='hole_arch_north'||wid==='hole_walkway_north'?['loc_transit_driver','loc_postie','clydebank_shipyard','clydebank_trackie','loc_garage_attendant']
+       :['clydebank_trackie','clydebank_shipyard','clydebank_shopper','clydebank_puffer','loc_shop_clerk','loc_postie'];
+     var zoneReady=zonePool.filter(function(k){return c.models.hasLook(k);});
+     if(zoneReady.length&&Math.random()<.42)look=zoneReady[Math.floor(Math.random()*zoneReady.length)];
+     var rarePick=r>=20&&Math.random()<.10?'rare_titan_juggernaut':r>=15&&Math.random()<.12?'rare_electro':r>=10&&Math.random()<.14?'rare_hazmat':null;
+     if(rarePick&&c.models.hasLook(rarePick)){
+       rareLook=rarePick;look=rarePick;
+       if(rarePick==='rare_titan_juggernaut')kind='brute';
+     }
+   }
    var v=c.models.createZombie(c,kind,look);
    var root=v.root;root.position.copy(pos);G.group.add(root);
    var base=kind==='dog'?65:kind==='crawler'?65:kind==='runner'?80:kind==='brute'?260:100;
@@ -147,11 +163,14 @@
    else if(look==='waitress')speed*=1.05;
    else if(look==='mechanic'){base*=1.35;speed*=.92;}
    else if(look==='townsman'){base*=1.15;}
+   if(rareLook==='rare_hazmat'){base*=1.6;speed*=.9;}
+   else if(rareLook==='rare_electro'){base*=1.8;speed*=1.15;}
+   else if(rareLook==='rare_titan_juggernaut'){base*=3.2;speed*=.85;root.scale.setScalar(1.12);}
    var e={id:++G.serial,kind:kind,g:root,root:root,v:v,hp:Math.round(base*scale),maxHp:Math.round(base*scale),
      dead:false,alive:true,speed:speed,runner:kind==='runner',state:w?'barrier':'hunt',window:w,
      rip:0,cross:0,attack:1,path:null,pathTime:Math.random()*.3,fall:0,moving:false,
      phase:Math.random()*6,lunge:0,lungeCd:1.5+Math.random(),stuck:0,age:0,rippingBoard:false,
-     isCodZombie:kind!=='dog',head:null};
+     isCodZombie:kind!=='dog',head:null,look:look,rare:rareLook};
    // Bind the animation module to named pivots is not needed for the skinned rig.
    root.userData.glxZombie=e;
    G.zombies.push(e);

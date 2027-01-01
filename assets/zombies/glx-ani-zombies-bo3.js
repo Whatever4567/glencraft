@@ -1112,6 +1112,543 @@
     clav: .11, claw: .66, cadence: 1.15, stanceW: .92
   };
 
+  /* ======================= V3 SIGNATURE PRESETS: 15 Clydebank, location & rare-round zombies ======================= */
+  var SIG_S = LM.sin, SIG_C = LM.cos, SIG_M = LM.max;
+  function sigLump(u, a, b, c, d) {
+    if (u <= a || u >= d) return 0;
+    if (u < b) return ease((u - a) / (b - a));
+    if (u <= c) return 1;
+    return 1 - ease((u - c) / (d - c));
+  }
+  function sigSnap(u, keys) {
+    var n = keys.length - 1;
+    for (var i = 0; i < n; i++) {
+      var a = keys[i], b = keys[i + 1];
+      if (u <= b[0]) {
+        var t = (u - a[0]) / (b[0] - a[0]);
+        return a[1] + (b[1] - a[1]) * ease(t);
+      }
+    }
+    return keys[n][1];
+  }
+  function sigArms(o, gx, gy, gz, ch, r, ry, rz, er, l, ly, lz, el) {
+    o[0] = gx; o[1] = gy; o[2] = gz; o[3] = ch;
+    o[4] = r; o[5] = ry; o[6] = -rz; o[10] = -er;
+    o[7] = l; o[8] = ly; o[9] = lz; o[11] = -el;
+  }
+  /* Gait phase: right boot lands at 0, left boot at .5, in sync with footstep audio. */
+  function sigGait(name, run, p) {
+    var cl = compileLut(run ? 'lowerRun' : 'lowerWalk', name, CH_LOW, true, function (u, ph, o) {
+      var q = ph + (p.warp || 0) * SIG_S(ph * (p.warpN || 2)) + (p.warp2 || 0) * SIG_S(ph * 5 + .7);
+      for (var side = 0; side < 2; side++) {
+        var a = q + side * (LM.PI + (p.asym || 0));
+        var cs = SIG_C(a), sn = SIG_S(a);
+        var amp = side ? (p.l || p.amp) : (p.r || p.amp);
+        var swing = SIG_M(0, -sn), stance = SIG_M(0, sn);
+        var lift = swing * swing;
+        var kneeLift = side ? (p.kl !== undefined ? p.kl : p.knee) : (p.kr !== undefined ? p.kr : p.knee);
+        var kneeBase = side ? (p.bl !== undefined ? p.bl : p.base) : (p.br !== undefined ? p.br : p.base);
+        var thigh = -amp * cs + (p.bias || 0) - .5 * kneeBase;
+        var knee = kneeBase + kneeLift * lift + (p.absorb || .12) * stance * stance * SIG_M(0, SIG_S(a * 2) * .5 + .5);
+        var splay = p.splay + (p.out || 0) * lift;
+        var foot = -(thigh + knee) * (p.flat || .82) + (p.toe || .12) * lift - .10 * stance * stance * SIG_M(0, -cs);
+        if (side === 0) { o[2] = thigh; o[3] = -splay; o[6] = knee; o[8] = foot; }
+        else { o[4] = thigh; o[5] = splay; o[7] = knee; o[9] = foot; }
+      }
+      var depthR = .401 * SIG_C(o[2]) + .391 * SIG_C(o[2] + o[6]);
+      var depthL = .401 * SIG_C(o[4]) + .391 * SIG_C(o[4] + o[7]);
+      o[0] = .792 - SIG_M(depthR * SIG_C(o[3]), depthL * SIG_C(o[5]));
+      o[1] = (p.surge || .012) * SIG_S(ph * 2 + .3);
+    });
+    cl.stride = p.stride;
+    return cl;
+  }
+  var SIG_ALIAS = {};
+  var SIG_PRESETS = {};
+  var SIG_IDS = [];
+
+  function sigAct(o, w, s, W0, S0) {
+    /* Each pose: gx, gy, gz, fwd, hx, right arm x/y/out/elbow, left arm x/y/out/elbow, chest. */
+    var map = [0, 1, 2, 4, 5, 8, 9, 10, 14, 11, 12, 13, 15, 24];
+    var sign = [1, 1, 1, 1, 1, 1, 1, -1, -1, 1, 1, 1, -1, 1];
+    for (var i = 0; i < map.length; i++) o[map[i]] = sign[i] * (W0[i] * w + S0[i] * s);
+  }
+
+  /* Walk + run parameters; upper, sprint-upper and head poses are authored separately below. */
+  var SIG_DATA = [
+  {
+    id:'zombie_loc_pub_barman', short:'loc_pub_barman', alias:['pub_barman','barman','pub_bouncer'], h:1.81, round:1,
+    w:{amp:.38,knee:.48,base:.20,splay:.15,absorb:.22,surge:.018,stride:1.06},
+    r:{amp:.49,knee:.70,base:.30,splay:.17,absorb:.22,surge:.025,stride:1.16},
+    clav:.19,claw:.78,cadence:.94,stanceW:1.20,rip:[2,0],vlt:[2,0],spn:[2,0],
+    up:function(ph,o,rn){var s=SIG_S(ph),c=SIG_C(ph);sigArms(o,-.04+.05*SIG_C(ph*2)+rn*.20,(.22+.10*rn)*s,.17*s,-.12*s,
+      -.24+(.32+.25*rn)*s,-.12,.48+.08*c,.62+.25*rn,-.24-(.32+.25*rn)*s,.12,.48+.08*c,.62+.25*rn);},
+    hd:[0,0.12,[0,-0.12,0,0.02],[0.25,-0.08,0.1,0.02],[0.5,-0.12,-0.12,0],[0.75,-0.06,-0.04,-0.06],[1,-0.12,0,0.02]],
+    wind:[.02,-.72,-.16,-.04,-.10, -.92,-.62,.92,1.42, -.88,.10,.30,1.40,-.18],
+    hit:[.24,.68,.14,.12,.08, -1.46,.72,.02,1.08, -.64,-.10,.36,1.16,.24],
+  },
+  {
+    id:'zombie_loc_shop_clerk', short:'loc_shop_clerk', alias:['shop_clerk','clerk','shopclerk'], h:1.67, round:1,
+    w:{amp:.25,knee:.38,base:.24,splay:.025,absorb:.08,warp:.20,warpN:2,surge:.010,stride:.66},
+    r:{amp:.52,knee:.86,base:.32,splay:.035,warp:.12,stride:.88},
+    clav:.10,claw:.92,cadence:.98,stanceW:.90,rip:[3,1],vlt:[1,6],spn:[6,9],
+    up:function(ph,o,rn){var s=SIG_S(ph),t=SIG_S(ph*4),t2=SIG_S(ph*5+.8);sigArms(o,.16+.05*SIG_S(ph*2)+rn*.28,.13*s+.07*t,.06*t2,-.07*s,
+      -.58+.10*t-.20*rn*s,.30,.30+.10*t2,1.72+.18*t2, -.62-.10*t+ .20*rn*s,-.30,.30-.10*t2,1.66-.18*t2);},
+    hd:[0,0,[0,-0.02,0.02,0.1],[0.18,-0.02,0.02,0.1],[0.25,0.1,0.36,-0.12],[0.46,0.08,0.34,-0.1],[0.53,-0.12,-0.3,0.2],[0.76,-0.1,-0.28,0.18],[0.84,0.02,0.06,0.08],[1,-0.02,0.02,0.1]],
+    wind:[.10,-.42,-.10,-.05,-.08, -1.42,-.30,.62,.80, -1.30,.30,.56,.86,-.10],
+    hit:[.32,.48,.10,.08,.12, -1.02,.58,-.08,.34, -1.68,.20,.72,1.10,.10],
+    double:1
+  },
+  {
+    id:'zombie_loc_chemist_medic', short:'loc_chemist_medic', alias:['chemist_medic','chemist','medic','pharmacist'], h:1.79, round:1,
+    w:{amp:.40,knee:.60,base:.20,splay:.07,bias:.02,absorb:.12,surge:.026,stride:1.10},
+    r:{amp:.44,knee:.72,base:.20,splay:.08,absorb:.12,surge:.034,stride:1.18},
+    clav:.02,claw:.22,cadence:1.04,stanceW:1.0,rip:[1,6],vlt:[5,0],spn:[8,0],
+    up:function(ph,o,rn){var s=SIG_S(ph),c=SIG_C(ph),t=SIG_M(0,SIG_S(ph*3));t=t*t*t*t;sigArms(o,.72+.06*c+rn*.14,-.16+.06*s,-.13+.05*c,.08*c,
+      -.72+.12*s+.10*t,-.16,.20+.18*t,.20+.12*c, -1.30-.10*s,-.20,.12,.08+.14*t);},
+    hd:[0,0,[0,-0.48,0.08,0.08],[0.16,-0.48,0.08,0.08],[0.23,-0.4,0.12,0.62],[0.43,-0.42,0.1,0.6],[0.5,-0.56,-0.1,0.3],[0.68,-0.54,-0.08,0.28],[0.75,-0.38,-0.16,-0.42],[0.91,-0.4,-0.12,-0.38],[1,-0.48,0.08,0.08]],
+    wind:[.30,.30,-.12,-.08,-.46, -.36,-.20,.86,.72, -.42,.20,.90,.70,.10],
+    hit:[.88,-.06,0,.32,-.44, -1.96,.10,.10,.12, -1.96,-.10,.10,.12,-.06]
+  },
+  {
+    id:'zombie_loc_transit_driver', short:'loc_transit_driver', alias:['transit_driver','bus_driver','driver'], h:1.83, round:1,
+    w:{amp:.38,r:.29,l:.44,knee:.50,kr:.09,kl:.48,base:.10,br:.04,bl:.22,splay:.08,asym:.20,warp:.28,stride:.91},
+    r:{amp:.52,r:.38,l:.62,knee:.72,kr:.22,kl:.74,base:.16,br:.07,bl:.28,splay:.10,asym:.18,warp:.20,stride:1.02},
+    clav:.06,claw:.64,cadence:1.0,stanceW:1.06,rip:[6,0],vlt:[3,0],spn:[5,1],
+    up:function(ph,o,rn){var s=SIG_S(ph),c=SIG_C(ph),d=.5+.5*SIG_C(ph-.5);sigArms(o,.10+.04*SIG_C(ph*2)+rn*.16,.28+.08*s,.27+.16*d,.12+.06*d,
+      -.92+.04*s,.24,.16,1.02+.04*c, .10+.10*s,-.04,.12,.08+.05*c);},
+    hd:[0,0,[0,0.04,0.34,-0.22],[0.5,0.1,0.2,-0.34],[1,0.04,0.34,-0.22]],
+    wind:[.04,.62,.22,-.06,.06, -1.56,-.20,1.10,.12, -1.02,.20,.22,.94,.18],
+    hit:[.38,-.70,-.24,.22,.16, -1.42,.20,-.10,.08, -.56,-.16,.22,1.30,-.22]
+  },
+  {
+    id:'zombie_clydebank_trackie', short:'clydebank_trackie', alias:['trackie','trackie_lad'], h:1.75, round:1,
+    w:{amp:.36,knee:.70,base:.20,splay:.045,absorb:.18,surge:.020,stride:.96},
+    r:{amp:.60,knee:1.00,base:.18,splay:.035,bias:0,absorb:.12,surge:.030,stride:1.30},
+    clav:.16,claw:1.0,cadence:.96,stanceW:.94,rip:[3,5],vlt:[1,5],spn:[6,3],
+    up:function(ph,o,rn){var s=SIG_S(ph),c=SIG_C(ph*2);
+      if(!rn)sigArms(o,.48+.07*c,.10*s,.05*s,-.06*s, .18+.16*s,-.08,.30,.92, .20-.16*s,.08,.30,.98);
+      else sigArms(o,.66+.04*c,.38*s,.04*s,-.26*s, -.62+.78*s,-.06,.24,1.48+.16*s, -.62-.78*s,.06,.24,1.48-.16*s);},
+    hd:[0,0,[0,-0.36,0,0],[0.25,-0.28,0.04,0.04],[0.5,-0.38,0,0],[0.75,-0.28,-0.04,-0.04],[1,-0.36,0,0]],
+    wind:[.32,.42,.04,-.06,-.28, .16,-.10,.24,1.76, -1.20,-.16,.12,1.82,.16],
+    hit:[.62,-.48,-.04,.28,-.40, -1.62,.16,.02,.04, -.94,-.30,.20,1.90,-.24]
+  },
+  {
+    id:'zombie_clydebank_shipyard', short:'clydebank_shipyard', alias:['shipyard','shipyard_worker'], h:1.84, round:1,
+    w:{amp:.44,knee:1.02,base:.12,splay:.16,absorb:.32,surge:.018,stride:1.12},
+    r:{amp:.58,knee:1.12,base:.22,splay:.17,absorb:.32,surge:.026,stride:1.20},
+    clav:.12,claw:1.05,cadence:.96,stanceW:1.24,rip:[2,5],vlt:[2,0],spn:[2,4],
+    up:function(ph,o,rn){var s=SIG_S(ph),c=SIG_C(ph);sigArms(o,.28+.08*SIG_C(ph*2)+rn*.12,(.38+.08*rn)*s,.20*s,-.20*s,
+      -.10+.62*s,-.10,.34+.06*c,.46+.10*c, -1.72-.10*s,-.16,.30,1.66+.08*s);},
+    hd:[0,0,[0,0.12,-0.18,-0.06],[0.25,0.22,-0.12,-0.12],[0.5,0.12,0.12,0.04],[0.75,0.22,0.06,0.08],[1,0.12,-0.18,-0.06]],
+    wind:[-.30,-.36,-.20,-.05,-.24, -2.86,-.10,.30,.92, -2.42,.10,.34,1.10,-.12],
+    hit:[.66,.30,.10,.16,.20, -1.02,.16,.04,.18, -1.18,-.10,.08,.30,.10]
+  },
+  {
+    id:'zombie_clydebank_shopper', short:'clydebank_shopper', alias:['shopper','town_shopper'], h:1.64, round:1,
+    w:{amp:.32,r:.40,l:.22,knee:.40,kr:.46,kl:.26,base:.16,splay:.035,out:.05,asym:-.30,warp:.24,stride:.76},
+    r:{amp:.56,r:.66,l:.42,knee:.80,kr:.88,kl:.58,base:.24,splay:.05,out:.06,asym:-.26,warp:.18,stride:.98},
+    clav:.05,claw:1.10,cadence:.98,stanceW:.92,rip:[1,3],vlt:[6,3],spn:[4,1],
+    up:function(ph,o,rn){var s=SIG_S(ph),c=SIG_C(ph);sigArms(o,.20+.03*SIG_C(ph*2)+rn*.18,-.20+.10*s,-.17+.07*c-.04*rn,.06*s,
+      -.38+(.38+.30*rn)*s,-.10,.42+.12*c,.40+.12*rn, -.18-.05*s,.10,.20,1.48+.04*c);},
+    hd:[0,0,[0,0.02,0,0],[0.12,0.02,0.04,0.02],[0.2,0.22,0.18,0.08],[0.27,0.22,0.18,0.08],[0.35,-0.1,0.68,-0.1],[0.48,-0.08,0.64,-0.08],[0.56,0.18,-0.08,0.14],[0.68,0.16,-0.12,0.12],[0.75,-0.04,-0.62,0.16],[0.88,-0.02,-0.56,0.12],[1,0.02,0,0]],
+    wind:[.08,-.52,-.20,-.03,-.06, -2.48,-.44,.76,.62, -.18,.10,.20,1.48,-.10],
+    hit:[.42,.56,.16,.08,.16, -.70,.64,-.02,.22, -.16,.10,.20,1.48,.12],
+    fixedHand:1
+  },
+  {
+    id:'zombie_clydebank_puffer', short:'clydebank_puffer', alias:['puffer','puffer_jacket'], h:1.80, round:1,
+    w:{amp:.36,knee:.26,base:.14,splay:.10,bias:-.04,absorb:.06,surge:.022,stride:.98},
+    r:{amp:.70,knee:.76,base:.24,splay:.12,bias:-.06,absorb:.12,surge:.030,stride:1.18},
+    clav:.20,claw:.30,cadence:1.0,stanceW:1.12,rip:[5,0],vlt:[2,5],spn:[3,4],
+    up:function(ph,o,rn){var s=SIG_S(ph);
+      if(!rn)sigArms(o,.42,.015*s,.015*SIG_C(ph),0, -.34+.12*s,0,.58,.18, -.34-.12*s,0,.58,.18);
+      else sigArms(o,.58+.03*SIG_C(ph*2),.10*s,.04*s,0, -1.72+.82*SIG_S(ph*2),-.20,.92+.30*SIG_C(ph),.34+.40*SIG_M(0,s),
+        -2.02+.78*SIG_S(ph*2+2.4),.20,.96+.28*SIG_S(ph),.36+.40*SIG_M(0,-s));},
+    hd:[0,0,[0,-0.24,-0.04,0],[0.5,-0.18,0.04,0.03],[1,-0.24,-0.04,0]],
+    wind:[.16,.78,.10,-.08,-.16, -.46,.10,.76,.80, -1.10,-.30,.46,1.30,.10],
+    hit:[.72,-.86,-.10,.30,-.30, -1.16,.20,.80,.52, -.72,.50,.10,1.70,-.12]
+  },
+  {
+    id:'zombie_rare_hazmat', short:'rare_hazmat', alias:['hazmat','hazmat_suit','toxic_hazmat'], h:1.84, round:10,
+    w:{amp:.46,knee:.88,base:.10,splay:.11,absorb:.18,surge:.008,stride:1.04},
+    r:{amp:.54,knee:.96,base:.18,splay:.12,absorb:.22,surge:.014,stride:1.12},
+    clav:.08,claw:.55,cadence:.98,stanceW:1.14,rip:[0,2],vlt:[0,2],spn:[2,1],heavy:1,
+    up:function(ph,o,rn){var s=SIG_S(ph),br=SIG_S(ph*2);sigArms(o,.02+.07*br+rn*.12,.025*s,.035*s,.04*s,
+      -1.36+.05*br-.04*s,-.06,.24+.05*br,.48-.08*br+rn*.20, -1.36+.05*br+.04*s,.06,.24+.05*br,.48-.08*br+rn*.20);},
+    hd:[0,0,[0,-0.02,0,0.2],[0.5,-0.02,0,0.24],[1,-0.02,0,0.2]],
+    wind:[-.16,0,0,-.06,-.10, -.92,-.18,.76,1.46, -.92,.18,.76,1.46,0],
+    hit:[.48,0,0,.22,-.06, -1.62,.14,.16,.10, -1.62,-.14,.16,.10,0]
+  },
+  {
+    id:'zombie_rare_electro', short:'rare_electro', alias:['electro','surge','electric_surge'], h:1.82, round:15,
+    w:{amp:.40,knee:.82,base:.38,splay:.10,warp:.22,warpN:3,warp2:.05,surge:.030,stride:.88},
+    r:{amp:.78,knee:1.16,base:.44,splay:.12,bias:-.06,warp:.20,warpN:3,warp2:.05,surge:.040,stride:1.26},
+    clav:.18,claw:.12,cadence:1.0,stanceW:1.08,rip:[3,1],vlt:[6,1],spn:[9,3],heavy:1,
+    up:function(ph,o,rn){var u=ph/TAU,s=SIG_S(ph);
+      var j=sigSnap(u-LM.floor(u),[[0,0],[.10,0],[.16,1],[.28,1],[.34,-.8],[.47,-.8],[.53,.15],[.64,.15],[.70,.9],[.80,-.6],[.89,-.6],[1,0]]);
+      var k=SIG_S(ph*6)*.08;
+      sigArms(o,.30+rn*.22-.12*j,.26*j,.30*j+k,-.22*j,
+        -.46-.52*j+.12*s,-.30,.96+.30*j+.08*rn,.92-.40*j+k,
+        -.64+.50*j-.12*s,.30,.88-.34*j+.08*rn,.80+.40*j-k);},
+    hd:[0,0,[0,-0.1,0,0],[0.08,-0.1,0,0],[0.14,-0.34,0.42,0.52],[0.27,-0.34,0.42,0.52],[0.33,0.18,-0.36,-0.5],[0.46,0.18,-0.36,-0.5],[0.52,-0.06,0.04,0.1],[0.65,-0.06,0.04,0.1],[0.71,-0.42,-0.2,0.46],[0.82,0.08,0.34,-0.38],[0.9,0.08,0.34,-0.38],[1,-0.1,0,0]],
+    wind:[.62,-.30,.18,-.10,-.30, .34,-.10,.78,1.30, .20,.10,.92,1.16,-.12],
+    hit:[.74,.34,-.12,.34,-.52, -1.74,.04,.30,.02, -1.50,-.10,.66,.30,.14]
+  },
+  {
+    id:'zombie_rare_titan_juggernaut', short:'rare_titan_juggernaut', alias:['titan_juggernaut','titan','juggernaut','furnace_titan'], h:2.25, round:20,
+    w:{amp:.40,knee:.92,base:.10,splay:.25,out:.03,absorb:.30,surge:.014,stride:1.24},
+    r:{amp:.52,knee:1.02,base:.18,splay:.25,out:.03,absorb:.32,surge:.020,stride:1.30},
+    clav:.22,claw:.96,cadence:.92,stanceW:1.45,rip:[2,0],vlt:[2,0],spn:[2,3],heavy:1,
+    up:function(ph,o,rn){var s=SIG_S(ph),c=SIG_C(ph);sigArms(o,-.10+.03*SIG_C(ph*2)+rn*.12,0,.075*s,0,
+      -.18+.24*s,0,.62+.08*SIG_C(ph*2),.82, -.18-.24*s,0,.62+.08*SIG_C(ph*2),.82);if(rn){o[4]=-.46+.30*s;o[7]=-.46-.30*s;}},
+    hd:[0,0,[0,-0.06,0,0],[0.5,-0.02,0,0],[1,-0.06,0,0]],
+    wind:[-.34,0,0,-.08,-.28, -2.65,-.04,.30,.65, -2.65,.04,.30,.65,0],
+    hit:[.84,0,0,.20,.24, -.82,.10,.10,.16, -.82,-.10,.10,.16,0],
+    titan:1,fixedHand:1
+  },
+  {
+    /* Postie: the mail satchel hangs on the left hip (+X). */
+    id:'zombie_loc_postie', short:'loc_postie', alias:['postie','postman','postal','postal_worker','mail_carrier','mail_postie'], h:1.79, round:1,
+    w:{amp:.54,r:.58,l:.46,knee:.78,kr:.86,kl:.62,base:.14,br:.10,bl:.22,splay:.055,out:.07,absorb:.16,surge:.030,stride:.98},
+    r:{amp:.72,r:.76,l:.64,knee:1.16,base:.25,splay:.045,out:.05,bias:-.08,absorb:.16,surge:.034,stride:1.10},
+    clav:.08,claw:.62,cadence:.90,stanceW:.98,rip:[1,0],vlt:[1,3],spn:[3,8],fixedHand:1,hdRate:.34,
+    up:function(ph,o,rn){var s=SIG_S(ph),c=SIG_C(ph),lag=SIG_S(ph-.8);
+      if(!rn)sigArms(o,.24+.045*SIG_C(ph*2),.10+.12*s,-(.23+.065*SIG_C(ph)+.03*lag),-.12*s,
+        -.38+.60*s,-.12,.20+.06*c,.72+.30*SIG_M(0,-s),
+        -1.08-.12*lag-.08*c,.22+.08*s,.82+.10*lag,.30+.12*SIG_M(0,c));
+      else sigArms(o,.68+.04*SIG_C(ph*2),.06+.24*s,-(.26+.07*lag),.20-.20*s,
+        -.48+.78*s,-.10,.30,1.42+.18*SIG_C(ph),
+        -.30-.10*lag,.10,.62+.05*c,1.30+.08*lag);},
+    idlePose:[.10, -.52, .16, 1.12, -.22, .38, .62, .48, 0],
+    idleFn:function(ph,o){var s=SIG_S(ph),c=SIG_C(ph);o[1]=.04+.06*s;o[2]=-.22-.03*c;o[24]=-.04;
+      o[8]-=.10*c;o[14]-=.20*(.5+.5*s);sigStand(o,this,.015*s);o[16]-=.12;o[17]+=.10;},
+    hd:[0,0,[0,-0.10,0.30,-0.18],[0.25,-0.04,0.42,-0.22],[0.5,0.08,0.12,-0.12],[0.75,-0.06,-0.18,-0.10],[1,-0.10,0.30,-0.18]],
+    atkKeys:[
+      [0,null],
+      [.24,[.08,-.30,-.18,-.06,-.12, -.66,.20,.24,1.20, -1.20,.55,1.10,.22,0]],
+      [.36,[.02,-.36,-.20,-.08,-.16, -.72,.24,.26,1.26, -1.38,.62,1.20,.12,0]],
+      [.46,[.18,-.02,-.10,.10,-.06, -.48,.04,.36,1.00, -1.40,.05,.78,.20,.10]],
+      [.55,[.34,.30,.06,.24,.02, -.30,-.10,.46,.80, -1.38,-.62,.20,.26,.18]],
+      [.67,[.48,.40,.10,.26,.10, -.26,-.16,.52,.72, -.92,-.72,.02,.48,.20]],
+      [.82,[.24,.18,-.02,.10,.02, -.30,.02,.30,.62, -.72,-.20,.42,.62,.08]],
+      [1,null]]
+  },
+  {
+    id:'zombie_loc_gym_trainer', short:'loc_gym_trainer', alias:['gym_trainer','trainer','gym_coach','coach','fitness_coach','gym'], h:1.85, round:1,
+    w:{amp:.50,knee:1.02,base:.22,splay:.23,out:.08,absorb:1.05,warp:.10,warpN:2,surge:.024,stride:1.04,toe:.22},
+    r:{amp:.84,knee:1.24,base:.10,splay:.14,out:.06,bias:-.48,absorb:.10,surge:.030,stride:1.50,toe:.26},
+    clav:.22,claw:1.18,cadence:.94,stanceW:1.38,rip:[2,5],vlt:[5,1],spn:[6,2],fixedHand:1,hdRate:.30,
+    up:function(ph,o,rn){var s=SIG_S(ph),c=SIG_C(ph*2);
+      if(!rn)sigArms(o,.12+.09*c,.20*s,.11*s,-.10*s,
+        -1.10+.22*s,.12,.70+.12*c,1.82+.10*s,
+        -1.02-.22*s,-.12,.70+.12*c,1.86-.10*s);
+      else sigArms(o,.40+.08*c,.36*s,.06*s,-.24*s,
+        -.70+.90*s,-.04,.48,1.60+.20*SIG_M(0,-s),
+        -.70-.90*s,.04,.48,1.60+.20*SIG_M(0,s));},
+    idlePose:[.02, -.30, .38, 1.92, -.30, .38, 1.92, .12, -.12],
+    idleFn:function(ph,o){var b=.5-.5*SIG_C(ph*2),s=SIG_S(ph);o[0]=.02+.16*b;o[1]=.16*s;o[2]=.12*s;
+      o[8]-=.18*b;o[11]-=.18*(1-b);o[10]-=.12*b;o[13]+=.12*b;
+      sigStand(o,this,.40*b+.10);o[16]-=.08*s;o[17]+=.08*s;},
+    hd:[0,0,[0,-0.20,0,0],[0.2,-0.12,0.10,-0.08],[0.4,-0.22,0,0],[0.6,-0.12,-0.10,0.08],[0.8,-0.22,-0.04,0],[1,-0.20,0,0]],
+    atkKeys:[
+      [0,null],
+      [.16,[.16,-.48,.08,-.04,-.16, -1.20,-.48,.66,1.48, -1.06,-.10,.34,1.70,-.12]],
+      [.30,[.28,.42,-.08,.18,-.08, -1.36,.62,.08,1.30, -1.12,-.16,.30,1.76,.16]],
+      [.39,[.12,.22,-.04,.10,-.16, -1.82,.32,.22,1.12, -1.80,.05,.28,1.24,.08]],
+      [.49,[-.18,.04,0,-.04,-.28, -2.64,.10,.28,.82, -2.64,-.10,.28,.82,0]],
+      [.55,[-.22,0,0,-.06,-.30, -2.82,.06,.24,.78, -2.82,-.06,.24,.78,0]],
+      [.65,[.32,0,0,.10,0, -1.72,.08,.18,.42, -1.72,-.08,.18,.42,.02]],
+      [.75,[.88,0,0,.28,.28, -.48,.10,.12,.18, -.48,-.10,.12,.18,.04]],
+      [.83,[.76,0,0,.22,.22, -.44,.10,.16,.24, -.44,-.10,.16,.24,.02]],
+      [1,null]],
+    atkCrouch:[[0,0],[.16,.10],[.30,.12],[.49,-.10],[.55,-.10],[.75,.56],[.83,.50],[1,0]]
+  },
+  {
+    /* Garage attendant: the right boot drags and the right arm hangs low by the belt wrench. */
+    id:'zombie_loc_garage_attendant', short:'loc_garage_attendant', alias:['garage_attendant','garage','attendant','garage_worker','mot_garage','mot_attendant'], h:1.82, round:1,
+    w:{amp:.34,r:.30,l:.50,knee:.40,kr:.04,kl:.76,base:.22,br:.06,bl:.42,splay:.19,bias:.10,asym:.16,warp:.22,absorb:.34,flat:.54,surge:.020,stride:1.24,toe:.02},
+    r:{amp:.46,r:.38,l:.60,knee:.60,kr:.14,kl:1.04,base:.30,br:.12,bl:.48,splay:.20,bias:.04,asym:.14,warp:.16,absorb:.36,flat:.60,surge:.026,stride:1.30,toe:.04},
+    clav:.10,claw:1.12,cadence:1.02,stanceW:1.32,rip:[2,0],vlt:[3,2],spn:[2,5],fixedHand:1,hdRate:.22,
+    up:function(ph,o,rn){var s=SIG_S(ph),c=SIG_C(ph),lag=SIG_S(ph-1.0),dip=SIG_M(0,SIG_S(ph));
+      if(!rn)sigArms(o,.54+.10*dip,-.10-.14*lag,.30+.10*dip-.04*c,-.08+.08*s,
+        -.06+.10*lag,-.04,.30+.03*c,.02+.03*SIG_M(0,s),
+        -.54-.34*s,.26,.72+.08*c,1.12+.12*c);
+      else sigArms(o,.72+.10*dip,-.08-.22*lag,.32+.08*dip,.12+.10*s,
+        .10+.12*lag,-.08,.34+.04*c,.02,
+        -.88+.66*s,-.10,.48,1.38+.14*c);},
+    idlePose:[.84, -.02, .28, .02, -.62, .48, .38, .02, -.10],
+    idleFn:function(ph,o){var s=SIG_S(ph),c=SIG_C(ph);o[0]=.84+.05*s;o[1]=-.12;o[2]=.28+.04*c;o[24]=-.06;
+      o[11]=-.62-.38*(.5+.5*s);o[15]=-.38-.50*(.5+.5*s);o[8]=-.02+.03*c;
+      sigStand(o,this,.16+.02*s);o[17]-=.12;o[19]+=.12;},
+    hd:[0,0,[0,0.18,-0.08,0.20],[0.3,0.30,-0.22,0.26],[0.55,0.10,-0.10,0.16],[0.8,-0.04,0.18,0.10],[1,0.18,-0.08,0.20]],
+    atkKeys:[
+      [0,null],
+      [.18,[.50,.10,.20,-.04,.16, .10,-.08,.32,.06, -.48,.10,.36,.70,0]],
+      [.33,[.70,.20,.26,-.10,.22, -.10,-.10,.30,.04, -.76,-.10,.50,.86,-.08]],
+      [.42,[.52,.10,.16,.02,.06, -.62,-.12,.34,.10, -.82,-.06,.56,.74,-.06]],
+      [.52,[.16,-.10,-.04,.18,-.16, -1.56,-.04,.30,.18, -.70,.06,.70,.62,.08]],
+      [.62,[-.12,-.26,-.12,.24,-.32, -2.50,.04,.24,.24, -.46,.16,.82,.54,.12]],
+      [.69,[-.18,-.30,-.14,.24,-.36, -2.92,.06,.24,.30, -.46,.16,.82,.54,.14]],
+      [.77,[-.12,-.26,-.10,.18,-.30, -2.78,.10,.28,.40, -.40,.16,.76,.58,.10]],
+      [.89,[.26,-.10,.04,.06,-.06, -1.30,.06,.28,.24, -.30,.06,.46,.40,.02]],
+      [1,null]],
+    atkCrouch:[[0,0],[.18,.18],[.34,.38],[.53,.10],[.64,-.10],[.75,-.06],[.88,.08],[1,0]]
+  },
+  {
+    id:'zombie_loc_ward_nurse', short:'loc_ward_nurse', alias:['ward_nurse','nurse','clinic_nurse','ward','ae_nurse'], h:1.68, round:1,
+    w:{amp:.17,knee:.26,base:.12,splay:.012,absorb:.04,warp:.26,warpN:3,warp2:.06,flat:1.0,toe:.20,surge:.008,stride:.61},
+    r:{amp:.40,knee:.66,base:.34,splay:.018,absorb:.12,warp:.18,warpN:3,warp2:.05,flat:.94,toe:.22,surge:.018,stride:.72},
+    clav:.16,claw:.38,cadence:.78,stanceW:.78,rip:[3,1],vlt:[6,1],spn:[1,9],fixedHand:1,hdRate:.52,
+    up:function(ph,o,rn){var u=ph/TAU,s=SIG_S(ph),c=SIG_C(ph);
+      var t1=sigSnap(u,[[0,0],[.12,0],[.19,.8],[.31,.7],[.37,-.15],[.53,-.15],[.60,.55],[.72,.65],[.78,-.5],[.90,-.4],[1,0]]);
+      var t2=sigSnap(u,[[0,0],[.06,-.4],[.22,-.35],[.28,.6],[.44,.5],[.50,0],[.66,.1],[.71,-.7],[.84,-.6],[.93,0],[1,0]]);
+      if(!rn)sigArms(o,-.06+.035*c,.20+.06*s+.05*t2,.10+.09*s+.04*t1,-.12+.08*t1,
+        -1.52-.16*t1,.22+.10*t2,.12+.12*t1,1.30+.30*t1,
+        -1.18+.14*t2,-.40-.12*t1,.52-.10*t2,1.92-.28*t2);
+      else sigArms(o,.40+.06*t1,.16+.24*t2,-.12+.14*t1,-.10+.12*t2,
+        -1.34-.30*s+.12*t1,-.30,.82+.12*t1,1.62+.24*t1,
+        -1.76+.26*s-.10*t2,.36,.68-.12*t2,1.34+.24*t2);},
+    idlePose:[-.18, -.74, .08, 2.20, -2.02, .72, 1.10, .38, -.20],
+    idleFn:function(ph,o){var u=ph/TAU;
+      var a=sigSnap(u,[[0,0],[.2,0],[.27,1],[.44,.9],[.5,-.3],[.7,-.3],[.76,.6],[.9,.5],[1,0]]);
+      o[0]=-.18+.04*a;o[1]=.18+.08*a;o[2]=.12-.06*a;o[24]=-.10;
+      o[8]=-.74-.24*a;o[11]=-2.02+.20*a;o[15]=-1.10-.36*a;
+      sigStand(o,this,-.10+.015*a);},
+    hd:[0,0,[0,0.02,0,-0.48],[0.2,0.02,0,-0.48],[0.27,-0.16,0.46,-0.30],[0.39,-0.16,0.44,-0.32],[0.45,0.14,-0.16,0.40],[0.62,0.12,-0.14,0.42],[0.69,-0.30,-0.48,0.22],[0.81,-0.28,-0.44,0.24],[0.88,0.04,0.06,-0.20],[1,0.02,0,-0.48]],
+    atkKeys:[
+      [0,null],
+      [.17,[-.12,-.34,.10,-.08,-.10, -2.12,-.36,.56,1.34, -1.10,.20,.30,1.66,-.10]],
+      [.26,[.18,.04,.02,.12,0, -1.40,.16,.28,.72, -1.22,.26,.38,1.64,.04]],
+      [.34,[.42,.40,-.12,.30,.08, -.78,.62,-.02,.30, -1.36,.30,.46,1.60,.16]],
+      [.43,[.26,.24,-.08,.18,.02, -.78,.40,.10,.66, -1.92,.40,.58,1.34,.08]],
+      [.52,[-.02,.38,.06,.02,-.08, -1.12,.10,.34,1.50, -2.28,.48,.64,1.20,-.12]],
+      [.60,[.28,-.08,.12,.20,.04, -1.10,.12,.40,1.46, -1.44,-.12,.32,.70,-.18]],
+      [.68,[.50,-.46,.16,.34,.14, -1.08,.16,.46,1.40, -.76,-.66,.02,.30,-.18]],
+      [.78,[.36,-.30,.08,.22,.06, -1.00,.10,.50,1.30, -.78,-.46,.08,.46,-.10]],
+      [1,null]],
+    atkCrouch:[[0,0],[.17,-.06],[.34,.16],[.52,-.02],[.68,.24],[.78,.14],[1,0]]
+  },
+  ];
+
+  function sigIdx(cl) { return V2_GROUPS[cl.group].indexOf(cl); }
+  function sigVariant(base, suffix, fn) {
+    var data = new F32(base.data.length);
+    for (var s = 0; s <= LUT_N; s++) {
+      var u = s === LUT_N && base.loop ? 0 : s / LUT_N;
+      for (var j = 0; j < base.k; j++) data[s * base.k + j] = base.data[s * base.k + j];
+      fn(u, u * TAU, data, s * base.k);
+    }
+    var cl = { name: base.name + suffix, group: base.group, chans: base.chans, k: base.k, loop: base.loop, data: data, stride: base.stride };
+    V2_CATALOG.push(cl); V2_GROUPS[base.group].push(cl);
+    return cl;
+  }
+  function sigStand(o, d, pulse) {
+    var bend = d.h > 2 ? .20 : .24;
+    bend += pulse || 0;
+    o[16] = -.5 * bend - .06; o[17] = -.5 * bend + .06;
+    o[18] = bend + .04; o[19] = bend - .04;
+    o[20] = -(o[16] + o[18]) * .9; o[21] = -(o[17] + o[19]) * .9;
+    o[3] = .792 - .5 * (.401 * SIG_C(o[16]) + .391 * SIG_C(o[16] + o[18]) + .401 * SIG_C(o[17]) + .391 * SIG_C(o[17] + o[19]));
+  }
+  /* Idle: torso, right arm x/out/elbow, left arm x/out/elbow, right/left arm yaw. */
+  var SIG_IDLE = {
+    loc_pub_barman: [-.08, .10, .72, 1.30, .10, .72, 1.30, .25, -.25],
+    loc_shop_clerk: [-.02, -1.80, .06, 2.10, .18, .30, .60, .30, -.10],
+    loc_chemist_medic: [.76, -.30, .12, .10, -1.38, .10, .16, 0, -.18],
+    loc_transit_driver: [.08, -1.02, .14, .92, -1.00, .10, .90, .18, -.18],
+    clydebank_trackie: [.52, -1.18, .16, 1.90, -1.10, .18, 1.84, .32, -.32],
+    clydebank_shipyard: [.24, -.46, .20, .74, -1.80, .30, 1.70, .22, -.16],
+    clydebank_shopper: [.16, -1.70, .64, .34, -.16, .18, 1.48, -.10, .10],
+    clydebank_puffer: [.46, -.10, .78, .12, -.34, .86, .16, 0, 0],
+    rare_hazmat: [0, -1.30, .22, .50, -1.30, .22, .50, -.06, .06],
+    rare_electro: [.28, -.38, 1.20, 1.30, -.94, 1.10, .40, -.30, .30],
+    rare_titan_juggernaut: [-.12, -.72, .10, 1.62, -.72, .10, 1.62, .65, -.65]
+  };
+  for (var _p2i = 0; _p2i < SIG_DATA.length; _p2i++) {
+    var _p2d = SIG_DATA[_p2i];
+    if (_p2d.idlePose) SIG_IDLE[_p2d.short] = _p2d.idlePose;
+  }
+
+  /* Authored attack poses are sampled into the flat LUT once at startup. */
+  function sigTrack(u, track, o) {
+    var i = 0;
+    while (i < track.length - 2 && u > track[i + 1][0]) i++;
+    var a = track[i], b = track[i + 1], t = ease(clamp((u - a[0]) / (b[0] - a[0]), 0, 1));
+    var map = [0, 1, 2, 4, 5, 8, 9, 10, 14, 11, 12, 13, 15, 24];
+    for (var k = 0; k < map.length; k++) {
+      var av = a[1] ? a[1][k] : 0, bv = b[1] ? b[1][k] : 0;
+      var sg = (k === 7 || k === 8 || k === 12) ? -1 : 1;
+      o[map[k]] = sg * (av + (bv - av) * t);
+    }
+  }
+
+  function sigBuild(d) {
+    var n = d.short, G = V2_GROUPS;
+    var walk = sigGait('walk_sig_' + n, 0, d.w);
+    var run = sigGait('run_sig_' + n, 1, d.r);
+    if (d.short === 'loc_gym_trainer') {
+      /* Keep the supporting leg extended under the hips while the other knee drives up. */
+      for (var gs = 0; gs <= LUT_N; gs++) {
+        var gz0 = gs * run.k, gd = run.data;
+        for (var gside = 0; gside < 2; gside++) {
+          var ti = gz0 + 2 + gside * 2, ki = gz0 + 6 + gside, fi = gz0 + 8 + gside;
+          var th0 = gd[ti];
+          if (th0 > -.10) {
+            var back = ease(clamp((th0 + .10) / .70, 0, 1));
+            gd[ti] = -.10 + (th0 + .10) * .40;
+            gd[ki] *= 1 - .55 * back;
+            gd[fi] = -(gd[ti] + gd[ki]) * .82;
+          }
+        }
+      }
+    }
+    var walkB = sigVariant(walk, '_b', function (u, ph, a, z) {
+      a[z + 2] *= .92; a[z + 4] *= 1.07;
+      a[z + 6] *= 1.06; a[z + 7] *= .94;
+      a[z + 8] = -(a[z + 2] + a[z + 6]) * .82 + .12 * SIG_M(0, -SIG_S(ph)) * SIG_M(0, -SIG_S(ph));
+      a[z + 9] = -(a[z + 4] + a[z + 7]) * .82 + .12 * SIG_M(0, SIG_S(ph)) * SIG_M(0, SIG_S(ph));
+    });
+    var up = buildUpper('up_sig_' + n, function (u, ph, o) { d.up(ph, o, 0); });
+    var upB = sigVariant(up, '_b', function (u, ph, a, z) {
+      a[z] += d.titan ? .02 : .035 + .015 * SIG_S(ph);
+      a[z + 4] -= .07; a[z + 7] -= .05;
+      a[z + 10] -= .08; a[z + 11] -= .08;
+    });
+    var upR = buildUpper('up_sig_' + n + '_run', function (u, ph, o) { d.up(ph, o, 1); });
+    var head = buildHead('hd_sig_' + n, function (u, ph, o) {
+      var H = d.hd;
+      for (var k = 0; k < 3; k++) {
+        var keys = [];
+        for (var q = 2; q < H.length; q++) keys.push([H[q][0], H[q][k + 1]]);
+        var v = 0, wt = 0;
+        for (var z = -3; z <= 3; z++) {
+          var t = u + z / 64; t -= LM.floor(t);
+          var w0 = 4 - LM.abs(z);
+          v += sigSnap(t, keys) * w0; wt += w0;
+        }
+        o[k] = v / wt;
+      }
+    });
+    var idle = buildIdle('idle_sig_' + n, function (u, ph, o) {
+      var U0 = new F64(12), H0 = new F64(3);
+      d.up(ph, U0, 0);
+      var br = SIG_S(ph);
+      o[0] = U0[0] * .72 + (d.short === 'rare_hazmat' ? .09 : .025) * br;
+      o[1] = U0[1] * .35; o[2] = U0[2] * .65; o[24] = U0[3] * .4;
+      o[5] = -o[0] * .55; o[6] = .08 * br; o[7] = 0;
+      lutSetHd(head, u, H0);
+      o[5] = H0[0] * .85; o[6] = H0[1] * .8; o[7] = H0[2];
+      o[8] = U0[4] * .90; o[9] = U0[5]; o[10] = U0[6]; o[14] = U0[10] * .92;
+      o[11] = U0[7] * .90; o[12] = U0[8]; o[13] = U0[9]; o[15] = U0[11] * .92;
+      /* Distinct rest postures while each zombie waits between hunts. */
+      var I = SIG_IDLE[d.short];
+      if (I) {
+        o[0] = I[0] + (d.short === 'rare_hazmat' ? .09 : .025) * br;
+        o[8] = I[1] + .04 * br; o[10] = -I[2]; o[14] = -I[3];
+        o[11] = I[4] - .04 * br; o[13] = I[5]; o[15] = -I[6];
+        o[9] = I[7] || 0; o[12] = I[8] || 0;
+      }
+      sigStand(o, d, .025 * br);
+      if (d.idleFn) d.idleFn(ph, o);
+    });
+    var atk = buildAct('attack', 'atk_sig_' + n, function (u, ph, o) {
+      if (d.atkKeys) {
+        sigTrack(u, d.atkKeys, o);
+        sigStand(o, d, d.atkCrouch ? sigSnap(u, d.atkCrouch) : .16 * sigLump(u, .25, .53, .68, 1) + .04 * sigLump(u, 0, .25, .30, .53));
+        return;
+      }
+      var w = d.titan ? sigLump(u, 0, .28, .34, .53) : sigLump(u, 0, .26, .30, .53);
+      var s = sigLump(u, .30, .53, .62, 1);
+      if (d.double) {
+        var s2 = sigLump(u, .57, .69, .74, .96);
+        sigAct(o, w, s, d.wind, d.hit);
+        /* Second slash: left hand crosses down while the right retracts. */
+        o[11] += (-.92 - o[11]) * s2;
+        o[12] += -.60 * s2; o[13] += (-.02 - o[13]) * s2; o[15] += (-.30 - o[15]) * s2;
+        o[8] += (-.80 - o[8]) * s2; o[14] += (-1.35 - o[14]) * s2;
+        o[1] += -.42 * s2; o[0] += .22 * s2;
+      } else sigAct(o, w, s, d.wind, d.hit);
+      if (d.short === 'rare_electro') {
+        var j = SIG_S(u * TAU * 5) * (w + s) * .12;
+        o[7] = j * 2; o[2] += j; o[10] -= j; o[13] -= j;
+      }
+      if (d.titan) { o[1] = 0; o[2] = 0; o[24] = 0; }
+      sigStand(o, d, (d.titan ? .32 : .18) * s + (d.titan ? -.04 : .06) * w);
+    });
+    var st = {
+      sig: 1, id: d.id, height: d.h, pack2: d.atkKeys ? 1 : 0, stopRate: d.atkKeys ? 6 : 9, hdRate: d.hdRate || (d.short === 'rare_electro' ? .48 : .30), minRound: d.round, heavy: d.heavy || 0, fixedHand: d.fixedHand || 0,
+      lowW: [sigIdx(walk), sigIdx(walkB)], lowR: [sigIdx(run)], up: [sigIdx(up), sigIdx(upB)], upR: sigIdx(upR),
+      hd: [sigIdx(head)], idle: [sigIdx(idle)], atk: [sigIdx(atk)], rip: d.rip, vlt: d.vlt, spn: d.spn,
+      clav: d.clav, claw: d.claw, cadence: d.cadence, stanceW: d.stanceW, grounded: 0
+    };
+    ARCH_STYLE[d.id] = st; SIG_PRESETS[d.id] = st; SIG_IDS.push(d.id);
+    var names = [d.id, d.short].concat(d.alias);
+    for (var i = 0; i < names.length; i++) {
+      var nm = names[i];
+      SIG_ALIAS[nm] = d.id; SIG_ALIAS['zombie_' + nm] = d.id; SIG_ALIAS['glx-zombie-' + nm] = d.id;
+      SIG_ALIAS['glx-zombie-' + d.id] = d.id;
+    }
+  }
+  for (var _sigI = 0; _sigI < SIG_DATA.length; _sigI++) sigBuild(SIG_DATA[_sigI]);
+  U.clipCount = V2_CATALOG.length;
+
+  /* Exact cached names first; normalize paths, extensions, case and LOD suffixes only at spawn. */
+  function sigFind(x) {
+    if (typeof x !== 'string') return '';
+    if (x.length < 5) return Object.prototype.hasOwnProperty.call(SIG_ALIAS, x) ? SIG_ALIAS[x] : '';
+    var k = SIG_ALIAS[x];
+    if (k !== undefined) return k;
+    if (x === 'walker' || x === 'runner' || x === 'crawler' || x === 'brute' || x === 'waitress' || x === 'mechanic' || x === 'townsman' || x === LOOK_FR_V2) return '';
+    var n = x, cut = LM.max(n.lastIndexOf('/'), n.lastIndexOf('\\'));
+    if (cut >= 0) n = n.substring(cut + 1);
+    cut = n.indexOf('?'); if (cut >= 0) n = n.substring(0, cut);
+    n = n.toLowerCase().replace(/[\s.\-]+/g, '_');
+    n = n.replace(/_glb$/, '');
+    for (var i = 0; i < 4; i++) {
+      k = SIG_ALIAS[n]; if (k !== undefined) return k;
+      var prev = n;
+      n = n.replace(/_(near|far|full|lod_?[0-9]?|mesh|skinned)$/, '');
+      if (n.indexOf('glx_zombie_') === 0) n = n.substring(11);
+      else if (n.indexOf('glx-zombie-') === 0) n = n.substring(11);
+      if (n === prev) break;
+    }
+    return SIG_ALIAS[n] || '';
+  }
+  function sigMeta(ud, explicit) {
+    if (!ud || typeof ud !== 'object') return '';
+    var k = sigFind(ud.archetype) || sigFind(ud.aniPreset);
+    if (k || explicit) return k;
+    return sigFind(ud.variety) || sigFind(ud.model) || sigFind(ud.modelName) || sigFind(ud.modelUrl) || sigFind(ud.look) || sigFind(ud.kind) || '';
+  }
+  function sigNode(o, depth) {
+    if (!o || depth > 5) return '';
+    var k = sigFind(o.name) || sigMeta(o.userData, false);
+    if (k) return k;
+    if (o.isBone) return '';
+    var ch = o.children;
+    if (ch) for (var i = 0; i < ch.length; i++) {
+      k = sigNode(ch[i], depth + 1);
+      if (k) return k;
+    }
+    return '';
+  }
+  function sigDetect(m, c) {
+    var root = c.root, v = m.v, vr = v && v.root;
+    var a = root && root.userData, b = m.userData, e = vr && vr.userData, f = v && v.userData;
+    var ex = (a && (a.archetype || a.aniPreset)) || (b && (b.archetype || b.aniPreset)) ||
+             m.archetype || (e && (e.archetype || e.aniPreset)) || (f && (f.archetype || f.aniPreset)) ||
+             (v && v.near && v.near.userData && (v.near.userData.archetype || v.near.userData.aniPreset));
+    if (typeof ex === 'string' && ex) {
+      var k = sigFind(ex); if (k) return k;
+      if (Object.prototype.hasOwnProperty.call(ARCH_STYLE, ex)) return ex;
+    }
+    return sigMeta(a, false) || sigMeta(b, false) || sigMeta(e, false) || sigMeta(f, false) ||
+      sigFind(m.variety) || sigFind(m.look) || sigFind(m.modelName) || sigFind(m.model) || sigFind(m.modelUrl) ||
+      sigFind(root && root.name) || sigFind(vr && vr.name) || sigFind(m.kind) ||
+      (v ? sigNode(v.near, 0) || sigNode(v.far, 0) : '') || sigNode(root, 0) || '';
+  }
+
   function pickPool(pool, r) { return pool[LM.floor(r * pool.length) % pool.length]; }
   function initV2Combo(m, c) {
     var look = lookOf(m, c);
@@ -1129,11 +1666,19 @@
     c.v2Rip  = pickPool(st.rip,  rnd(c, 28));
     c.v2Vlt  = pickPool(st.vlt,  rnd(c, 29));
     c.v2Spn  = (look === 'crawler') ? 7 : (look === 'brute' ? 2 : LM.floor(rnd(c, 30) * 7));
+    if (st.sig) {
+      c.v2Spn = pickPool(st.spn, rnd(c, 30));
+      c.v2UpR = st.upR;
+      if (c.dynCrawl) {
+        c.v2Up = 17; c.v2Hd = 12; c.v2Atk = 11; c.v2Rip = 4; c.v2Vlt = 4;
+      }
+    } else c.v2UpR = -1;
     /* Subtle per-instance personality offsets so no two zombies in a horde move alike */
-    c.v2Hunch = (rnd(c, 31) - .5) * .12;
-    c.v2Tilt  = (rnd(c, 32) - .5) * .14;
-    c.v2ArmH  = (rnd(c, 33) - .5) * .16;
+    c.v2Hunch = (rnd(c, 31) - .5) * (st.sig ? .04 : .12);
+    c.v2Tilt  = (rnd(c, 32) - .5) * (st.sig ? .04 : .14);
+    c.v2ArmH  = (rnd(c, 33) - .5) * (st.sig ? .06 : .16);
     c.v2Init  = 1;
+    if (st.sig) sigRigFix(c);
   }
 
 
@@ -1455,7 +2000,7 @@
     /* Pick matching v2 hit-flinch / stumble clip */
     var isCrawl = m.kind === 'crawler' || c.dynCrawl;
     if (isCrawl) c.v2Flinch = 12;
-    else if (c.v2Look === 'brute' && power < 1.35) c.v2Flinch = 13;
+    else if ((c.v2Look === 'brute' || (c.v2Style && c.v2Style.heavy)) && power < 1.35) c.v2Flinch = 13;
     else if (zone === 'head') c.v2Flinch = dx > .2 ? 2 : (dx < -.2 ? 1 : 0);
     else if (zone === 'armL') c.v2Flinch = 5;
     else if (zone === 'armR') c.v2Flinch = 6;
@@ -1601,7 +2146,7 @@
       if (c.goreHead) fIdx = 0;
       else if (zone === 'head') fIdx = 1;
       else if (c.nativeCrawl || c.dynCrawl) fIdx = 11;
-      else if (c.v2Look === 'brute') fIdx = 9;
+      else if (c.v2Look === 'brute' || (c.v2Style && c.v2Style.heavy)) fIdx = 9;
       else if (heavy && dmg >= maxHp * .75) fIdx = 10;
       else if (c.runK > .55 && c.spd > 2.2) fIdx = 2; /* full-sprint forward skid */
       else if (zone === 'armL') fIdx = 4;
@@ -1982,7 +2527,7 @@
       cd: 0, combat: 0, combatT: 0, combatHit: 0, aim: 0, leapLeft: 0, leapV: 0,
       legsIk: false, legLen: .75, l1: .375, l2: .375, hip: .75,
       paw: new F64(4), pawLift: new F64(4), dbg: 0, dedicated: false, rampLocal: 0,
-      footX: 0, footZ: 1, footInvSize: 1, footSize: 1,
+      footX: 0, footZ: 1, footYawPrev: null, footInvSize: 1, footSize: 1,
       lodDelta: new F64(NC), lodFade: 0, tickSeen: -1, dedTick: -1,
       appliedRig: 0, appliedPose: 0, ik: null,
       speedCacheRound: -1, speedCacheRamp: false, speedCacheLock: '',
@@ -1991,7 +2536,7 @@
       lastAct: '', lastFall: 0, upperBase: null, legBaseR: null, legBaseL: null,
       v2Init: 0, v2Look: '', v2Style: null, v2LowW: 0, v2LowR: 0, v2LowC: 0, v2Up: 0, v2Hd: 0,
       v2Idle: 0, v2Atk: 0, v2Rip: 0, v2Vlt: 0, v2Spn: 0, v2Flinch: 0, v2Fall: 3, v2HitZone: '',
-      v2Hunch: 0, v2Tilt: 0, v2ArmH: 0, yawVel: 0, stumbleT: 0, stumbleD: 0,
+      v2Hunch: 0, v2Tilt: 0, v2ArmH: 0, v2UpR: -1, yawVel: 0, stumbleT: 0, stumbleD: 0,
       zoneWhip: new F32(12), limbDmg: new F32(4), whipActive: 0, goreDirty: 0,
       goreHead: 0, goreArmL: 0, goreArmR: 0, goreLegL: 0, goreLegR: 0,
       nativeCrawl: 0, dynCrawl: 0, crawlDropT: -1, origKind: '', origSpeed: 0,
@@ -2081,7 +2626,15 @@
   }
 
   function startAct(c, name, dur) { c.act = name; c.actT = 0; c.actD = dur; }
-  function doLunge(c) { if (c.dog) startAct(c, 'pounce', D_END); else startAct(c, 'lunge', .90); U.lunges++; }
+  function doLunge(c) {
+    if (c.dog) startAct(c, 'pounce', D_END);
+    else {
+      var restart = c.v2Style && c.v2Style.pack2 && (c.act === 'swipe' || c.act === 'lunge');
+      startAct(c, 'lunge', c.v2Style && c.v2Style.pack2 ? .98 : .90);
+      if (restart && c.mode !== '') { c.from.set(c.out); c.fade = 0; c.fadeD = .18; }
+    }
+    U.lunges++;
+  }
   function doSwipe(c, hand) {
     if (c.dog) { startAct(c, 'pounce', D_END); U.swipes++; return; }
     if (hand === 'left' || hand === 'L' || hand === 1) c.hand = 1;
@@ -2117,7 +2670,7 @@
     else if (c.goreHead) c.v2Fall = 0;
     else if (c.fallHead) c.v2Fall = 1;
     else if (c.nativeCrawl || c.dynCrawl) c.v2Fall = 11;
-    else if (c.v2Look === 'brute') c.v2Fall = 9;
+    else if (c.v2Look === 'brute' || (c.v2Style && c.v2Style.heavy)) c.v2Fall = 9;
     else if (c.runK > .55 && c.spd > 2.2) c.v2Fall = 2;
     else c.v2Fall = pickPool([3, 6, 7, 8], rnd(c, 55));
     c.act = ''; c.combat = 0; c.spawnT = -1;
@@ -2581,6 +3134,16 @@
     return any;
   }
 
+  function sigUpper(c, st, up, hd, dst, run) {
+    if (run >= .999) lutSetUp(V2_GROUPS.upper[st.upR], c.cy, dst);
+    else {
+      lutSetUp(up, c.cy, dst);
+      if (run > .001) lutLerp(V2_GROUPS.upper[st.upR], c.cy, dst, run);
+    }
+    lutSetHd(hd, frac(c.time * st.hdRate + c.pers), dst);
+
+  }
+
   function humanPose(m, c, p, sec, dist2) {
     if (!c.v2Init) initV2Combo(m, c);
     var B = BASE;
@@ -2615,7 +3178,7 @@
     var moving = sp > .16;
     var ext = c.st || mobState(m);
     if (ext === 'idle' && sp < .35) moving = false;
-    c.moveW = damp(c.moveW, moving ? ease((sp - .08) / .52) : 0, moving ? 11 : 9, sec);
+    c.moveW = damp(c.moveW, moving ? ease((sp - .08) / .52) : 0, moving ? 11 : (st.stopRate || 9), sec);
     if (c.moveW < .002) c.moveW = 0;
     var mw = c.moveW;
 
@@ -2648,6 +3211,8 @@
         lutSetLow(lw, c.cy, dst);
         lutLerp(lr, c.cy, dst, run);
       }
+      if (st.sig && !isCrawl) sigUpper(c, st, up, hd, dst, run);
+      else {
       lutSetUp(up, c.cy, dst);
       lutSetHd(hd, frac(c.cy * .5 + c.pers), dst);
       if (run > .02 && !isCrawl) {
@@ -2656,12 +3221,13 @@
         dst[HX] -= .16 * run * mw;
         dst[ARX] += spP * .36; dst[ALX] -= spP * .36;
       }
+      }
       if (W.__aniRunCycle) U.sharedSamples++;
       dst[GX] += c.v2Hunch * mw;
       dst[HZ] += c.v2Tilt;
       dst[ARX] += c.v2ArmH * .5;
       dst[ALX] -= c.v2ArmH * .5;
-      if (c.mirror < 0 && c.v2Look !== 'mechanic' && c.v2Look !== 'waitress') {
+      if (c.mirror < 0 && !st.sig && c.v2Look !== 'mechanic' && c.v2Look !== 'waitress') {
         var swp;
         swp = dst[ARX]; dst[ARX] = dst[ALX]; dst[ALX] = swp;
         swp = dst[ARY]; dst[ARY] = -dst[ALY]; dst[ALY] = -swp;
@@ -2765,7 +3331,14 @@
       var ru;
       if (typeof m.ripProgress === 'number' && finite(m.ripProgress)) ru = clamp(m.ripProgress, 0, 1);
       else { var rDur = barrierRipDuration(m, c.round || 1); c.ripT = (c.ripT + sec) % rDur; ru = c.ripT / rDur; }
-      lutLerp(V2_GROUPS.rip[c.v2Rip], ru, B, .92);
+      if (st.sig && !isCrawl) {
+        var r0 = B[BOB], r1 = B[LRX], r2 = B[LLX], r3 = B[KR], r4 = B[KL], r5 = B[FTR], r6 = B[FTL];
+        var rClip = V2_GROUPS.rip[c.v2Rip];
+        lutLerp(rClip, ru, B, .92);
+        if (rClip !== V2_GROUPS.rip[6]) {
+          B[BOB] = r0; B[LRX] = r1; B[LLX] = r2; B[KR] = r3; B[KL] = r4; B[FTR] = r5; B[FTL] = r6;
+        }
+      } else lutLerp(V2_GROUPS.rip[c.v2Rip], ru, B, .92);
     }
 
     /* 8. Melee Attack / Swipe (auto-adapts to remaining arm!) */
@@ -2780,9 +3353,9 @@
         if (isCrawl) atkIdx = 11;
         else if (c.goreArmL && !c.goreArmR) atkIdx = 9;
         else if (c.goreArmR && !c.goreArmL) atkIdx = 10;
-        else if (c.act === 'lunge') atkIdx = 1;
+        else if (c.act === 'lunge' && !st.sig) atkIdx = 1;
         var aClip = V2_GROUPS.attack[atkIdx];
-        if (c.hand === 1 && atkIdx !== 9 && atkIdx !== 10 && atkIdx !== 11) {
+        if (c.hand === 1 && !(st && st.fixedHand) && atkIdx !== 9 && atkIdx !== 10 && atkIdx !== 11) {
           for (var ai = 0; ai < NC; ai++) V2_ACT[ai] = B[ai];
           lutLerp(aClip, au, V2_ACT, aw);
           B[GX] = V2_ACT[GX]; B[HX] = V2_ACT[HX]; B[BOB] = V2_ACT[BOB]; B[FWD] = V2_ACT[FWD];
@@ -3150,6 +3723,162 @@
       directQ:0};
   }
 
+  /* One-time sole calibration from the bound model. The corrected pelvis track is stored in the LUTs. */
+  function sigBasisQ(r, x, y, z) {
+    var cx = LM.cos(x * .5), sx = LM.sin(x * .5), cy = LM.cos(y * .5), sy = LM.sin(y * .5), cz = LM.cos(z * .5), sz = LM.sin(z * .5);
+    var qx = sx * cy, qy = cx * sy, qz = -sx * sy, qw = cx * cy;
+    var ax = qx * cz + qy * sz, ay = qy * cz - qx * sz, az = qw * sz + qz * cz, aw = qw * cz - qz * sz;
+    var M = r.basis, o = new F64(4);
+    for (var i = 0; i < 4; i++) o[i] = M[i] * ax + M[4 + i] * ay + M[8 + i] * az + M[12 + i] * aw;
+    return o;
+  }
+  function sigChild(parent, r, x, y, z) {
+    var p = r.lp, s = parent[7], o = new F64(8), q = sigBasisQ(r, x, y, z), a = new F64([parent[3], parent[4], parent[5], parent[6]]), b = new F64(4);
+    qv(VE, parent, 3, p[0] * s, p[1] * s, p[2] * s, false);
+    o[0] = parent[0] + VE[0]; o[1] = parent[1] + VE[1]; o[2] = parent[2] + VE[2];
+    qm(b, a, q);
+    o[3] = b[0]; o[4] = b[1]; o[5] = b[2]; o[6] = b[3];
+    o[7] = s * (r.ls ? r.ls[1] : 1);
+    return o;
+  }
+  function sigFoot(R, O, side) {
+    var P = R.pelvis, s = P.ps, base = new F64(8);
+    qv(VE, P.pq, 0, P.lp[0] * s, P.lp[1] * s, P.lp[2] * s, false);
+    base[0] = P.rp[0] - VE[0]; base[1] = P.rp[1] - VE[1]; base[2] = P.rp[2] - VE[2];
+    base[3] = P.pq[0]; base[4] = P.pq[1]; base[5] = P.pq[2]; base[6] = P.pq[3]; base[7] = s;
+    var pel = sigChild(base, P, 0, O[GY] * .25, -O[GZ] * .35);
+    var th = sigChild(pel, side ? R.legL : R.legR, side ? O[LLX] : O[LRX], -O[GY] * .25, (side ? O[LLZ] : O[LRZ]) + O[GZ] * .35);
+    var sh = sigChild(th, side ? R.shinL : R.shinR, side ? O[KL] : O[KR], 0, 0);
+    return sigChild(sh, side ? R.footL : R.footR, side ? O[FTL] : O[FTR], 0, 0);
+  }
+  function sigMatPoint(M, x, y, z) {
+    if (!M) return [x, y, z];
+    var e = M.elements || M;
+    return [e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]];
+  }
+  function sigSoles(R) {
+    var pts = [[], []], bones = [R.footR.b, R.footL.b];
+    function comp(a, i, k) {
+      if (a.array && !a.isInterleavedBufferAttribute && !a.normalized) return a.array[i * a.itemSize + k];
+      if (k === 0) return a.getX(i);
+      if (k === 1) return a.getY(i);
+      if (k === 2) return a.getZ(i);
+      return a.getW(i);
+    }
+    var stack = [R.sub];
+    while (stack.length) {
+      var o = stack.pop(); if (!o) continue;
+      var ch = o.children || [];
+      for (var ci = 0; ci < ch.length; ci++) if (!ch[ci].isBone) stack.push(ch[ci]);
+      if (!o.isSkinnedMesh || !o.geometry || !o.skeleton) continue;
+      var at = o.geometry.attributes || {}, p = at.position, si = at.skinIndex, sw = at.skinWeight;
+      if (!p || !si || !sw) continue;
+      var ir = o.skeleton.bones.indexOf(bones[0]), il = o.skeleton.bones.indexOf(bones[1]);
+      for (var i = 0; i < p.count; i++) {
+        var wr = 0, wl = 0;
+        for (var k = 0; k < 4; k++) {
+          var id = comp(si, i, k);
+          if (id === ir) wr += comp(sw, i, k);
+          else if (id === il) wl += comp(sw, i, k);
+        }
+        if (wr < .75 && wl < .75) continue;
+        var side = wr >= .75 ? 0 : 1;
+        var q = sigMatPoint(o.bindMatrix, comp(p, i, 0), comp(p, i, 1), comp(p, i, 2));
+        q = sigMatPoint(o.skeleton.boneInverses[side ? il : ir], q[0], q[1], q[2]);
+        pts[side].push(q);
+      }
+    }
+    var out = [];
+    for (var sd = 0; sd < 2; sd++) {
+      var F = sd ? R.footL : R.footR, list = pts[sd], keep = [];
+      /* Rest orientation of the foot relative to the mob root. */
+      var fq = new F64(4); qm(fq, F.pq, F.rest);
+      if (!list.length) {
+        /* Geometry-free rigs: use heel and toe estimates in the foot's rest frame. */
+        var h = F.rp[1] / (F.ps || 1), est = [[0, -h, .16], [0, -h, -.12], [.06, -h, 0], [-.06, -h, 0]];
+        for (var ei = 0; ei < est.length; ei++) { qv(VE, fq, 0, est[ei][0], est[ei][1], est[ei][2], true); list.push([VE[0], VE[1], VE[2]]); }
+      }
+      var world = [];
+      for (var li = 0; li < list.length; li++) { qv(VE, fq, 0, list[li][0], list[li][1], list[li][2], false); world.push([VE[0], VE[1], VE[2]]); }
+      var used = {};
+      for (var ring = 0; ring < 3; ring++) {
+        var nn = ring === 0 ? 1 : 12, tilt = ring === 0 ? 0 : (ring === 1 ? .38 : .78);
+        for (var di = 0; di < nn; di++) {
+          var an = di * TAU / nn, dx = LM.sin(tilt) * LM.cos(an), dy = -LM.cos(tilt), dz = LM.sin(tilt) * LM.sin(an);
+          var best = 0, bv = -Infinity;
+          for (var wi = 0; wi < world.length; wi++) {
+            var wp = world[wi], val = wp[0] * dx + wp[1] * dy + wp[2] * dz;
+            if (val > bv) { bv = val; best = wi; }
+          }
+          if (!used[best]) { used[best] = 1; keep.push(list[best][0], list[best][1], list[best][2]); }
+        }
+      }
+      out.push(new F64(keep));
+    }
+    return out;
+  }
+  function sigLowest(R, O, soles) {
+    var mn = Infinity;
+    for (var side = 0; side < 2; side++) {
+      var f = sigFoot(R, O, side), p = soles[side];
+      for (var i = 0; i < p.length; i += 3) {
+        qv(VE, f, 3, p[i] * f[7], p[i + 1] * f[7], p[i + 2] * f[7], false);
+        var y = f[1] + VE[1];
+        if (y < mn) mn = y;
+      }
+    }
+    return mn;
+  }
+  function sigGround(c, st) {
+    var R = null, rigs = c.rig;
+    if (!rigs) return;
+    for (var ri = 0; ri < rigs.length; ri++) {
+      var Q0 = rigs[ri];
+      if (Q0 && Q0.pelvis && Q0.legR && Q0.legL && Q0.shinR && Q0.shinL && Q0.footR && Q0.footL) { R = Q0; break; }
+    }
+    if (!R) return;
+    st.grounded = 1;
+    var soles = sigSoles(R), G = V2_GROUPS;
+    function fix(cl, upper) {
+      for (var s = 0; s <= LUT_N; s++) {
+        if (cl.loop && s === LUT_N) {
+          for (var e = 0; e < cl.k; e++) if (cl.chans[e] === BOB) cl.data[s * cl.k + e] = cl.data[e];
+          continue;
+        }
+        var O = new F64(NC), j, at = -1;
+        if (upper) for (j = 0; j < upper.k; j++) O[upper.chans[j]] = upper.data[s * upper.k + j];
+        for (j = 0; j < cl.k; j++) { O[cl.chans[j]] = cl.data[s * cl.k + j]; if (cl.chans[j] === BOB) at = j; }
+        if (at < 0) return;
+        var low = sigLowest(R, O, soles);
+        if (finite(low)) cl.data[s * cl.k + at] = -low / (R.pelvis.ps || 1);
+      }
+    }
+    for (var wi = 0; wi < st.lowW.length; wi++) fix(G.lowerWalk[st.lowW[wi]], G.upper[st.up[0]]);
+    fix(G.lowerRun[st.lowR[0]], G.upper[st.upR]);
+    fix(G.idle[st.idle[0]], null);
+    fix(G.attack[st.atk[0]], null);
+  }
+  var SIG_PARENT_SZ = new WeakMap();
+  function sigRigFix(c) {
+    var st = c.v2Style;
+    if (!st || !st.sig || !c.rig || c.nativeCrawl) return;
+    if (!st.grounded) {
+      for (var j = 0; j < c.rig.length; j++) {
+        var Q = c.rig[j];
+        if (Q && Q.pelvis && SIG_PARENT_SZ.has(Q.pelvis)) Q.pelvis.ps = SIG_PARENT_SZ.get(Q.pelvis);
+      }
+      sigGround(c, st);
+    }
+    /* Both rendering paths now move the pelvis in proportion to the model itself. */
+    for (var i = 0; i < c.rig.length; i++) {
+      var R = c.rig[i];
+      if (R && R.pelvis) {
+        SIG_PARENT_SZ.set(R.pelvis, R.pelvis.ps);
+        R.pelvis.ps = 1;
+      }
+    }
+  }
+
   /* Renderer matrices use quaternions. Defer the matching Euler conversion
      until something actually reads or changes the bone's Euler angles. */
   function makeLazyEuler(b,r){
@@ -3388,6 +4117,7 @@
     if(!v || !v.near || !v.far)return null;
     var near=buildHumanRig(m,c,v.near), far=buildHumanRig(m,c,v.far);
     c.rig=[near,far];
+    if(c.v2Init&&c.v2Style&&c.v2Style.sig)sigRigFix(c);
     return c.rig;
   }
 
@@ -3396,6 +4126,8 @@
   var LOOK_FR=String.fromCharCode(102,101,109,97,108,101,95,114,117,110,110,101,114);
   function lookOf(m,c){
     if(c.lookKey!==undefined && c.lookRoot===c.root)return c.lookKey;
+    var sig=c.dog?'':sigDetect(m,c);
+    if(sig){c.lookRoot=c.root;c.lookKey=sig;return sig;}
     var ud=c.root&&c.root.userData, v=ud&&ud.variety;
     if(typeof v!=='string'||!v){
       var vu=m.v&&m.v.root&&m.v.root.userData; v=vu&&vu.variety;
@@ -4041,8 +4773,12 @@
 
     var footYaw=yawOf(g);
     if(c.lod===0){
-      c.footX=LM.sin(footYaw);c.footZ=LM.cos(footYaw);
-      c.footSize=sz;c.footInvSize=1/sz;
+      if(c.footYawPrev!==footYaw){
+        c.footYawPrev=footYaw;
+        c.footX=LM.sin(footYaw);c.footZ=LM.cos(footYaw);
+      }
+      c.footSize=sz;
+      c.footInvSize=sz===1?1:1/sz;
     }
     if(changedLod){
       LOD_PREV.set(c.out);
@@ -4753,6 +5489,26 @@
     var out = {}, k;
     for (k in V2_GROUPS) out[k] = V2_GROUPS[k].map(function (x) { return x.name; });
     out.total = V2_CATALOG.length;
+    return out;
+  };
+  A.archetypePresets = function () {
+    var out = {}, G = V2_GROUPS;
+    for (var i = 0; i < SIG_IDS.length; i++) {
+      var id = SIG_IDS[i], st = SIG_PRESETS[id];
+      out[id] = {
+        height: st.height, minRound: st.minRound, grounded: !!st.grounded,
+        lowW: st.lowW.map(function (x) { return G.lowerWalk[x].name; }),
+        lowR: st.lowR.map(function (x) { return G.lowerRun[x].name; }),
+        up: st.up.map(function (x) { return G.upper[x].name; }),
+        upR: G.upper[st.upR].name,
+        hd: st.hd.map(function (x) { return G.head[x].name; }),
+        idle: st.idle.map(function (x) { return G.idle[x].name; }),
+        atk: st.atk.map(function (x) { return G.attack[x].name; }),
+        rip: st.rip.map(function (x) { return G.rip[x].name; }),
+        vlt: st.vlt.map(function (x) { return G.vault[x].name; }),
+        spn: st.spn.map(function (x) { return G.spawn[x].name; })
+      };
+    }
     return out;
   };
   A.releaseMob = function (mob) {

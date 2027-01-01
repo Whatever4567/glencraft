@@ -320,6 +320,7 @@
     materials.soffit=new T.MeshBasicMaterial({color:0xf6f4ee});materials.soffit.name='soffit';ownMaterials.push(materials.soffit);
     materials.downlight=new T.MeshBasicMaterial({color:0xfff3d8});materials.downlight.name='downlight';ownMaterials.push(materials.downlight);
     materials.skylight=new T.MeshBasicMaterial({color:0x5e8cc9,transparent:true,opacity:.58,depthWrite:false,side:T.DoubleSide});materials.skylight.name='skylight';ownMaterials.push(materials.skylight);
+    materials.endglass=new T.MeshBasicMaterial({color:0x5e8cc9,side:T.DoubleSide});materials.endglass.name='skylight';ownMaterials.push(materials.endglass);
     var skyMat=new T.MeshBasicMaterial({color:0x2c4f92,side:T.BackSide,fog:false});ownMaterials.push(skyMat);materials.nightsky=skyMat;
     var doorObjects={};
     var logoMat=new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,color:0xffffff});
@@ -410,7 +411,7 @@
         g.fillStyle='#0a2a6b';g.fillRect(0,0,1024,192);
         g.fillStyle='#ffffff';g.font='italic 700 124px Georgia, serif';g.fillText('Boots',512,100);
       }else if(style==='supercuts'){
-        g.fillStyle='#d6001c';g.fillRect(0,0,1024,192);
+        g.fillStyle='#1d5fb8';g.fillRect(0,0,1024,192);
         g.fillStyle='#ffffff';g.font='900 124px Arial, sans-serif';g.fillText('supercuts',512,100,940);
       }else if(style==='bakery'){
         g.fillStyle='#f3e3c3';g.fillRect(0,0,1024,192);
@@ -421,7 +422,7 @@
         g.fillStyle='#f6efe2';g.font='italic 700 104px Georgia, serif';g.fillText('Abidaisy Flowers',512,100,940);
       }else if(style==='scotts'){
         g.fillStyle='#1d1b1e';g.fillRect(0,0,1024,192);
-        g.fillStyle='#f2c6d4';g.font='600 92px Georgia, serif';g.fillText('Scotts Brows & Beauty',512,100,940);
+        g.fillStyle='#ffffff';g.font='600 92px Georgia, serif';g.fillText('Scotts Brows & Beauty',512,100,940);
       }else if(style==='skills'){
         g.fillStyle='#1f4f9a';g.fillRect(0,0,1024,192);
         g.fillStyle='#ffffff';g.font='800 112px Arial, sans-serif';g.fillText('Skills Scotland',512,100,940);
@@ -445,7 +446,7 @@
     var CX0=0.4, CX1=11.6, CC=(CX0+CX1)/2;
     var CZ1=104;
     var EAST_END=36;
-    var SHOP_H=4.3;
+    var SHOP_H=3.4, GLASS_TOP=2.9;
     function terrazzo(x0,x1,z0,z1,y){flat('terrazzo',x0,x1,z0,z1,y+.004,{tile:8.4});}
 
     // ---------- floors ----------
@@ -484,7 +485,7 @@
         quad('silver',[[ESC_BOT,LO-.1,zz],[ESC_BOT,LO+.12,zz],[ESC_TOP,UP+.12,zz],[ESC_TOP,UP-.35,zz]]);
         quad('glass',[[ESC_BOT,LO+.2,zz],[ESC_BOT,LO+1.05,zz],[ESC_TOP,UP+1.05,zz],[ESC_TOP,UP+.2,zz]]);
         beam('rubber',[ESC_BOT-.6,LO+1.0,zz],[ESC_BOT,LO+1.08,zz],.06,{seg:6});
-        beam('rubber',[ESC_BOT,LO+1.08,zz],[ESC_TOP,UP+1.08,zz],.065,{seg:6});
+        beam('rubber',[ESC_BOT,LO+1.08,zz],[ESC_TOP,UP+1.08,zz],.065,{seg:6,color:0x0c0c0e});
         beam('rubber',[ESC_TOP,UP+1.08,zz],[ESC_TOP+.6,UP+1.0,zz],.06,{seg:6});
         var c=solid(ESC_BOT,zz-.08,ESC_TOP,zz+.08,LO,UP+1.1);
         c.rail={a:new T.Vector3(ESC_BOT,LO,zz),b:new T.Vector3(ESC_TOP,UP,zz)};
@@ -493,6 +494,18 @@
       slab('silver',ESC_BOT-.8,LO+.018,zc,1.6,.035,ESC_W+.25);
       slab('silver',ESC_TOP+.8,UP+.018,zc,1.6,.035,ESC_W+.25);
     });
+    (function(){
+      var z0=-1.55+ESC_W/2+.2,z1=1.55-ESC_W/2-.2;
+      quad('white',[[ESC_BOT,LO,z0],[ESC_BOT,LO,z1],[ESC_TOP,UP,z1],[ESC_TOP,UP,z0]]);
+      [-1,1].forEach(function(sd){
+        var zz=sd<0?z0-.005:z1+.005;
+        quad('white',[[ESC_BOT,LO,zz],[ESC_BOT,LO+.95,zz],[ESC_TOP,UP+.95,zz],[ESC_TOP,UP,zz]]);
+        beam('silver',[ESC_BOT,LO+.97,zz],[ESC_TOP,UP+.97,zz],.035,{seg:6});
+      });
+      var lg=new T.Mesh(new T.PlaneGeometry(1.9,.95),logoMat);
+      lg.position.set((ESC_TOP+ESC_BOT)/2,(UP+LO)/2+.5,z1+.012);lg.name='clyde-escalator-divider-logo';
+      root.add(lg);
+    })();
     // Sloped steel skirts between and beside the escalators (walkable, nobody drops into the well).
     [[NW_Z0,-1.55-ESC_W/2-.2],[-1.55+ESC_W/2+.2,1.55-ESC_W/2-.2],[1.55+ESC_W/2+.2,NW_Z1]].forEach(function(gp){
       quad('silver',[[ESC_BOT,LO,gp[0]],[ESC_BOT,LO,gp[1]],[ESC_TOP,UP,gp[1]],[ESC_TOP,UP,gp[0]]]);
@@ -643,27 +656,28 @@
         for(var sh=0;sh<3;sh++)B(a0+.5,a1-.5,.6+sh*.55,.66+sh*.55,-depth+.7,-depth+.3,'tint',{collide:false,color:[0x8d3434,0x263c61,0xb7aa91,0x3d5148][(shopSerial+sh)%4]});
       }
       if(opt.shutter){
-        B(a0+.12,a1-.12,.1,3.25,-.06,.02,M.metal,{collide:false,tile:2});
-        for(var k=0;k<10;k++)B(a0+.12,a1-.12,.35+k*.29,.38+k*.29,.02,.04,'iron',{collide:false});
+        B(a0+.12,a1-.12,.1,GLASS_TOP,-.06,.02,M.metal,{collide:false,tile:2});
+        for(var k=0;k<9;k++)B(a0+.12,a1-.12,.35+k*.28,.38+k*.28,.02,.04,'iron',{collide:false});
         if(shopSerial%3===0){
           var sm=P(mid,1.3,.05);
           bloodSmear(sm[0],sm[1],sm[2],ry,1.2,.8);
         }
       }else{
-        Q('shopglass',a0+.12,a1-.12,.25,3.3,.0);
-        Q('display',a0+.22,a1-.22,.32,3.05,-.48);
+        Q('shopglass',a0+.12,a1-.12,.25,GLASS_TOP,.0);
+        Q('display',a0+.22,a1-.22,.32,GLASS_TOP-.15,-.48);
         var n=Math.max(1,Math.round(w/2.2));
-        for(var m2=0;m2<=n;m2++){var mx=a0+.12+(w-.24)*m2/n;B(mx-.05,mx+.05,.1,3.3,-.06,.08,'charcoal',{collide:false});}
+        for(var m2=0;m2<=n;m2++){var mx=a0+.12+(w-.24)*m2/n;B(mx-.05,mx+.05,.1,GLASS_TOP,-.06,.08,'charcoal',{collide:false});}
         B(a0+.1,a1-.1,0,.25,-.08,.1,'charcoal',{collide:false});
         if(opt.smashed){var sp2=P(mid,0,.9);shards(sp2[0],y,sp2[2],26,1.3);}
       }
-      B(a0,a1,3.3,SHOP_H,-.12,.22,'charcoal',{collide:false});
+      B(a0,a1,GLASS_TOP,SHOP_H,-.12,.22,'charcoal',{collide:false});
+      if(style==='supercuts'&&!opt.shutter)B(a0+.1,a1-.1,.25,1.05,.005,.03,'tint',{collide:false,color:0xf2c230});
       if(name){
         var key=signMat(name,bg||'#333333',fg||'#ffffff',style||'plain');
         var sw=Math.min(w-.6,name.length>14?6.2:4.8);
         if(style==='greggs'||style==='jd'||style==='celtic')sw=Math.min(w-.6,4.2);
-        var shh=Math.max(.6,sw*192/1024);
-        var sp=P(mid,3.8,.235);
+        var shh=Math.min(Math.max(.36,sw*192/1024),SHOP_H-GLASS_TOP-.04);
+        var sp=P(mid,(GLASS_TOP+SHOP_H)/2,.235);
         add(key,new T.PlaneGeometry(sw,shh),sp[0],sp[1],sp[2],{ry:ry});
       }
       // locked shopfront collision (front plus shallow interior)
@@ -679,7 +693,7 @@
     shopfront('x',1,NW_Z0,ARCH_X,-46.7,UP,'Bakery','bakery','#f3e3c3','#6b3a1e',{depth:3});
     shopfront('x',1,NW_Z0,-44.3,-40.3,UP,'Abidaisy Flowers','florist','#2f5d3a','#f6efe2',{depth:3});
     shopfront('x',1,NW_Z0,-40.3,-36.2,UP,'Scotts Brows & Beauty','scotts','#1d1b1e','#f2c6d4',{depth:3});
-    shopfront('x',1,NW_Z0,-33.8,-31.0,UP,'Supercuts','supercuts','#d6001c','#ffffff',{depth:3});
+    shopfront('x',1,NW_Z0,-33.8,-31.0,UP,'Supercuts','supercuts','#1d5fb8','#ffffff',{depth:3});
     shopfront('x',1,NW_Z0,-31.0,ESC_BOT,UP,'Closed Unit','plain','#4a4d52','#cfd2d6',{depth:3,shutter:true});
     shopfront('x',1,NW_Z0,ESC_BOT,12.0,LO,'Primark','plain','#1aa7d9','#ffffff',{depth:3});
     shopfront('x',1,NW_Z0,12.0,22.8,LO,'Home Bargains','plain','#e2231a','#ffffff',{depth:3,shutter:true});
@@ -705,7 +719,7 @@
     // Main concourse west side x=CX0, fronts face east (+X). Order from the north junction southward.
     var westShops=[
       ['Greggs','greggs','#00539f','#ffffff',5.6],
-      ['Farmfoods','farmfoods','#1f7a3a','#ffffff',11.6],
+      ['Jupiter Beds','plain','#3a3d42','#f1efe9',11.6],
       ['Boots Opticians','plain','#0b2d6b','#ffffff',6.0],
       ['PANDORA','plain','#111111','#ffffff',5.8],
       ['Celtic','celtic','#111111','#ffffff',5.4],
@@ -728,7 +742,7 @@
       ['C&C Jewelry','plain','#2f4a3a','#ffffff',5.7],
       ['News & Magz','plain','#3a4a6a','#ffffff',5.7],
       ['Costa','plain','#6b1d2a','#ffffff',6.3],
-      ['SemiChem','plain','#1d4f91','#ffffff',6.3],
+      ['SemiChem','plain','#d71920','#ffffff',6.3],
       ['Closed Unit','plain','#4a4d52','#cfd2d6',6.0,'shutter']
     ];
     function row(list,axis,face,at,start,y){
@@ -761,7 +775,7 @@
     // South end barrier gap is left in the south shopfronts (x 7.4..9.8); wall behind has the hole.
     // ---------- barrel-vault glass sky roof ----------
     // Heights are relative to the floor beneath: springing 4.65 m, crown 8.0 m, span 6.6 m.
-    var SPRING=4.65, CROWN=8.0, VR=(CX1-CX0)>0?3.3:3.3;
+    var SPRING=4.65, CROWN=8.0, SOFFIT=3.4, VR=(CX1-CX0)>0?3.3:3.3;
     function roofBase(x){
       // northern walkway: upper level west of the escalators, lower level east of them
       if(x<=ESC_TOP)return UP;
@@ -832,14 +846,14 @@
           var u0=a0+(a1-a0)*s3/n4,u1=a0+(a1-a0)*(s3+1)/n4;
           var bb=(baseFn(u0)+baseFn(u1))/2;
           if(dir==='x'){
-            block('soffit',u0,u1,bb+SPRING-.35,bb+SPRING,lo,hi,{collide:false});
+            block('soffit',u0,u1,bb+SOFFIT,bb+SOFFIT+.35,lo,hi,{collide:false});
             var dl=s3%3===1?'flicker':'downlight';
             var cz2=(lo+hi)/2;
-            cyl(dl,(u0+u1)/2,bb+SPRING-.37,cz2,.16,.16,.03,{seg:10});
+            cyl(dl,(u0+u1)/2,bb+SOFFIT-.02,cz2,.16,.16,.03,{seg:10});
           }else{
-            block('soffit',lo,hi,bb+SPRING-.35,bb+SPRING,u0,u1,{collide:false});
+            block('soffit',lo,hi,bb+SOFFIT,bb+SOFFIT+.35,u0,u1,{collide:false});
             var dl2=s3%4===2?'flicker':'downlight';
-            cyl(dl2,(lo+hi)/2,bb+SPRING-.37,(u0+u1)/2,.16,.16,.03,{seg:10});
+            cyl(dl2,(lo+hi)/2,bb+SOFFIT-.02,(u0+u1)/2,.16,.16,.03,{seg:10});
           }
         }
         // cove from soffit up? side wall above shop fascia up to soffit
@@ -853,8 +867,42 @@
     }
     // Northern walkway vault (east-west), roof follows the floor level.
     vaultStrip('x',ARCH_X,EAST_END,0,roofBase,{half:5.5,broken:true});
-    // Main concourse vault (north-south) from the junction southwards.
-    vaultStrip('z',NW_Z1,CZ1,CC,function(){return LO;},{half:(CX1-CX0)/2,broken:true});
+    // Main concourse vault (north-south) from the junction southwards, up to Franconia Square.
+    var FQ_Z=88;
+    vaultStrip('z',NW_Z1,FQ_Z,CC,function(){return LO;},{half:(CX1-CX0)/2,broken:true});
+    (function franconiaRoof(){
+      var eave=LO+4.35, rise=2.55, z0=FQ_Z, z1=CZ1+.15;
+      function prof(t){
+        var u=t*2-1; return [CX0+(CX1-CX0)*t, eave+rise*(1-u*u)];
+      }
+      var N=12, rows=Math.max(2,Math.round((z1-z0)/2.0));
+      for(var j=0;j<rows;j++){
+        var za=z0+(z1-z0)*j/rows, zb=z0+(z1-z0)*(j+1)/rows;
+        for(var i=0;i<N;i++){
+          var a=prof(i/N), b=prof((i+1)/N);
+          quad('skylight',[[a[0],a[1],za],[b[0],b[1],za],[b[0],b[1],zb],[a[0],a[1],zb]]);
+        }
+      }
+      for(var g=1;g<N;g++){
+        var q=prof(g/N);
+        beam('white',[q[0],q[1]+.03,z0],[q[0],q[1]+.03,z1],.03,{seg:4});
+      }
+      var ribs=Math.max(1,Math.round((z1-z0)/3.2));
+      for(var r=0;r<=ribs;r++){
+        var zr=z0+(z1-z0)*r/ribs, pts=[];
+        for(var k=0;k<=N*2;k++){var pp=prof(k/(N*2));pts.push([pp[0],pp[1]+.06,zr]);}
+        tube('white',pts,.09);
+      }
+      [-1,1].forEach(function(sd){
+        var x=sd<0?CX0:CX1;
+        block('soffit',x-sd*.12,x,LO+SOFFIT,eave,z0,z1,{collide:false});
+      });
+      var vL=CC-VR, vR=CC+VR;
+      quad('soffit',[[CX0,LO+SPRING,z0],[vL,LO+SPRING,z0],[vL,eave+rise,z0],[CX0,eave,z0]]);
+      quad('soffit',[[vR,LO+SPRING,z0],[CX1,LO+SPRING,z0],[CX1,eave,z0],[vR,eave+rise,z0]]);
+      // Close the south end above the lowered shopfronts with glazed panels, so the tall end wall does not show as a pale arch.
+      quad('endglass',[[CX1,LO+SHOP_H,CZ1-.03],[CX0,LO+SHOP_H,CZ1-.03],[CX0,LO+9.0,CZ1-.03],[CX1,LO+9.0,CZ1-.03]]);
+    })();
     // Opaque ceiling over the Subway pocket beside the escalators.
     block('ceil',ESC_TOP-1.3,CX0,LO+SHOP_H,LO+SHOP_H+.2,NW_Z1,NW_Z1+4.5,{collide:false});
 
@@ -946,6 +994,18 @@
     kiosk(CC,24,0);
     kiosk(CC,47,.1);
     kiosk(CC-1.2,72,0);
+    (function(){
+      var key='sign:bbs';
+      if(!materials[key]){
+        var c=document.createElement('canvas');c.width=1024;c.height=192;var g=c.getContext('2d');
+        g.fillStyle='#0d0d0d';g.fillRect(0,0,1024,192);
+        g.fillStyle='#f06aa8';g.textAlign='center';g.textBaseline='middle';
+        g.font='italic 800 104px Arial, sans-serif';g.fillText("bb's coffee muffins",512,100,940);
+        var t=canvasTex(c);t.wrapS=t.wrapT=T.ClampToEdgeWrapping;
+        var m=new T.MeshBasicMaterial({map:t,side:T.DoubleSide});materials[key]=m;ownMaterials.push(m);
+      }
+      [-1,1].forEach(function(sd){add(key,new T.PlaneGeometry(3.1,.5),CC-1.2,LO+2.3,72+sd*.97,{ry:sd<0?PI:0});});
+    })();
     function totem(x,z,y){
       slab('charcoal',x,y+1.15,z,.62,2.3,.28,{bevel:.04});
       var key=signMat('info','#111214','#ffffff','info');
