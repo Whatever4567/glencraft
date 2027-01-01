@@ -18,6 +18,15 @@
     }
     VARIANTS[key] = list;
   });
+  var V3_ALIASES = Object.assign(Object.create(null), {"zombie_brute_attack_scream_02":"zombie_brute_attack_scream_01","zombie_brute_attack_scream_03":"zombie_brute_attack_scream_01","zombie_brute_attack_scream_04":"zombie_brute_attack_scream_01","zombie_brute_attack_scream_05":"zombie_brute_attack_scream_01","zombie_brute_breath_01":"zombie_brute_growl_01","zombie_brute_breath_02":"zombie_brute_growl_01","zombie_brute_breath_03":"zombie_brute_growl_01","zombie_brute_breath_04":"zombie_brute_growl_01","zombie_brute_breath_05":"zombie_brute_growl_01","zombie_brute_death_gurgle_01":"zombie_brute_growl_01","zombie_brute_death_gurgle_02":"zombie_brute_growl_01","zombie_brute_death_gurgle_03":"zombie_brute_growl_01","zombie_brute_death_gurgle_04":"zombie_brute_growl_01","zombie_brute_death_gurgle_05":"zombie_brute_growl_01","zombie_brute_growl_02":"zombie_brute_growl_01","zombie_brute_growl_03":"zombie_brute_growl_01","zombie_brute_growl_04":"zombie_brute_growl_01","zombie_brute_growl_05":"zombie_brute_growl_01","zombie_brute_moan_distant_01":"zombie_brute_growl_01","zombie_brute_moan_distant_02":"zombie_brute_growl_01","zombie_brute_moan_distant_03":"zombie_brute_growl_01","zombie_brute_moan_distant_04":"zombie_brute_growl_01","zombie_brute_moan_distant_05":"zombie_brute_growl_01","zombie_brute_pain_01":"zombie_brute_snarl_close_01","zombie_brute_pain_02":"zombie_brute_snarl_close_01","zombie_brute_pain_03":"zombie_brute_snarl_close_01","zombie_brute_pain_04":"zombie_brute_snarl_close_01","zombie_brute_pain_05":"zombie_brute_snarl_close_01","zombie_brute_snarl_close_02":"zombie_brute_snarl_close_01","zombie_brute_snarl_close_03":"zombie_brute_snarl_close_01","zombie_brute_snarl_close_04":"zombie_brute_snarl_close_01","zombie_brute_snarl_close_05":"zombie_brute_snarl_close_01","zombie_female_attack_scream_03":"zombie_female_attack_scream_01","zombie_female_attack_scream_04":"zombie_female_attack_scream_02","zombie_female_attack_scream_05":"zombie_female_attack_scream_01","zombie_female_attack_scream_06":"zombie_female_attack_scream_02","zombie_female_attack_scream_07":"zombie_female_attack_scream_01","zombie_female_attack_scream_08":"zombie_female_attack_scream_02","zombie_female_breath_03":"zombie_female_breath_01","zombie_female_breath_04":"zombie_female_breath_02","zombie_female_breath_05":"zombie_female_breath_01","zombie_female_breath_06":"zombie_female_breath_02","zombie_female_breath_07":"zombie_female_breath_01","zombie_female_breath_08":"zombie_female_breath_02","zombie_female_death_gurgle_02":"zombie_female_death_gurgle_01","zombie_female_death_gurgle_03":"zombie_female_death_gurgle_01","zombie_female_death_gurgle_04":"zombie_female_death_gurgle_01","zombie_female_death_gurgle_05":"zombie_female_death_gurgle_01","zombie_female_death_gurgle_06":"zombie_female_death_gurgle_01","zombie_female_death_gurgle_07":"zombie_female_death_gurgle_01","zombie_female_death_gurgle_08":"zombie_female_death_gurgle_01","zombie_female_growl_02":"zombie_female_growl_01","zombie_female_growl_03":"zombie_female_growl_01","zombie_female_growl_04":"zombie_female_growl_01","zombie_female_growl_05":"zombie_female_growl_01","zombie_female_growl_06":"zombie_female_growl_01","zombie_female_growl_07":"zombie_female_growl_01","zombie_female_growl_08":"zombie_female_growl_01","zombie_female_moan_distant_05":"zombie_female_moan_distant_01","zombie_female_moan_distant_06":"zombie_female_moan_distant_02","zombie_female_moan_distant_07":"zombie_female_moan_distant_03","zombie_female_moan_distant_08":"zombie_female_moan_distant_04","zombie_female_pain_02":"zombie_female_pain_01","zombie_female_pain_03":"zombie_female_pain_01","zombie_female_pain_04":"zombie_female_pain_01","zombie_female_pain_05":"zombie_female_pain_01","zombie_female_pain_06":"zombie_female_pain_01","zombie_female_pain_07":"zombie_female_pain_01","zombie_female_pain_08":"zombie_female_pain_01","zombie_female_snarl_close_04":"zombie_female_snarl_close_01","zombie_female_snarl_close_05":"zombie_female_snarl_close_02","zombie_female_snarl_close_06":"zombie_female_snarl_close_03","zombie_female_snarl_close_07":"zombie_female_snarl_close_01","zombie_female_snarl_close_08":"zombie_female_snarl_close_02","zombie_male_attack_scream_03":"zombie_male_attack_scream_01","zombie_male_attack_scream_04":"zombie_male_attack_scream_02","zombie_male_attack_scream_05":"zombie_male_attack_scream_01","zombie_male_attack_scream_06":"zombie_male_attack_scream_02","zombie_male_attack_scream_07":"zombie_male_attack_scream_01","zombie_male_attack_scream_08":"zombie_male_attack_scream_02","zombie_male_breath_03":"zombie_male_breath_01","zombie_male_breath_04":"zombie_male_breath_02","zombie_male_breath_05":"zombie_male_breath_01","zombie_male_breath_06":"zombie_male_breath_02","zombie_male_breath_07":"zombie_male_breath_01","zombie_male_breath_08":"zombie_male_breath_02","zombie_male_death_gurgle_02":"zombie_male_death_gurgle_01","zombie_male_death_gurgle_03":"zombie_male_death_gurgle_01","zombie_male_death_gurgle_04":"zombie_male_death_gurgle_01","zombie_male_death_gurgle_05":"zombie_male_death_gurgle_01","zombie_male_death_gurgle_06":"zombie_male_death_gurgle_01","zombie_male_death_gurgle_07":"zombie_male_death_gurgle_01","zombie_male_death_gurgle_08":"zombie_male_death_gurgle_01","zombie_male_growl_03":"zombie_male_growl_01","zombie_male_growl_04":"zombie_male_growl_02","zombie_male_growl_05":"zombie_male_growl_01","zombie_male_growl_06":"zombie_male_growl_02","zombie_male_growl_07":"zombie_male_growl_01","zombie_male_growl_08":"zombie_male_growl_02","zombie_male_moan_distant_05":"zombie_male_moan_distant_01","zombie_male_moan_distant_06":"zombie_male_moan_distant_02","zombie_male_moan_distant_07":"zombie_male_moan_distant_03","zombie_male_moan_distant_08":"zombie_male_moan_distant_04","zombie_male_pain_02":"zombie_male_pain_01","zombie_male_pain_03":"zombie_male_pain_01","zombie_male_pain_04":"zombie_male_pain_01","zombie_male_pain_05":"zombie_male_pain_01","zombie_male_pain_06":"zombie_male_pain_01","zombie_male_pain_07":"zombie_male_pain_01","zombie_male_pain_08":"zombie_male_pain_01","zombie_male_snarl_close_04":"zombie_male_snarl_close_01","zombie_male_snarl_close_05":"zombie_male_snarl_close_02","zombie_male_snarl_close_06":"zombie_male_snarl_close_03","zombie_male_snarl_close_07":"zombie_male_snarl_close_01","zombie_male_snarl_close_08":"zombie_male_snarl_close_02","zombie_runner_attack_scream_01":"zombie_male_attack_scream_01","zombie_runner_attack_scream_02":"zombie_male_attack_scream_02","zombie_runner_attack_scream_03":"zombie_male_attack_scream_01","zombie_runner_attack_scream_04":"zombie_male_attack_scream_02","zombie_runner_attack_scream_05":"zombie_male_attack_scream_01","zombie_runner_breath_01":"zombie_male_breath_01","zombie_runner_breath_02":"zombie_male_breath_02","zombie_runner_breath_03":"zombie_male_breath_01","zombie_runner_breath_04":"zombie_male_breath_02","zombie_runner_breath_05":"zombie_male_breath_01","zombie_runner_death_gurgle_01":"zombie_male_death_gurgle_01","zombie_runner_death_gurgle_02":"zombie_male_death_gurgle_01","zombie_runner_death_gurgle_03":"zombie_male_death_gurgle_01","zombie_runner_death_gurgle_04":"zombie_male_death_gurgle_01","zombie_runner_death_gurgle_05":"zombie_male_death_gurgle_01","zombie_runner_growl_01":"zombie_male_growl_01","zombie_runner_growl_02":"zombie_male_growl_02","zombie_runner_growl_03":"zombie_male_growl_01","zombie_runner_growl_04":"zombie_male_growl_02","zombie_runner_growl_05":"zombie_male_growl_01","zombie_runner_moan_distant_01":"zombie_male_moan_distant_01","zombie_runner_moan_distant_02":"zombie_male_moan_distant_02","zombie_runner_moan_distant_03":"zombie_male_moan_distant_03","zombie_runner_moan_distant_04":"zombie_male_moan_distant_04","zombie_runner_moan_distant_05":"zombie_male_moan_distant_01","zombie_runner_pain_01":"zombie_male_pain_01","zombie_runner_pain_02":"zombie_male_pain_01","zombie_runner_pain_03":"zombie_male_pain_01","zombie_runner_pain_04":"zombie_male_pain_01","zombie_runner_pain_05":"zombie_male_pain_01","zombie_runner_snarl_close_01":"zombie_male_snarl_close_01","zombie_runner_snarl_close_02":"zombie_male_snarl_close_02","zombie_runner_snarl_close_03":"zombie_male_snarl_close_03","zombie_runner_snarl_close_04":"zombie_male_snarl_close_01","zombie_runner_snarl_close_05":"zombie_male_snarl_close_02"});
+  function v3Name(name) { return V3_ALIASES[name] || name; }
+  Object.keys(VARIANTS).forEach(function (key) {
+    var seen = Object.create(null);
+    VARIANTS[key] = VARIANTS[key].map(v3Name).filter(function (n) {
+      if (seen[n]) return false;
+      seen[n] = true; return true;
+    });
+  });
   var LOOP_FILES = {
     zombies_tension_bed_loop: 'music_tension_loop',
     lava_crackle_loop: 'lava_crackle_loop',
@@ -188,6 +197,7 @@
     fallback = Object.create(null);
   }
   function url(name) {
+    name = v3Name(name);
     var embedded = W.__glxZombiesAudioData;
     if (embedded) {
       var short = name.slice(name.lastIndexOf('/') + 1);
@@ -328,6 +338,7 @@
     });
   }
   function load(name) {
+    name = v3Name(name);
     base();
     if (buffers[name]) { usedAt[name] = ++useClock; return Promise.resolve({ buffer: buffers[name] }); }
     if (fallback[name]) return Promise.resolve({ fallback: true });
@@ -340,7 +351,7 @@
     var context = audio;
     var stored = packedBytes[name];
     var p = (stored ? Promise.resolve(stored) : Promise.resolve().then(function () {
-      return W.fetch(u);
+      return W.fetch((typeof u === 'string' && /\.ogg$/.test(u) ? u + '?v=1.2.411' : u));
     }).then(function (r) {
       if (!r || !r.ok) throw new Error('Audio load failed: ' + u);
       return r.arrayBuffer();
@@ -447,6 +458,11 @@
   }
 
   function disconnect(v) {
+    var V3D = W.__glxZombiesAcousticsV3;
+    if (v.v3entry && V3D && typeof V3D.releaseSpatial === 'function') {
+      V3D.releaseSpatial(v.v3entry);
+      v.v3entry = null;
+    }
     (v.nodes || []).forEach(function (n) { try { n.disconnect(); } catch (_) {} });
     v.nodes = [];
   }
@@ -607,6 +623,28 @@
   }
 
   function reserve(priority) {
+    var V3C = W.__glxZombiesAcousticsV3;
+    if (V3C && typeof V3C.voiceCount === 'function' && V3C.voiceCount() > 0) {
+      voices.slice().forEach(function (v) {
+        if (v.source && !v.done && v.endAt != null && audio && audio.currentTime >= v.endAt + 0.05) finish(v);
+      });
+      while (voices.length + V3C.voiceCount() >= MAX_VOICES) {
+        if (V3C.makeRoomForLegacy(priority)) continue;
+        var shared = voices.filter(function (v) { return (!v.loop || v.stealable) && !v.done; });
+        shared.sort(function (a, b) {
+          if (a.stopping !== b.stopping) return a.stopping ? -1 : 1;
+          if (a.priority !== b.priority) return a.priority - b.priority;
+          return a.id - b.id;
+        });
+        var sharedVictim = shared[0];
+        if (!sharedVictim || (sharedVictim.priority > priority && !sharedVictim.stopping)) return false;
+        finish(sharedVictim);
+      }
+      return true;
+    }
+    return reserveLegacy(priority);
+  }
+  function reserveLegacy(priority) {
     var activeVoices = voices.slice();
     activeVoices.forEach(function (v) {
       if (v.source && !v.done && v.endAt != null && audio && audio.currentTime >= v.endAt + 0.05) finish(v);
@@ -660,6 +698,15 @@
         f.Q.value = 0.5;
         end.connect(f); end = f; v.nodes.push(f);
       }
+      var V3R = W.__glxZombiesAcousticsV3, v3route = null;
+      if (V3R && typeof V3R.routeVoice === 'function') {
+        try { v3route = V3R.routeVoice(audio, o, v); } catch (_) { v3route = null; }
+      }
+      if (v3route && v3route.input && v3route.output) {
+        end.connect(v3route.input); end = v3route.output; v.nodes.push(v3route.input, v3route.output);
+        v.v3entry = v3route.entry;
+        o = { pan: 0 };
+      }
       if (o.pan && audio.createStereoPanner) {
         var pan = audio.createStereoPanner();
         pan.pan.value = clamp(o.pan, -1, 1);
@@ -709,6 +756,8 @@
 
   function loopLevel(v, value, seconds) {
     if (!v || v.done) return;
+    var V3M = W.__glxZombiesAcousticsV3;
+    if (V3M && v.name === 'zombies_tension_bed_loop' && typeof V3M.replacesTensionBed === 'function' && V3M.replacesTensionBed()) value = 0;
     cancel(v.lavaTimer); v.lavaTimer = null;
     if (v.gain) ramp(v.gain.gain, value, seconds);
     if (v.media) {
@@ -768,6 +817,7 @@
   }
 
   function play(name, o) {
+    name = v3Name(name);
     o = o || {};
     if (checkDisabled() || !active) return Promise.resolve(false);
     syncState();
@@ -797,6 +847,8 @@
   }
 
   function hardStop() {
+    var V3H = W.__glxZombiesAcousticsV3;
+    if (V3H && typeof V3H.stop === 'function') V3H.stop();
     generation++;
     resetExtras();
     voices.slice().forEach(finish);
@@ -1096,6 +1148,9 @@
       out.volume *= distanceGain(o.dist);
     }
     if (o.pan != null) out.pan = o.pan;
+    if (o.x != null) { out.x = o.x; out.y = o.y; out.z = o.z; }
+    if (o.mob || o.zombie || o.entity || o.dog) out.mob = o.mob || o.zombie || o.entity || o.dog;
+    if (o.at) out.at = o.at;
     return out;
   }
   function no() { return Promise.resolve(false); }
@@ -1129,6 +1184,8 @@
   function playGameOver() {
     if (checkDisabled() || !active) return no();
     gameOver = true;
+    var V3O = W.__glxZombiesAcousticsV3;
+    if (V3O && typeof V3O.stop === 'function') V3O.stop();
     resetExtras();
     voices.slice().forEach(function (v) {
       if (!v.loop || v.stealable) stopVoice(v, 0.25);
@@ -1146,6 +1203,14 @@
     return String((r && r.userData && r.userData.variety) || (m && (m.look || m.variety)) || '').toLowerCase();
   }
   function voiceFor(opts, kind) {
+    var model = mobOf(opts);
+    var V3G = W.__glxZombiesAcousticsV3;
+    if (model && typeof model === 'object' && V3G && typeof V3G.voiceSetFor === 'function') {
+      var root = model.root || model.g;
+      if (root && ((root.userData && root.userData.variety) || /^glx-zombie-/.test(String(root.name || '')))) {
+        return V3G.voiceSetFor(model, kind);
+      }
+    }
     var want = opts && opts.voice != null ? String(opts.voice).toLowerCase() : '';
     if (VOICES.indexOf(want) >= 0) return want;
     var m = mobOf(opts);
@@ -1158,10 +1223,10 @@
       var look = obj ? lookOf(m) : '';
       if (k === 'brute' || k === 'crawler') v = k;
       else if (look === 'waitress' || look === 'female_runner' || look.indexOf('female') >= 0) v = 'female';
-      else if (k === 'runner') v = 'runner';
+      else if (k === 'runner') v = 'male';
       else if (look === 'mechanic' || look === 'townsman') v = 'male';
       else if (KIND_VOICE[kind]) v = KIND_VOICE[kind];
-      else v = Math.random() < 0.5 ? 'male' : 'female';
+      else v = 'male';
       if (obj) { if (mobVoices) mobVoices.set(m, v); else m.__muzicVoice = v; }
       else {
         if (++idCount > 256) { idVoices = Object.create(null); idCount = 1; }
@@ -1169,7 +1234,7 @@
       }
       return v;
     }
-    return KIND_VOICE[kind] || (Math.random() < 0.5 ? 'male' : 'female');
+    return KIND_VOICE[kind] || ('male');
   }
   var lastEvent = Object.create(null);
   function gate(key, ms) {
@@ -1183,6 +1248,12 @@
 
   function playZombie(kind, opts) {
     opts = opts || {};
+    // v3 acoustics: cadence, gender-matched Clydebank voices (falls through when v3 is off).
+    var V3Z = W.__glxZombiesAcousticsV3;
+    if (V3Z && typeof V3Z.handleZombie === 'function') {
+      var v3r = V3Z.handleZombie(kind, opts);
+      if (v3r !== undefined) return v3r;
+    }
     var k = String(kind || '').toLowerCase();
     var ev = ZOMBIES[k];
     if (!ev || !active || checkDisabled()) return no();
@@ -1303,6 +1374,16 @@
 
   function playGunFire(gunId, opts) {
     opts = opts || {};
+    var V3F = W.__glxZombiesAcousticsV3;
+    if (V3F && typeof V3F.handleGun === 'function') {
+      var fireOpts = Object.assign({}, opts);
+      fireOpts.fallback = function () { return playGunFireLegacy(gunId, opts); };
+      if (V3F.handleGun(gunId, 'fire', fireOpts)) return Promise.resolve(true);
+    }
+    return playGunFireLegacy(gunId, opts);
+  }
+  function playGunFireLegacy(gunId, opts) {
+    opts = opts || {};
     if (isCrossbow(gunId) || heldCrossbow(gunId)) {
       var shot = playCrossbow('draw', opts);
       playCrossbow('flight', { volume: opts.volume, dist: opts.dist, pan: opts.pan });
@@ -1317,6 +1398,16 @@
     return sfx(key, { volume: g === 'pistol' ? 0.68 : 0.78, priority: 6, kind: 'gun', level: 2 }, opts);
   }
   function playGunReload(gunId, opts) {
+    opts = opts || {};
+    var V3L = W.__glxZombiesAcousticsV3;
+    if (V3L && typeof V3L.handleGun === 'function') {
+      var reloadOpts = Object.assign({}, opts);
+      reloadOpts.fallback = function () { return playGunReloadLegacy(gunId, opts); };
+      if (V3L.handleGun(gunId, 'reload', reloadOpts)) return Promise.resolve(true);
+    }
+    return playGunReloadLegacy(gunId, opts);
+  }
+  function playGunReloadLegacy(gunId, opts) {
     opts = opts || {};
     var g = gun(gunId);
     if (!g && isCrossbow(gunId)) g = 'rifle';
@@ -1763,6 +1854,28 @@
     }
   };
 
+  api.v3Bridge = {
+    base: base,
+    buses: function () { return { context: audio, sfx: buses.sfx, music: buses.music }; },
+    status: function () { return { active: active, disabled: disabled(), paused: held, gameOver: gameOver }; },
+    count: function () { return voices.filter(function (v) { return !v.done; }).length; },
+    lowest: function () {
+      var list = voices.filter(function (v) { return (!v.loop || v.stealable) && !v.done; });
+      list.sort(function (a, b) {
+        if (a.stopping !== b.stopping) return a.stopping ? -1 : 1;
+        if (a.priority !== b.priority) return a.priority - b.priority;
+        return a.id - b.id;
+      });
+      return list.length ? { id: list[0].id, priority: list[0].stopping ? 0 : list[0].priority } : null;
+    },
+    remove: function (id) { voices.slice().forEach(function (v) { if (v.id === id) finish(v); }); },
+    tension: function (replaced) {
+      var v = loops.zombies_tension_bed_loop;
+      if (v && !v.done) loopLevel(v, replaced || gameOver ? 0 : 1, replaced ? 1.5 : 0.5);
+    },
+    fire: playGunFireLegacy,
+    reload: playGunReloadLegacy
+  };
   // ---------- automatic gameplay sounds ----------
   var watch = null;
   function distTo(c, p) {
@@ -1780,6 +1893,7 @@
   function at(c, p, extra) {
     var o = extra || {};
     o.dist = distTo(c, p); o.pan = panTo(c, p);
+    if (p && typeof p.x === 'number') { o.x = p.x; o.y = p.y; o.z = p.z; }
     return o;
   }
   function mobPos(e) { var r = e && (e.root || e.g); return r && r.position; }
