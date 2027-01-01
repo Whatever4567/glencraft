@@ -910,15 +910,14 @@
   const TACTICAL = {0:'jump',1:'melee',2:'use',3:'swap',4:'tactical',5:'lethal',6:'aim',7:'fire',9:'pause',10:'sprint',11:'crouch'};
   const LAYOUTS = {
     tactical: TACTICAL,
-    default: Object.assign({}, TACTICAL, {1:'crouch',11:'melee'}),
-    // Call of Duty Lefty mirrors triggers, bumpers and stick clicks.
-    lefty: Object.assign({}, TACTICAL, {1:'crouch',4:'lethal',5:'tactical',6:'fire',7:'aim',10:'melee',11:'sprint'})
+    default: Object.assign({}, TACTICAL, {1:'crouch',11:'melee'})
   };
   const LAYOUT_KEY = 'glencraft.zombies.buttonLayout';
   let buttonLayout = 'tactical';
   try {
     const v = W.localStorage.getItem(LAYOUT_KEY);
     if (v && Object.prototype.hasOwnProperty.call(LAYOUTS, v)) buttonLayout = v;
+    else if (v) W.localStorage.setItem(LAYOUT_KEY, buttonLayout);
   } catch (_) {}
 
   function actionFor(button) { return LAYOUTS[buttonLayout][button] || null; }
@@ -965,7 +964,6 @@
     '<div class="gz-control-options">' +
     '<button type="button" data-z-layout="tactical" aria-pressed="false">Tactical</button>' +
     '<button type="button" data-z-layout="default" aria-pressed="false">Default</button>' +
-    '<button type="button" data-z-layout="lefty" aria-pressed="false">Lefty</button>' +
     '</div><div class="gz-control-legend"></div></div>';
 
   function mountSharedTouch(c) {
