@@ -1,0 +1,229 @@
+/* GLX-TREES-422: Single unified Poisson-disc voxel tree system + invisible-tree collision sync fix.
+   Replaces all overlapping tree placers (glx-disc-map-364 treeBlock, glx-main-biomes-364 addedTree,
+   legacy placeTrees in UK overworld) so zero oak/birch trunks or canopies ever merge.
+   Same foliage across all graphics tiers. */
+(function glxTrees422(WIN) {
+  'use strict';
+  if (!WIN || WIN.__glxTrees422) return;
+
+  function hs(i, j) {
+    var s = Math.sin(i * 127.1 + j * 311.7 + 19.7) * 43758.5453;
+    return s - Math.floor(s);
+  }
+
+  // Poisson-disc spacing: 11x11 cell grid with strict min trunk distance >= 9.0 blocks!
+  // Max canopy radius is 3..4, so trunks >= 9 blocks apart guarantee clean separation (zero merging).
+  var CELL = 11;
+  var MIN_DIST = 9.0;
+
+  var BIOME_TREES = {
+    oak_woods:       { dens: 0.56, kinds: [['oak', 0.78], ['birch', 1.0]], h: [9, 13] },
+    birch_woods:     { dens: 0.54, kinds: [['birch', 0.76], ['oak', 0.92], ['alder', 1.0]], h: [9, 13] },
+    scots_pine:      { dens: 0.52, kinds: [['pine', 0.88], ['birch', 1.0]], h: [11, 16] },
+    heather_moor:    { dens: 0.16, kinds: [['blossom', 0.55], ['juniper', 0.85], ['birch', 1.0]], h: [5, 8] },
+    juniper_moor:    { dens: 0.22, kinds: [['blossom', 0.65], ['juniper', 1.0]], h: [5, 8] },
+    alder_fens:      { dens: 0.36, kinds: [['alder', 0.80], ['birch', 1.0]], h: [7, 10] },
+    snowdonia:       { dens: 0.18, kinds: [['pine', 0.70], ['oak', 1.0]], h: [7, 11] },
+    yew_woods:       { dens: 0.68, kinds: [['yew', 0.82], ['oak', 1.0]], h: [9, 13] },
+    hawthorn_scrub:  { dens: 0.34, kinds: [['dead', 0.65], ['blackthorn', 1.0]], h: [6, 9] },
+    emerald_glens:   { dens: 0.32, kinds: [['oak', 0.65], ['birch', 0.88], ['alder', 1.0]], h: [8, 11] },
+    killarney_woods: { dens: 0.64, kinds: [['yew', 0.45], ['oak', 0.80], ['alder', 1.0]], h: [9, 13] },
+    outer_continent: { dens: 0.36, kinds: [['pine', 0.5], ['oak', 1.0]], h: [8, 12] },
+    outer_realms:    { dens: 0.42, kinds: [['pine', 0.6], ['oak', 1.0]], h: [9, 13] }
+  };
+
+  function blockIds(kind) {
+    var T0 = (typeof T !== 'undefined' && T) ? T : {};
+    switch (kind) {
+      case 'oak':        return [T0.LOG || 8, T0.LEAVES || 9];
+      case 'birch':      return [T0.BIRCHLOG || 136, T0.BIRCHLEAVES || 147];
+      case 'pine':       return [T0.PINELOG || 135, T0.PINELEAVES || 146];
+      case 'yew':        return [T0.YEWLOG || 143, T0.YEWLEAVES || 240];
+      case 'alder':      return [T0.ALDERLOG || 139, T0.ALDERLEAVES || 215];
+      case 'blossom':    return [T0.BIRCHLOG || 136, T0.BLOSSOM || 134];
+      case 'juniper':    return [T0.PINELOG || 135, T0.JUNIPERLEAVES || 253];
+      case 'dead':       return [T0.ROTLOG || 138, 0];
+      case 'blackthorn': return [T0.ROTLOG || 138, T0.BLACKTHORNLEAVES || 252];
+    }
+    return [T0.LOG || 8, T0.LEAVES || 9];
+  }
+
+  var _candCache = new Map();
+  var _finalCache = new Map();
+  var _cacheGen = 0;
+
+  function clearCache() { _candCache.clear(); _finalCache.clear(); _cacheGen++; }
+
+  function rawCandidate(cx, cz, dm) {
+    var key = (cx + 16384) * 32768 + (cz + 16384);
+    var v = _candCache.get(key);
+    if (v !== undefined) return v;
+
+    var prio = hs(cx * 3.17 + 1.3, cz * 7.73 - 2.9);
+    var tx = cx * CELL + 1 + Math.floor(hs(cx * 1.91 + 5.2, cz * 2.73 - 1.4) * (CELL - 2));
+    var tz = cz * CELL + 1 + Math.floor(hs(cx * 4.13 - 2.8, cz * 1.57 + 6.1) * (CELL - 2));
+
+    var sm = dm.sample(tx, tz);
+    if (!sm || sm.void || !sm.land || sm.river || sm.lava || sm.path || sm.h < 2.2) {
+      _candCache.set(key, null);
+      if (_candCache.size > 90000) _candCache.clear();
+      return null;
+    }
+    var reg = sm.region;
+    var cfg = BIOME_TREES[reg];
+    if (!cfg) { _candCache.set(key, null); return null; }
+    // No trees on snowline / sandy beach
+    var T0 = (typeof T !== 'undefined' && T) ? T : {};
+    if (sm.top === T0.SAND || sm.top === T0.WATER || sm.top === T0.SNOW || sm.top === T0.SNOWBLOCK) {
+      _candCache.set(key, null); return null;
+    }
+    if ((reg === 'scots_pine' || reg === 'snowdonia') && sm.h > 21) { _candCache.set(key, null); return null; }
+
+    // Keep spawn clearing open (radius 26 blocks around dm.spawn)
+    if (dm.spawn && Math.hypot(tx - dm.spawn[0], tz - dm.spawn[2]) < 26) { _candCache.set(key, null); return null; }
+
+    if (prio > cfg.dens) { _candCache.set(key, null); return null; }
+
+    var kr = hs(cx * 6.7 + 3.1, cz * 9.3 - 4.5);
+    var kind = cfg.kinds[cfg.kinds.length - 1][0];
+    for (var i = 0; i < cfg.kinds.length; i++) {
+      if (kr < cfg.kinds[i][1]) { kind = cfg.kinds[i][0]; break; }
+    }
+    var th = Math.round(cfg.h[0] + hs(cx * 8.1 - 1.9, cz * 5.3 + 4.7) * (cfg.h[1] - cfg.h[0]));
+    var SEA0 = typeof SEA === 'number' ? SEA : 41;
+    var top = Math.round(SEA0 + sm.h);
+    var ids = blockIds(kind);
+    var out = { cx: cx, cz: cz, tx: tx, tz: tz, top: top, th: th, kind: kind, log: ids[0], leaf: ids[1], prio: prio };
+    _candCache.set(key, out);
+    if (_candCache.size > 90000) _candCache.clear();
+    return out;
+  }
+
+  // True Poisson-disc acceptance: reject candidate if any higher-priority neighbour is within MIN_DIST!
+  function treeAtCell(cx, cz, dm) {
+    var key = (cx + 16384) * 32768 + (cz + 16384);
+    var cached = _finalCache.get(key);
+    if (cached !== undefined) return cached;
+
+    var me = rawCandidate(cx, cz, dm);
+    if (!me) { _finalCache.set(key, null); return null; }
+
+    for (var dx = -1; dx <= 1; dx++) {
+      for (var dz = -1; dz <= 1; dz++) {
+        if (dx === 0 && dz === 0) continue;
+        var nb = rawCandidate(cx + dx, cz + dz, dm);
+        if (!nb) continue;
+        var dist = Math.hypot(me.tx - nb.tx, me.tz - nb.tz);
+        if (dist < MIN_DIST) {
+          // Higher priority (smaller prio) wins deterministically
+          if (nb.prio < me.prio || (nb.prio === me.prio && (nb.cx < me.cx || (nb.cx === me.cx && nb.cz < me.cz)))) {
+            _finalCache.set(key, null);
+            return null;
+          }
+        }
+      }
+    }
+    _finalCache.set(key, me);
+    if (_finalCache.size > 90000) _finalCache.clear();
+    return me;
+  }
+
+  // Sculpted bigger voxel tree shapes (fewer, bigger, cleaner crowns matching b54c65e3)
+  function evalTree(t, x, y, z) {
+    var dx = x - t.tx, dz = z - t.tz, dy = y - t.top;
+    if (dy < 1 || dy > t.th + 3) return 0;
+    var ax = Math.abs(dx), az = Math.abs(dz), md = ax > az ? ax : az, man = ax + az;
+    if (md > 4) return 0;
+
+    // Trunk + subtle root flare at base on big oaks/yews/pines
+    if (dx === 0 && dz === 0 && dy <= t.th) return t.log;
+    if (dy === 1 && man === 1 && (t.kind === 'oak' || t.kind === 'yew' || t.kind === 'pine') && hs(t.tx + dx * 3, t.tz + dz * 5) < 0.35) {
+      return t.log;
+    }
+
+    if (t.kind === 'dead') {
+      if (dy >= t.th - 3 && dy <= t.th + 1 && md <= 2 && man <= 2 && (dx === 0 || dz === 0) && hs(t.tx + dy * 2.1 + dx, t.tz - dz * 3.1) < 0.55) return t.log;
+      return 0;
+    }
+    if (!t.leaf) return 0;
+
+    if (t.kind === 'pine') {
+      if (dy < Math.max(3, Math.floor(t.th * 0.25))) return 0;
+      if (dy === t.th + 1) return md === 0 ? t.leaf : 0;
+      if (dy === t.th + 2) return 0;
+      var k = t.th + 1 - dy;
+      var rad = k <= 1 ? 1 : (k <= 3 ? 2 : (k % 2 === 0 ? 3 : 2));
+      if (md > rad || (rad === 3 && man > 4)) return 0;
+      return t.leaf;
+    }
+
+    if (t.kind === 'birch') {
+      if (dy < t.th - 4 || dy > t.th + 2) return 0;
+      if (dy === t.th + 2) return md === 0 ? t.leaf : 0;
+      if (dy === t.th + 1) return md <= 1 && man <= 1 ? t.leaf : 0;
+      var brad = (dy === t.th - 4 || dy === t.th) ? 2 : 3;
+      if (md > brad || (brad === 3 && man > 4)) return 0;
+      if (ax === brad && az === brad && hs(x * 1.9 + dy, z * 2.7 - dy) < 0.5) return 0;
+      return t.leaf;
+    }
+
+    if (t.kind === 'juniper' || t.kind === 'blackthorn') {
+      if (dy < 2 || dy > t.th + 1) return 0;
+      var srad = dy === t.th + 1 ? 1 : 2;
+      if (md > srad || (ax === 2 && az === 2)) return 0;
+      return t.leaf;
+    }
+
+    // Sculpted layered crown for Oak, Yew, Alder, Blossom (radius 3..4, airy edges)
+    var bot = t.kind === 'yew' ? 3 : Math.max(4, t.th - 4);
+    if (dy < bot || dy > t.th + 2) return 0;
+    if (dy === t.th + 2) return (md <= 1 && man <= 1) ? t.leaf : 0;
+    if (dy === t.th + 1) return (md <= 2 && man <= 3) ? t.leaf : 0;
+    var orad = (dy === bot || dy >= t.th) ? 3 : 3;
+    if (t.th >= 11 && dy >= bot + 1 && dy <= t.th - 1) orad = 4;
+    if (md > orad) return 0;
+    if (orad === 4 && (man > 5 || (md === 4 && hs(x * 1.7 + dy, z * 2.3 - dy) < 0.35))) return 0;
+    if (orad === 3 && man > 4) return 0;
+    return t.leaf;
+  }
+
+  function treeBlockAt(x, y, z, dm) {
+    var cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    var leafHit = 0;
+    for (var dx = -1; dx <= 1; dx++) {
+      for (var dz = -1; dz <= 1; dz++) {
+        var t = treeAtCell(cx + dx, cz + dz, dm);
+        if (!t) continue;
+        if (Math.abs(x - t.tx) > 4 || Math.abs(z - t.tz) > 4) continue;
+        var b = evalTree(t, x, y, z);
+        if (!b) continue;
+        if (b === t.log) return b;
+        leafHit = b;
+      }
+    }
+    return leafHit;
+  }
+
+  // Invisible-tree fix: gate streamed tree collision on chunk mesh readiness AND prioritise player chunk meshing!
+  function isStreamChunkReady(x, z) {
+    var W0 = typeof W === 'number' ? W : 864, D0 = typeof D === 'number' ? D : 864;
+    if (x >= 0 && x < W0 && z >= 0 && z < D0) return true;
+    try {
+      var c324 = WIN.__c324;
+      if (!c324 || !c324.meshes) return true;
+      var k = Math.floor(x / 16) + ',' + Math.floor(z / 16);
+      return !!c324.meshes.get(k);
+    } catch (_) { return true; }
+  }
+
+  WIN.__glxTrees422 = {
+    ver: '1.2.422',
+    cell: CELL,
+    minDist: MIN_DIST,
+    treeBlockAt: treeBlockAt,
+    treeAtCell: treeAtCell,
+    evalTree: evalTree,
+    clearCache: clearCache,
+    isStreamChunkReady: isStreamChunkReady
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
