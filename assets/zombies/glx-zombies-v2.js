@@ -43,7 +43,7 @@ function clamp(v,a,b){return v<a?a:v>b?b:v;}
 function attach(c,G,H){
   var T=c.THREE;
   var s=S={c:c,G:G,H:H,T:T,group:G.group,mods:{},disposed:false,hudDirty:true,subs:[],
-    perf:{n:0,sum:0,max:0},perkBuys:{},perkLimit:RULES.perkLimit,dropCount:0,bag:[],
+    perf:{n:0,sum:0,max:0},perkBuys:{},perkTiers:{},perkLimit:RULES.perkLimit,dropCount:0,bag:[],
     barrierPts:0,burns:[],flames:[],fx:[],tracers:[],milestones:[],lastMs:0,
     webCd:0,invuln:0,quest:{step:0,count:0,done:{},complete:false},repairHold:0};
   G.v2=s;
@@ -135,7 +135,9 @@ function attach(c,G,H){
     return false;
   }
   s.sfx=sfx;
-  function jingle(P){
+  function jingle(P,tier){
+    if(tier===2&&optionalSting('perk_tier2_upgrade',{id:P.id,tier:2}))return;
+    if(tier===3&&optionalSting('perk_tier3_max_upgrade',{id:P.id,tier:3}))return;
     var fn=hooks.jingles[P.jingleId];
     if(fn){fn({id:P.id,jingleId:P.jingleId},c);return;}
     if(c.audio&&c.audio.cue('muzic.'+P.jingleId,{id:P.id}))return;
@@ -301,7 +303,7 @@ function attach(c,G,H){
     for(var i=0;i<perks.length;i++){
       var P=DATA.PERKS[perks[i]];
       if(P&&P.effect.phoenix){
-        var ph=P.effect.phoenix;removePerk(P.id);pl.health=Math.round(pl.maxHealth*ph.restore);
+        var ph=perkTierEffect(P,tierOf(P.id)).phoenix;removePerk(P.id);pl.health=Math.round(pl.maxHealth*ph.restore);
         s.invuln=ph.invuln;shockRing(ph.radius,1e9,0,0xff7bd5,false);
         H.banner(P.name.toUpperCase(),'Risen again',2.5);c.api.emit('v2:revive',{perk:P.id});return true;
       }
@@ -310,7 +312,7 @@ function attach(c,G,H){
       P=DATA.PERKS[perks[i]];
       if(P&&P.effect.revive){
         // Second Wind clears the other perks, as the classic solo self-revive does.
-        c.game.perks.length=0;refreshMods();guns.trim();
+        c.game.perks.length=0;s.perkTiers={};refreshMods();guns.trim();
         pl.health=pl.maxHealth;s.invuln=3;shockRing(6,0,3,0x62c9ff);
         H.banner(P.name.toUpperCase(),'Back on your feet',2.5);c.api.emit('v2:revive',{perk:P.id});return true;
       }
@@ -331,10 +333,14 @@ function attach(c,G,H){
 
   // ---------- perks ----------
   function has(id){return c.game.perks.indexOf(id)>=0;}
+  // Perk tiers: 0 = not owned, 1..3. An owned perk without a recorded tier counts as Tier I.
+  var PERK_MAX=DATA.PERK_MAX_TIER||3,ROMAN=['','I','II','III','IV','V'];
+  function tierOf(id){return has(id)?(s.perkTiers[id]||1):0;}
+  function perkTierEffect(P,tier){return DATA.perkTierEffect(P,Math.max(1,tier));}
   function refreshMods(){
     var m={regenDelay:RULES.health.regenDelay,regenScale:1},mh=RULES.health.base;
     c.game.perks.forEach(function(id){
-      var E=DATA.PERKS[id]&&DATA.PERKS[id].effect;if(!E)return;
+      var E=DATA.PERKS[id]&&perkTierEffect(DATA.PERKS[id],tierOf(id));if(!E)return;
       for(var k in E){
         var v=E[k];
         if(k==='maxHealth')mh=Math.max(mh,v);
@@ -350,22 +356,29 @@ function attach(c,G,H){
     s.refreshSpeed();s.guns.refreshMods();
     s.hudDirty=true;
   }
+  // Buys the perk at Tier I, or upgrades an owned perk to Tier II / Tier III.
   function grantPerk(id,free){
     var P=DATA.PERKS[id];
-    if(!P||has(id))return false;
-    if(c.game.perks.length>=s.perkLimit){deny('PERK LIMIT REACHED',s.perkLimit+' perks max');return false;}
-    if(P.maxBuys&&(s.perkBuys[id]||0)>=P.maxBuys){deny('SOLD OUT',P.name);return false;}
-    if(!free&&!H.spend(P.cost))return false;
-    s.perkBuys[id]=(s.perkBuys[id]||0)+1;
-    c.game.perks.push(id);refreshMods();
-    jingle(P);
-    if(!free)H.banner(P.name.toUpperCase(),P.desc,1.8);
-    c.api.emit('v2:perk',{id:id,iconId:P.iconId,jingleId:P.jingleId,free:!!free});
+    if(!P)return false;
+    var cur=tierOf(id),next=cur+1;
+    if(next>PERK_MAX)return false;
+    if(cur===0){
+      if(c.game.perks.length>=s.perkLimit){deny('PERK LIMIT REACHED',s.perkLimit+' perks max');return false;}
+      if(P.maxBuys&&(s.perkBuys[id]||0)>=P.maxBuys){deny('SOLD OUT',P.name);return false;}
+    }
+    if(!free&&!H.spend(DATA.perkTierCost(P,next)))return false;
+    if(cur===0){s.perkBuys[id]=(s.perkBuys[id]||0)+1;c.game.perks.push(id);}
+    s.perkTiers[id]=next;
+    refreshMods();
+    jingle(P,next);
+    if(!free||next>1)H.banner(next===1?P.name.toUpperCase():P.name.toUpperCase()+' '+ROMAN[next],DATA.perkTierDesc(P,next),1.8);
+    c.api.emit('v2:perk',{id:id,iconId:P.iconId,jingleId:P.jingleId,tier:next,free:!!free});
+    s.hudDirty=true;
     return true;
   }
   function removePerk(id){
     var i=c.game.perks.indexOf(id);if(i<0)return;
-    c.game.perks.splice(i,1);refreshMods();guns.trim();
+    c.game.perks.splice(i,1);delete s.perkTiers[id];refreshMods();guns.trim();
   }
   function deny(a,b){H.cue('denied');H.banner(a,b,1.4);}
   s.grantPerk=grantPerk;s.removePerk=removePerk;
@@ -557,7 +570,7 @@ function attach(c,G,H){
     if((d=near(papSpot.x,papSpot.y,papSpot.z,2.5,0))>=0){bestD=d;best=papSpot;kind='pap';}
     for(i=0;i<interactables.length;i++){
       o=interactables[i];
-      if(o.type==='perk'&&has(o.id))continue;
+      if(o.type==='perk'&&tierOf(o.id)>=PERK_MAX)continue;
       if(o.type==='custom'&&(o.used||o.step!==s.quest.step||s.quest.complete))continue;
       if((d=near(o.x,o.y,o.z,o.range,0))>=0){bestD=d;best=o;kind=o.type;}
     }
@@ -583,8 +596,13 @@ function attach(c,G,H){
         break;
       case 'pap':
         w=c.weapons[c.gunId];
-        set(r,'pap','pap',w.packed?null:RULES.papCost,w.packed?'Weapon already upgraded':'Pack-a-Punch',usePap);
-        r.subtitle=w.packed?w.name:'Upgrade to '+s.guns.defs[w.id].pap.name;break;
+        var pt=papTierOf(w),pmax=RULES.papMaxTier||5;
+        if(pt>=pmax){set(r,'pap','pap',null,'Pack-a-Punch MAX TIER V',usePap);r.subtitle=w.name;r.disabled=true;}
+        else{
+          set(r,'pap','pap',RULES.papTiers[pt].cost,pt===0?'Pack-a-Punch':'Upgrade Pack-a-Punch '+ROMAN[pt+1],usePap);
+          r.subtitle=(pt===0?'Upgrade to ':'Upgrade ')+s.guns.defs[w.id].pap.name+(pt===0?'':' '+ROMAN[pt+1]);
+        }
+        break;
       case 'wall':
         w=c.weapons[best.gun];var def=s.guns.defs[best.gun];r.weapon=String(best.gun);
         if(!w.owned){set(r,'wall',best.id,best.cost,'Buy '+def.name,useWall);r.subtitle=modeText(def);}
@@ -594,9 +612,10 @@ function attach(c,G,H){
         }
         break;
       case 'perk':
-        var P=best.def,lim=c.game.perks.length>=s.perkLimit,sold=P.maxBuys&&(s.perkBuys[P.id]||0)>=P.maxBuys;
-        set(r,'perk',P.id,P.cost,sold?P.name+' (sold out)':'Buy '+P.name,usePerk);
-        r.perk=P.hud;r.subtitle=lim?'Perk limit '+s.perkLimit+' reached':P.desc;break;
+        var P=best.def,cur=tierOf(P.id),next=cur+1;
+        var lim=cur===0&&c.game.perks.length>=s.perkLimit,sold=cur===0&&P.maxBuys&&(s.perkBuys[P.id]||0)>=P.maxBuys;
+        set(r,'perk',P.id,DATA.perkTierCost(P,next),sold?P.name+' (sold out)':cur===0?'Buy '+P.name:'Upgrade '+P.name+' '+ROMAN[next],usePerk);
+        r.perk=P.hud;r.subtitle=lim?'Perk limit '+s.perkLimit+' reached':DATA.perkTierDesc(P,next);break;
       case 'trap':
         var tp=Wd.trap;
         set(r,'custom',best.id,tp.state==='ready'?tp.def.cost:null,tp.state==='ready'?'Activate '+tp.def.name:tp.state==='active'?tp.def.name+' active':tp.def.name+' recharging',useTrap);
@@ -626,15 +645,24 @@ function attach(c,G,H){
     guns.refill(d.gun);
   }
   function usePerk(){grantPerk(this.data.id,false);}
+  function papTierOf(w){if(!w)return 0;var t=w.papTier|0;if(t>0)return Math.min(RULES.papMaxTier||5,t);return w.packed?1:0;}
   function usePap(){
-    var w=c.weapons[c.gunId];
-    if(w.packed){H.cue('denied');return;}
-    if(!H.spend(RULES.papCost))return;
+    var w=c.weapons[c.gunId],pt=papTierOf(w);
+    if(pt>=(RULES.papMaxTier||5)){H.cue('denied');return;}
+    if(!H.spend(RULES.papTiers[pt].cost))return;
     guns.pack(w.id);c.game.packCount=(c.game.packCount||0)+1;
-    H.cue('packAPunch',{phase:'jingle'});
-    H.banner('PACK-A-PUNCH',w.name,2.5);
+    var nt=papTierOf(w);
+    H.cue('packAPunch',{phase:'jingle',tier:nt});
+    H.banner('PACK-A-PUNCH '+ROMAN[nt],w.name,2.5);
     questEvent('pack');
   }
+  // Optional studio stings (Muzic). Plays only when the audio loader has the file installed.
+  function optionalSting(name,data){
+    var A=W.__glxZombiesAudio;
+    if(A&&A.playOptionalSting){try{return !!A.playOptionalSting(name,data);}catch(e){return false;}}
+    return false;
+  }
+  function papTierSting(tier){return optionalSting('pap_tier'+tier+'_upgrade',{tier:tier});}
   function useTrap(){
     var t=Wd.trap;if(t.state!=='ready'){H.cue('denied');return;}
     if(!H.spend(t.def.cost))return;
@@ -884,9 +912,9 @@ function attach(c,G,H){
   c.v2hud={
     weapon:function(a){
       var d=s.guns.defs[a.id];
-      return {id:a.id,name:d.name,upgradedName:d.pap.name,kind:d.profile===212?'pistol':'rifle',clip:a.ammo,reserve:a.reserve,mag:a.capacity,upgraded:a.packed,reloadMs:a.reloadTotal*1000};
+      return {id:a.id,name:d.name,upgradedName:d.pap.name,kind:d.profile===212?'pistol':'rifle',clip:a.ammo,reserve:a.reserve,mag:a.capacity,upgraded:a.packed,papTier:papTierOf(a),reloadMs:a.reloadTotal*1000};
     },
-    perks:function(){return c.game.perks.map(function(id){return DATA.PERKS[id]?DATA.PERKS[id].hud:id;});},
+    perks:function(){return c.game.perks.map(function(id){return {id:DATA.PERKS[id]?DATA.PERKS[id].hud:id,tier:tierOf(id)};});},
     prompt:function(p,cfg){
       if(p.perk)cfg.perk=p.perk;
       if(p.weapon!==undefined){var d=s.guns.defs[p.weapon];if(d)cfg.weapon={id:d.id,name:d.name,kind:d.profile===212?'pistol':'rifle'};}
@@ -969,7 +997,7 @@ function attach(c,G,H){
     if(e.v2hidden&&e.state!=='barrier')e.v2hidden=false;
   };
   s.snapshot=function(){
-    return {perks:c.game.perks.slice(),perkLimit:s.perkLimit,guns:guns.slots(),health:pl.health,maxHealth:pl.maxHealth,
+    return {perks:c.game.perks.slice(),perkTiers:Object.assign({},s.perkTiers),perkLimit:s.perkLimit,guns:guns.slots(),health:pl.health,maxHealth:pl.maxHealth,
       barriers:Wd.barrierList.map(function(b){return {id:b.data.id,boards:b.boards};}),
       walls:Wd.walls.map(function(w){return {id:w.id,gun:w.gun,x:w.x,y:w.y,z:w.z,zone:w.zone};}),
       trap:Wd.trap&&Wd.trap.state,box:{state:G.box.state,index:G.box.index,uses:G.box.uses,weapon:G.box.weapon},

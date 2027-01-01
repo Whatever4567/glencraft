@@ -223,12 +223,6 @@ var PERK_ART = {
     '<path d="M19 12.5c0-2 10-2 10 0" fill="none" stroke="#e6f5b8" stroke-width="1.2"/>' +
     '<path d="M18 24v7M24 24v7M30 24v7" stroke="#f3e2a8" stroke-width="2.4" ' + S_ + '/>' +
     '<path d="M22.5 19.5h3v3h-3Z" fill="#c9a25a"/>'),
-  // Quickdraw: iron sight ring with a snap-drawn revolver hammer.
-  quickdraw: seal('qd', '#3fd6c8', '#08332f',
-    '<circle cx="24" cy="24" r="10" fill="none" stroke="#d6fffa" stroke-width="1.6"/>' +
-    '<path d="M24 10v5M24 33v5M10 24h5M33 24h5" stroke="#d6fffa" stroke-width="1.6" ' + S_ + '/>' +
-    '<circle cx="24" cy="24" r="1.8" fill="#ff5a3c"/>' +
-    '<path d="M14 12.5c3 1 4.5 2.5 5 5M34 35.5c-3-1-4.5-2.5-5-5" fill="none" stroke="#8ff0e6" stroke-width="1.2" ' + S_ + '/>'),
   // Bare Knuckle: clenched fist wrapped in tape, knuckle studs.
   bareknuckle: seal('bk', '#e07b5a', '#3f1a10',
     '<path d="M14 22v-3.5a2.5 2.5 0 0 1 5 0V17a2.5 2.5 0 0 1 5 0 2.5 2.5 0 0 1 5 0 2.5 2.5 0 0 1 5 0V27c0 5.5-3.5 9-9 9h-4c-4 0-7-3-7-7Z" fill="#c98a66" stroke="#ffe0cf" stroke-width="1.1" ' + S_ + '/>' +

@@ -114,6 +114,9 @@
     if (obj.upgraded !== undefined) g.upgraded = !!obj.upgraded;
     if (obj.packed !== undefined) g.upgraded = !!obj.packed;
     if (obj.pap !== undefined) g.upgraded = !!obj.pap;
+    if (obj.papTier !== undefined) g.papTier = Math.max(0, Math.min(5, Math.floor(num(obj.papTier, 0))));
+    else if (obj.upgraded !== undefined || obj.packed !== undefined || obj.pap !== undefined) g.papTier = g.upgraded ? (g.papTier || 1) : 0;
+    if (g.papTier) g.upgraded = true;
     return g;
   }
   function ammo(v) { return v === Infinity ? Infinity : Math.max(0, Math.floor(num(v, 0))); }
@@ -313,6 +316,8 @@
     if (refs.weaponIcon.__gzIcon !== iconKey) { refs.weaponIcon.innerHTML = icon(g); refs.weaponIcon.__gzIcon = iconKey; }
     text(refs.clip,ammoText(g.clip)); text(refs.reserve,ammoText(g.reserve));
     cls(refs.weapon,'gz-upgraded',g.upgraded);
+    var papEl = refs.weapon.querySelector('.gz-pap'), pt = g.upgraded ? (g.papTier || 1) : 0;
+    if (papEl) { var papTxt = pt ? 'PaP ' + ['','I','II','III','IV','V'][pt] : 'PACK-A-PUNCH'; if (papEl.textContent !== papTxt) papEl.textContent = papTxt; }
     cls(refs.weapon,'gz-empty',g.clip <= 0);
     cls(refs.weapon,'gz-low',g.clip > 0 && g.clip <= Math.max(1,Math.floor(g.mag * 0.25)));
     cls(refs.weapon,'gz-reloading',S.reloading);
@@ -734,14 +739,19 @@
     }
     return S.points;
   }
+  var TIER_ROMAN=['','I','II','III'];
   function setPerks(list) {
-    var next=[];
-    (Array.isArray(list)?list:[]).forEach(function(v){var id=perkId(v);if(id&&next.indexOf(id)<0)next.push(id);});
-    var old=S.perks;S.perks=next;
+    var next=[],tiers={};
+    (Array.isArray(list)?list:[]).forEach(function(v){var id=perkId(v);if(id&&next.indexOf(id)<0){next.push(id);var t=v&&typeof v==='object'?Math.floor(num(v.tier,1)):1;tiers[id]=Math.max(1,Math.min(3,t));}});
+    var old=S.perks;S.perks=next;S.perkTiers=tiers;
     if(!root)return;
     PERK_IDS.forEach(function(id){
-      var owned=next.indexOf(id)>=0;
-      cls(refs.perk[id],'gz-owned',owned);
+      var owned=next.indexOf(id)>=0,el=refs.perk[id];
+      cls(el,'gz-owned',owned);
+      if(el){
+        if(owned){var rt=TIER_ROMAN[tiers[id]||1];if(el.getAttribute('data-tier')!==rt)el.setAttribute('data-tier',rt);}
+        else if(el.hasAttribute('data-tier'))el.removeAttribute('data-tier');
+      }
       if(owned&&old.indexOf(id)<0)anim(refs.perk[id],'perk');
     });
     cls(refs.perks,'gz-has',next.length>0);

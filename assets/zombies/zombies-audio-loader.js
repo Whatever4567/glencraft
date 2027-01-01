@@ -7,7 +7,7 @@
   var FADE = 2.5;
 
   // Number of variants behind every event. Audio files are numbered _01; box, crossbow and perks _1.
-  var COUNTS = { 'zombie_male_growl': 8, 'zombie_male_breath': 8, 'zombie_male_moan_distant': 8, 'zombie_male_snarl_close': 8, 'zombie_male_attack_scream': 8, 'zombie_male_pain': 8, 'zombie_male_death_gurgle': 8, 'zombie_female_growl': 8, 'zombie_female_breath': 8, 'zombie_female_moan_distant': 8, 'zombie_female_snarl_close': 8, 'zombie_female_attack_scream': 8, 'zombie_female_pain': 8, 'zombie_female_death_gurgle': 8, 'zombie_brute_growl': 5, 'zombie_brute_breath': 5, 'zombie_brute_moan_distant': 5, 'zombie_brute_snarl_close': 5, 'zombie_brute_attack_scream': 5, 'zombie_brute_pain': 5, 'zombie_brute_death_gurgle': 5, 'zombie_runner_growl': 5, 'zombie_runner_breath': 5, 'zombie_runner_moan_distant': 5, 'zombie_runner_snarl_close': 5, 'zombie_runner_attack_scream': 5, 'zombie_runner_pain': 5, 'zombie_runner_death_gurgle': 5, 'zombie_crawler_growl': 5, 'zombie_crawler_breath': 5, 'zombie_crawler_moan_distant': 5, 'zombie_crawler_snarl_close': 5, 'zombie_crawler_attack_scream': 5, 'zombie_crawler_pain': 5, 'zombie_crawler_death_gurgle': 5, 'hellhound_bark': 8, 'hellhound_snarl': 6, 'hellhound_pant': 4, 'hellhound_bite_snap': 5, 'hellhound_yelp': 6, 'hellhound_death': 5, 'hellhound_spawn': 3, 'gore_bullet_flesh': 8, 'gore_headshot': 6, 'gore_limb_tear': 5, 'gore_melee_hit': 6, 'barricade_rip': 6, 'barricade_repair': 5, 'gun1_fire': 4, 'gun1_pap_fire': 4, 'gun2_fire': 5, 'gun2_pap_fire': 5, 'gun1_reload': 2, 'gun2_reload': 2, 'amb_drone_loop': 1, 'amb_flicker_buzz_loop': 1, 'amb_wind_loop': 1, 'lava_crackle_loop': 1, 'amb_distant_scream': 6, 'amb_glass_crunch': 5, 'amb_far_bang': 6, 'round_start': 2, 'round_end': 2, 'dog_round_start': 2, 'dog_round_end': 2, 'game_over': 2, 'music_tension_loop': 1, 'pack_a_punch_jingle': 2, 'pack_a_punch_upgrade': 2, 'powerup_pickup': 2, 'points_gain': 3, 'buy_confirm': 3, 'buy_denied': 3, 'perk_drink': 2, 'perks/perk_ironclad_idle_loop': 1, 'perks/perk_ironclad_buy': 2, 'perks/perk_slick_hands_idle_loop': 1, 'perks/perk_slick_hands_buy': 2, 'perks/perk_hair_trigger_idle_loop': 1, 'perks/perk_hair_trigger_buy': 2, 'perks/perk_revive_core_idle_loop': 1, 'perks/perk_revive_core_buy': 2, 'perks/perk_highland_stride_idle_loop': 1, 'perks/perk_highland_stride_buy': 2, 'perks/perk_shock_pulse_idle_loop': 1, 'perks/perk_shock_pulse_buy': 2, 'box/spin': 3, 'box/lid_creak': 3, 'box/lid_close': 2, 'box/cycle_tick': 4, 'box/reveal_choir': 3, 'box/teddy_laugh': 3, 'box/teddy_shake': 3, 'box/fly_off': 3, 'box/land_thud': 3, 'crossbow/draw_release': 4, 'crossbow/flight': 4, 'crossbow/impact': 4, 'crossbow/burn_loop': 3, 'crossbow/burn_scream_male': 2, 'crossbow/burn_scream_female': 2 };
+  var COUNTS = { 'zombie_male_growl': 8, 'zombie_male_breath': 8, 'zombie_male_moan_distant': 8, 'zombie_male_snarl_close': 8, 'zombie_male_attack_scream': 8, 'zombie_male_pain': 8, 'zombie_male_death_gurgle': 8, 'zombie_female_growl': 8, 'zombie_female_breath': 8, 'zombie_female_moan_distant': 8, 'zombie_female_snarl_close': 8, 'zombie_female_attack_scream': 8, 'zombie_female_pain': 8, 'zombie_female_death_gurgle': 8, 'zombie_brute_growl': 5, 'zombie_brute_breath': 5, 'zombie_brute_moan_distant': 5, 'zombie_brute_snarl_close': 5, 'zombie_brute_attack_scream': 5, 'zombie_brute_pain': 5, 'zombie_brute_death_gurgle': 5, 'zombie_runner_growl': 5, 'zombie_runner_breath': 5, 'zombie_runner_moan_distant': 5, 'zombie_runner_snarl_close': 5, 'zombie_runner_attack_scream': 5, 'zombie_runner_pain': 5, 'zombie_runner_death_gurgle': 5, 'zombie_crawler_growl': 5, 'zombie_crawler_breath': 5, 'zombie_crawler_moan_distant': 5, 'zombie_crawler_snarl_close': 5, 'zombie_crawler_attack_scream': 5, 'zombie_crawler_pain': 5, 'zombie_crawler_death_gurgle': 5, 'hellhound_bark': 8, 'hellhound_snarl': 6, 'hellhound_pant': 4, 'hellhound_bite_snap': 5, 'hellhound_yelp': 6, 'hellhound_death': 5, 'hellhound_spawn': 3, 'gore_bullet_flesh': 8, 'gore_headshot': 6, 'gore_limb_tear': 5, 'gore_melee_hit': 6, 'barricade_rip': 6, 'barricade_repair': 5, 'gun1_fire': 4, 'gun1_pap_fire': 4, 'gun2_fire': 5, 'gun2_pap_fire': 5, 'gun1_reload': 2, 'gun2_reload': 2, 'amb_drone_loop': 1, 'amb_flicker_buzz_loop': 1, 'amb_wind_loop': 1, 'lava_crackle_loop': 1, 'amb_distant_scream': 6, 'amb_glass_crunch': 5, 'amb_far_bang': 6, 'round_start': 2, 'round_end': 2, 'dog_round_start': 2, 'dog_round_end': 2, 'game_over': 2, 'music_tension_loop': 1, 'pack_a_punch_jingle': 2, 'pack_a_punch_upgrade': 2, 'powerup_pickup': 2, 'points_gain': 3, 'buy_confirm': 3, 'buy_denied': 3, 'perk_drink': 2, 'perks/perk_ironclad_idle_loop': 1, 'perks/perk_ironclad_buy': 1, 'perks/perk_slick_hands_idle_loop': 1, 'perks/perk_slick_hands_buy': 1, 'perks/perk_hair_trigger_idle_loop': 1, 'perks/perk_hair_trigger_buy': 1, 'perks/perk_revive_core_idle_loop': 1, 'perks/perk_revive_core_buy': 1, 'perks/perk_highland_stride_idle_loop': 1, 'perks/perk_highland_stride_buy': 1, 'perks/perk_shock_pulse_idle_loop': 1, 'perks/perk_packhorse_idle_loop': 1, 'perks/perk_packhorse_buy': 1, 'perks/perk_bareknuckle_idle_loop': 1, 'perks/perk_bareknuckle_buy': 1, 'perks/perk_hawkeye_idle_loop': 1, 'perks/perk_hawkeye_buy': 1, 'perks/perk_staticflux_idle_loop': 1, 'perks/perk_staticflux_buy': 1, 'perks/perk_frostweb_idle_loop': 1, 'perks/perk_frostweb_buy': 1, 'perks/perk_everafter_idle_loop': 1, 'perks/perk_everafter_buy': 1, 'perks/perk_shock_pulse_buy': 1, 'box/spin': 3, 'box/lid_creak': 3, 'box/lid_close': 2, 'box/cycle_tick': 4, 'box/reveal_choir': 3, 'box/teddy_laugh': 3, 'box/teddy_shake': 3, 'box/fly_off': 3, 'box/land_thud': 3, 'crossbow/draw_release': 4, 'crossbow/flight': 4, 'crossbow/impact': 4, 'crossbow/burn_loop': 3, 'crossbow/burn_scream_male': 2, 'crossbow/burn_scream_female': 2 };
   var CACHE_BUDGET = 64 * 1024 * 1024;
   var VARIANTS = Object.create(null);
   Object.keys(COUNTS).forEach(function (key) {
@@ -43,15 +43,15 @@
   ['crossbow', '4014', 'xb_banishment', 'reiver crossbow', 'reiver cataclysm', 'it.crossbow', 'firebolt'].forEach(function (k) { CROSSBOW_IDS[k] = true; });
   var PERKS = Object.assign(Object.create(null), {
     ironclad: 'ironclad', ironheart: 'ironclad', juggernaut: 'ironclad', juggernog: 'ironclad', jugg: 'ironclad',
-    ironbark: 'ironclad', packhorse: 'ironclad', bareknuckle: 'ironclad',
+    ironbark: 'ironclad', packhorse: 'packhorse', bareknuckle: 'bareknuckle',
     slickhands: 'slick_hands', quickhand: 'slick_hands', sleight: 'slick_hands', speedcola: 'slick_hands',
-    quickdraw: 'slick_hands', frostweb: 'slick_hands',
+    frostweb: 'frostweb',
     twinshot: 'hair_trigger', doublefire: 'hair_trigger', doubletap: 'hair_trigger',
-    hairtrigger: 'hair_trigger', hawkeye: 'hair_trigger',
+    hairtrigger: 'hair_trigger', hawkeye: 'hawkeye',
     revivecore: 'revive_core', revive: 'revive_core', quickrevive: 'revive_core',
-    secondwind: 'revive_core', everafter: 'revive_core',
+    secondwind: 'revive_core', everafter: 'everafter',
     highlandstride: 'highland_stride', staminup: 'highland_stride', stamina: 'highland_stride',
-    shockpulse: 'shock_pulse', shockproof: 'shock_pulse', staticflux: 'shock_pulse',
+    shockpulse: 'shock_pulse', shockproof: 'shock_pulse', staticflux: 'staticflux',
     drink: 'drink'
   });
 
@@ -351,7 +351,7 @@
     var context = audio;
     var stored = packedBytes[name];
     var p = (stored ? Promise.resolve(stored) : Promise.resolve().then(function () {
-      return W.fetch((typeof u === 'string' && /\.ogg$/.test(u) ? u + '?v=1.2.411' : u));
+      return W.fetch((typeof u === 'string' && /\.ogg$/.test(u) ? u + '?v=1.2.420' : u));
     }).then(function (r) {
       if (!r || !r.ok) throw new Error('Audio load failed: ' + u);
       return r.arrayBuffer();
@@ -1558,8 +1558,27 @@
     return boxPlan(!!isTeddy, mysteryBoxMusicMs()).map(function (c) { return { phase: c[0], ms: c[1], index: c[2] == null ? -1 : c[2] }; });
   }
 
-  function playPackAPunch(phase) {
+  // Optional studio stings for perk tiers and Pack-a-Punch tiers. A sting is requested only when it is
+  // listed here as installed, so a sting that has not shipped yet never causes a missing-file request.
+  var OPTIONAL_STINGS = Object.assign(Object.create(null), {
+    perk_tier2_upgrade: 'perks/perk_tier2_upgrade',
+    perk_tier3_max_upgrade: 'perks/perk_tier3_max_upgrade',
+    pap_tier1_upgrade: 'perks/pap_tier1_upgrade',
+    pap_tier2_upgrade: 'perks/pap_tier2_upgrade',
+    pap_tier3_upgrade: 'perks/pap_tier3_upgrade',
+    pap_tier4_upgrade: 'perks/pap_tier4_upgrade',
+    pap_tier5_upgrade: 'perks/pap_tier5_upgrade'
+  });
+  function playOptionalSting(name) {
+    var file = OPTIONAL_STINGS[name];
+    if (!file || !ready()) return false;
+    play(file, { volume: 0.78, priority: 7, group: 'perk', duck: true, musical: true, bus: 'jingle' });
+    return true;
+  }
+
+  function playPackAPunch(phase, tier) {
     if (!ready()) return no();
+    if (phase === 'jingle' && tier > 0 && playOptionalSting('pap_tier' + tier + '_upgrade')) return true;
     if (phase === 'jingle') return sfx('pack_a_punch_jingle', { volume: 0.78, priority: 7, group: 'pap', duck: true, musical: true, pitch: 0.015, level: 1 });
     if (phase === 'upgrade') { warmSetOf('gun1_pap'); warmSetOf('gun2_pap'); return sfx('pack_a_punch_upgrade', { volume: 0.78, priority: 7, group: 'pap-upgrade', duck: true, pitch: 0.02, level: 1 }); }
     return no();
@@ -1574,7 +1593,7 @@
     var p = perkKey(perkId);
     if (!p || !ready()) return no();
     if (p === 'drink') return sfx('perk_drink', { volume: 0.7, priority: 5, group: 'drink' });
-    return sfx('perks/perk_' + p + '_buy', { volume: 0.76, priority: 7, group: 'perk', duck: true, musical: true, pitch: 0.01, level: 1 });
+    return sfx('perks/perk_' + p + '_buy', { volume: 0.76, priority: 7, group: 'perk', duck: true, musical: true, pitch: 0, level: 1 });
   }
 
   // ---------- positional loops ----------
@@ -1822,7 +1841,8 @@
   }
 
   var api = {
-    init: init, setModeActive: setModeActive,
+    init: init, setModeActive: setModeActive, playOptionalSting: playOptionalSting,
+    optionalStings: function () { return Object.keys(OPTIONAL_STINGS); },
     playRoundStart: playRoundStart, playRoundEnd: playRoundEnd, playGameOver: playGameOver,
     playDogRoundStart: playDogRoundStart, playDogRoundEnd: playDogRoundEnd,
     playZombieDog: playZombieDog,
@@ -2063,7 +2083,7 @@
           zombieDog: function (d) { return playZombieDog(d && d.kind, d); },
           hellhound: function (d) { return playHellhound(d && d.kind, d); },
           mysteryBox: function (d) { return playMysteryBox(d.phase, d.dist != null || d.volume != null ? d : undefined); },
-          packAPunch: function (d) { return playPackAPunch(d.phase); },
+          packAPunch: function (d) { return playPackAPunch(d.phase, d.tier); },
           perk: function (d) { return playPerk(d.id); },
           points: function () { return playPoints(); },
           buy: function () { return playBuy(); },

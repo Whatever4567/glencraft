@@ -30,9 +30,35 @@ function createGunSystem(S) {
   }
 
   // ---------- stats ----------
+  // Pack-a-Punch tier: papTier 1..5; a legacy packed flag without a tier counts as Tier I.
+  var PAP_ROMAN=['','I','II','III','IV','V'];
+  function papTier(w){
+    if(!w)return 0;
+    var t=w.papTier|0;
+    if(t>0)return Math.min(DATA.RULES.papMaxTier||5,t);
+    return w.packed?1:0;
+  }
+  function scaleProjectile(pr,dmg){
+    var q=Object.assign({},pr);
+    if(q.splash)q.splash=Object.assign({},q.splash,{damage:q.splash.damage*dmg});
+    if(q.burn)q.burn=Object.assign({},q.burn,{dps:q.burn.dps*dmg});
+    return q;
+  }
   function profile(w){
-    var g=defs[w.id];
-    return w.packed?Object.assign({},g,g.pap):g;
+    var g=defs[w.id],tier=papTier(w);
+    if(!tier)return g;
+    var p=Object.assign({},g,g.pap);
+    if(tier>1){
+      var T=DATA.RULES.papTiers[tier-1];
+      p.damage=g.pap.damage*T.damage;p.minDamage=g.pap.minDamage*T.damage;
+      p.mag=Math.round(g.pap.mag*T.ammo);p.reserve=Math.round(g.pap.reserve*T.ammo);
+      p.rpm=g.pap.rpm*T.rpm;p.reload=g.pap.reload*T.reload;
+      p.name=g.pap.name+' '+PAP_ROMAN[tier];
+      if(p.blast)p.blast=Object.assign({},p.blast,{damage:p.blast.damage*T.damage});
+      if(p.projectile)p.projectile=scaleProjectile(p.projectile,T.damage);
+    }
+    p.papTier=tier;
+    return p;
   }
   function applyStats(w){
     var p=profile(w);
@@ -46,7 +72,7 @@ function createGunSystem(S) {
     w.autoFire=p.mode==='auto';
   }
   function reset(w){
-    w.packed=false;applyStats(w);
+    w.packed=false;w.papTier=0;applyStats(w);
     w.ammo=w.capacity;w.reserve=w.reserveMax;
     w.cooldown=0;w.reloadLeft=0;w.reloadTotal=w.reloadDuration;w.autoReload=0;w.recoil=0;
     setPapLook(w,false);
@@ -484,11 +510,13 @@ function createGunSystem(S) {
 
   function pack(id){
     id=resolve(id);var w=c.weapons[id];
-    if(!w||w.packed)return false;
-    w.packed=true;applyStats(w);refillOne(w);
+    if(!w)return false;
+    var tier=papTier(w);
+    if(tier>=(DATA.RULES.papMaxTier||5))return false;
+    w.papTier=tier+1;w.packed=true;applyStats(w);refillOne(w);
     burstLeft=0;
     if(!defs[id].model.legacy)setPapLook(w,true);
-    c.api.emit('gun:pack',{id:id,weapon:api.snapshot(id),viewmodel:c.viewmodels[id]});
+    c.api.emit('gun:pack',{id:id,papTier:w.papTier,weapon:api.snapshot(id),viewmodel:c.viewmodels[id]});
     emitChanged();
     return true;
   }

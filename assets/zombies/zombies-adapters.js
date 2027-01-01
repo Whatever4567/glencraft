@@ -88,7 +88,7 @@
      if(changed('round',g.round))U.setRound(g.round,{animate:false,remaining:g.remaining||0});
      if(changed('remaining',g.remaining))U.setRemaining(g.remaining||0);
      if(changed('points',g.points))U.setPoints(g.points);
-     var key=[w.id,w.ammo,w.reserve,w.packed,w.reloadLeft>0].join('|');
+     var key=[w.id,w.ammo,w.reserve,w.packed,w.papTier||0,w.reloadLeft>0].join('|');
      if(c.v2hud){if(c.gameplay.v2.hudDirty){c.gameplay.v2.hudDirty=false;cache.weapon='';var sl=c.guns.all();U.setLoadout(sl.map(c.v2hud.weapon),c.guns.slots().indexOf(w.id));}
        if(changed('weapon',key)){var hw=c.v2hud.weapon(w);hw.reloading=w.reloadLeft>0;U.setWeapon(hw);}}
      else if(changed('weapon',key)){
@@ -100,7 +100,7 @@
      var health=Math.ceil(c.player.health)+'|'+c.player.maxHealth;
      if(changed('health',health))U.setHealth(Math.ceil(c.player.health),c.player.maxHealth);
      var perks=c.v2hud?c.v2hud.perks():g.perks.map(function(p){return perkMap[p];}).filter(Boolean);
-     if(changed('perks',perks.join(',')))U.setPerks(perks);
+     if(changed('perks',perks.map(function(p){return p&&typeof p==='object'?p.id+':'+p.tier:p;}).join(',')))U.setPerks(perks);
      var p=c.gameplay&&c.gameplay.prompt;
      var pk=p?[p.type,p.id,p.cost,p.label,p.state,p.subtitle,p.state==='rolling'?p.weapon:''].join('|'):'';
      if(pk!==promptKey){

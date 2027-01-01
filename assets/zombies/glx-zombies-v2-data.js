@@ -148,46 +148,72 @@ GUNS.forEach(function(g){var m=GUN_MODELS[g.key];if(m)g.model={key:m.file,length
 var ST='fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"';
 function perk(id,o){o.id=id;o.iconId='perk_'+id;o.jingleId='perk_'+id;return o;}
 var PERK_LIST=[
- perk('ironbark',{name:'Ironbark', legacyId:'juggernog', hud:'juggernaut', audio:'ironheart', cost:2500, color:'#ff5148',
+ perk('ironbark',{name:'Irn-Brawn', legacyId:'juggernog', hud:'juggernaut', audio:'ironheart', cost:2500, color:'#ff5148',
    desc:'Much more health', effect:{maxHealth:400, regenDelay:2.0},
+   tiers:[{cost:4000, desc:'More health still', effect:{maxHealth:500, regenDelay:1.8}},
+          {cost:6500, desc:'Maximum health', effect:{maxHealth:600, regenDelay:1.5}}],
    icon:'<path d="m24 5 15 7-2 21-13 10-13-10-2-21Z" '+ST+'/><path d="M21 14h6v7h7v6h-7v9h-6v-9h-7v-6h7Z" fill="currentColor"/>'}),
- perk('secondwind',{name:'Second Wind', legacyId:'quickrevive', hud:'quickrevive', audio:'revive', cost:500, color:'#62c9ff',
+ perk('secondwind',{name:'Lazarus Fizz', legacyId:'quickrevive', hud:'quickrevive', audio:'revive', cost:500, color:'#62c9ff',
    desc:'Get back up once, heal faster', maxBuys:3, effect:{regenDelay:1.4, regenScale:1.4, revive:true},
+   tiers:[{cost:1000, desc:'Get back up once, heal much faster', effect:{regenDelay:1.0, regenScale:1.9, revive:true}},
+          {cost:1500, desc:'Get back up once, heal at top speed', effect:{regenDelay:.7, regenScale:2.5, revive:true}}],
    icon:'<path d="M20 5h8v15h15v8H28v15h-8V28H5v-8h15Z" fill="currentColor"/>'}),
- perk('slickhands',{name:'Slick Hands', legacyId:'speedcola', hud:'sleight', audio:'quickhand', cost:3000, color:'#55d98b',
+ perk('slickhands',{name:'Quick-Flick Cola', legacyId:'speedcola', hud:'sleight', audio:'quickhand', cost:3000, color:'#55d98b',
    desc:'Reload twice as fast, rebuild faster', effect:{reload:.5, repair:.5},
+   tiers:[{cost:5000, desc:'Reload and rebuild even faster', effect:{reload:.4, repair:.4}},
+          {cost:8000, desc:'Fastest reloads and rebuilds', effect:{reload:.3, repair:.3}}],
    icon:'<path d="M38 20A15 15 0 0 0 11 14L7 20m0-11v12h12M10 29a15 15 0 0 0 27 5l4-6m0 11V27H29" '+ST+'/>'}),
- perk('hairtrigger',{name:'Hair Trigger', legacyId:'doubletap', hud:'doubletap', audio:'doublefire', cost:2000, color:'#ffc94d',
+ perk('hairtrigger',{name:'Double-Barrel Draft', legacyId:'doubletap', hud:'doubletap', audio:'doublefire', cost:2000, color:'#ffc94d',
    desc:'Faster fire and harder hits', effect:{rpm:1.33, damage:1.75},
+   tiers:[{cost:3500, desc:'Faster fire and much harder hits', effect:{rpm:1.5, damage:2.1}},
+          {cost:5500, desc:'Fastest fire and the hardest hits', effect:{rpm:1.7, damage:2.5}}],
    icon:'<path d="m17 5-9 21h9l-3 17 17-25h-10l5-13Zm17 2-5 15h7l-8 19 16-23h-9l6-11Z" fill="currentColor"/>'}),
- perk('highlandstride',{name:'Highland Stride', legacyId:'staminup', audio:'highlandstride', cost:2000, color:'#ff9a3c',
+ perk('highlandstride',{name:'Highland Rush', legacyId:'staminup', audio:'highlandstride', cost:2000, color:'#ff9a3c',
    desc:'Run faster and longer', effect:{speed:1.1, sprint:1.12},
+   tiers:[{cost:3500, desc:'Run faster and longer still', effect:{speed:1.16, sprint:1.2}},
+          {cost:5500, desc:'Top running speed and stamina', effect:{speed:1.22, sprint:1.28}}],
    icon:'<path d="M12 40h18l6-8-10-4-2-16h-8l-2 16Z" '+ST+'/><path d="M3 18h8M1 26h9" '+ST+'/>'}),
- perk('shockproof',{name:'Shockproof', anchor:'perk_shockproof', audio:'twinshot', cost:2000, color:'#c58cff',
+ perk('shockproof',{name:'Flak-Jacket Fizz', anchor:'perk_shockproof', audio:'twinshot', cost:2000, color:'#c58cff',
    desc:'Immune to blasts and falls, landing shockwave', effect:{blastImmune:true, fallImmune:true, landBlast:{radius:5, damage:400}},
+   tiers:[{cost:3500, desc:'Immune to blasts and falls, bigger landing shockwave', effect:{blastImmune:true, fallImmune:true, landBlast:{radius:6.5, damage:650}}},
+          {cost:5500, desc:'Immune to blasts and falls, huge landing shockwave', effect:{blastImmune:true, fallImmune:true, landBlast:{radius:8, damage:950}}}],
    icon:'<circle cx="24" cy="26" r="10" '+ST+'/><path d="M24 5v7M9 12l5 5M39 12l-5 5M4 27h6M38 27h6" '+ST+'/>'}),
- perk('packhorse',{name:'Packhorse', anchor:'perk_packhorse', audio:'ironclad', cost:4000, color:'#9bc53d',
+ perk('packhorse',{name:'Bandolier Brew', anchor:'perk_packhorse', audio:'ironclad', cost:4000, color:'#9bc53d',
    desc:'Carry a third weapon', effect:{extraSlots:1},
+   tiers:[{cost:7000, desc:'Carry a fourth weapon', effect:{extraSlots:2}},
+          {cost:11000, desc:'Carry a fifth weapon', effect:{extraSlots:3}}],
    icon:'<path d="M6 14h30M6 24h36M6 34h30M8 10v8M8 20v8M8 30v8" '+ST+'/>'}),
- perk('quickdraw',{name:'Quickdraw', anchor:'perk_quickdraw', audio:'slickhands', cost:1500, color:'#3fd6c8',
-   desc:'Aim down sights twice as fast', effect:{ads:2.4},
-   icon:'<circle cx="24" cy="24" r="12" '+ST+'/><path d="M24 4v10M24 34v10M4 24h8M36 24h8" '+ST+'/>'}),
- perk('bareknuckle',{name:'Bare Knuckle', anchor:'perk_bareknuckle', audio:'ironheart', cost:1500, color:'#e07b5a',
+ perk('bareknuckle',{name:'Brawler\'s Bitter', anchor:'perk_bareknuckle', audio:'ironheart', cost:1500, color:'#e07b5a',
    desc:'Crushing melee hits', effect:{melee:4},
+   tiers:[{cost:2500, desc:'Devastating melee hits', effect:{melee:6}},
+          {cost:4000, desc:'Maximum melee power', effect:{melee:8}}],
    icon:'<path d="M12 22v-6h6v-4h6v2h6v4h6v14c0 6-4 10-10 10H16c-3 0-4-3-4-6Z" '+ST+'/>'}),
- perk('hawkeye',{name:'Hawkeye', anchor:'perk_hawkeye', audio:'doublefire', cost:1500, color:'#f2f2f2',
+ perk('hawkeye',{name:'Bullseye Bourbon', anchor:'perk_hawkeye', audio:'doublefire', cost:1500, color:'#f2f2f2',
    desc:'Deadly headshots, steadier aim', effect:{head:1.6, spread:.6, assist:.9},
+   tiers:[{cost:2500, desc:'Deadlier headshots, steadier aim', effect:{head:2.0, spread:.45, assist:1.2}},
+          {cost:4000, desc:'Deadliest headshots, steadiest aim', effect:{head:2.5, spread:.3, assist:1.5}}],
    icon:'<path d="M4 24s8-12 20-12 20 12 20 12-8 12-20 12S4 24 4 24Z" '+ST+'/><circle cx="24" cy="24" r="5" fill="currentColor"/>'}),
- perk('staticflux',{name:'Static Flux', anchor:'perk_staticflux', audio:'twinshot', cost:2000, color:'#5b8cff',
+ perk('staticflux',{name:'Kilowatt Kola', anchor:'perk_staticflux', audio:'twinshot', cost:2000, color:'#5b8cff',
    desc:'Reloading shocks nearby zombies', effect:{reloadShock:{radius:6, damage:350, stun:2}},
+   tiers:[{cost:3500, desc:'Reloading shocks a wider area harder', effect:{reloadShock:{radius:8, damage:600, stun:3}}},
+          {cost:5500, desc:'Reloading shocks the whole horde nearby', effect:{reloadShock:{radius:10, damage:900, stun:4}}}],
    icon:'<path d="M26 4 12 28h10l-4 16 18-26H25Z" '+ST+'/>'}),
- perk('frostweb',{name:'Frostweb', anchor:'perk_frostweb', audio:'quickhand', cost:4000, color:'#b4f1ff',
+ perk('frostweb',{name:'Black-Ice Tonic', anchor:'perk_frostweb', audio:'quickhand', cost:4000, color:'#b4f1ff',
    desc:'Being hit traps and slows the horde', effect:{web:{radius:6, stun:3.5, cooldown:8}},
+   tiers:[{cost:7000, desc:'Being hit traps and slows a wider horde for longer', effect:{web:{radius:8, stun:5, cooldown:6}}},
+          {cost:11000, desc:'Being hit traps and slows the horde hardest', effect:{web:{radius:10, stun:6.5, cooldown:4.5}}}],
    icon:'<path d="M24 4v40M4 24h40M10 10l28 28M38 10 10 38" '+ST+'/><circle cx="24" cy="24" r="11" '+ST+'/>'}),
- perk('everafter',{name:'Everafter', anchor:'perk_everafter', audio:'revive', cost:2500, color:'#ff7bd5',
+ perk('everafter',{name:'Ember-Rise Rum', anchor:'perk_everafter', audio:'revive', cost:2500, color:'#ff7bd5',
    desc:'Rise again in a burst of fire and keep your perks', maxBuys:2, effect:{phoenix:{radius:10, invuln:4, restore:.6}},
+   tiers:[{cost:4500, desc:'Rise again in a bigger burst of fire and keep your perks', effect:{phoenix:{radius:13, invuln:6, restore:.8}}},
+          {cost:7000, desc:'Rise again in a huge burst of fire, fully healed, and keep your perks', effect:{phoenix:{radius:16, invuln:8, restore:1}}}],
    icon:'<path d="M24 42c-10 0-14-8-12-15 2-5 6-6 7-12 4 3 5 6 5 9 3-4 6-10 4-19 8 6 13 14 11 23-2 8-7 14-15 14Z" '+ST+'/>'})
 ];
+// 3-tier perk upgrades: tier 1 is the perk's own cost/effect/desc; tiers[0] and tiers[1] are Tier II and Tier III.
+var PERK_MAX_TIER=3;
+function perkTierCost(p,tier){return tier<=1?p.cost:p.tiers[tier-2].cost;}
+function perkTierEffect(p,tier){return tier<=1||!p.tiers?p.effect:p.tiers[tier-2].effect;}
+function perkTierDesc(p,tier){return tier<=1||!p.tiers?p.desc:p.tiers[tier-2].desc;}
 var PERKS={};PERK_LIST.forEach(function(p){p.hud=p.hud||p.id;PERKS[p.id]=p;});
 
 var POWERUPS = {
@@ -236,7 +262,6 @@ var ANCHORS = {
   perk_highlandstride:  {label:'Lower Mall',            x:12,   y:0, z:-48.5, ry:0,      zone:'north'},
   perk_shockproof: {label:'West Wing',             x:-38.5,y:0, z:-1,    ry:0,      zone:'west'},
   perk_packhorse:  {label:'East Wing',             x:38.5, y:0, z:-1,    ry:0,      zone:'east'},
-  perk_quickdraw:  {label:'Upper Mezzanine',       x:12,   y:5, z:19.5,  ry:PI,     zone:'upper'},
   perk_bareknuckle:{label:'West Wing',             x:-31.5,y:0, z:-12,   ry:PI/2,   zone:'west'},
   perk_hawkeye:    {label:'Upper Mezzanine',       x:-12,  y:5, z:19.5,  ry:PI,     zone:'upper'},
   perk_staticflux: {label:'East Wing',             x:31.5, y:0, z:-12,   ry:-PI/2,  zone:'east'},
@@ -282,7 +307,6 @@ var ROUTE_ANCHORS = {
   perk_highlandstride:{label:'Lower Mall', x:8.3, y:-5, z:-23.5, ry:-1.5708, zone:'start'},
   perk_shockproof:{label:'Lower Mall', x:-8.3, y:-5, z:-40, ry:1.5708, zone:'start'},
   perk_packhorse:{label:'Lower Mall', x:8.3, y:-5, z:-36, ry:-1.5708, zone:'start'},
-  perk_quickdraw:{label:'Lower Mall', x:-8.3, y:-5, z:-43.5, ry:1.5708, zone:'start'},
   perk_bareknuckle:{label:'Lower Mall', x:8.3, y:-5, z:-40, ry:-1.5708, zone:'start'},
   perk_hawkeye:{label:'Lower Mall', x:-4, y:-5, z:-48.8, ry:0, zone:'start'},
   perk_staticflux:{label:'Lower Mall', x:4, y:-5, z:-48.8, ry:0, zone:'start'},
@@ -353,7 +377,7 @@ var BARRIERS = [
 var MILESTONES = {
   every:5,
   pointsPerRound:400,
-  perkOrder:['ironbark','hairtrigger','slickhands','packhorse','highlandstride','shockproof','staticflux','frostweb','hawkeye','quickdraw','bareknuckle','secondwind','everafter'],
+  perkOrder:['ironbark','hairtrigger','slickhands','packhorse','highlandstride','shockproof','staticflux','frostweb','hawkeye','bareknuckle','secondwind','everafter'],
   fallbackPoints:2500,
   extras:{
     5:{maxAmmo:true},
@@ -374,12 +398,21 @@ var RULES = {
   burn:{maxFlamesPhone:6, maxFlamesDesktop:12, maxBurning:16},
   papCost:5000,
   papAmmoCost:4500,
+  // 5-tier Pack-a-Punch. Tier I is the gun's own pap block; higher tiers scale from those Tier I stats.
+  papMaxTier:5,
+  papTiers:[
+    {cost:5000, damage:1, ammo:1, rpm:1, reload:1},
+    {cost:10000, damage:1.25, ammo:1.15, rpm:1.05, reload:.95},
+    {cost:17500, damage:1.5, ammo:1.3, rpm:1.1, reload:.9},
+    {cost:27500, damage:1.8, ammo:1.45, rpm:1.15, reload:.85},
+    {cost:40000, damage:2.2, ammo:1.6, rpm:1.2, reload:.8}
+  ],
   barrier:{boards:6, tearTime:.9, bruteTearTime:.5, repairTime:.6, points:10, roundCapPerRound:50, roundCapMax:500, queue:4, sealLegacy:true},
   dogs:{strikeTime:.6, delay:1.2},
   drops:{chance:.04, perRound:4, life:30},
   rounds:{early:[0,6,8,13,18,24], countCap:120, activePhone:10, activeDesktop:16, minDelay:.35}
 };
 
-N.DATA = {GUNS:GUNS, PERKS:PERKS, POWERUPS:POWERUPS, BOX:BOX, ANCHORS:ANCHORS, WALLBUYS:WALLBUYS,
+N.DATA = {GUNS:GUNS, PERKS:PERKS, PERK_MAX_TIER:PERK_MAX_TIER, perkTierCost:perkTierCost, perkTierEffect:perkTierEffect, perkTierDesc:perkTierDesc, POWERUPS:POWERUPS, BOX:BOX, ANCHORS:ANCHORS, WALLBUYS:WALLBUYS,
   SHOP_MOUNT:SHOP_MOUNT, ROUTE_ANCHORS:ROUTE_ANCHORS, BOXSPOTS:BOXSPOTS, ROUTE_BOXSPOTS:ROUTE_BOXSPOTS, ROUTE_PAP:ROUTE_PAP, ROUTE_TRAP:ROUTE_TRAP, TRAP:TRAP, QUEST:QUEST, RULES:RULES, BARRIERS:BARRIERS, MILESTONES:MILESTONES};
 })(typeof window !== 'undefined' ? window : globalThis);

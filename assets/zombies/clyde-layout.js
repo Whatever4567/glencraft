@@ -48,7 +48,6 @@
   a('box_east', 11.4, 0, 52.0, Wp, 'Deichmann');
   a('box_west', 0.6, 0, 66.0, E, 'Barrhead Travel');
   a('perk_shockproof', 0.6, 0, 72.0, E, 'Closed Unit');
-  a('perk_quickdraw', 0.6, 0, 76.0, E, 'Closed Unit');
   // South end wall of the concourse (z = 104, faces north)
   a('lower_mall', 6.0, 0, 60.0, Nn, 'Main Concourse');
   a('trap_hall', 6.0, 0, 56.0, Ss, 'Main Concourse');
