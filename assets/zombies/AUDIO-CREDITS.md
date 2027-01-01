@@ -366,3 +366,87 @@ Other notes:
 | 851047 | Reverbera y0 7 - Female Voice - Sustained Slight Variation | REVERBERA | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://freesound.org/people/REVERBERA/sounds/851047/ |
 | 861827 | Creaking Metal Wire of Wooden Gate | qubodup | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://freesound.org/people/qubodup/sounds/861827/ |
 | 876576 | Anguished Zombie Moans 02 | MalikArsYasakani | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://freesound.org/people/MalikArsYasakani/sounds/876576/ |
+
+## Glencraft Zombies acoustics v3 credits
+
+The following recordings are from Freesound. Their download records list the [CC0 1.0 license](https://creativecommons.org/publicdomain/zero/1.0/). The recordings were edited, layered, filtered and mixed for Glencraft.
+
+The three music loops and two perk purchase chimes are original compositions rendered with FluidR3_GM by Frank Wen, available under the MIT license. No recording of the X-Files theme is used. Retain the existing game credits for other sounds that remain installed.
+
+| Freesound source | Recording page title | Author | Used for | License |
+|---|---|---|---|---|
+| [128772](https://freesound.org/s/128772/) | Anguish groans_female.wav by dmoran87 | dmoran87 | Zombie voices | CC0 1.0 |
+| [165393](https://freesound.org/s/165393/) | Machine Gun Shots Fast by ShawnyBoy | ShawnyBoy | Weapons | CC0 1.0 |
+| [165394](https://freesound.org/s/165394/) | Heavy Machine Gun by ShawnyBoy | ShawnyBoy | Weapons | CC0 1.0 |
+| [169810](https://freesound.org/s/169810/) | Female scream 01 by missozzy | missozzy | Zombie voices | CC0 1.0 |
+| [208893](https://freesound.org/s/208893/) | Scream, female x2 by peridactyloptrix | peridactyloptrix | Zombie voices | CC0 1.0 |
+| [240698](https://freesound.org/s/240698/) | Revolver Cocking.wav by ajoyce86 | ajoyce86 | Weapons | CC0 1.0 |
+| [256603](https://freesound.org/s/256603/) | Male Grunts by Kodack | Kodack | Zombie voices | CC0 1.0 |
+| [257358](https://freesound.org/s/257358/) | Male Aggressive Growls by Kodack | Kodack | Zombie voices | CC0 1.0 |
+| [257706](https://freesound.org/s/257706/) | GROANING.wav by vmgraw | vmgraw | Zombie voices | CC0 1.0 |
+| [267895](https://freesound.org/s/267895/) | Mosin Nagant Bolt (fast).wav by rammbostein | rammbostein | Weapons | CC0 1.0 |
+| [318973](https://freesound.org/s/318973/) | Shotgun - Fire.wav by AbuNijmeh | AbuNijmeh | Weapons | CC0 1.0 |
+| [330634](https://freesound.org/s/330634/) | Desert Eagle Gunshot by elliotlp | elliotlp | Weapons | CC0 1.0 |
+| [331240](https://freesound.org/s/331240/) | Plasma Rifle Gun Shots - Various by synthy95 | synthy95 | Weapons | CC0 1.0 |
+| [332846](https://freesound.org/s/332846/) | Dont look behind you.wav by carmsie | carmsie | Zombie voices | CC0 1.0 |
+| [344680](https://freesound.org/s/344680/) | Pain part 3: groan, torture, suffering, despair, man, male by kentspublicdomain | kentspublicdomain | Zombie voices | CC0 1.0 |
+| [347349](https://freesound.org/s/347349/) | rpg - zombie girl battle sounds.wav by mvVoiceActing | mvVoiceActing | Zombie voices | CC0 1.0 |
+| [369913](https://freesound.org/s/369913/) | whispering male by germanio | germanio | Zombie voices | CC0 1.0 |
+| [370344](https://freesound.org/s/370344/) | Pump Action Shotgun Cycle by Zott820 | Zott820 | Weapons | CC0 1.0 |
+| [370345](https://freesound.org/s/370345/) | Mosin Nagant Bolt Action Cycle by Zott820 | Zott820 | Weapons | CC0 1.0 |
+| [377737](https://freesound.org/s/377737/) | Female groaning creepy by BlueSiren | BlueSiren | Zombie voices | CC0 1.0 |
+| [386777](https://freesound.org/s/386777/) | Machine_Gun_Reload.wav by ken788 | ken788 | Weapons | CC0 1.0 |
+| [386780](https://freesound.org/s/386780/) | Machine_Gun_Shooting.wav by ken788 | ken788 | Weapons | CC0 1.0 |
+| [387153](https://freesound.org/s/387153/) | groan by adam.wav by seachangeau | seachangeau | Zombie voices | CC0 1.0 |
+| [396801](https://freesound.org/s/396801/) | Male Death 4 by scorpion67890 | scorpion67890 | Zombie voices | CC0 1.0 |
+| [411567](https://freesound.org/s/411567/) | Centerfire Rifle Gun Shot 01.wav by LilMati | LilMati | Weapons | CC0 1.0 |
+| [417688](https://freesound.org/s/417688/) | LightMachineGun1.wav by SuperPhat | SuperPhat | Weapons | CC0 1.0 |
+| [460036](https://freesound.org/s/460036/) | Man Screaming in Pain.wav by AlpacaGuy | AlpacaGuy | Zombie voices | CC0 1.0 |
+| [464993](https://freesound.org/s/464993/) | Male Angry Growl.wav by usamah | usamah | Zombie voices | CC0 1.0 |
+| [483536](https://freesound.org/s/483536/) | Centerfire Rifle Gun Shot 02.wav by LilMati | LilMati | Weapons | CC0 1.0 |
+| [486060](https://freesound.org/s/486060/) | R11-58-Loud Shotgun Blasts.wav by craigsmith | craigsmith | Weapons | CC0 1.0 |
+| [501560](https://freesound.org/s/501560/) | Single Action Revolver Cylinder Spinning.wav by shelbyshark | shelbyshark | Weapons | CC0 1.0 |
+| [514082](https://freesound.org/s/514082/) | Sci-Fi Weapon Charging 01.wav by Tim_Verberne | Tim_Verberne | Weapons | CC0 1.0 |
+| [520274](https://freesound.org/s/520274/) | Zisa, Pain to Death, Groan Long, Whisper, Hoarse, Bizarre_1.wav by h | hisoul | Zombie voices | CC0 1.0 |
+| [520282](https://freesound.org/s/520282/) | Zisa, Attack, Growl, High Pitched, Angry_7.wav by hisoul | hisoul | Zombie voices | CC0 1.0 |
+| [524738](https://freesound.org/s/524738/) | Sniper Rifle Instant Kill Shots 02 by LilMati | LilMati | Weapons | CC0 1.0 |
+| [528771](https://freesound.org/s/528771/) | Sci-Fi Energy Gun by ItsThatRoboGuy | ItsThatRoboGuy | Weapons | CC0 1.0 |
+| [541818](https://freesound.org/s/541818/) | Weapon_Revolver_Shots_Stereo.wav by Nox_Sound | Nox_Sound | Weapons | CC0 1.0 |
+| [542128](https://freesound.org/s/542128/) | Male increasing scream - horror yelling in pain.wav by gtrempe | gtrempe | Zombie voices | CC0 1.0 |
+| [554307](https://freesound.org/s/554307/) | Scared Male Heavy Breathing by casiba842 | casiba842 | Zombie voices | CC0 1.0 |
+| [556976](https://freesound.org/s/556976/) | Male Screams [1] by marc3122 | marc3122 | Zombie voices | CC0 1.0 |
+| [560591](https://freesound.org/s/560591/) | Z-Fem 03 - Roar.wav by angelkunev | angelkunev | Zombie voices | CC0 1.0 |
+| [570114](https://freesound.org/s/570114/) | Human_groan_female 03.mp3 by Vaporpup | Vaporpup | Zombie voices | CC0 1.0 |
+| [570115](https://freesound.org/s/570115/) | Human_groan_female 02.mp3 by Vaporpup | Vaporpup | Zombie voices | CC0 1.0 |
+| [570116](https://freesound.org/s/570116/) | Human_groan_female 01.mp3 by Vaporpup | Vaporpup | Zombie voices | CC0 1.0 |
+| [572452](https://freesound.org/s/572452/) | Female Heavy Breathing - In Pain.wav by Vanalosswen | Vanalosswen | Zombie voices | CC0 1.0 |
+| [612699](https://freesound.org/s/612699/) | INFECTED ZOMBIE MAN DYING GROWL by spootyskater | spootyskater | Zombie voices | CC0 1.0 |
+| [653098](https://freesound.org/s/653098/) | Human-suffocating-breaths-female-01.WAV by roisin.gleeson | roisin.gleeson | Zombie voices | CC0 1.0 |
+| [666618](https://freesound.org/s/666618/) | sickly sounds male by drdock | drdock | Zombie voices | CC0 1.0 |
+| [671198](https://freesound.org/s/671198/) | Horror movie scream, Female.wav by xl57 | xl57 | Zombie voices | CC0 1.0 |
+| [677160](https://freesound.org/s/677160/) | Uzi submachine gun being reloaded while empty. Full sequence by serø | serøutōnin--deprivəd | Weapons | CC0 1.0 |
+| [683186](https://freesound.org/s/683186/) | 357 Magnum Revolver Gunshot by Shark_Anthony | Shark_Anthony | Weapons | CC0 1.0 |
+| [702000](https://freesound.org/s/702000/) | Heavy blaster shot 05 by xkeril | xkeril | Weapons | CC0 1.0 |
+| [724211](https://freesound.org/s/724211/) | Female Grunts Breaths Struggle by petebuchwald | petebuchwald | Zombie voices | CC0 1.0 |
+| [725397](https://freesound.org/s/725397/) | An M16 Rifle being reloaded while empty; full sequence by serøutōnin | serøutōnin--deprivəd | Weapons | CC0 1.0 |
+| [730386](https://freesound.org/s/730386/) | Groans from a Man by FuzzyTuesday | FuzzyTuesday | Zombie voices | CC0 1.0 |
+| [755495](https://freesound.org/s/755495/) | Remington 870 12 gauge shotgun pump racking cha chock by TotallyPhil | TotallyPhilip | Weapons | CC0 1.0 |
+| [773873](https://freesound.org/s/773873/) | shotgun shoot by MrGungus | MrGungus | Weapons | CC0 1.0 |
+| [790475](https://freesound.org/s/790475/) | Female Whisper: You better run, run for your life, do not stop by Gr | GreasyPlastic | Zombie voices | CC0 1.0 |
+| [816114](https://freesound.org/s/816114/) | FPS Sniper Shot by qubodup | qubodup | Weapons | CC0 1.0 |
+| [835646](https://freesound.org/s/835646/) | Breathing, Coughing Sounds (Male, 39) by neilraouf | neilraouf | Zombie voices | CC0 1.0 |
+| [848154](https://freesound.org/s/848154/) | Revolver Spin by EnclosureX_Studios | EnclosureX_Studios | Weapons | CC0 1.0 |
+| [850703](https://freesound.org/s/850703/) | Male Whisper by IENBA | IENBA | Zombie voices | CC0 1.0 |
+| [855608](https://freesound.org/s/855608/) | Sniper Shot in Field 3 (M2010 Enhanced Sniper Rifle ESR) by qubodup | qubodup | Weapons | CC0 1.0 |
+| [855654](https://freesound.org/s/855654/) | An automatic rifle being shot once // punchy sounding by serøutōnin- | serøutōnin--deprivəd | Weapons | CC0 1.0 |
+| [855655](https://freesound.org/s/855655/) | An automatic rifle being shot once // metallic and punchy sounding b | serøutōnin--deprivəd | Weapons | CC0 1.0 |
+| [865986](https://freesound.org/s/865986/) | shotgun_fire by db465 | db465 | Weapons | CC0 1.0 |
+| [867558](https://freesound.org/s/867558/) | sci-fi weapon shot laser gun blaster futuristic realistic synthesize | dimapain | Weapons | CC0 1.0 |
+| [881369](https://freesound.org/s/881369/) | An M60 machine gun being fully reloaded with the chain being replace | serøutōnin--deprivəd | Weapons | CC0 1.0 |
+| [882671](https://freesound.org/s/882671/) | A SPAS 12 shotgun being loaded with 3 shells and cocked by serøutōni | serøutōnin--deprivəd | Weapons | CC0 1.0 |
+
+The Ray Gun also contains original synthesized layers.
+
+### FluidR3_GM license notice
+
+Copyright © 2000–2002, 2008 Frank Wen. MIT License. The full license text is retained in [the audio licenses](../../tools/audio-source/LICENSES.md).

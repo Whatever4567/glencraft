@@ -831,3 +831,7 @@ Original music by Frankie Maxwell, built on his own `music/main-warm/01_glencraf
 ## v1.2.407 area music (GLX-AREA-MUSIC-V2)
 
 Five original area music tracks in music/area-v2/. Sampled instruments use the FluidR3_GM SoundFont by Frank Wen and contributors (MIT licence), rendered with FluidSynth. Additional bass, whistle, bell and texture layers were synthesised for these tracks.
+
+## v1.2.411 audio upgrades
+
+All five area tracks in music/area-v2/ were replaced with newly produced 80s, 90s and early 2000s versions. Zombies acoustics v3 sources are listed in assets/zombies/AUDIO-CREDITS.md. The 59 sounds in assets/crisp-foley/ are original synthesis made for Glencraft.

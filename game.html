@@ -2181,7 +2181,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.410';
+const GAME_VERSION = '1.2.411';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF || isIOS) TEXSIZE = 256;   // GLX-C30 / v1.2.372: keep smaller tiles on Performance mode & iOS
 
@@ -55611,6 +55611,19 @@ window.PATCH_NOTES = [ {"v":"v1.2.408","d":"2027-01-01","notes":["Zombies: updat
  {v:'v0.9.51', d:'2026-10-22', notes:['More realistic graphics and movement.','New atmospheric soundtrack.','Giant huntsman spiders in caves.','The Backrooms painting is gone.']},
  {v:'v0.9.50', d:'2026-10-22', notes:['Bridging like in Bedrock: place blocks out from an edge, with a ghost preview.','"Pre-Alpha" badge on the title screen.']}
 ];
+</script>
+<script id="glx-patch-notes-411">
+window.PATCH_NOTES = [{"v": "v1.2.411", "d": "2027-01-01", "notes": ["Music: all five area tracks are replaced with new 80s, 90s and early 2000s music featuring analog synths and bigger melodic lifts.", "Zombies: new 3D Clyde Shopping Centre acoustics, voices matched to zombie models, distinct weapon sounds and music for different mall areas.", "New crisp sound details follow flickering lights, reloads, barricades, footsteps and Survival environments.", "Updated audio replaces existing files and removes 150 unused voice variants."]}].concat(window.PATCH_NOTES || []);
+(function () {
+  function keepLatestNotesFirst() {
+    var notes = window.PATCH_NOTES;
+    if (!Array.isArray(notes) || GAME_VERSION !== '1.2.411') return;
+    var index = notes.findIndex(function (n) { return n && n.v === "v1.2.411"; });
+    if (index > 0) notes.unshift(notes.splice(index, 1)[0]);
+  }
+  setTimeout(keepLatestNotesFirst, 2600);
+  document.addEventListener("click", keepLatestNotesFirst, true);
+})();
 </script>
 <style id="th68">html body :is(.panel,.npanel,#tradeUI .tp):not(#z9){border:2px solid rgba(124,200,255,.75)!important;border-image:none!important;border-radius:14px!important;background:linear-gradient(180deg,rgba(16,28,56,.94),rgba(8,14,32,.96))!important;box-shadow:0 0 14px rgba(90,170,255,.45),inset 0 0 18px rgba(90,170,255,.12),0 20px 60px rgba(0,0,0,.6)!important;color:#eaf4ff!important}
 html body :is(.panel button,.npanel button,#pause button,.tabs button,#tradeUI button,.btn,.tile):not(#z9):not(.gslot):not(.rec2):not(.slot){border:2px solid rgba(124,200,255,.8)!important;border-image:none!important;border-radius:11px!important;background:rgba(14,26,56,.82)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;box-shadow:0 0 8px rgba(90,170,255,.45),inset 0 0 10px rgba(90,170,255,.15)!important;text-shadow:none!important}
@@ -268585,7 +268598,8 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
 <script src="assets/zombies/glx-ani-zombies-box.js?v=1.2.408"></script>
 <script src="assets/zombies/glx-ani-zombies-props.js?v=1.2.410"></script>
 <script src="assets/zombies/glx-ani-zombies-guns.js?v=1.2.410"></script>
-<script src="assets/zombies/zombies-audio-loader.js?v=1.2.408"></script>
+<script src="assets/zombies/zombies-audio-loader.js?v=1.2.411"></script>
+<script src="assets/zombies/zombies-acoustics-v3.js?v=1.2.411"></script>
 <script src="assets/zombies/glx-zombies-mode.js?v=1.2.410"></script>
 <script src="assets/zombies/glx-zombies-ui.js?v=1.2.408"></script>
 <script src="assets/zombies/zombies-adapters.js?v=1.2.410"></script>
@@ -268777,7 +268791,7 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
     if (!this.ensure()) return;
     if (this.area === area) return;
     this.area = area;
-    try { this.a.src = BASE + FILES[area]; this.a.load(); } catch (e) { ERR('load', e); }
+    try { this.a.src = BASE + FILES[area] + '?v=1.2.411'; this.a.load(); } catch (e) { ERR('load', e); }
   };
   Deck.prototype.play = function () {
     try {
@@ -269028,4 +269042,5 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
   try { if (DOC) DOC.addEventListener('visibilitychange', function () { tick(); }, { passive: true }); } catch (_) {}
 })(typeof window !== 'undefined' ? window : this);
 </script>
+<script src="assets/crisp-foley/glx-crisp-foley-v1.js?v=1.2.411"></script>
 </html>
