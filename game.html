@@ -2181,7 +2181,7 @@ const SET = {sens: 1.8, pad: 1.8, sfx: 0.8, music: 0.6, fov: 75, bob: 1, touch: 
 try { Object.assign(SET, JSON.parse(localStorage.getItem('glen_set') || '{}')); } catch (_) {}
 function saveSet() { try { localStorage.setItem('glen_set', JSON.stringify(SET)); } catch (_) {} }
 // GLX-B7: one version string, bump on every push
-const GAME_VERSION = '1.2.408';
+const GAME_VERSION = '1.2.409';
 const PERF = !!SET.perf;   // Performance mode (read once at boot; toggling reloads)
 if (PERF || isIOS) TEXSIZE = 256;   // GLX-C30 / v1.2.372: keep smaller tiles on Performance mode & iOS
 
@@ -2966,7 +2966,7 @@ function makeTorchModel() {
   flame.scale.set(0.34, 0.5, 1); flame.position.y = 0.82; g.add(flame);
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({map: M.glowT, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6}));
   glow.scale.set(0.75, 0.75, 1); glow.position.y = 0.68; g.add(glow);
-  return {g, flame, glow, head};
+  g.userData.torchModel1304 = 1; return {g, flame, glow, head};
 }
 function buildEnt(type, x, y, z) {
   const k = keyOf(x, y, z), meta = entMeta.get(k) || {face: 0};
@@ -8967,6 +8967,7 @@ var FOL361 = (function () {
 
 var chunkST = null, chunkFQ = null;
 function buildChunk(cx, cz) {
+  if (window.__glxWasmTry && window.__glxWasmTry(cx, cz)) return;
   const id = cx * 64 + cz, old = chunkObjs.get(id);
   if (old) { blockGroup.remove(old); old.children.forEach(c => { if (c.isInstancedMesh) c.dispose(); else if (c.geometry) c.geometry.dispose(); }); }
   if (!chunkST) {
@@ -18113,7 +18114,7 @@ void main() {
   const syncEm = () => { for (let i = 0; i < NEM; i++) { const L = EM[i]; if (!L) { uEmL[i] = -1; continue; } const m = L.m, e = m.emissive; uEmL[i] = L.i; if (e) uEm[i].set(e.r, e.g, e.b).multiplyScalar(m.emissiveIntensity === undefined ? 1 : m.emissiveIntensity); else uEm[i].set(0, 0, 0); } };
   const rr = renderer.render.bind(renderer); let fT = 0;
   renderer.render = function (sc, cam) { try { const t = performance.now(); if (t - fT > 250) { fT = t; flush(); } else if (dirtyMip) { renderer.state.bindTexture(T2A, glTex); gl.generateMipmap(T2A); dirtyMip = false; } syncEm(); } catch (e) { if (!C79.e2) { C79.e2 = String(e); console.warn('c79 ta', e); } } return rr(sc, cam); };
-  __TA = window.__TA = {on: true, mat, layers: layers6, info: () => ({layers: layers.length, cap, S, mb: Math.round(cap * S * S * 4 * 1.33 / 1048576), em: EM.length}), flush};
+  __TA = window.__TA = {on: true, mat, layers: layers6, peek: t => typeL.has(t) ? typeL.get(t) : undefined, info: () => ({layers: layers.length, cap, S, mb: Math.round(cap * S * S * 4 * 1.33 / 1048576), em: EM.length}), flush};
   dirtyAll = true;   // chunks built during boot are re-meshed with the shared material
 })();
 /* ---- GLX-C79c: props, mobs and furniture past the fog are skipped at draw time (they were 1-2k extra draw calls when walking), plus a 4 ms mesh budget on phones ---- */
@@ -24701,7 +24702,7 @@ window.__seaCol = () => [42, 98, 186]; /* v1.1.52: one sea colour for the whole 
     const flame = new THREE.Sprite(new THREE.SpriteMaterial({map: M.flameT, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true})); flame.scale.set(0.34, 0.5, 1); flame.position.y = 0.82; g.add(flame);
     const core = new THREE.Sprite(new THREE.SpriteMaterial({map: M.coreT, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: .9})); core.scale.set(0.5, 0.55, 1); core.position.y = -0.08; flame.add(core);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({map: M.glowT, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6})); glow.scale.set(0.75, 0.75, 1); glow.position.y = 0.68; g.add(glow);
-    return {g, flame, glow, head}; }
+    g.userData.torchModel1304 = 1; return {g, flame, glow, head}; }
   { const th0 = torchHD, GC = new Map(); torchHD = function () { const r = th0.apply(this, arguments); try { r.g.traverse(c => { if (c.isMesh && c.geometry) { const gm = c.geometry, k = gm.type + JSON.stringify(gm.parameters || {}); let sg = GC.get(k); if (!sg) { sg = gm; sg.userData.shared = 1; GC.set(k, sg); } else if (sg !== gm) { gm.dispose(); c.geometry = sg; } } if (c.isMesh && c.material && !c.material.isSpriteMaterial) c.material.userData.shared = 1; }); } catch (_) {} return r; }; }
   U.torchHD = torchHD;
   try { const mt = makeTorchModel; makeTorchModel = function () { try { return torchHD(); } catch (e) { warn('torch', e); return mt.apply(this, arguments); } }; } catch (e) { warn('torchwrap', e); }
@@ -40050,7 +40051,7 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
   const QS = MS.map(m => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...m[0]), new THREE.Vector3(...m[1]), new THREE.Vector3(...m[2]))));
   const root = new THREE.Group(); root.name = 'earth324'; scene.add(root); const meshes = new Map(); let fAx = -1, fPiv = '', band = null, TMP = null;
   const drop = k => { try { if (window.__cave1403 && !window.__noCave1403 && window.__cave1403.c324Keep && window.__cave1403.c324Keep.has(k)) return; } catch (_e) {} const g = meshes.get(k); meshes.delete(k); if (!g) return; root.remove(g); g.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.geometry) o.geometry.dispose(); }); }; /* v1403-c324-drop */
-  const dropAll = () => { for (const k of [...meshes.keys()]) drop(k); stale.clear(); };
+  const dropAll = () => { for (const k of [...meshes.keys()]) drop(k); stale.clear(); clear324(); };
   U.dirty = new Set(); U.op = new Map(); const eB = {k: null, v: null, m: null}; const stale = new Set();
   // v1.1.38: generated blocks are cached in 8 high slabs per chunk column, so digging, walking and going down rebuild from the cache, not from the noise
   const SL = 8, SW = C + 2, EMPTY_SLAB = new Uint16Array(SW * SL * SW), cache = new Map(); let eV = -1, eL = [];
@@ -40147,11 +40148,56 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
         const Z0e = (typeof __XZ !== 'undefined' && __XZ) ? __XZ : 0; if (ly >= 0 && lx >= 0 && lx < W && lz < D && lz >= Z0e) continue;   /* v1.1.96: surface owns in-bounds Y>=0 */
         const tx = lx - cx * C + C, ty = ly - y0, tz = lz - cz * C + C; if (tx >= C - 1 && tx <= 2 * C && tz >= C - 1 && tz <= 2 * C && ty >= 0 && ty < NB) { TMP[(tx * NB + ty) * PW + tz] = q[3]; if (q[3]) any = true; } } }   /* v1.1.55: placed blocks out on the planet, deep down and in Agartha are drawn (they were drawn as air) */
     return any; }
-  function mesh(ax, piv, cx, cz, y0) { const t0 = performance.now(), k = cx + ',' + cz; drop(k); const fk = fill(ax, piv, cx, cz, y0); U.fm = Math.round(performance.now() - t0); if (!fk) { meshes.set(k, null); return; }
+  let syncEdit324 = false;
+  // earth324 terrain geometry is prepared by the shared WebAssembly worker pool.
+  const async324 = new Map();
+  const urgent324 = new Set();
+  let wake324 = 0;
+  const asyncCtx324 = (ax, piv, y0) => ax + '|' + piv.join() + '|' + y0;
+  function cancel324(k) { const j = async324.get(k); if (!j) return; async324.delete(k); if (window.__glxEarthWasm) window.__glxEarthWasm.cancel(j); }
+  function clear324() { for (const k of [...async324.keys()]) cancel324(k); }
+  const cover324 = () => { const gl = window.__loadFull; return (typeof screen !== 'undefined' && screen === 'loading') || !!(gl && gl.active && !gl.done && !gl.locked); };
+  // Workers finish between frames. Upload finished meshes promptly instead of waiting for the next frame.
+  function wakeMesh324() {
+    if (wake324) return;
+    wake324 = setTimeout(() => {
+      wake324 = 0;
+      if (window.__c317mesh || typeof started === 'undefined' || !started) return;
+      try { if (cover324()) _c324Tick(); else U.tickNow(); } catch (e) { ERR('wasm wake', e); }
+    }, 0);
+  }
+  // How many chunks of the ring around the player are still missing or out of date.
+  let SKIPF324 = null;
+  U.nearLeft = (R) => {
+    if (!root.visible || band === null || U.wv !== world || !SKIPF324) return -1;
+    const pcx = Math.floor(P.x / C), pcz = Math.floor(P.z / C); let n = 0;
+    for (let cx = pcx - R; cx <= pcx + R; cx++) for (let cz = pcz - R; cz <= pcz + R; cz++) {
+      if (SKIPF324(cx, cz)) continue;
+      const k = cx + ',' + cz;
+      if (!meshes.has(k) || U.dirty.has(k) || stale.has(k)) n++;
+    }
+    return n;
+  };
+  function submit324(ax, piv, cx, cz, y0) {
+    const api = window.__glxEarthWasm;
+    if (!api || !api.enabled()) return null;
+    if (!fill(ax, piv, cx, cz, y0)) return null;
+    const sv = [world, W, H, D], cc = window.__caveCull, prev = window.__c317mesh;
+    let j = null;
+    try {
+      world = TMP; W = PW; H = NB; D = PW; window.__caveCull = null; window.__c317mesh = 1;
+      j = api.submit(wakeMesh324);
+    } finally { world = sv[0]; W = sv[1]; H = sv[2]; D = sv[3]; window.__caveCull = cc; window.__c317mesh = prev; }
+    if (j) { j.context = asyncCtx324(ax, piv, y0); j.world = sv[0]; j.earth = E(); async324.set(cx + ',' + cz, j); }
+    return j;
+  }
+
+  function mesh(ax, piv, cx, cz, y0) { const t0 = performance.now(), k = cx + ',' + cz; drop(k); const fk = fill(ax, piv, cx, cz, y0); U.fm = Math.round(performance.now() - t0); if (!fk) { cancel324(k); meshes.set(k, null); return; }
+    const prepared = async324.get(k); async324.delete(k);
     const sv = [world, W, H, D], cc = window.__caveCull, o = chunkObjs.get(65), ol = chunkLists.get(65); let g = null;
     chunkObjs.delete(65); chunkLists.delete(65); window.__caveCull = null; window.__c317mesh = 1;
-    try { world = TMP; W = PW; H = NB; D = PW; __bcBase(1, 1); g = chunkObjs.get(65); } catch (e) { ERR('bc', e); }
-    finally { world = sv[0]; W = sv[1]; H = sv[2]; D = sv[3]; window.__caveCull = cc; window.__c317mesh = 0; chunkObjs.delete(65); chunkLists.delete(65); if (o) chunkObjs.set(65, o); if (ol) chunkLists.set(65, ol); }
+    try { world = TMP; W = PW; H = NB; D = PW; if (prepared && window.__glxEarthWasm && prepared.context === asyncCtx324(ax, piv, y0) && prepared.world === sv[0] && prepared.earth === E() && !urgent324.has(k) && !syncEdit324) window.__glxEarthWasm.active = prepared; __bcBase(1, 1); g = chunkObjs.get(65); } catch (e) { ERR('bc', e); }
+    finally { if (prepared && window.__glxEarthWasm) { if (window.__glxEarthWasm.active === prepared) window.__glxEarthWasm.active = null; window.__glxEarthWasm.cancel(prepared); } world = sv[0]; W = sv[1]; H = sv[2]; D = sv[3]; window.__caveCull = cc; window.__c317mesh = 0; chunkObjs.delete(65); chunkLists.delete(65); if (o) chunkObjs.set(65, o); if (ol) chunkLists.set(65, ol); }
     if (!g) { meshes.set(k, null); return; } blockGroup.remove(g); g.matrixAutoUpdate = true; g.position.set(cx * C - C - piv[0], y0 - piv[1], cz * C - C - piv[2]); g.updateMatrix(); root.add(g); g.updateMatrixWorld(true); meshes.set(k, g); U.meshed++; U.ms = Math.round(performance.now() - t0); (U.mt = U.mt || []).push([U.ms, U.fm]); if (U.mt.length > 400) U.mt.shift(); }
   U.mesh = mesh;
   let _tpcSkip = 0;
@@ -40168,18 +40214,57 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
       const Z0s = (typeof __XZ !== 'undefined' && __XZ) ? __XZ : 0, upS = e.flat && P.y >= 12; if (U.opW !== world) { U.opW = world; U.op.clear(); } const OPEN = (cx, cz) => { const k = cx + ',' + cz; let o = U.op.get(k); if (o === undefined) { o = false; for (let x = cx * C; x < cx * C + C && !o; x++) for (let z = cz * C; z < cz * C + C; z++) { const b = world[idx(x, 0, z)]; if (!b || b === T.WATER || b === T.LAVA) { o = true; break; } } U.op.set(k, o); } return o; }; if (upS && P.y >= 14 && P.x >= 2 && P.x < W - 2 && P.z >= Z0s + 2 && P.z < D - 2 && !OPEN(pcx, pcz)) { root.visible = false; U.skipUp = true; U.hold = false; return; } const __onSurf324 = (() => { try { if (typeof solidTop !== 'function') return true; return !(P.y < solidTop(P.x, P.z) - 3); } catch (_) { return true; } })(); const SKIP = (cx, cz) => upS && __onSurf324 && cx * C >= 0 && (cx + 1) * C <= W && cz * C >= Z0s && (cz + 1) * C <= D && !OPEN(cx, cz); U.skipUp = upS;
       const _lx = _tpc ? -Math.sin(P.yaw || 0) : 0, _lz = _tpc ? -Math.cos(P.yaw || 0) : 0; /* GLX-TPCAVEPERF */
       try { for (const k of meshes.keys()) { const pp = k.split(','); const cxm = +pp[0], czm = +pp[1]; const md = chunkSkipMode389(cxm, czm); if (deepMode389.has(k) && deepMode389.get(k) !== md) stale.add(k); deepMode389.set(k, md); } } catch (_) {}
-      const want = []; for (let cx = pcx - RN; cx <= pcx + RN; cx++) for (let cz = pcz - RN; cz <= pcz + RN; cz++) { const k = cx + ',' + cz; if (SKIP(cx, cz)) continue; if (!meshes.has(k) || U.dirty.has(k) || stale.has(k)) { const _d = Math.hypot(cx - pcx, cz - pcz); const _face = (_tpc && _d > 2.1) ? 0.45 * Math.max(0, ((cx - pcx) * _lx + (cz - pcz) * _lz) / _d) : 0; want.push([_d - _face - (U.dirty.has(k) ? 99 : 0) + (stale.has(k) && meshes.get(k) ? 0.5 : 0), cx, cz, k]); } } try { const _K1403 = window.__cave1403 && !window.__noCave1403 && window.__cave1403.c324Keep; if (_K1403 && _K1403.size) { for (const k of _K1403) { if (SKIP.apply(null, k.split(',').map(Number))) continue; if (!meshes.has(k) || U.dirty.has(k) || stale.has(k)) { const p = k.split(','), cx = +p[0], cz = +p[1]; want.push([Math.hypot(cx - pcx, cz - pcz) - (U.dirty.has(k) ? 99 : 0), cx, cz, k]); } } } } catch (_e) {} /* v1.2.383: 360-deg immediate ring priority */
+      SKIPF324 = SKIP; const want = []; for (let cx = pcx - RN; cx <= pcx + RN; cx++) for (let cz = pcz - RN; cz <= pcz + RN; cz++) { const k = cx + ',' + cz; if (SKIP(cx, cz)) continue; if (!meshes.has(k) || U.dirty.has(k) || stale.has(k)) { const _d = Math.hypot(cx - pcx, cz - pcz); const _face = (_tpc && _d > 2.1) ? 0.45 * Math.max(0, ((cx - pcx) * _lx + (cz - pcz) * _lz) / _d) : 0; want.push([_d - _face - (U.dirty.has(k) ? 99 : 0) + (stale.has(k) && meshes.get(k) ? 0.5 : 0), cx, cz, k]); } } try { const _K1403 = window.__cave1403 && !window.__noCave1403 && window.__cave1403.c324Keep; if (_K1403 && _K1403.size) { for (const k of _K1403) { if (SKIP.apply(null, k.split(',').map(Number))) continue; if (!meshes.has(k) || U.dirty.has(k) || stale.has(k)) { const p = k.split(','), cx = +p[0], cz = +p[1]; want.push([Math.hypot(cx - pcx, cz - pcz) - (U.dirty.has(k) ? 99 : 0), cx, cz, k]); } } } } catch (_e) {} /* v1.2.383: 360-deg immediate ring priority */
       want.sort((a, b) => a[0] - b[0]); const mk = pcx + ',' + pcz, near = want.filter(q => q[0] < 1.5).length; U.hold = _tpc ? (!meshes.has(mk) && !SKIP(pcx, pcz)) : ((!meshes.has(mk) && !SKIP(pcx, pcz)) || near > 0);
       const t1 = performance.now(), _tpBurst = _tpc && window.__tpCavePerf && window.__tpCavePerf.burstUntil > t1;
       const _pg = window.__glxPerfGuard383;
       let bud = _tpBurst ? (PH ? 9 : 14) : (U.hold ? (PH ? 7 : 11) : (PH ? 5.2 : 7.5));
       if (_pg) { bud = _pg.budget(bud, U.hold); if (bud <= 0) { U.n = meshes.size; U.band = band; U.mk = meshes.has(mk); U.tk = 0; return; } }
-      for (let i = 0; i < want.length && performance.now() - t1 < bud; i++) { const q = want[i]; if (!ready(ax, piv, q[1], q[2], band, t1, bud)) break; if (i > 0 && !(U.hold && q[0] < 1.5) && performance.now() - t1 + (U.ema || 3.5) > bud) { U.defer = (U.defer || 0) + 1; break; } U.dirty.delete(q[3]); stale.delete(q[3]); mesh(ax, piv, q[1], q[2], band); window.__lastChunkBuildMs = performance.now(); U.ema = U.ema ? U.ema * 0.8 + U.ms * 0.2 : U.ms; } U.n = meshes.size; U.band = band; U.mk = meshes.has(mk); U.tk = Math.round(performance.now() - t1); } catch (e) { ERR('loop', e); } }
+      const cov324 = cover324();
+      if (cov324) bud = Math.max(bud, 40);
+      const wasmApi = window.__glxEarthWasm, wasmOn = !!(wasmApi && wasmApi.enabled());
+      if (wasmOn && async324.size) {
+        const rank324 = k => urgent324.has(k) ? -1 : ((async324.get(k) || {}).state === 'ready' ? 0 : 1);
+        want.sort((a, b) => rank324(a[3]) - rank324(b[3]));
+      }
+      if (async324.size) { const wanted324 = new Set(want.map(q => q[3])); for (const [jk, j] of async324) if (!wasmOn || !wanted324.has(jk) || j.context !== asyncCtx324(ax, piv, band) || j.world !== world || j.earth !== e) cancel324(jk); }
+      for (let i = 0; i < want.length && performance.now() - t1 < bud; i++) { const q = want[i];
+        const edit324 = urgent324.has(q[3]);
+        let pending324 = async324.get(q[3]);
+        if (edit324 && pending324) { cancel324(q[3]); pending324 = null; }
+        if (pending324 && pending324.state === 'wait') {
+          if (performance.now() - pending324.at < 2000) continue;
+          U.defer = (U.defer || 0) + 1;
+        }
+        if (wasmOn && !edit324 && !pending324 && async324.size >= (cov324 ? 12 : 8)) continue;
+        if (!ready(ax, piv, q[1], q[2], band, t1, bud)) break;
+        if (i > 0 && !cov324 && !(wasmOn && !pending324) && !(U.hold && q[0] < 1.5) && performance.now() - t1 + (U.ema || 3.5) > bud) { U.defer = (U.defer || 0) + 1; break; }
+        if (wasmOn && !edit324 && !pending324) { pending324 = submit324(ax, piv, q[1], q[2], band); if (pending324) continue; }
+        U.dirty.delete(q[3]); stale.delete(q[3]); urgent324.delete(q[3]);
+        syncEdit324 = edit324;
+        try { mesh(ax, piv, q[1], q[2], band); } finally { syncEdit324 = false; }
+        window.__lastChunkBuildMs = performance.now(); U.ema = U.ema ? U.ema * 0.8 + U.ms * 0.2 : U.ms; } U.n = meshes.size; U.band = band; U.mk = meshes.has(mk); U.tk = Math.round(performance.now() - t1); } catch (e) { ERR('loop', e); } }
+  U.queueWasmRebuild = (ax, piv, cx, cz, y0) => {
+    try {
+      if (!window.__glxEarthWasm || !window.__glxWasmEngine || !window.__glxWasmEngine.on || window.__noWasmMesh || !started || DIM.cur || !root.visible) return false;
+      if (band === null || y0 !== band || fPiv !== ax + ':' + piv.join() || U.wv !== world) return false;
+      const pcx = Math.floor(P.x / C), pcz = Math.floor(P.z / C), k = cx + ',' + cz;
+      if (Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > RN) return false;
+      // Preserve direct rebuilding for chunks that the normal streamer may skip.
+      const ee = E(), z0 = (typeof __XZ !== 'undefined' && __XZ) ? __XZ : 0;
+      if (ee && ee.flat && P.y >= 12 && cx * C >= 0 && (cx + 1) * C <= W && cz * C >= z0 && (cz + 1) * C <= D) return false;
+      cancel324(k);
+      stale.add(k);
+      wakeMesh324();
+      return true;
+    } catch (_) { return false; }
+  };
+  U.coverTick = () => { if (!window.__c317mesh && cover324()) _c324Tick(); };
   U.tickNow = _c324Tick; U.RN = () => RN; /* v1.2.383: rAF-driven via __glxPerfGuard383, fallback timer only if guard inactive */
   setInterval(() => { if (window.__glxPerfGuard383 && window.__glxPerfGuard383.active) return; if (window.__noTpCavePerf && (++_tpcSkip & 1)) return; _c324Tick(); }, PH ? 120 : 55);
   setTimeout(() => { try { const up = updatePlayer; updatePlayer = function (dt) { try { const e = E(); if (U.hold && root.visible && !flying && e) { const w = F().pw(); const al = e.alt(w.x, w.y, w.z); if (al < 60 && al > -60 && P.vy < 0 && (U.hf || 0) < 90) { P.vy = 0; U.held = (U.held || 0) + 1; U.hf = (U.hf || 0) + 1; } } else U.hf = 0; } catch (_) {} return up.apply(this, arguments); }; } catch (e) { ERR('hold', e); } }, 3200);
   // blocks you dig or place out on the planet: redraw that chunk
-  try { const s0 = setB; setB = function (x, y, z, v) { const r = s0.apply(this, arguments); try { if (y >= 0 && y <= 1) { try { const ck = Math.floor(x / C) + ',' + Math.floor(z / C); U.op.delete(ck); U.dirty.add(ck); } catch (_) {} const t = '|' + Math.floor(x / C) + ',' + Math.floor(z / C) + ','; for (const kk of [...cache.keys()]) if (kk.includes(t)) cache.delete(kk); } } catch (_) {} try { const f = F(); if (f && on() && meshes.size) { const mx = ((Math.floor(x) % C) + C) % C, mz = ((Math.floor(z) % C) + C) % C; for (const [ax, az] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if ((ax === 0 || (ax > 0 ? mx === C - 1 : mx === 0)) && (az === 0 || (az > 0 ? mz === C - 1 : mz === 0))) U.dirty.add(Math.floor((Math.floor(x) + ax) / C) + ',' + Math.floor((Math.floor(z) + az) / C)); } } catch (_) {} return r; }; } catch (e) { ERR('setB', e); }
+  try { const s0 = setB; setB = function (x, y, z, v) { const r = s0.apply(this, arguments); try { if (y >= 0 && y <= 1) { try { const ck = Math.floor(x / C) + ',' + Math.floor(z / C); U.op.delete(ck); U.dirty.add(ck); if (P && Math.abs(x - P.x) <= C && Math.abs(z - P.z) <= C) { urgent324.add(ck); cancel324(ck); } } catch (_) {} const t = '|' + Math.floor(x / C) + ',' + Math.floor(z / C) + ','; for (const kk of [...cache.keys()]) if (kk.includes(t)) cache.delete(kk); } } catch (_) {} try { const f = F(); if (f && on() && meshes.size) { const mx = ((Math.floor(x) % C) + C) % C, mz = ((Math.floor(z) % C) + C) % C; for (const [ax, az] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if ((ax === 0 || (ax > 0 ? mx === C - 1 : mx === 0)) && (az === 0 || (az > 0 ? mz === C - 1 : mz === 0))) { const ek324 = Math.floor((Math.floor(x) + ax) / C) + ',' + Math.floor((Math.floor(z) + az) / C); U.dirty.add(ek324); cancel324(ek324); if (Math.abs(x - P.x) <= C && Math.abs(z - P.z) <= C) urgent324.add(ek324); } } } catch (_) {} return r; }; } catch (e) { ERR('setB', e); }
   // no grey ground fog in space or near the Moon and Mars
   const spaceNow = () => { try { const f = F(), b = f && f.body; if (!on() || DIM.cur || !f) return false; if (b === 'moon' || b === 'mars') return true; const w = f.pw(); return !!(E() && E().space(w.x, w.y, w.z)); } catch (_) { return false; } };
   try { const us = updateSky; updateSky = function () { const r = us.apply(this, arguments); try { const fg = scene.fog; if (fg && spaceNow()) { fg.near = Math.max(fg.near, 260); fg.far = Math.max(fg.far, 1400); fg.color.setHex(0x05060a); U.fogN = (U.fogN || 0) + 1; } } catch (e) { ERR('fog', e); } return r; }; } catch (e) { ERR('fog0', e); }
@@ -53401,7 +53486,7 @@ window.__SSPAL = {"mercury": "lpWVlpSVmZiYlJOUkZCQk5KQlpWTm5qZmpmYm5qYo6KgpaSjoq
       const ro = ps.reduce((a, o) => Math.max(a, o.renderOrder || 0), 0); out.push({geo, mat, ro}); }
     return out; }
   U.parts = 0;
-  U.merge = (g, key) => { const sc = scan(g); if (!sc) return false; const k2 = key + '|' + sc.mats.map(x => x.uuid).join(','); let r = MG.get(k2);
+  U.merge = (g, key) => { if (!g || g.isCamera || g.isScene) return false; const sc = scan(g); if (!sc) return false; const k2 = key + '|' + sc.mats.map(x => x.uuid).join(','); let r = MG.get(k2);
     if (!r) { r = bake(g, sc.parts, sc.mats); MG.set(k2, r); U.merged = MG.size; } else U.mergeHit++;
     U.parts += sc.parts.length; for (const o of sc.parts) { if (!(o.geometry.userData && o.geometry.userData.shared)) o.geometry.dispose(); }
     for (const c of g.children.slice()) g.remove(c); for (const q of r) { const mesh = new THREE.Mesh(q.geo, q.mat); mesh.renderOrder = q.ro; g.add(mesh); } g.userData.merged1222 = r.length; return true; };
@@ -83679,7 +83764,8 @@ try {
              build (a draw still runs every 100 ms, and every frame once the ring is built so the 2 warm frames count) */
           if (cu) {
             const LF = WIN.__loadFull, now = performance.now();
-            if (!(LF && LF.need && LF.got >= LF.need) && now - (U._cvT || 0) < 100) return;
+            if (LF && LF.farWhy === 'page' && document.readyState === 'loading' && now - (U._cvT || 0) < 1000) return;
+            if ((!(LF && LF.need && LF.got >= LF.need) || (LF.farWhy && LF.farBusy)) && now - (U._cvT || 0) < 100) return;
             U._cvT = now;
           }
         } catch (_) {}
@@ -85834,17 +85920,10 @@ try {
 (function v1304() {
   const U = window.__v1304 = {err: null, merged: 0};
   const ERR = (w, e) => { if (!U.err) U.err = w + ' ' + String(e && e.stack || e).slice(0, 240); };
+  /* Only groups actually built by makeTorchModel are torches. A shape guess also matched the
+     camera (its first-person rig holds cylinders and a flame sprite) and baked that whole rig flat. */
   function looksTorch(g) {
-    if (!g || (g.userData && g.userData.merged1304)) return false;
-    let cyl = 0, mesh = 0, spr = 0;
-    g.traverse(o => {
-      if (o.isSprite) spr++;
-      else if (o.isMesh) {
-        mesh++;
-        if (o.geometry && o.geometry.type === 'CylinderGeometry') cyl++;
-      }
-    });
-    return mesh >= 7 && cyl >= 3 && spr >= 1;
+    return !!(g && g.isGroup && g.userData && g.userData.torchModel1304 && !g.userData.merged1304);
   }
   function mergeOne(g, world) {
     if (!g || (g.userData && g.userData.merged1304)) return false;
@@ -85861,12 +85940,24 @@ try {
     if (ok) U.merged++;
     return ok;
   }
+  function torchIn(root, depth) {
+    if (!root || !root.isGroup) return null;
+    if (root.userData && root.userData.torchModel1304) return root;
+    if (depth <= 0) return null;
+    for (let i = 0; i < root.children.length; i++) { const f = torchIn(root.children[i], depth - 1); if (f) return f; }
+    return null;
+  }
   function pass() {
     try {
       if (typeof scene === 'undefined' || !scene) return;
       for (const c of scene.children) {
-        if (looksTorch(c)) mergeOne(c, true);
-        else if (c.children && c.children.length === 1 && looksTorch(c.children[0])) mergeOne(c.children[0], true);
+        /* placed torch: entity group > pivot > torch model; held item: item group > torch model */
+        if (!c.isGroup || c.children.length > 4) continue;
+        const t = torchIn(c, 2);
+        if (!t) continue;
+        if (looksTorch(t) && mergeOne(t, false)) {
+          c.userData.merged1304 = 1; c.userData.__dcK = 1; if (c.userData.__dcR == null) c.userData.__dcR = 72;
+        }
       }
     } catch (e) { ERR('pass', e); }
   }
@@ -85876,7 +85967,7 @@ try {
       const mt = makeTorchModel;
       makeTorchModel = function () {
         const r = mt.apply(this, arguments);
-        try { if (r && r.g && !r.g.userData.merged1304) mergeOne(r.g, false); } catch (e) { ERR('mt', e); }
+        try { if (r && r.g) r.g.userData.torchModel1304 = 1; if (r && r.g && !r.g.userData.merged1304) mergeOne(r.g, false); } catch (e) { ERR('mt', e); }
         return r;
       };
     }
@@ -89573,7 +89664,18 @@ try {
         const sc = k === 'mossy' ? -d * 0.6 - (q.hi - q.lo) * 4 + Math.min(q.c - SEA, 50) * 4 : -d - (q.hi - q.lo) * 5; if (sc > bs) { bs = sc; best = [X, Z]; } }
       if (best) { x = best[0]; z = best[1]; } else if (nearSpawn && nearSpawn(x, z)) { const dx = x - sp[0], dz = z - sp[2], L = Math.hypot(dx, dz) || 1, R = (exclR || 90) + 28; x = Math.round(sp[0] + dx / L * R); z = Math.round(sp[2] + dz / L * R); }
       (U.placed = U.placed || {})[k] = {map: t0, at: [x, z]}; return [x, z]; } catch (e) { ERR('target', e); return null; } };
-  U.blackC = () => { if (!on()) return null; const q = U.xz('black'); return q && offGrid(q[0], q[1]) ? ['black', OS.black ? OS.black.X : q[0], OS.black ? OS.black.Z : q[1]] : null; };
+  let _bcQ = null, _bcW = -1, _bcD = -1, _bcLa = NaN, _bcLo = NaN, _bcS = null, _bcLat = NaN, _bcLon = NaN;
+  U.blackC = () => {
+    if (!on()) return null;
+    const c3 = WIN.__c339, s = U.SITES.black;
+    if (c3 && s && _bcQ && _bcW === W && _bcD === D && _bcLa === c3.LAT0 && _bcLo === c3.LON0 && _bcS === s && s[0] === _bcLat && s[1] === _bcLon && !DISC_SITES.black) {
+      if (!offGrid(_bcQ[0], _bcQ[1])) return null;
+      return ['black', OS.black ? OS.black.X : _bcQ[0], OS.black ? OS.black.Z : _bcQ[1]];
+    }
+    const q = U.xz('black');
+    if (q && c3) { _bcQ = q; _bcW = W; _bcD = D; _bcLa = c3.LAT0; _bcLo = c3.LON0; _bcS = s; if (s) { _bcLat = s[0]; _bcLon = s[1]; } }
+    return q && offGrid(q[0], q[1]) ? ['black', OS.black ? OS.black.X : q[0], OS.black ? OS.black.Z : q[1]] : null;
+  };
   U.castles = () => { const out = []; try { for (const c of (typeof g9castles !== 'undefined' && g9castles) || []) out.push([c[0], c[1], c[2]]); } catch (_) {} if (!on()) return out;
     for (const k of U.OFF) { if (out.some(c => c[0] === k)) continue; const q = U.xz(k); if (q && offGrid(q[0], q[1])) out.push([k, OS[k] ? OS[k].X : q[0], OS[k] ? OS[k].Z : q[1]]); } return out; };
   const OS = {};   // off-grid sites once built: {X, Z, gy, ...}
@@ -89823,7 +89925,19 @@ try {
     return y > t - 3 ? (T.DIRT || 2) : (T.STONE || 3); }
   function blk(S, x, y, z) { const dx = x - S.X, dz = z - S.Z; if (dx < -S.RM || dx > S.RM || dz < -S.RM || dz > S.RM) return undefined;
     const m = S.M.get(((dx + RMAX) * N + (dz + RMAX)) * 256 + y); if (m !== undefined) return m; return ground(S, x, y, z); }
-  U.blk = (x, y, z) => { for (const k of U.OFF) { const S = OS[k]; if (S) { const q = blk(S, x, y, z); if (q !== undefined) return q; } } return undefined; };
+  let _mbX = NaN, _mbZ = NaN, _mbV = true, _mbA = null, _mbB = null, _mbC = null;
+  /* false only when no off-grid site can cover this column */
+  U.mayBlk = (x, z) => {
+    const L = U.OFF;
+    if (L.length !== 3 || L[0] !== 'black' || L[1] !== 'clanIre' || L[2] !== 'clanEA') return true;
+    const A = OS.black, B = OS.clanIre, C = OS.clanEA;
+    if (x === _mbX && z === _mbZ && A === _mbA && B === _mbB && C === _mbC) return _mbV;
+    _mbX = x; _mbZ = z; _mbA = A; _mbB = B; _mbC = C;
+    _mbV = (A !== undefined && A !== null && inS(A, x, z)) || (B != null && inS(B, x, z)) || (C != null && inS(C, x, z));
+    return _mbV;
+  };
+  const inS = (S, x, z) => { const dx = x - S.X, dz = z - S.Z; return !(dx < -S.RM || dx > S.RM || dz < -S.RM || dz > S.RM); };
+  U.blk = (x, y, z) => { if (!U.mayBlk(x, z)) return undefined; const L = U.OFF; for (let i = 0; i < L.length; i++) { const S = OS[L[i]]; if (S) { const q = blk(S, x, y, z); if (q !== undefined) return q; } } return undefined; };
   U.outside = (x, z) => { try { if (!on() || !offGrid(x, z)) return false; for (const k of U.OFF) { const S = OS[k]; if (S && Math.abs(x - S.X) <= S.RM + 4 && Math.abs(z - S.Z) <= S.RM + 4) return true; } return false; } catch (_) { return false; } };
   U.groundAt = (x, z) => { x = Math.floor(x); z = Math.floor(z); for (let y = H - 2; y > 1; y--) { let b = 0; try { b = getB(x, y, z); } catch (_) {} if (b && b !== T.WATER && b !== T.LAVA && !(typeof PLANT !== 'undefined' && PLANT[b] === 1) && !(LEAFY && LEAFY[b])) return y + 1; } return SEA + 1; };
   function buildAll(f0) { for (const k of U.OFF) { const q = U.xz(k); if (q && offGrid(q[0], q[1])) build(k, f0); else delete OS[k]; } }
@@ -120017,22 +120131,38 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
    Generation-time math only, zero per-frame loops. Off-switch: ?noMainBiomes364=1 or window.__noMainBiomes364 = 1. */
 (function glxMainBiomes364v2(WIN) {
   'use strict';
-  const _qsOff364 = /[?&]noMainBiomes364=1\b/.test(location.search || ''); const OFF = () => !!(WIN.__noMainBiomes364 || _qsOff364);
+  const _qsOff364 = /[?&]noMainBiomes364=1\b/.test(location.search || ''); 
+  /* mirrored off-switch: reading an unset property off window on every block read was costly */
+  let _offRaw = WIN.__noMainBiomes364, _offOn = !!_offRaw, _offMirror = false;
+  try {
+    Object.defineProperty(WIN, '__noMainBiomes364', { configurable: true, enumerable: false, get() { return _offRaw; }, set(v) { _offRaw = v; _offOn = !!v; } });
+    _offMirror = true;
+  } catch (_) {}
+  const OFF = _offMirror ? () => _offOn || _qsOff364 : () => !!(WIN.__noMainBiomes364 || _qsOff364);
   const U = WIN.__mainBiomes364 = { v: 2, on: 0, off: 0, err: null, hooked: 0, genCalls: 0, genChanged: 0, storedChanged: 0, storedCols: 0, restored: 0, trees: 0, cliff: 0, region: '', counts: {} };
   const ERR = (w, e) => { if (!U.err) U.err = w + ': ' + String((e && e.message) || e).slice(0, 220); };
   if (OFF()) { U.off = 1; return; }
   U.on = 1;
 
   const hs = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7 + 41.9) * 43758.5453; return s - Math.floor(s); };
+  const vcI = new Float64Array(16384).fill(NaN), vcJ = new Float64Array(16384), vcV = new Float64Array(16384 * 4);
   const vn = (x, z) => { const i = Math.floor(x), j = Math.floor(z), a = x - i, b = z - j, u = a * a * (3 - 2 * a), w = b * b * (3 - 2 * b);
-    return (hs(i, j) * (1 - u) + hs(i + 1, j) * u) * (1 - w) + (hs(i, j + 1) * (1 - u) + hs(i + 1, j + 1) * u) * w; };
+    const s = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) & 16383, o = s << 2;
+    if (vcI[s] !== i || vcJ[s] !== j) { vcI[s] = i; vcJ[s] = j; vcV[o] = lh(i, j); vcV[o + 1] = lh(i + 1, j); vcV[o + 2] = lh(i, j + 1); vcV[o + 3] = lh(i + 1, j + 1); }
+    return (vcV[o] * (1 - u) + vcV[o + 1] * u) * (1 - w) + (vcV[o + 2] * (1 - u) + vcV[o + 3] * u) * w; };
+  const lhI = new Float64Array(32768).fill(NaN), lhJ = new Float64Array(32768), lhV = new Float64Array(32768);
+  function lh(i, j) {
+    const s = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) & 32767;
+    if (lhI[s] === i && lhJ[s] === j) return lhV[s];
+    const v = hs(i, j); lhI[s] = i; lhJ[s] = j; lhV[s] = v; return v;
+  }
   const fbm = (x, z) => vn(x, z) * 0.55 + vn(x * 2.1 + 5.2, z * 2.1 - 3.1) * 0.3 + vn(x * 4.3 - 7.7, z * 4.3 + 1.9) * 0.15;
   const cl = (v, a, b) => v < a ? a : v > b ? b : v;
   const ss = t => { t = cl(t, 0, 1); return t * t * (3 - 2 * t); };
 
-  const inHome = () => { try { return !OFF() && !(typeof DIM !== 'undefined' && DIM && DIM.cur) && typeof W === 'number' && W >= 600 && typeof started !== 'undefined' && started; } catch (_) { return false; } };
+  const inHome = () => !OFF() && !(DIM && DIM.cur) && W >= 600 && started;
   const inSq = (x, z) => x >= 0 && x < W && z >= 0 && z < D;
-  const disc = () => WIN.__discMap364 && typeof __discMap364.sample === 'function' && __discMap364.on !== 0 ? __discMap364 : null;
+  const disc = () => { const d = WIN.__discMap364; return d && typeof d.sample === 'function' && d.on !== 0 ? d : null; };
 
   /* ---------- block ids (existing blocks only) ---------- */
   let ID = null;
@@ -120061,22 +120191,32 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
     GROUND = new Set([I.GRASS, I.DIRT, I.STONE, I.HEATHER, I.SAND, I.PEAT, I.MUD, I.COBBLE, I.PODZOL, I.MOSS, I.MOSSBLK, I.GRAVEL, I.SLATE, I.SNOW, I.SNOWBLOCK, I.SANDSTONE, I.WSTONE, I.DEEPSLATE, I.GRANITE, I.ANDESITE]);
     BUILT = new Set([I.PLANKS, 13, 14, 19, 28, 29, 63, 64, 65, 66, 67]);
   }
-  const isLog = b => { sets(); return LOGS.has(b) || (typeof LOGGY !== 'undefined' && !!LOGGY[b]); };
-  const isLeaf = b => { sets(); return LEAVS.has(b) || (typeof LEAFY !== 'undefined' && !!LEAFY[b]); };
-  const isPlant = b => { sets(); return PLANTS.has(b) || (typeof PLANT !== 'undefined' && PLANT[b] === 1 && b !== 178); };
-  const isGround = b => { sets(); return GROUND.has(b); };
+  const clsLUT = new Uint8Array(1024);
+  sets();
+  for (const v of LOGS) if (v >= 0 && v < 1024) clsLUT[v] |= 1;
+  for (const v of LEAVS) if (v >= 0 && v < 1024) clsLUT[v] |= 2;
+  for (const v of PLANTS) if (v >= 0 && v < 1024) clsLUT[v] |= 4;
+  for (const v of GROUND) if (v >= 0 && v < 1024) clsLUT[v] |= 8;
+  const lutOK = b => (b & 1023) === b;
+  const isLog = b => lutOK(b) ? ((clsLUT[b] & 1) !== 0 || !!LOGGY[b]) : (LOGS.has(b) || !!LOGGY[b]);
+  const isLeaf = b => lutOK(b) ? ((clsLUT[b] & 2) !== 0 || !!LEAFY[b]) : (LEAVS.has(b) || !!LEAFY[b]);
+  const isPlant = b => lutOK(b) ? ((clsLUT[b] & 4) !== 0 || (PLANT[b] === 1 && b !== 178)) : (PLANTS.has(b) || (PLANT[b] === 1 && b !== 178));
+  const isGround = b => lutOK(b) ? (clsLUT[b] & 8) !== 0 : GROUND.has(b);
 
   /* ---------- regions on the disc (local coords: lx east, lz south, disc units) ---------- */
   const SPOTS = [
     ['scots_pine', 10, -700], ['birch_woods', 20, -380], ['heather_moor', 30, -80], ['oak_woods', 200, 180],
     ['alder_fens', 430, 340], ['snowdonia', -250, 400], ['yew_woods', 50, 700], ['hawthorn_scrub', -340, 800]
   ];
+  let _lcC = null, _lcW = -1, _lcD = -1, _lcDm = null;
   function localOf(x, z) {
     const dm = disc(); if (!dm || !dm.center) return null;
-    const c = dm.center(), s = W / 864;
+    if (_lcDm !== dm || _lcW !== W || _lcD !== D) { _lcC = dm.center(); _lcDm = dm; _lcW = W; _lcD = D; }
+    const c = _lcC, s = W / 864;
     return [(x - c[0]) / s, (z - c[1]) / s];
   }
   // returns {reg, w: {region: weight}} with feathered, domain-warped borders
+  const _ds = new Float64Array(SPOTS.length);
   function regionMix(x, z, sm) {
     const L = localOf(x, z); if (!L) return null;
     const lx = L[0], lz = L[1];
@@ -120090,9 +120230,8 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
       const a = ss((wz + 70) / 70 + 0.5), b = ss((wz - 150) / 70 + 0.5);   // juniper north, emerald middle, killarney south
       w.juniper_moor = 1 - a; w.emerald_glens = a * (1 - b); w.killarney_woods = b;
     } else {
-      let sum = 0; const ds = [];
-      for (let i = 0; i < SPOTS.length; i++) { const d = Math.hypot(wx - SPOTS[i][1], wz - SPOTS[i][2]); ds.push(d); }
-      const dmin = Math.min.apply(null, ds);
+      let sum = 0, dmin = Infinity; const ds = _ds;
+      for (let i = 0; i < SPOTS.length; i++) { const d = Math.hypot(wx - SPOTS[i][1], wz - SPOTS[i][2]); ds[i] = d; dmin = Math.min(dmin, d); }
       for (let i = 0; i < SPOTS.length; i++) { const v = Math.exp(-(ds[i] - dmin) / 34); w[SPOTS[i][0]] = v; sum += v; }
       for (const k in w) w[k] /= sum;
       // far north Highlands: alpine snow zone feathered in
@@ -120105,9 +120244,10 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
   }
 
   /* ---------- castles / built things stay untouched ---------- */
+  const NONE = [];
   function nearCastle(x, z) {
-    try { const cs = (typeof g9castles !== 'undefined' && g9castles) || []; for (let i = 0; i < cs.length; i++) { const c = cs[i]; if (c && Math.hypot(x - c[1], z - c[2]) < 60) return true; } } catch (_) {}
-    try { const bc = WIN.__gb6 && __gb6.blackC && __gb6.blackC(); if (bc && Math.hypot(x - bc[1], z - bc[2]) < 60) return true; } catch (_) {}
+    try { const cs = (typeof g9castles !== 'undefined' && g9castles) || NONE; for (let i = 0; i < cs.length; i++) { const c = cs[i]; if (c) { const dx = x - c[1], dz = z - c[2]; if (dx * dx + dz * dz < 3600.01 && Math.hypot(dx, dz) < 60) return true; } } } catch (_) {}
+    try { const g6 = WIN.__gb6; const bc = g6 && g6.blackC && g6.blackC(); if (bc) { const dx = x - bc[1], dz = z - bc[2]; if (dx * dx + dz * dz < 3600.01 && Math.hypot(dx, dz) < 60) return true; } } catch (_) {}
     return false;
   }
 
@@ -120128,6 +120268,12 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
     for (const k in w) { if (w[k] <= 0.001) continue; acc += w[k]; last = table[k] !== undefined ? table[k] : last; if (r < acc) return table[k] !== undefined ? table[k] : null; }
     return last;
   }
+  /* pickW with an identity table (region -> region) */
+  function pickR(w, r) {
+    let acc = 0, last = null;
+    for (const k in w) { if (w[k] <= 0.001) continue; acc += w[k]; last = k; if (r < acc) return k; }
+    return last;
+  }
 
   /* ---------- trees ---------- */
   const TREE = {
@@ -120144,7 +120290,10 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
     emerald_glens:  { dens: 0.34, cell: 6, kinds: [['oak', 0.6], ['birch', 0.82], ['alder', 1]], h: [6, 8], shape: 'round' },
     killarney_woods:{ dens: 0.66, cell: 5, kinds: [['oak', 0.45], ['yew', 0.75], ['alder', 0.9], ['birch', 1]], h: [7, 10], shape: 'round' }
   };
-  function woodIds(kind) {
+  const TREE_ID = Object.fromEntries(Object.keys(TREE).map(k => [k, k]));
+  const WOOD = new Map();
+  function woodIds(kind) { let w = WOOD.get(kind); if (w === undefined) { w = woodIds0(kind); WOOD.set(kind, w); } return w; }
+  function woodIds0(kind) {
     const I = ids();
     switch (kind) {
       case 'oak': return [I.LOG, I.LEAVES];
@@ -120169,7 +120318,12 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
     treeCache.set(key, t); if (treeCache.size > 60000) treeCache.clear();
     return t;
   }
+  /* upper bound on tree density for each grid size: treeCalc scales P0.dens by at most 1.45 */
+  const DMAX = [0, 0, 0, 0, 0, 0, 0, 0];
+  for (const k in TREE) { const P0 = TREE[k]; DMAX[P0.cell] = Math.max(DMAX[P0.cell], P0.dens * 1.45 + 1e-9); }
   function treeCalc(cx, cz, cell) {
+    const dh = hs(cx * 9.7 + 4.4, cz * 6.1 - 3.3);
+    if (dh > DMAX[cell]) return null;
     const tx = cx * cell + 1 + Math.floor(hs(cx * 1.7 + cell, cz * 2.3 - cell) * (cell - 2));
     const tz = cz * cell + 1 + Math.floor(hs(cx * 2.9 - cell, cz * 1.3 + cell) * (cell - 2));
     const dm = disc(); if (!dm) return null;
@@ -120177,19 +120331,17 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
     if (!sm || sm.void || !sm.land || sm.h < 2.3 || sm.path || sm.river) return null;
     if (sm.top === T.SAND || sm.top === T.WATER || sm.top === (T.GRAVEL || -1) && sm.path) return null;
     const mix = regionMix(tx, tz, sm); if (!mix) return null;
-    const r = hs(cx * 3.1 + 0.37, cz * 7.7 - 0.91);
-    const reg = pickW(mix.w, Object.fromEntries(Object.keys(TREE).map(k => [k, k])), r * 0 + hs(cx * 5.3 + 1.1, cz * 4.1 + 2.2)) || mix.reg;
+    const reg = pickW(mix.w, TREE_ID, hs(cx * 5.3 + 1.1, cz * 4.1 + 2.2)) || mix.reg;
     const P0 = TREE[reg]; if (!P0) return null;
     if (P0.cell !== cell) return null;
     // woodland clumps and natural clearings
     const clump = fbm(tx / 34 + 3.3, tz / 34 - 7.1);
     let dens = P0.dens * (0.55 + 0.9 * ss((clump - 0.3) / 0.4));
-    const clearing = fbm(tx / 21 - 8.8, tz / 21 + 2.6);
-    if (reg === 'oak_woods' || reg === 'birch_woods' || reg === 'emerald_glens' || reg === 'yew_woods') { if (clearing > 0.7) dens *= 0.12; }
+    if (reg === 'oak_woods' || reg === 'birch_woods' || reg === 'emerald_glens' || reg === 'yew_woods') { const clearing = fbm(tx / 21 - 8.8, tz / 21 + 2.6); if (clearing > 0.7) dens *= 0.12; }
     if (reg === 'alpine') { const h = sm.h; dens *= 1 - ss((h - 22) / 10); }
     if (reg === 'snowdonia') dens *= 1 - ss((sm.h - 20) / 8);
     if (reg === 'scots_pine') dens *= 1 - ss((sm.h - 24) / 8) * 0.8;
-    if (hs(cx * 9.7 + 4.4, cz * 6.1 - 3.3) > dens) return null;
+    if (dh > dens) return null;
     // keep spawn clearing and village lanes open
     if (Math.hypot(mix.lx - 200, mix.lz - 180) < 26) return null;
     if (reg === 'yew_woods' && Math.hypot(mix.lx - 50, mix.lz - 700) < 14) return null;
@@ -120236,11 +120388,11 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
   function treeShape(t, x, y, z) {
     const dx = x - t.tx, dz = z - t.tz, dy = y - t.top;
     if (dy < 1 || dy > t.th + 2) return 0;
-    const ax = Math.abs(dx), az = Math.abs(dz), md = Math.max(ax, az), man = ax + az;
-    const [log, leaf] = woodIds(t.kind);
+    const ax = Math.abs(dx), az = Math.abs(dz), md = ax > az ? ax : az, man = ax + az;
+    if (md > 3) return 0;
+    const wd = t.wd || (t.wd = woodIds(t.kind)), log = wd[0], leaf = wd[1];
     if (dx === 0 && dz === 0 && dy <= t.th) return log;
     const th = t.th;
-    const hsh = hs(x * 1.9 + dy * 0.7, z * 2.7 - dy * 0.3);
     if (t.shape === 'pine') {
       if (dy < Math.max(3, Math.floor(th * 0.28))) {
         if (dy >= 3 && md === 1 && man === 1 && hs(t.tx + dy * 3.1, t.tz - dy) < 0.3) return leaf;
@@ -120252,7 +120404,7 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
       if (k >= 5) rad = (k % 2 === 0) ? 3 : 2;
       if (md > rad) return 0;
       if (rad === 3 && man > 4) return 0;
-      if (rad === 3 && md === 3 && hsh < 0.25) return 0;
+      if (rad === 3 && md === 3 && hs(x * 1.9 + dy * 0.7, z * 2.7 - dy * 0.3) < 0.25) return 0;
       return leaf;
     }
     if (t.kind === 'dead') {
@@ -120269,7 +120421,7 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
       let rad = 2;
       if (dy === th - 5) rad = 1;
       if (md > rad) return 0;
-      if (md === 2 && ax === 2 && az === 2 && hsh < 0.4) return 0;
+      if (md === 2 && ax === 2 && az === 2 && hs(x * 1.9 + dy * 0.7, z * 2.7 - dy * 0.3) < 0.4) return 0;
       return leaf;
     }
     if (t.shape === 'scrub') {
@@ -120278,8 +120430,8 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
       let rad = dy >= th + 1 ? 1 : 2;
       if (dy === 2) rad = 1;
       if (md > rad) return 0;
-      if (rad === 2 && ax === 2 && az === 2 && hsh < 0.45) return 0;
-      if (hsh < 0.08) return 0;
+      if (rad === 2 && ax === 2 && az === 2 && hs(x * 1.9 + dy * 0.7, z * 2.7 - dy * 0.3) < 0.45) return 0;
+      if (hs(x * 1.9 + dy * 0.7, z * 2.7 - dy * 0.3) < 0.08) return 0;
       return leaf;
     }
     const bottom = t.shape === 'yew' ? 3 : Math.max(3, th - 4);
@@ -120291,7 +120443,7 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
     if (dy >= th) rad = 2;
     if (md > rad) return 0;
     if (rad === 3 && man > 4) return 0;
-    if (rad === 3 && md === 3 && hsh < 0.2) return 0;
+    if (rad === 3 && md === 3 && hs(x * 1.9 + dy * 0.7, z * 2.7 - dy * 0.3) < 0.2) return 0;
     return leaf;
   }
 
@@ -120301,6 +120453,90 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
     const dm = disc();
     return dm && dm.blockAt ? dm.blockAt(x, y, z) : 0;
   }
+  /* ---- Biome column cache ----
+     look() is called for every voxel of the streamed land (getB and the mesh generator).
+     Its column-wide parts (sample, region pick, neighbour heights, reachable tree candidates,
+     neighbouring trunks) are computed once per 16x16 tile and reused. Anything that reads the
+     live stored square is never cached. Dropped with the disc generator's cache and on world change. */
+  const bTiles = new Map();
+  let bLast = null, bDm = null, bGen = -1, bWorld = null, bW = -1, bD = -1, bH = -1, bS = -1;
+  function bSync(dm) {
+    const gen = dm.cacheGen ? dm.cacheGen() : 0;
+    if (dm !== bDm || gen !== bGen || world !== bWorld || W !== bW || D !== bD || H !== bH || SEA !== bS) {
+      bDm = dm; bGen = gen; bWorld = world; bW = W; bD = D; bH = H; bS = SEA;
+      bTiles.clear(); bLast = null;
+      topCache.clear(); treeCache.clear(); crownCache.clear();
+    }
+  }
+  function bTile(x, z) {
+    const tx = x >> 4, tz = z >> 4;
+    let t = bLast;
+    if (t !== null && t.tx === tx && t.tz === tz) return t;
+    const k = (tx + 32768) * 65536 + (tz + 32768);
+    t = bTiles.get(k);
+    if (t === undefined) {
+      if (bTiles.size >= 300) { let n = 60; const it = bTiles.keys(); while (n-- > 0) bTiles.delete(it.next().value); }
+      t = { tx, tz, c: new Array(256).fill(null) };
+      bTiles.set(k, t);
+    }
+    bLast = t;
+    return t;
+  }
+  function colOf(dm, x, z) {
+    const t = bTile(x, z), i = ((x & 15) << 4) | (z & 15);
+    let c = t.c[i];
+    if (c !== null) return c;
+    const sm = dm.sample(x, z);
+    const valley = !!(dm.valleyHas377 && dm.valleyHas377(x, z));
+    c = {
+      x, z, sm, valley,
+      top: (!sm || sm.void) ? -9999 : Math.round(SEA + sm.h),
+      base: null,     // generated voxels top+1 .. top+18
+      logs: -1,       // bit k set when baseAt(x, top+1+k, z) is a log
+      det: null,      // look() details
+      trees: null, ty0: 0, ty1: 0,    // added-tree candidates reaching this column
+      trunks: null,   // neighbouring columns holding logs, in crownCalc order
+      air: null,      // cached air results for top+2 .. top+17
+      memo: null,     // per-voxel result memo (top-14 .. top+17): input in low bits, output in high bits
+      mn: 0,
+      idle: valley || !sm || !!sm.void || !sm.land || sm.h < 1.2 || !!sm.path
+    };
+    t.c[i] = c;
+    return c;
+  }
+  function colLogs(dm, c) {
+    if (c.logs >= 0) return c.logs;
+    if (dm.airKind) {
+      const ak = dm.airKind(c.x, c.z, c.top);
+      if ((ak === 1 || (ak === 2 && !isLog(dm.airLeaf(c.x, c.z, c.top)))) && !isLog(0)) {
+        if (isLog(dm.blockAt(c.x, c.top + 1, c.z))) return (c.logs = 1);
+        return (c.logs = 0);
+      }
+    }
+    colFill(dm, c);
+    return c.logs;
+  }
+  function colFill(dm, c) {
+    const arr = new Int32Array(18);
+    let m = 0;
+    for (let k = 0; k < 18; k++) {
+      const v = dm.blockAt ? dm.blockAt(c.x, c.top + 1 + k, c.z) : 0;
+      arr[k] = v;
+      if (isLog(v)) m |= 1 << k;
+    }
+    c.base = arr; c.logs = m;
+    return m;
+  }
+  function colBase(dm, x, y, z) {
+    const c = colOf(dm, x, z);
+    const k = y - c.top - 1;
+    if (k >= 0 && k < 18 && c.base !== null) return c.base[k];
+    return dm.blockAt ? dm.blockAt(x, y, z) : 0;
+  }
+  function colAirTile(c) {   /* the whole crown neighbourhood is generated land */
+    const x = c.x, z = c.z;
+    return x + 4 < 0 || x - 4 >= W || z + 4 < 0 || z - 4 >= D;
+  }
   const crownCache = new Map();
   function crownAt(x, y, z, reg) {
     const key = ((x + 4096) * 8192 + (z + 4096)) * 256 + y;
@@ -120308,6 +120544,77 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
     v = crownCalc(x, y, z, reg);
     crownCache.set(key, v); if (crownCache.size > 80000) crownCache.clear();
     return v;
+  }
+  const CNEI = [];
+  for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
+    if (!dx && !dz) continue;
+    const md = Math.max(Math.abs(dx), Math.abs(dz)), man = Math.abs(dx) + Math.abs(dz);
+    if (md === 3 && man > 4) continue;
+    CNEI.push([dx, dz, md, man]);
+  }
+  function crownFast(dm, c, x, y, z, reg) {
+    const myTop = c.top;
+    if (y <= myTop + 1 || y > myTop + 18) return 0;
+    let L = c.trunks;
+    if (L === null) {
+      L = NONE;
+      for (let i = 0; i < CNEI.length; i++) {
+        const q = CNEI[i];
+        const n = colOf(dm, x + q[0], z + q[1]);
+        const m = n.logs >= 0 ? n.logs : colLogs(dm, n);
+        if (m & ~3) {   // a trunk top must sit at least 3 above the ground
+          if (L === NONE) L = [];
+          let lo = 0; while (!(m & (1 << lo))) lo++;
+          const hi = 31 - Math.clz32(m);
+          L.push({ n, m, md: q[2], man: q[3], y0: n.top + 1 + lo - 4, y1: n.top + 1 + hi + 3 });
+        }
+      }
+      c.trunks = L;
+    }
+    for (let li = 0; li < L.length; li++) {
+      const e = L[li];
+      if (y < e.y0 || y > e.y1) continue;
+      const gtop = e.n.top;
+      if (y <= gtop || y > gtop + 16) continue;
+      const yLo = Math.max(gtop + 1, y - 3), yHi = Math.min(gtop + 16, y + 4);
+      const lo = yLo - gtop - 1, hi = yHi - gtop - 1;
+      if (!(e.m & (((1 << (hi + 1)) - 1) & ~((1 << lo) - 1)))) continue;
+      const tHi = Math.min(gtop + 18, y + 8), tLo = Math.max(gtop + 1, y - 6);
+      const tm = e.m & (((1 << (tHi - gtop)) - 1) & ~((1 << (tLo - gtop - 1)) - 1));
+      if (!tm) continue;
+      const tt = gtop + 1 + (31 - Math.clz32(tm));
+      const hgt = tt - gtop;
+      if (hgt < 3) continue;
+      const below = tt - y, md = e.md, man = e.man, tx = e.n.x, tz = e.n.z;
+      const pine = reg === 'scots_pine' || reg === 'alpine' || reg === 'snowdonia';
+      /* shape test first; it does not depend on the leaf id */
+      if (pine) {
+        if (below < -1 || below > Math.max(4, hgt - 3)) continue;
+        const k = below + 1;
+        let rad = k <= 1 ? 1 : 2;
+        if (k >= 5) rad = k % 2 === 0 ? 3 : 2;
+        if (md > rad) continue;
+        if (rad === 3 && man > 4) continue;
+      } else {
+        if (below < -1 || below > 4) continue;
+        let rad = below >= 3 ? 2 : 3;
+        if (below === -1) rad = 1;
+        if (below <= 0) rad = 2;
+        if (md > rad) continue;
+        if (rad === 3 && man > 4) continue;
+        if (md >= 2 && hs(x * 1.7 + y, z * 2.3 - y) < 0.1) continue;
+      }
+      let leaf = 0, q;
+      q = colBase(dm, tx + 1, tt, tz);
+      if (isLeaf(q)) leaf = q;
+      else if (isLeaf(q = colBase(dm, tx - 1, tt, tz))) leaf = q;
+      else if (isLeaf(q = colBase(dm, tx, tt, tz + 1))) leaf = q;
+      else if (isLeaf(q = colBase(dm, tx, tt, tz - 1))) leaf = q;
+      if (!leaf) { const k = woodFor(reg, tx, tz, 0); leaf = k ? woodIds(k)[1] : 0; }
+      if (!leaf) continue;
+      return leaf;
+    }
+    return 0;
   }
   function crownCalc(x, y, z, reg) {
     const myTop = topOf(x, z);
@@ -120481,25 +120788,122 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
 
   /* ---------- the look of one generated block ---------- */
   let TOPOVR = null;
+  /* Near-castle test using the live castle list; per column it is reused only while every castle
+     is exactly where it was when it was last tested. */
+  let casSig = 1;
+  const casPrev = [];
+  function castleNear(c, DT) {
+    let cs = NONE, bc = null;
+    cs = (typeof g9castles !== 'undefined' && g9castles) || NONE;
+    try { const g6 = WIN.__gb6; if (g6 && g6.blackC) bc = g6.blackC(); } catch (_) {}
+    let j = 0, ch = false;
+    for (let i = 0; i < cs.length; i++) {
+      const q = cs[i]; if (!q) continue;
+      if (casPrev[j] !== q[1] || casPrev[j + 1] !== q[2]) { casPrev[j] = q[1]; casPrev[j + 1] = q[2]; ch = true; }
+      j += 2;
+    }
+    const bx = bc ? bc[1] : -1e300, bz = bc ? bc[2] : -1e300;
+    if (casPrev[j] !== bx || casPrev[j + 1] !== bz) { casPrev[j] = bx; casPrev[j + 1] = bz; ch = true; }
+    j += 2;
+    if (casPrev.length !== j) { casPrev.length = j; ch = true; }
+    if (ch) casSig++;
+    if (DT.cs !== casSig) {
+      DT.cs = casSig; DT.cas = false;
+      for (let i = 0; i < j; i += 2) {
+        const dx = c.x - casPrev[i], dz = c.z - casPrev[i + 1];
+        if (dx * dx + dz * dz < 3600.01 && Math.hypot(dx, dz) < 60) { DT.cas = true; break; }
+      }
+    }
+    return DT.cas;
+  }
+  function colDet(dm, c) {
+    const x = c.x, z = c.z;
+    const mix = regionMix(x, z, c.sm);
+    if (!mix) return (c.det = false);
+    const tN = colOf(dm, x + 1, z).top, tS = colOf(dm, x - 1, z).top, tE = colOf(dm, x, z + 1).top, tW = colOf(dm, x, z - 1).top;
+    const reg = pickR(mix.w, fbm(x / 6.5 + 11.3, z / 6.5 - 5.9)) || mix.reg;
+    return (c.det = { low: Math.min(tN, tS, tE, tW), reg, near: c.sm.h <= 3.2 ? 1 : 0, gen: colAirTile(c), cs: -1, cas: false, wk: 0, wd: null });
+  }
+  /* added-tree candidates that can touch this column, in addedTree's visiting order */
+  function colTrees(c) {
+    if (c.trees !== null) return c.trees;
+    const x = c.x, z = c.z, L = [];
+    for (let ci = 0; ci < 3; ci++) {
+      const cell = 5 + ci, gx = Math.floor(x / cell), gz = Math.floor(z / cell);
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+        const t = treeAt(gx + dx, gz + dz, cell); if (!t) continue;
+        if (Math.abs(x - t.tx) > 3 || Math.abs(z - t.tz) > 3) continue;
+        L.push(t);
+      }
+    }
+    let y0 = 1e9, y1 = -1e9;
+    for (const t of L) { if (t.top + 1 < y0) y0 = t.top + 1; if (t.top + t.th + 2 > y1) y1 = t.top + t.th + 2; }
+    c.ty0 = y0; c.ty1 = y1;
+    return (c.trees = L.length ? L : NONE);
+  }
+  function colTree(c, x, y, z) {
+    const L = c.trees !== null ? c.trees : colTrees(c);
+    if (!L.length || y < c.ty0 || y > c.ty1) return 0;
+    let leafHit = 0;
+    for (let i = 0; i < L.length; i++) {
+      const v = treeShape(L[i], x, y, z); if (!v) continue;
+      if (isLog(v)) return v;
+      leafHit = v;
+    }
+    return leafHit;
+  }
+  let _lkC = null;
   function look(b, x, y, z) {
-    const dm = disc(); if (!dm) return b;
-    if (dm.valleyHas377 && dm.valleyHas377(x, z)) return b;
-    const sm = dm.sample(x, z);
+    const dm = WIN.__discMap364;
+    if (!dm || dm.on === 0 || (dm !== bDm && typeof dm.sample !== 'function')) return b;
+    let C = _lkC;
+    if (C !== null && C.x === x && C.z === z && dm === bDm && world === bWorld && W === bW && D === bD && H === bH && SEA === bS && (!dm.cacheGen || dm.cacheGen() === bGen)) {
+      if (C.idle && TOPOVR === null) return b;
+      if (TOPOVR === null && (y < C.top - 14 || y > C.top + 17)) return b;
+    } else {
+    bSync(dm);
+    C = _lkC = colOf(dm, x, z);
+    }
+    return lookC(dm, C, b, x, y, z);
+  }
+  function lookC(dm, C, b, x, y, z) {
+    const sm = C.sm;
+    if (C.valley) return b;
     if (!sm || sm.void) return b;
     if (TOPOVR === null && (!sm.land || sm.h < 1.2)) return b;
     if (TOPOVR !== null && sm.region === 'ocean') return b;
-    const top = TOPOVR !== null ? TOPOVR : Math.round(SEA + sm.h);
+    const top = TOPOVR !== null ? TOPOVR : C.top;
     if (y < top - 14 || y > top + 17) return b;
     if (sm.path) return b;
-    const mix = regionMix(x, z, sm); if (!mix) return b;
-    if (nearCastle(x, z)) return b;
+    const DT = C.det !== null ? C.det : colDet(dm, C); if (!DT) return b;
+    if (y < top - 1 && y <= DT.low && b !== ID.SANDSTONE) return b;
+    if (castleNear(C, DT)) return b;
+    /* Column scans read the same voxels again and again; on generated land the answer is fixed for a given input. */
+    if (DT.gen && TOPOVR === null && (b & 0x3fff) === b) {
+      const mi = y - top + 14;
+      let Mm = C.memo;
+      if (Mm !== null) {
+        const e = Mm[mi];
+        if (e !== 0 && (e & 0xffff) === b) {
+          const o = (e >>> 16) - 1;
+          U.genCalls++;
+          if (o !== b) { U.genChanged++; U.counts[DT.reg] = (U.counts[DT.reg] || 0) + 1; }
+          return o;
+        }
+      } else if (++C.mn > 1) { Mm = C.memo = new Int32Array(32); }
+      const nb = lookV(dm, C, DT, b, x, y, z, top);
+      if (Mm !== null && (nb & 0x3fff) === nb) Mm[mi] = b | ((nb + 1) << 16);
+      return nb;
+    }
+    return lookV(dm, C, DT, b, x, y, z, top);
+  }
+  function lookV(dm, C, DT, b, x, y, z, top) {
+    const sm = C.sm;
     const I = ids();
-    const tN = topOf(x + 1, z), tS = topOf(x - 1, z), tE = topOf(x, z + 1), tW = topOf(x, z - 1);
-    const low = Math.min(tN, tS, tE, tW), highN = Math.max(tN, tS, tE, tW);
+    const low = DT.low;
     const slope = top - low;
-    const near = sm.h <= 3.2 ? 1 : 0;
-    const rr = hs(x * 0.913 + 2.2, z * 0.577 - 1.1);
-    const reg = pickW(mix.w, Object.fromEntries(Object.keys(mix.w).map(k => [k, k])), fbm(x / 6.5 + 11.3, z / 6.5 - 5.9)) || mix.reg;
+    const near = DT.near;
+    const reg = DT.reg;
     U.genCalls++;
     let nb = b;
 
@@ -120524,9 +120928,10 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
     } else {
       // above ground
       if (isLog(b) || isLeaf(b)) {
-        const kind = woodFor(reg, x, z, near);
+        let kind = DT.wk;
+        if (kind === 0) kind = DT.wk = woodFor(reg, x, z, near);
         if (kind) {
-          const [lg, lf] = woodIds(kind);
+          const wd = DT.wd || (DT.wd = woodIds(kind)), lg = wd[0], lf = wd[1];
           if (isLog(b)) nb = lg;
           else if (kind === 'dead') nb = hs(x * 2.3 + y, z * 1.7 - y) < 0.35 ? I.BLACKTHORNLEAVES : 0;
           else nb = lf || b;
@@ -120535,7 +120940,7 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
         const dy = y - top;
         if (dy === 1) {
           // don't plant where a trunk stands
-          const t = addedTree(x, y, z);
+          const t = colTree(C, x, y, z);
           if (t && isLog(t)) nb = t;
           else {
             const p = plantFor(reg, x, z, near, isPlant(b) ? b : 0);
@@ -120543,7 +120948,14 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
             if (t && isLog(t)) nb = t;
           }
         } else {
-          if (b === 0) nb = addedTree(x, y, z) || crownAt(x, y, z, reg) || 0;
+          if (b === 0) {
+            if (DT.gen && TOPOVR === null) {
+              let A = C.air;
+              if (A === null) A = C.air = new Int32Array(18).fill(-1);
+              nb = A[dy];
+              if (nb < 0) nb = A[dy] = colTree(C, x, y, z) || crownFast(dm, C, x, y, z, reg) || 0;
+            } else nb = colTree(C, x, y, z) || crownAt(x, y, z, reg) || 0;
+          }
         }
       }
     }
@@ -120580,6 +120992,9 @@ html.glx-mzl348-menu #map1357 button{touch-action:manipulation;-webkit-tap-highl
     const g = function (x, y, z) {
       const b = g0.call(this, x, y, z);
       if (x >= 0 && x < W && z >= 0 && z < D) return b;
+      if ((x | 0) === x && (y | 0) === y && (z | 0) === z && started) {
+        try { return inHome() ? look(b, x, y, z) : b; } catch (er) { ERR('getb', er); return b; }
+      }
       try {
         if (!inHome()) return b;
         const xi = Math.floor(x), zi = Math.floor(z);
@@ -121415,6 +121830,7 @@ html.glx-ph339-on.glx-ph339-compass #glx-map-btn-338,html.glx-c336-compass-opt #
   U.stop = function () { clearInterval(iv); };
 })();
 </script>
+<script id="glx-wasm-worker-engine" src="./modules/perf/glx-wasm-worker-engine.js"></script>
 </body>
 
 <script id="glx-ani-place">
@@ -124435,6 +124851,113 @@ uniform float uMdlNAO, uMdlNCav;
     U.sw = 'ok';
     return true;
   }
+  /* Off-grid disc spawn: run the heavy one-time world builders (clansman keep, spawn village, black-castle lava)
+     behind the cover, then keep it up until the nearby land chunks are meshed by the WebAssembly workers.
+     The work runs from its own timer, one builder per turn, with a hard cap so a load can never hang. */
+  var FAR_BUILDERS = ['__clansmanInteriors378', '__spawnVillage379', '__hawthornCastle390', '__blackCastleLava369'];
+  var FAR_PLANNERS = ['__landmarks369', '__firmaDiscovery370', '__bridgesCairns371'];
+  var far = null;
+  function farApplies() {
+    if (typeof started === 'undefined' || !started) return false;
+    return farOffGrid();
+  }
+  function farOffGrid() {
+    if (typeof DIM !== 'undefined' && DIM && DIM.cur) return false;
+    var E = WIN.__glxWasmEngine, C3 = WIN.__c324;
+    if (!C3 || typeof C3.nearLeft !== 'function') return false;
+    if (!E) return !pageLoaded();
+    if (!E.on) return false;
+    if (P.x >= 0 && P.x < W && P.z >= 0 && P.z < D) {
+      /* A world opened before the disc map had loaded is moved to its spawn only once started. */
+      var dm = WIN.__discMap364;
+      if (!pageLoaded()) return true;
+      return !!(dm && dm.on !== 0 && W >= 600 && dm.spawnPlaced && !dm.spawnPlaced());
+    }
+    return true;
+  }
+  function farFinish(why) { U.farWhy = why; U.farBusy = 0; warmBase = -1; if (far) { far.done = 1; U.farMs = Math.round(performance.now() - far.t0); } }
+  function runBuilder(name) {
+    var B = WIN[name];
+    if (!B || typeof B.tick !== 'function') return;
+    if (name === '__hawthornCastle390') {
+      /* Its site choice only runs once the cover is down, and the lava valley sits on that site.
+         Let it choose now, inside this one call, so the lava lands exactly where it would after the cover lifts. */
+      if (B.siteReady) return;
+      var ld = $('scr-loading'), mn = $('menu'), bt = $('scr-boot');
+      var wasOn = !!(ld && ld.classList.contains('on')), wasShown = !!(mn && !mn.classList.contains('hidden'));
+      if (bt && bt.classList.contains('on')) return;
+      U.farInside = 1;
+      if (wasOn) ld.classList.remove('on');
+      if (wasShown) mn.classList.add('hidden');
+      try { B.tick(); } finally {
+        if (wasOn) ld.classList.add('on');
+        if (wasShown) mn.classList.remove('hidden');
+        U.farInside = 0;
+      }
+      return;
+    }
+    if (!B.built) B.tick();
+  }
+  /* Modules after the core are separate classic scripts. If the world is opened while they are still arriving,
+     wait for the whole page so every builder, overlay and render hook is in place before the cover lifts. */
+  function pageLoaded() { return document.readyState !== 'loading'; }
+  function farStep() {
+    var F = far;
+    if (!F || F.done) return;
+    try {
+      if (U.done || U.locked || !U.active) { farFinish('closed'); return; }
+      var now = performance.now();
+      if (F.phase < 0) {
+        if (!pageLoaded() && now - F.t0 < 30000) { U.farWhy = 'page'; F.timer = setTimeout(F.fn, 50); return; }
+        var dm = WIN.__discMap364;
+        if (dm && dm.on !== 0 && W >= 600 && dm.spawnPlaced && !dm.spawnPlaced() && now - F.t0 < 36000) { U.farWhy = 'spawn'; F.timer = setTimeout(F.fn, 50); return; }
+        if (P.x >= 0 && P.x < W && P.z >= 0 && P.z < D) { farFinish('inside'); return; }
+        if (!WIN.__glxWasmEngine || !WIN.__glxWasmEngine.on) { farFinish('nowasm'); return; }
+        U.pageWait = Math.round(now - F.t0);
+        F.phase = 0; F.t0 = now;
+      }
+      if (now - F.t0 > 24000) { farFinish('cap'); return; }
+      var C3 = WIN.__c324;
+      if (F.phase === 0) {
+        var wait = false;
+        for (var i = 0; i < FAR_PLANNERS.length; i++) { var Q = WIN[FAR_PLANNERS[i]]; if (Q && !Q.off && !Q.planned && !Q.err) wait = true; }
+        if (wait && now - F.t0 < 3000) { U.farWhy = 'plan'; }
+        else F.phase = 1;
+      } else if (F.bi < FAR_BUILDERS.length) {
+        var nm = FAR_BUILDERS[F.bi++];
+        U.farWhy = nm;
+        try { runBuilder(nm); } catch (_) {}
+        if (F.bi >= FAR_BUILDERS.length) F.landT = performance.now();
+      } else {
+        if (typeof C3.coverTick === 'function') C3.coverTick(); else C3.tickNow();
+        var left = C3.nearLeft(2);
+        U.farLeft = left;
+        var lt = performance.now() - F.landT;
+        if (lt < 6000 && (left > 0 || (left < 0 && lt < 1500))) U.farWhy = 'land';
+        else {
+          var Bk = WIN.__glxAtlasBake;
+          if (Bk && Bk.busy() && lt < 3000) U.farWhy = 'atlas';
+          else {
+            try { if (typeof renderer !== 'undefined' && renderer && renderer.compile) renderer.compile(scene, camera); } catch (_) {}
+            farFinish(left > 0 ? 'land-cap' : 'ok');
+            return;
+          }
+        }
+      }
+    } catch (e) { farFinish('error'); return; }
+    F.timer = setTimeout(F.fn, 16);
+  }
+  function farReady() {
+    try {
+      if (far && far.forT === U.t0) return !!far.done;
+      if (!farApplies()) return true;
+      far = { forT: U.t0, t0: performance.now(), phase: -1, bi: 0, landT: 0, done: 0, timer: 0, fn: function () { farStep(); } };
+      far.fn.__tgFree = 1; U.farBusy = 1; U.farWhy = 'page';
+      far.timer = setTimeout(far.fn, 0);
+      return false;
+    } catch (_) {}
+    return true;
+  }
   function ready() {
     var st = stats(); U.need = st.need; U.got = st.got;
     try { if (((U.prevGot || 0) - st.got >= 8 || (typeof dirtyAll !== 'undefined' && dirtyAll)) && (U.wipes = (U.wipes || 0) + 1) <= 2) U.lastWipe = performance.now(); } catch (_) {}   /* v1.2.303: only the first 2 wipes count */
@@ -124442,7 +124965,8 @@ uniform float uMdlNAO, uMdlNCav;
        for ever on slow phones. The clock starts when the land ring is first complete AFTER terrain generation (not while it is held); 25 s later it
        lifts if at least 70% of the ring is built (the quiet/warm waits are skipped, never the ring itself). */
     try { var GLr = WIN.__glenLoad; if (st.need && st.got >= st.need && !U.ringT && GLr && !GLr.held && !GLr._g9 && (GLr.genDone || (U.clickT && performance.now() - U.clickT > 20000))) U.ringT = performance.now(); } catch (_) {}
-    if (U.ringT && st.need && st.got >= 0.7 * st.need && performance.now() - U.ringT > (WIN.__noLoadFix330 ? 25000 : 8000)) { U.why = 'ring-ceiling'; return true; }
+    if (U.ringT && !far && typeof started !== 'undefined' && started && st.need && st.got >= st.need && settled()) farReady();
+    if (U.ringT && st.need && st.got >= 0.7 * st.need && performance.now() - U.ringT > (WIN.__noLoadFix330 ? 25000 : 8000)) { if (typeof started !== 'undefined' && !started && farOffGrid() && (U.farEnter = (U.farEnter || 0) + 1) < 40) { U.entering = 1; try { showScreen('none'); } catch (_) {} try { started = true; } catch (_) {} return false; } if (typeof started !== 'undefined' && started) { if (!farReady()) return false; if (far && far.done && !U.farWarmDone) { if (!warmGpu() && performance.now() - (U.farWarmT || (U.farWarmT = performance.now())) < 4000) return false; U.farWarmDone = 1; } } U.why = 'ring-ceiling'; return true; }
     U.prevGot = st.got;
     if (timedOut()) { U.why = 'timeout'; return true; }
     if (!st.need || st.got < st.need) { warmBase = -1; U.stableSince = 0; return false; }
@@ -124452,6 +124976,7 @@ uniform float uMdlNAO, uMdlNCav;
     if (!U.stableSince) { U.stableSince = performance.now(); return false; }
     if (performance.now() - U.stableSince < (WIN.__noLoadFix330 ? 1000 : 250)) return false;
     if (!settled()) return false;
+    if (!farReady()) { warmBase = -1; return false; }
     // v1.2.290: the land is built; step into the world behind the cover (screen 'none', started) so the 2 warm frames are real game frames
     try {
       if (typeof started !== 'undefined' && !started) {
@@ -124528,7 +125053,7 @@ uniform float uMdlNAO, uMdlNCav;
   }, 100);
   function tick() {
     try {
-      if (gtaMode()) return;
+      if (U.farInside || gtaMode()) return;
       // GLX-LOADONCE: once the cover has lifted for this world load it never comes back.
       if (U.done || U.locked) { setMute(false); return; }
       if (!U.clickT) { try { if (typeof current !== 'undefined' && current) U.clickT = performance.now(); } catch (_) {} }
@@ -124565,7 +125090,7 @@ uniform float uMdlNAO, uMdlNCav;
       var ssP = showScreen;
       showScreen = function (name) {
         var r = ssP.apply(this, arguments);
-        try { if (name === 'none' && !gtaMode() && U.active && !U.done && !U.locked && !ready()) { U.holds++; showLoading(); paintProgress(); } } catch (_) {}
+        try { if (name === 'none' && !U.farInside && !gtaMode() && U.active && !U.done && !U.locked && !ready()) { U.holds++; showLoading(); paintProgress(); } } catch (_) {}
         return r;
       };
       showScreen.__loadLive = 1;
@@ -124576,7 +125101,7 @@ uniform float uMdlNAO, uMdlNCav;
     var ew0 = typeof enterWorld === 'function' ? enterWorld : null;
     if (ew0 && !ew0.__loadOnce) {
       var ewN = function () {
-        try { U.locked = 0; U.done = 0; U.active = 0; U.sawLoading = 0; U.errs = 0; U.clickT = 0; U.holds = 0; holding = 0; U.entering = 0; U.ringT = 0; U.wipes = 0; U.lastWipe = 0; warmBase = -1; U.frames = 0; U.readyT = 0; } catch (_) {}
+        try { far = null; U.farWhy = ''; U.farBusy = 0; U.farWarmDone = 0; U.farWarmT = 0; U.farEnter = 0; U.locked = 0; U.done = 0; U.active = 0; U.sawLoading = 0; U.errs = 0; U.clickT = 0; U.holds = 0; holding = 0; U.entering = 0; U.ringT = 0; U.wipes = 0; U.lastWipe = 0; warmBase = -1; U.frames = 0; U.readyT = 0; } catch (_) {}
         return ew0.apply(this, arguments);
       };
       ewN.__loadOnce = 1;
@@ -195487,10 +196012,28 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   var cl = function (v, a, b) { return v < a ? a : v > b ? b : v; };
   var ss = function (t) { t = cl(t, 0, 1); return t * t * (3 - 2 * t); };
   var hs = function (i, j) { var s = Math.sin(i * 127.1 + j * 311.7 + 19.7) * 43758.5453; return s - Math.floor(s); };
+  /* Lattice memo for the value noise: hs() is pure and vn() only ever asks for integer lattice points,
+     so each corner hash is computed once and reused (bit-identical results). */
+  var _lhI = new Float64Array(65536), _lhJ = new Float64Array(65536), _lhV = new Float64Array(65536);
+  _lhI.fill(NaN);
+  function lh(i, j) {
+    var s = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) & 65535;
+    if (_lhI[s] === i && _lhJ[s] === j) return _lhV[s];
+    var v = hs(i, j);
+    _lhI[s] = i; _lhJ[s] = j; _lhV[s] = v;
+    return v;
+  }
+  /* The four corners of a noise cell are kept together, so one lookup serves the whole cell. */
+  var _vcI = new Float64Array(32768).fill(NaN), _vcJ = new Float64Array(32768), _vcV = new Float64Array(32768 * 4);
   var vn = function (x, z) {
     var i = Math.floor(x), j = Math.floor(z), a = x - i, b = z - j;
     var u = a * a * (3 - 2 * a), w = b * b * (3 - 2 * b);
-    return (hs(i, j) * (1 - u) + hs(i + 1, j) * u) * (1 - w) + (hs(i, j + 1) * (1 - u) + hs(i + 1, j + 1) * u) * w;
+    var s = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) & 32767, o = s << 2;
+    if (_vcI[s] !== i || _vcJ[s] !== j) {
+      _vcI[s] = i; _vcJ[s] = j;
+      _vcV[o] = lh(i, j); _vcV[o + 1] = lh(i + 1, j); _vcV[o + 2] = lh(i, j + 1); _vcV[o + 3] = lh(i + 1, j + 1);
+    }
+    return (_vcV[o] * (1 - u) + _vcV[o + 1] * u) * (1 - w) + (_vcV[o + 2] * (1 - u) + _vcV[o + 3] * u) * w;
   };
   var fbm = function (x, z) { return vn(x, z) * 0.55 + vn(x * 2.07 + 4.2, z * 2.07 - 2.6) * 0.3 + vn(x * 4.1 - 6.1, z * 4.1 + 1.7) * 0.15; };
   var ridged = function (x, z) {
@@ -195543,6 +196086,12 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var c = center();
     return [x - c[0], z - c[1]];
   }
+  /* allocation-free copies of scale()/center() for the per-voxel paths */
+  var _gW = NaN, _gD = NaN, _gS = 1, _gCX = 0, _gCZ = 0;
+  function geo() {
+    if (_gW === W && _gD === D) return;
+    var c = center(); _gS = scale(); _gCX = c[0]; _gCZ = c[1]; _gW = W; _gD = D;
+  }
 
   function regionOf(lx, lz, landKind, r) {
     var R = U.radii();
@@ -195590,20 +196139,66 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     return { d: best, t: tBest };
   }
 
-  var _scK = new Float64Array(8192);
-  var _scV = new Array(8192);
-  var _scS = -1;
+  /* ---- Generated-land column cache ----
+     blockAt() is a pure function of (x, y, z, world size, SEA/H, the spawn-valley grid, T ids).
+     Everything generated is kept in 16x16 column tiles: the terrain sample of each column and,
+     lazily, each generated voxel. Player edits live outside this (in __c320.edits), so they are
+     never cached here. The whole cache is dropped whenever any of those inputs changes. */
+  var _tiles = new Map(), _lt = null, _tGen = 0;
+  var _tW = -1, _tD = -1, _tH = -1, _tS = -1, _tWd = null, _tVg = -9, _tVw = null, _tSig = 0, _tChk = 0;
+  var _TKEYS = ['SLATE','DEEPSLATE','BLACKSTONE','OBSIDIAN','BASALTCOL','MAGMA','LAVA','PACKSNOW','SNOW','GRAVEL','PODZOL','MOSS','MOSSBLK','SAND','DIRT','WATER','STONE','GRASS','PEAT','BLOSSOM','HEATHER','MUD','COBBLE','MOSSYBRICK','DIAMONDORE','REDORE','GOLDORE','IRONORE','COPPERORE','COALORE','RUBYORE','PLANKS','LOG','WOOL','STONEBRICK','DOOR','DOORTOP','QLANTERN','GLASS','FENCE','DANDELION','BLUEBELL','LEAVES','DAFFODIL','CYNVEIN','GDRIP','DARKSTONE','BASALT','MAGVEIN','MPLANK','MOSSYCOBBLE','TORCH','REEDS','TALLGRASS','THISTLE','FERN','PINELOG','PINELEAVES','BIRCHLOG','BIRCHLEAVES','YEWLOG','YEWLEAVES','ALDERLOG','ALDERLEAVES','ROTLOG','ROTLEAVES','JUNIPERLEAVES'];
+  function tSig() { var h = 0; for (var i = 0; i < _TKEYS.length; i++) { var v = T[_TKEYS[i]]; h = (Math.imul(h, 31) + (v === undefined ? 4095 : v)) | 0; } return h; }
+  function tileDrop() { _tiles.clear(); _lt = null; _fv = null; _tGen++; if (_col385) { _col385.clear(); _lc386Obj = null; } }
+  function tileSync() {
+    var wd = typeof world !== 'undefined' ? world : null;
+    if (_tW !== W || _tD !== D || _tH !== H || _tS !== SEA || _tWd !== wd || _tVg !== vgState || _tVw !== vgWorld) {
+      _tW = W; _tD = D; _tH = H; _tS = SEA; _tWd = wd; _tVg = vgState; _tVw = vgWorld; tileDrop();
+    }
+  }
+  var _tSigArmed = false, _tTick = 0;
+  var _csHot = false;
+  function tSigRearm() { _tSigArmed = false; _lt = null; _fv = null; _csHot = false; }
+  function tileAt(x, z) {
+    var tx = x >> 4, tz = z >> 4, t = _lt;
+    if (t !== null && t.tx === tx && t.tz === tz) return t;
+    tileSync();
+    if (!_tSigArmed) {
+      /* once per task: block ids registered late invalidate the cache */
+      _tSigArmed = true; queueMicrotask(tSigRearm);
+      var sg = tSig(); if (sg !== _tSig) { if (_tChk) tileDrop(); _tChk = 1; _tSig = sg; }
+    }
+    var k = (tx + 32768) * 65536 + (tz + 32768);
+    t = _tiles.get(k);
+    if (t === undefined) {
+      if (_tiles.size >= 300) {
+        /* drop the 40 least recently occupied tiles */
+        var n = 40, it = _tiles.keys(), gone = [];
+        while (n-- > 0) gone.push(it.next().value);
+        for (var gi = 0; gi < gone.length; gi++) _tiles.delete(gone[gi]);
+      }
+      t = { tx: tx, tz: tz, sm: new Array(256), top: new Int16Array(256), vx: null, sl: null, ns: 0, vh: H, age: 0, cv: null };
+      for (var q = 0; q < 256; q++) t.sm[q] = null;
+      _tiles.set(k, t);
+    }
+    else if (t.vx !== null && _tiles.size > 160) {
+      /* keep tiles that hold scanned columns near the young end */
+      if (t.age !== _tTick >> 6) { t.age = _tTick >> 6; _tiles.delete(k); _tiles.set(k, t); }
+    }
+    _tTick++;
+    _lt = t;
+    return t;
+  }
+  U.cacheGen = function () { tileSync(); return _tGen; };
   function sample(x, z) {
     var xi = x | 0, zi = z | 0;
-    var s = scale();
-    if (s !== _scS) { _scS = s; _scK.fill(1e18); }
-    var key = xi * 131072 + zi;
-    var slot = ((xi * 73856093) ^ (zi * 19349663)) & 8191;
-    if (_scK[slot] === key) return _scV[slot];
-    var _res = _sampleRaw(xi, zi, s);
-    _scK[slot] = key;
-    _scV[slot] = _res;
-    return _res;
+    tileSync();
+    var t = tileAt(xi, zi), i = ((xi & 15) << 4) | (zi & 15);
+    var sm = t.sm[i];
+    if (sm !== null) return sm;
+    sm = _sampleRaw(xi, zi, scale());
+    t.sm[i] = sm;
+    t.top[i] = topYOf(sm.h);
+    return sm;
   }
   /* v1.2.379: O(1) pro-builder terracing & sculpted landscape helpers */
   function terrace379(h, step, k) {
@@ -195863,10 +196458,10 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   var CAVES = [[-700, 40], [-760, -40], [-640, 120]];
   function juniperCave(x, y, z, sm) {
     if (!sm || sm.region !== 'juniper_moor') return null;
-    var c = center(), s = scale();
+    geo(); var s = _gS;
     var top = topYOf(sm.h);
     for (var i = 0; i < CAVES.length; i++) {
-      var cx = c[0] + CAVES[i][0] * s, cz = c[1] + CAVES[i][1] * s;
+      var cx = _gCX + CAVES[i][0] * s, cz = _gCZ + CAVES[i][1] * s;
       var dx = x - cx, dz = z - cz;
       var d = Math.hypot(dx, dz);
       if (d > 9) continue;
@@ -195928,9 +196523,15 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var s = Math.sin(x * 127.1 + y * 269.5 + z * 311.7 + 37.2) * 43758.5453;
     return s - Math.floor(s);
   }
+  var _vX = new Float64Array(16384).fill(NaN), _vY = new Float64Array(16384), _vZ = new Float64Array(16384), _vV = new Float64Array(16384);
+  function vh3(x, y, z) {
+    var s = (Math.imul(x * 2 | 0, 73856093) ^ Math.imul(y * 8 | 0, 19349663) ^ Math.imul(z * 2 | 0, 83492791)) & 16383;
+    if (_vX[s] === x && _vY[s] === y && _vZ[s] === z) return _vV[s];
+    var v = hs3(x, y, z); _vX[s] = x; _vY[s] = y; _vZ[s] = z; _vV[s] = v; return v;
+  }
   function veinHit(x, y, z, cellShift, thresh, seed) {
     var cx = x >> cellShift, cy = y >> cellShift, cz = z >> cellShift;
-    var r = hs3(cx + seed, cy * 1.37 - seed, cz + seed * 0.5);
+    var r = vh3(cx + seed, cy * 1.37 - seed, cz + seed * 0.5);
     if (r >= thresh) return false;
     var ox = (cx << cellShift) + 1 + Math.floor(hs3(cx, cy, cz + seed) * ((1 << cellShift) - 2));
     var oy = (cy << cellShift) + 1 + Math.floor(hs3(cx + seed, cy, cz) * ((1 << cellShift) - 2));
@@ -195998,11 +196599,8 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     }
     if (y >= sea + 5 && y <= top) {
       var gx = Math.floor(x / 36), gz = Math.floor(z / 36);
-      if (hs3(gx, 9, gz) < 0.045) {
-        var cx = gx * 36 + 18, cz = gz * 36 + 18;
-        var dx = x - cx, dz = z - cz;
-        if (dx * dx + dz * dz <= 3) return true;
-      }
+      var dx = x - (gx * 36 + 18), dz = z - (gz * 36 + 18);
+      if (dx * dx + dz * dz <= 3 && hs3(gx, 9, gz) < 0.045) return true;
     }
     return false;
   }
@@ -196011,13 +196609,14 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var sea = SEA0();
     if (top < sea + 18) return 0;
     if (y < sea + 3 || y > top - 5) return 0;
+    if (!(hs3(x, y + 5, z) < 0.62)) return 0;
     if (mtnCavernAir391(x, y, z, sm, top)) return 0;
     if (
       mtnCavernAir391(x + 1, y, z, sm, top) || mtnCavernAir391(x - 1, y, z, sm, top) ||
       mtnCavernAir391(x, y + 1, z, sm, top) || mtnCavernAir391(x, y - 1, z, sm, top) ||
       mtnCavernAir391(x, y, z + 1, sm, top) || mtnCavernAir391(x, y, z - 1, sm, top)
     ) {
-      if (hs3(x, y + 5, z) < 0.62) return T.RUBYORE;
+      return T.RUBYORE;
     }
     return 0;
   }
@@ -196342,7 +196941,8 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     return cx >= 15 && cx <= 17 && cz >= 15 && cz <= 17;
   }
   function stairAt(x, y, z, top, bands) {
-    var cx = modp(x, 34), cz = modp(z, 34);
+    var cx = modp(x, 34); if (cx < 12 || cx > 22) return null;
+    var cz = modp(z, 34);
     if (cx < 12 || cx > 22 || cz < 13 || cz > 19) return null;
     var yTop = top - 6;
     var yBot = bands.b4;
@@ -196371,8 +196971,12 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var cw = typeof W === 'number' ? W : 0, cd = typeof D === 'number' ? D : 0;
     if (cw !== _col385W || cd !== _col385D) { _col385.clear(); _col385W = cw; _col385D = cd; _lc386X = 1e18; _lc386Obj = null; }
     if (x === _lc386X && z === _lc386Z && top === _lc386Top && _lc386Obj) return _lc386Obj;
-    var key = (x + 131072) * 262144 + (z + 131072);
-    var c = _col385.get(key);
+    var tl = null, ti = 0, key, c;
+    if ((x | 0) === x && (z | 0) === z) {
+      tl = tileAt(x, z); ti = ((x & 15) << 4) | (z & 15);
+      if (tl.cv === null) tl.cv = new Array(256).fill(undefined);
+      c = tl.cv[ti];
+    } else { key = (x + 131072) * 262144 + (z + 131072); c = _col385.get(key); }
     if (c && c.top === top) { _lc386X = x; _lc386Z = z; _lc386Top = top; _lc386Obj = c; return c; }
     c = {
       top: top,
@@ -196381,10 +196985,12 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       h1: -1, h2: -1, h3: -1, h4: -1,
       r1: -1, r2: -1, p3: -1, l4: -1, sc: -1,
       gal: null, gy: -1,
-      dSpawn: null
+      dSpawn: null, st: false, sg: -1, pl: null, mMin391: undefined, tc: undefined, tcSm: null
     };
-    if (_col385.size > 16384) _col385.clear();
-    _col385.set(key, c);
+    var _sx = modp(x, 34), _sz = modp(z, 34);
+    c.st = !(_sx < 12 || _sx > 22 || _sz < 13 || _sz > 19);
+    if (tl !== null) tl.cv[ti] = c;
+    else { if (_col385.size > 16384) _col385.clear(); _col385.set(key, c); }
     _lc386X = x; _lc386Z = z; _lc386Top = top; _lc386Obj = c;
     return c;
   }
@@ -196410,7 +197016,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var LAN = T.QLANTERN || 216;
     var LEAF = T.LEAVES || 9;
 
-    var stair = stairAt(x, y, z, top, bands);
+    var stair = _c385.st ? stairAt(x, y, z, top, bands) : null;
     if (stair === 'step') return T.COBBLE;
     if (stair === 'air') return 0;
     if (_c385.shaft && y <= top - 5 && y >= bands.b4) return 0;
@@ -196434,7 +197040,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
         if (dg > 0.84) return BAS;
         return DARK;
       }
-      var sg = fbm(x * 0.11 + 2.4, z * 0.11 - 1.8);
+      var sg = _c385.sg; if (sg < 0) sg = _c385.sg = fbm(x * 0.11 + 2.4, z * 0.11 - 1.8);
       if (sg > 0.66) return T.COBBLE;
       if (hs3(x, y, z) < 0.08) return T.MOSSYCOBBLE || T.COBBLE;
       return T.STONE;
@@ -196467,11 +197073,15 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     }
 
     var cell = tier === 1 ? 10 : (tier === 4 ? 12 : 9);
-    var pillar = pillarAt(x, z, cell, tier === 1 ? 1 : 0);
-    var lift = archLift(x, z, cell);
-    var localCeil = ceil - (pillar ? 0 : (2 - lift));
-    if (localCeil < floor + 3) localCeil = floor + 3;
-    if (tier !== 1) localCeil = ceil;
+    var PL = _c385.pl; if (PL === null) PL = _c385.pl = [-1, -1, -1, -1, -1, -1];
+    var pillar = PL[tier];
+    if (pillar < 0) pillar = PL[tier] = pillarAt(x, z, cell, tier === 1 ? 1 : 0) ? 1 : 0;
+    var localCeil = ceil;
+    if (tier === 1) {
+      var lift = PL[5]; if (lift < 0) lift = PL[5] = archLift(x, z, cell);
+      localCeil = ceil - (pillar ? 0 : (2 - lift));
+      if (localCeil < floor + 3) localCeil = floor + 3;
+    }
 
     if (tier === 1) {
       var riv = _c385.r1; if (riv === -1) riv = _c385.r1 = riverBand(x, z, 26, 2.6, 1.2) ? 1 : 0;
@@ -196510,7 +197120,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       if (y > ceil) return MOSSB;
       var drop = ceil - y;
       var curtain = modp(x + Math.floor(z / 2), 4) === 0 || modp(z + Math.floor(x / 3), 5) === 0;
-      var len = 3 + Math.floor(hs3(x, 6, z) * 5);
+      var len = curtain ? 3 + Math.floor(hs3(x, 6, z) * 5) : 0;
       if (curtain && drop >= 1 && drop <= len && hs3(x, 7, z) < 0.86) return MOSSB;
       if (y === ceil) return MOSSB;
       if (y === floor + 1 && !riv2 && modp(x, 9) === 4 && modp(z, 9) === 4) return LAN;
@@ -196563,10 +197173,52 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   U.strataAt = strataAt;
   U.strataBands = strataBands;
 
+  /* Voxel storage is handed out per column in slabs of 8 columns, and only once a column is
+     read a second time, so scattered one-off probes (ore placement at world creation) allocate nothing. */
+  var _fx = 1e18, _fz = 1e18, _fv = null, _fo = 0, _ftop = 0, _fsm = null;
+  function colSlab(t, i) {
+    var vh = t.vh, n = t.ns++, s = n >> 3;
+    var slab = t.sl[s];
+    if (!slab) { slab = t.sl[s] = new Uint16Array(8 * vh); slab.fill(65535); }
+    t.vx[i] = n + 1;
+    return n;
+  }
   function blockAt(x, y, z) {
-    x = Math.floor(x); y = Math.floor(y); z = Math.floor(z);
-    var sm = sample(x, z);
-    if (y >= 0 && y < VG_H) {
+    if ((x | 0) !== x) x = Math.floor(x);
+    if ((y | 0) !== y) y = Math.floor(y);
+    if ((z | 0) !== z) z = Math.floor(z);
+    tileSync();
+    if (x === _fx && z === _fz && _fv !== null) {
+      if (y >= 0 && y < _tH) {
+        var o0 = _fo + y, c0 = _fv[o0];
+        if (c0 !== 65535) return c0;
+        var fv = _fv, g1 = _tGen, r0 = blockRaw(x, y, z, _fsm, _ftop);
+        if (g1 === _tGen && typeof r0 === 'number' && r0 >= 0 && r0 < 65535 && (r0 | 0) === r0) fv[o0] = r0;
+        return r0;
+      }
+      return blockRaw(x, y, z, _fsm, _ftop);
+    }
+    var t = tileAt(x, z), i = ((x & 15) << 4) | (z & 15);
+    var sm = t.sm[i];
+    if (sm === null) { sm = sample(x, z); t = tileAt(x, z); }
+    if (y < 0 || y >= H) return blockRaw(x, y, z, sm, t.top[i]);
+    var idx = t.vx;
+    if (idx === null) { idx = t.vx = new Int16Array(256); t.sl = []; }
+    var e = idx[i];
+    if (e === 0) { idx[i] = -1; _fv = null; return blockRaw(x, y, z, sm, t.top[i]); }
+    var n = e > 0 ? e - 1 : colSlab(t, i);
+    var vx = t.sl[n >> 3];
+    _fx = x; _fz = z; _fv = vx; _fo = (n & 7) * t.vh; _ftop = t.top[i]; _fsm = sm;
+    var o = _fo + y, cv = vx[o];
+    if (cv !== 65535) return cv;
+    var g0 = _tGen;
+    var r = blockRaw(x, y, z, sm, _ftop);
+    if (g0 !== _tGen) return r;
+    if (typeof r === 'number' && r >= 0 && r < 65535 && (r | 0) === r) vx[o] = r;
+    return r;
+  }
+  function blockRaw(x, y, z, sm, topC) {
+    if (y >= 0 && y < VG_H && (vgState === 0 || (x >= vgX0 && x < vgX0 + VG_N && z >= vgZ0 && z < vgZ0 + VG_N))) {
       var _vb = valleyAt377(x, y, z);
       if (_vb >= 0) {
         if (y > 2 && (_vb === T.STONE || _vb === T.DIRT || _vb === T.GRASS)) {
@@ -196593,9 +197245,8 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       }
     }
     if (sm.void) return 0;
-    var cave = juniperCave(x, y, z, sm);
-    if (cave !== null) return cave;
-    var top = topYOf(sm.h);
+    if (sm.region === 'juniper_moor') { var cave = juniperCave(x, y, z, sm); if (cave !== null) return cave; }
+    var top = topC;
     if (y > top) {
       if (sm.h < 0 && y <= SEA0()) return T.WATER;
       if (y > top + 15) return 0;
@@ -196603,13 +197254,15 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       var _scv = _sc388.sc;
       if (_scv === -1) _scv = _sc388.sc = naturalCave(x, top, z, sm, top) ? 1 : 0;
       if (_scv) return 0;
-      var tree = treeBlock(x, y, z, sm, top);
+      var _tc = _sc388.tc;
+      if (_tc === undefined || _sc388.tcSm !== sm) { _tc = _sc388.tc = treeSetup(x, z, sm); _sc388.tcSm = sm; }
+      var tree = _tc === false ? 0 : treeBlock(x, y, z, sm, top, _tc);
       if (tree) return tree;
       if (y === top + 1 && sm.land && !sm.river && !sm.lava && !sm.path && sm.h >= 1.2) {
         var tp = sm.top;
         if (tp === T.GRASS || tp === T.HEATHER || tp === (T.MOSS || 144) || tp === (T.MOSSBLK || 401) || tp === (T.PODZOL || 142)) {
-          var fp = local(x, z), fs = scale();
-          var flx = fp[0] / fs, flz = fp[1] / fs;
+          geo(); var fs = _gS;
+          var flx = (x - _gCX) / fs, flz = (z - _gCZ) / fs;
           if (!(sm.region === 'oak_woods' && Math.hypot(flx - 200, flz - 180) < 24)) {
             var fh = hs(x * 1.7 + 13.3, z * 2.3 - 7.1);
             if (sm.region === 'alder_fens' && sm.h < 2.6 && fh < 0.22) return T.REEDS || 239;
@@ -196678,17 +197331,17 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   }
 
   /* v1.2.379: O(1) sculpted pro-builder multi-tier trees */
-  function treeBlock(x, y, z, sm, top) {
-    var dy = y - top;
-    if (dy < 1 || dy > 15) return 0;
-    if (!sm.land || sm.h < 1.8 || sm.path || sm.river || sm.lava) return 0;
+  /* Per-column tree parameters: every value here is independent of y. */
+  var _tcX = 1e18, _tcZ = 1e18, _tcSm = null, _tcV = false, _tcGen = -1;
+  function treeSetup(x, z, sm) {
+    if (!sm.land || sm.h < 1.8 || sm.path || sm.river || sm.lava) return false;
     var region = sm.region;
-    if (region === 'ice_wall' || region === 'ocean' || region === 'space') return 0;
-    if ((region === 'scots_pine' || region === 'snowdonia' || region === 'outer_realms' || region === 'outer_continent' || region === 'heather_moor') && sm.h > 21) return 0;
-    var p = local(x, z), s = scale();
-    var lx = p[0] / s, lz = p[1] / s;
-    if (region === 'oak_woods' && Math.hypot(lx - 200, lz - 180) < 34) return 0;
-    if (region === 'yew_woods' && Math.hypot(lx - 50, lz - 700) < 18) return 0;
+    if (region === 'ice_wall' || region === 'ocean' || region === 'space') return false;
+    if ((region === 'scots_pine' || region === 'snowdonia' || region === 'outer_realms' || region === 'outer_continent' || region === 'heather_moor') && sm.h > 21) return false;
+    geo(); var s = _gS;
+    var lx = (x - _gCX) / s, lz = (z - _gCZ) / s;
+    if (region === 'oak_woods' && Math.hypot(lx - 200, lz - 180) < 34) return false;
+    if (region === 'yew_woods' && Math.hypot(lx - 50, lz - 700) < 18) return false;
 
     var cell = 7;
     var cx = Math.floor(x / cell), cz = Math.floor(z / cell);
@@ -196711,14 +197364,14 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       var yd2 = Math.hypot(lx - 50, lz - 700);
       if (yd2 >= 18 && yd2 < 42) dens = 0.72;
     }
-    if (h0 > dens) return 0;
+    if (h0 > dens) return false;
 
     var tx = cx * cell + 3, tz = cz * cell + 3;
     var dx = x - tx, dz = z - tz, adx = Math.abs(dx), adz = Math.abs(dz);
-    if (adx > 3 || adz > 3) return 0;
+    if (adx > 3 || adz > 3) return false;
     var h1 = hs(cx * 11.3 - 4.1, cz * 5.9 + 8.7);
     var kind = treeKind(region, h1);
-    if (!kind) return 0;
+    if (!kind) return false;
 
     var log = T.LOG, leaf = T.LEAVES;
     if (kind === 'pine') { log = T.PINELOG || 135; leaf = T.PINELEAVES || 146; }
@@ -196730,6 +197383,20 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     else if (kind === 'juniper') { log = T.PINELOG || 135; leaf = T.JUNIPERLEAVES || 253; }
 
     var h2 = hs(cx * 17.1 + 2.2, cz * 13.7 - 6.4);
+    return { dx: dx, dz: dz, adx: adx, adz: adz, kind: kind, log: log, leaf: leaf, h2: h2 };
+  }
+  function treeCol(x, z, sm) {
+    if (x === _tcX && z === _tcZ && sm === _tcSm && _tcGen === _tGen) return _tcV;
+    var v = treeSetup(x, z, sm);
+    _tcX = x; _tcZ = z; _tcSm = sm; _tcV = v; _tcGen = _tGen;
+    return v;
+  }
+  function treeBlock(x, y, z, sm, top, tc) {
+    var dy = y - top;
+    if (dy < 1 || dy > 15) return 0;
+    var q = tc === undefined ? treeCol(x, z, sm) : tc;
+    if (q === false) return 0;
+    var dx = q.dx, dz = q.dz, adx = q.adx, adz = q.adz, kind = q.kind, log = q.log, leaf = q.leaf, h2 = q.h2;
     var d2 = dx * dx + dz * dz;
 
     if (kind === 'juniper') {
@@ -196781,6 +197448,27 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     if (rMax === 3 && d2 >= 9 && hs(x * 5.7 + dy, z * 3.9 - dy) < 0.35) return 0;
     return leaf;
   }
+
+  /* What the generated air above a column can contain, for the biome crown pass.
+     Returns 0 when it cannot classify (caller must scan), 1 when nothing but flora at top+1
+     can appear in top+1..top+18, 2 when only leaves of the shared tree leaf id can appear,
+     3 when a generated log may appear. */
+  U.airKind = function (x, z, top) {
+    if (vgState === 0 || (vgState === 1 && x >= vgX0 && x < vgX0 + VG_N && z >= vgZ0 && z < vgZ0 + VG_N)) return 0;
+    var sm = sample(x, z);
+    if (sm.void) return 1;
+    if (topYOf(sm.h) !== top) return 0;
+    if (sm.h < 0 && top + 1 <= SEA0()) return 0;
+    var c = col385(x, z, top);
+    var q = c.tc; if (q === undefined || c.tcSm !== sm) q = c.tc = treeSetup(x, z, sm), c.tcSm = sm;
+    if (q === false) return 1;
+    var kind = q.kind, ad = q.adx + q.adz;
+    if (kind === 'black') return ad <= 2 ? 3 : 2;
+    if (ad === 0) return 3;
+    if ((kind === 'oak' || kind === 'yew') && ad === 1) return 3;
+    return 2;
+  };
+  U.airLeaf = function (x, z, top) { return col385(x, z, top).tc.leaf; };
 
   function home() {
     try { return !(typeof DIM !== 'undefined' && DIM && DIM.cur) && typeof W === 'number' && W >= 600; } catch (_) { return false; }
@@ -196854,9 +197542,12 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
 
   var _cSpotsCache = null, _cSpotsT = 0, _cSpotsN = -1, _cSpotsBm = -1;
   function castleSpots(force) {
-    var now = performance.now();
     var gLen = (typeof g9castles !== 'undefined' && g9castles) ? g9castles.length : 0;
     var bm = U.blackMoved ? 1 : 0;
+    /* within one task the clock check is done once */
+    if (_csHot && !force && gLen === _cSpotsN && bm === _cSpotsBm) return _cSpotsCache;
+    var now = performance.now();
+    if (_tSigArmed) _csHot = true;
     if (!force && _cSpotsCache && gLen === _cSpotsN && bm === _cSpotsBm && (now - _cSpotsT) < 2000) return _cSpotsCache;
     var L = [];
     try { if (typeof g9castles !== 'undefined' && g9castles) for (var i = 0; i < g9castles.length; i++) if (g9castles[i]) L.push(g9castles[i]); } catch (_) {}
@@ -197239,6 +197930,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   U.settleSpawn376 = settleSpawn376;
 
   var placedSpawn = false;
+  U.spawnPlaced = function () { return placedSpawn || spawnTries >= 40; };
   function placeSpawn(force) {
     if (!home() || typeof P === 'undefined') return;
     try {
@@ -197387,6 +198079,50 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     }
   } catch (e) { ERR('sph', e); }
 
+  /* Column index over __c320.edits so the common "no edit here" read needs no string key.
+     The Map stays the source of truth; set/delete/clear keep the index in step. */
+  var _edM = null, _edC = null, _edBad = false, _edX = NaN, _edZ = NaN, _edCol = undefined;
+  function edKey(x, z) { return (x + 65536) * 131072 + (z + 65536); }
+  function edParse(k) {
+    if (typeof k !== 'string') return null;
+    var a = k.indexOf(','), b = k.indexOf(',', a + 1);
+    if (a < 1 || b < 0) return null;
+    var x = +k.slice(0, a), y = +k.slice(a + 1, b), z = +k.slice(b + 1);
+    if (!Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(z) || Math.abs(x) >= 65536 || Math.abs(z) >= 65536) return null;
+    if (k !== (x + ',' + y + ',' + z)) return null;
+    return [x, y, z];
+  }
+  function edAdd(k, v) {
+    if (_edBad) return;
+    var q = edParse(k);
+    if (!q) { _edBad = true; return; }
+    var ck = edKey(q[0], q[2]), c = _edC.get(ck);
+    if (c === undefined) { c = new Map(); _edC.set(ck, c); }
+    c.set(q[1], v);
+    _edX = NaN;
+  }
+  function edIndex(m) {
+    if (m === _edM) return true;
+    if (!(m instanceof Map)) return false;
+    _edM = m; _edC = new Map(); _edBad = false; _edX = NaN;
+    var C = _edC;
+    m.forEach(function (v, k) { edAdd(k, v); });
+    var s0 = m.set, d0 = m.delete, c0 = m.clear;
+    m.set = function (k, v) { if (_edM === m) edAdd(k, v); return s0.call(this, k, v); };
+    m.delete = function (k) {
+      var r = d0.call(this, k);
+      if (r && _edM === m && !_edBad) { var q = edParse(k); var c = q && C.get(edKey(q[0], q[2])); if (c) { c.delete(q[1]); if (!c.size) C.delete(edKey(q[0], q[2])); } _edX = NaN; }
+      return r;
+    };
+    m.clear = function () { if (_edM === m) { C.clear(); _edBad = false; _edX = NaN; } return c0.call(this); };
+    return true;
+  }
+  function editAt(m, x, y, z) {
+    if ((m !== _edM && !edIndex(m)) || _edBad || !(x > -65536 && x < 65536 && z > -65536 && z < 65536) || x !== (x | 0) || y !== (y | 0) || z !== (z | 0)) return m.get(x + ',' + y + ',' + z);
+    if (x !== _edX || z !== _edZ) { _edX = x; _edZ = z; _edCol = _edC.get(edKey(x, z)); }
+    return _edCol === undefined ? undefined : _edCol.get(y);
+  }
+  WIN.__glxEditAt = editAt;
   function hookGetB() {
     try {
       if (typeof getB !== 'function' || getB.__disc364) return;
@@ -197403,12 +198139,12 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
         try {
           var e = WIN.__c320;
           if (e && e.edits && e.edits.size) {
-            var v = e.edits.get(x + ',' + y + ',' + z);
+            var v = editAt(e.edits, x, y, z);
             if (v !== undefined) return v;
           }
         } catch (_) {}
         if (y < 0 || y >= H) return 0;
-        try { if (WIN.__gb6 && WIN.__gb6.blk) { var _gb = WIN.__gb6.blk(x, y, z); if (_gb !== undefined) return _gb; } } catch (_) {}
+        try { var _g6 = WIN.__gb6; if (_g6 && _g6.blk) { var _gb = _g6.blk(x, y, z); if (_gb !== undefined) return _gb; } } catch (_) {}
         return blockAt(x, y, z);
       };
       g.__disc364 = 1;
@@ -200262,6 +200998,10 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
   function paint(n, fn) {
     var c = mkCanvas(n), ctx = c.getContext('2d');
     var img = ctx.createImageData(n, n), d = img.data;
+    if (LATE) { LATE.push({ c: c, ctx: ctx, img: img, fn: fn, n: n }); return c; }
+    var pre = PRE ? PRE.shift() : null;
+    if (pre && pre.length === d.length) { d.set(pre); ctx.putImageData(img, 0, 0); return c; }
+    PRE = null;
     for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
       var col = fn(x / n, y / n, x, y);
       var i = (y * n + x) * 4;
@@ -200271,6 +201011,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     return c;
   }
   function grey(c) {
+    if (LATE) { var lo = mkCanvas(c.width); LATEG.push([c, lo]); return lo; }
     // bump from luminance of an albedo canvas
     var n = c.width, src = c.getContext('2d').getImageData(0, 0, n, n).data;
     var o = mkCanvas(n), ctx = o.getContext('2d'), img = ctx.createImageData(n, n), d = img.data;
@@ -200454,9 +201195,60 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     return { map: texFrom(alb, true), bump: texFrom(grey(alb), false), emissive: texFrom(emi, true) };
   }
 
+  /* The atlas pixels are painted ahead of time off the main thread with these same painter
+     functions, so the first boss spawn does not freeze the game. Identical texels either way.
+     If a boss spawns before the worker is done, the textures exist straight away and are filled
+     in when the worker delivers; the shared materials stay hidden until then. */
+  var PRE = null, LATE = null, LATEG = [], BAKE = null;
+  try {
+    if (W.__glxAtlasBake) BAKE = W.__glxAtlasBake.create({
+      id: 'atlas271', count: 6, eager: true,
+      fns: [h2, vnoise, fbm, clamp, mix, yewTextures, runeField, skelTextures, charmTextures],
+      paint: function () { throw 'sync'; },
+      call: "var OUT = [];\nfunction mkCanvas(n){ return { n: n }; }\n" +
+        "function texFrom(c){ return c; }\nfunction grey(c){ return c; }\n" +
+        "function paint(n, fn){ var d = new Uint8ClampedArray(n * n * 4);\n" +
+        "for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) { var col = fn(x / n, y / n, x, y); var i = (y * n + x) * 4;" +
+        "d[i] = clamp(col[0], 0, 255); d[i + 1] = clamp(col[1], 0, 255); d[i + 2] = clamp(col[2], 0, 255); d[i + 3] = 255; }\n" +
+        "OUT.push(d); return { n: n }; }\nyewTextures(); skelTextures(); charmTextures();\nreturn OUT;"
+    });
+  } catch (e) { BAKE = null; }
+  var pending271 = null;
+  function fill271(out) {
+    var L = pending271, G = LATEG; pending271 = null; LATEG = [];
+    for (var k = 0; k < L.length; k++) {
+      var o = L[k], d = o.img.data, n = o.n;
+      if (out && out[k] && out[k].length === d.length) d.set(out[k]);
+      else for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
+        var col = o.fn(x / n, y / n, x, y);
+        var i = (y * n + x) * 4;
+        d[i] = clamp(col[0], 0, 255); d[i + 1] = clamp(col[1], 0, 255); d[i + 2] = clamp(col[2], 0, 255); d[i + 3] = 255;
+      }
+      o.ctx.putImageData(o.img, 0, 0);
+    }
+    for (var g = 0; g < G.length; g++) {
+      var c = G[g][0], nn = c.width, src = c.getContext('2d').getImageData(0, 0, nn, nn).data;
+      var ctx = G[g][1].getContext('2d'), img = ctx.createImageData(nn, nn), dd = img.data;
+      for (var q = 0; q < nn * nn; q++) {
+        var l = src[q * 4] * 0.3 + src[q * 4 + 1] * 0.59 + src[q * 4 + 2] * 0.11;
+        dd[q * 4] = dd[q * 4 + 1] = dd[q * 4 + 2] = l; dd[q * 4 + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+    for (var key in TEX) { var t = TEX[key]; t.map.needsUpdate = true; t.bump.needsUpdate = true; t.emissive.needsUpdate = true; }
+  }
+
   function textures() {
     if (TEX) return TEX;
+    var pre = null;
+    if (BAKE) {
+      pre = BAKE.custom(fill271);
+      if (pre === undefined) LATE = [];
+      else if (pre && pre.length === 6) PRE = pre.slice();
+    }
     TEX = { yew: yewTextures(), skel: skelTextures(), charm: charmTextures() };
+    if (LATE) pending271 = LATE;
+    LATE = null; PRE = null;
     return TEX;
   }
 
@@ -200472,7 +201264,8 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
       vertexColors: true
     };
     if (opts && opts.side) o.side = opts.side;
-    return new THREE.MeshPhongMaterial(o);
+    var m = new THREE.MeshPhongMaterial(o);
+    return BAKE && pending271 ? BAKE.hold(m) : m;
   }
 
   // region UV remap: geometry uv (0..1) -> atlas quadrant/rect
@@ -201221,7 +202014,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     upgradeEntity: upgradeEntity,
     restore: restore,
     stats: function () {
-      return { yew: STATS.yew, blackSkeleton: STATS.blackSkeleton, charm: STATS.charm, upgraded: STATS.upgraded, restored: STATS.restored, err: STATS.err || null };
+      return { yew: STATS.yew, blackSkeleton: STATS.blackSkeleton, charm: STATS.charm, upgraded: STATS.upgraded, restored: STATS.restored, bgTex: (W.__glxAtlasBake && W.__glxAtlasBake.jobs.atlas271 && W.__glxAtlasBake.jobs.atlas271.ok) || 0, err: STATS.err || null };
     },
     drawCalls: drawCalls
   };
@@ -216593,8 +217386,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     }
     return [k, rach, edge, fx, fy, hash(col, row, seed + 7)];
   }
-  function makeTex() {
-    if (TEX) return TEX;
+  function atlasPixels() {
     var S = 1024, T = 256;
     var d = new Uint8Array(S * S * 4);
     for (var y = 0; y < S; y++) {
@@ -216673,18 +217465,27 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
         d[i + 3] = 255;
       }
     }
-    var t = new T3.DataTexture(d, S, S, T3.RGBAFormat);
-    t.wrapS = t.wrapT = T3.ClampToEdgeWrapping;
-    t.needsUpdate = true;
     var bd = new Uint8Array(S * S * 4);
     for (var j = 0; j < d.length; j += 4) {
       var lum = (d[j] * 0.3 + d[j + 1] * 0.59 + d[j + 2] * 0.11);
       bd[j] = bd[j + 1] = bd[j + 2] = lum; bd[j + 3] = 255;
     }
+    return [d, bd];
+  }
+  var BAKE = null;
+  try { if (WIN.__glxAtlasBake) BAKE = WIN.__glxAtlasBake.create({ id: 'atlas290', fns: [hash, noise, fbm, featherPat, atlasPixels], vars: { TILE: TILE }, paint: atlasPixels, count: 2, len: 1024 * 1024 * 4 }); } catch (_) { BAKE = null; }
+  function makeTex() {
+    if (TEX) return TEX;
+    var S = 1024;
+    var A = BAKE ? BAKE.take() : atlasPixels(), d = A[0], bd = A[1];
+    var t = new T3.DataTexture(d, S, S, T3.RGBAFormat);
+    t.wrapS = t.wrapT = T3.ClampToEdgeWrapping;
+    t.needsUpdate = true;
     var bump = new T3.DataTexture(bd, S, S, T3.RGBAFormat);
     bump.wrapS = bump.wrapT = T3.ClampToEdgeWrapping;
     bump.needsUpdate = true;
     TEX = { map: t, bump: bump };
+    if (BAKE) BAKE.bind(t, bump);
     return TEX;
   }
   var MAT = null;
@@ -216693,6 +217494,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var tx = makeTex();
     MAT = new T3.MeshPhongMaterial({ map: tx.map, bumpMap: tx.bump, bumpScale: 0.006, shininess: 16, specular: 0x222222, vertexColors: true });
     MAT.userData.__s371 = 1;
+    if (BAKE) BAKE.hold(MAT);
     return MAT;
   }
 
@@ -217120,6 +217922,22 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     return { R: R, built: built };
   }
 
+  var _aw = null;
+  function waitAtlas(root, hint) {
+    if (_aw) { _aw.set(root, hint); return true; }
+    var q = new Map(); q.set(root, hint);
+    if (!BAKE.defer(function () {
+      _aw = null;
+      var L = Array.from(q.entries()), n = 0;
+      (function step() {
+        var t0 = performance.now();
+        while (n < L.length) { var r = L[n++]; if (r[0].parent) upgradeRoot(r[0], r[1]); if (performance.now() - t0 > 8) break; }
+        if (n < L.length) setTimeout(step, 16);
+      })();
+    })) return false;
+    _aw = q;
+    return true;
+  }
   function upgradeRoot(root, hint) {
     try {
       if (!root || !U.on) return false;
@@ -217130,6 +217948,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
         if (prev.added.length && prev.added[0].parent) return false;
         removeRec(prev);
       }
+      if (BAKE && !TEX && !BAKE.ready()) { if (waitAtlas(root, hint)) return false; }
       var info = buildFor(kind, root);
       if (!info) return false;
       var mat = matFor();
@@ -217517,8 +218336,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     }
     return best;
   }
-  function makeTex() {
-    if (TEX) return TEX;
+  function atlasPixels() {
     var S = 1024, T = 256;
     var d = new Uint8Array(S * S * 4);
     for (var y = 0; y < S; y++) {
@@ -217619,18 +218437,27 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
         d[i + 3] = 255;
       }
     }
-    var t = new T3.DataTexture(d, S, S, T3.RGBAFormat);
-    t.wrapS = t.wrapT = T3.ClampToEdgeWrapping;
-    t.needsUpdate = true;
     var bd = new Uint8Array(S * S * 4);
     for (var j = 0; j < d.length; j += 4) {
       var lum = (d[j] * 0.3 + d[j + 1] * 0.59 + d[j + 2] * 0.11);
       bd[j] = bd[j + 1] = bd[j + 2] = lum; bd[j + 3] = 255;
     }
+    return [d, bd];
+  }
+  var BAKE = null;
+  try { if (WIN.__glxAtlasBake) BAKE = WIN.__glxAtlasBake.create({ id: 'atlas291', fns: [hash, noise, fbm, featherPat, veinDist, atlasPixels], vars: { TILE: TILE }, paint: atlasPixels, count: 2, len: 1024 * 1024 * 4 }); } catch (_) { BAKE = null; }
+  function makeTex() {
+    if (TEX) return TEX;
+    var S = 1024;
+    var A = BAKE ? BAKE.take() : atlasPixels(), d = A[0], bd = A[1];
+    var t = new T3.DataTexture(d, S, S, T3.RGBAFormat);
+    t.wrapS = t.wrapT = T3.ClampToEdgeWrapping;
+    t.needsUpdate = true;
     var bump = new T3.DataTexture(bd, S, S, T3.RGBAFormat);
     bump.wrapS = bump.wrapT = T3.ClampToEdgeWrapping;
     bump.needsUpdate = true;
     TEX = { map: t, bump: bump };
+    if (BAKE) BAKE.bind(t, bump);
     return TEX;
   }
   var MAT = null;
@@ -217639,6 +218466,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var tx = makeTex();
     MAT = new T3.MeshPhongMaterial({ map: tx.map, bumpMap: tx.bump, bumpScale: 0.004, shininess: 18, specular: 0x242424, vertexColors: true });
     MAT.userData.__c372 = 1;
+    if (BAKE) BAKE.hold(MAT);
     return MAT;
   }
 
@@ -217665,6 +218493,22 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     return { R: R, built: built };
   }
 
+  var _aw = null;
+  function waitAtlas(root, hint) {
+    if (_aw) { _aw.set(root, hint); return true; }
+    var q = new Map(); q.set(root, hint);
+    if (!BAKE.defer(function () {
+      _aw = null;
+      var L = Array.from(q.entries()), n = 0;
+      (function step() {
+        var t0 = performance.now();
+        while (n < L.length) { var r = L[n++]; if (r[0].parent) upgradeRoot(r[0], r[1]); if (performance.now() - t0 > 8) break; }
+        if (n < L.length) setTimeout(step, 16);
+      })();
+    })) return false;
+    _aw = q;
+    return true;
+  }
   function upgradeRoot(root, hint) {
     try {
       if (!root || !U.on) return false;
@@ -217675,6 +218519,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
         if (prev.added.length && prev.added[0].parent) return false;
         removeRec(prev);
       }
+      if (BAKE && !TEX && !BAKE.ready()) { if (waitAtlas(root, hint)) return false; }
       var info = buildFor(kind, root);
       if (!info) return false;
       var mat = matFor();
@@ -219677,7 +220522,11 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     clearQuad.frustumCulled = false;
     clearScene.add(clearQuad);
 
-    vcam = camera.clone();
+    /* Shallow copy of the camera. Camera.clone() in this THREE build ignores its argument and always
+       deep-copies, which dragged in the ~300 first-person arm/hand children and JSON-serialised their
+       userData (arm rigs, meshes, textures), freezing the game. The portal camera is only a render
+       viewpoint, refreshed by copyCam, so copy it without its children. */
+    vcam = new camera.constructor().copy(camera, false);
     try {
       var gl = renderer.getContext();
       var attrs = gl.getContextAttributes() || {};
@@ -235214,8 +236063,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var tone = (hash(col, seg, seed + 3) - 0.5) * 2;
     return prof * ends * (0.55 + 0.45 * tone) * (tone > -0.2 ? 1 : -1) - (d > 0.42 ? 0.12 : 0);
   }
-  function makeTex() {
-    if (TEX) return TEX;
+  function atlasPixels() {
     var S = 2048, T = 512;
     var d = new Uint8Array(S * S * 4);
     for (var y = 0; y < S; y++) {
@@ -235321,18 +236169,27 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
         d[i + 3] = 255;
       }
     }
-    var t = new T3.DataTexture(d, S, S, T3.RGBAFormat);
-    t.wrapS = t.wrapT = T3.ClampToEdgeWrapping;
-    t.needsUpdate = true;
     var bd = new Uint8Array(S * S * 4);
     for (var j = 0; j < d.length; j += 4) {
       var lum = (d[j] * 0.3 + d[j + 1] * 0.59 + d[j + 2] * 0.11);
       bd[j] = bd[j + 1] = bd[j + 2] = lum; bd[j + 3] = 255;
     }
+    return [d, bd];
+  }
+  var BAKE = null;
+  try { if (WIN.__glxAtlasBake) BAKE = WIN.__glxAtlasBake.create({ id: 'atlas309', fns: [hash, noise, fbm, strokes, atlasPixels], vars: { TILE: TILE }, paint: atlasPixels, count: 2, len: 2048 * 2048 * 4 }); } catch (_) { BAKE = null; }
+  function makeTex() {
+    if (TEX) return TEX;
+    var S = 2048;
+    var A = BAKE ? BAKE.take() : atlasPixels(), d = A[0], bd = A[1];
+    var t = new T3.DataTexture(d, S, S, T3.RGBAFormat);
+    t.wrapS = t.wrapT = T3.ClampToEdgeWrapping;
+    t.needsUpdate = true;
     var bump = new T3.DataTexture(bd, S, S, T3.RGBAFormat);
     bump.wrapS = bump.wrapT = T3.ClampToEdgeWrapping;
     bump.needsUpdate = true;
     TEX = { map: t, bump: bump };
+    if (BAKE) BAKE.bind(t, bump);
     return TEX;
   }
   var MAT = null;
@@ -235341,6 +236198,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var tx = makeTex();
     MAT = new T3.MeshPhongMaterial({ map: tx.map, bumpMap: tx.bump, bumpScale: 0.008, shininess: 14, specular: 0x222222, vertexColors: true });
     MAT.userData.__hi373 = 1;
+    if (BAKE) BAKE.hold(MAT);
     return MAT;
   }
   /* ---------------- geometry bag (skinned) ---------------- */
@@ -236739,6 +237597,22 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     return { R: R, built: built };
   }
 
+  var _aw = null;
+  function waitAtlas(root, hint) {
+    if (_aw) { _aw.set(root, hint); return true; }
+    var q = new Map(); q.set(root, hint);
+    if (!BAKE.defer(function () {
+      _aw = null;
+      var L = Array.from(q.entries()), n = 0;
+      (function step() {
+        var t0 = performance.now();
+        while (n < L.length) { var r = L[n++]; if (r[0].parent) upgradeRoot(r[0], r[1]); if (performance.now() - t0 > 8) break; }
+        if (n < L.length) setTimeout(step, 16);
+      })();
+    })) return false;
+    _aw = q;
+    return true;
+  }
   function upgradeRoot(root, hint) {
     try {
       if (!root || !U.on) return false;
@@ -236749,6 +237623,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
         if (prev.added.length && prev.added[0].parent) return false;
         removeRec(prev);
       }
+      if (BAKE && !TEX && !BAKE.ready()) { if (waitAtlas(root, hint)) return false; }
       var info = buildFor(kind, root);
       if (!info) return false;
       var mat = matFor();
@@ -237039,8 +237914,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     return strokes(lx + ly * lean, ly, across, len, seed);
   }
   function smoothstep01(t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
-  function makeTex() {
-    if (TEX) return TEX;
+  function atlasPixels() {
     var S = 2048, T = 512;
     var d = new Uint8Array(S * S * 4);
     for (var y = 0; y < S; y++) {
@@ -237148,18 +238022,27 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
         d[i + 3] = 255;
       }
     }
-    var t = new T3.DataTexture(d, S, S, T3.RGBAFormat);
-    t.wrapS = t.wrapT = T3.ClampToEdgeWrapping;
-    t.needsUpdate = true;
     var bd = new Uint8Array(S * S * 4);
     for (var j = 0; j < d.length; j += 4) {
       var lum = (d[j] * 0.3 + d[j + 1] * 0.59 + d[j + 2] * 0.11);
       bd[j] = bd[j + 1] = bd[j + 2] = lum; bd[j + 3] = 255;
     }
+    return [d, bd];
+  }
+  var BAKE = null;
+  try { if (WIN.__glxAtlasBake) BAKE = WIN.__glxAtlasBake.create({ id: 'atlas310', fns: [hash, noise, fbm, strokes, dstrokes, smoothstep01, atlasPixels], vars: { TILE: TILE }, paint: atlasPixels, count: 2, len: 2048 * 2048 * 4 }); } catch (_) { BAKE = null; }
+  function makeTex() {
+    if (TEX) return TEX;
+    var S = 2048;
+    var A = BAKE ? BAKE.take() : atlasPixels(), d = A[0], bd = A[1];
+    var t = new T3.DataTexture(d, S, S, T3.RGBAFormat);
+    t.wrapS = t.wrapT = T3.ClampToEdgeWrapping;
+    t.needsUpdate = true;
     var bump = new T3.DataTexture(bd, S, S, T3.RGBAFormat);
     bump.wrapS = bump.wrapT = T3.ClampToEdgeWrapping;
     bump.needsUpdate = true;
     TEX = { map: t, bump: bump };
+    if (BAKE) BAKE.bind(t, bump);
     return TEX;
   }
   var MAT = null;
@@ -237168,6 +238051,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var tx = makeTex();
     MAT = new T3.MeshPhongMaterial({ map: tx.map, bumpMap: tx.bump, bumpScale: 0.035, shininess: 12, specular: 0x1e1a16, vertexColors: true });
     MAT.userData.__wb374 = 1;
+    if (BAKE) BAKE.hold(MAT);
     return MAT;
   }
 
@@ -238629,6 +239513,22 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     return { R: R, built: { names: names, geos: names.map(function (n) { return geoOf(p[n]); }) } };
   }
 
+  var _aw = null;
+  function waitAtlas(root, hint) {
+    if (_aw) { _aw.set(root, hint); return true; }
+    var q = new Map(); q.set(root, hint);
+    if (!BAKE.defer(function () {
+      _aw = null;
+      var L = Array.from(q.entries()), n = 0;
+      (function step() {
+        var t0 = performance.now();
+        while (n < L.length) { var r = L[n++]; if (r[0].parent) upgradeRoot(r[0], r[1]); if (performance.now() - t0 > 8) break; }
+        if (n < L.length) setTimeout(step, 16);
+      })();
+    })) return false;
+    _aw = q;
+    return true;
+  }
   function upgradeRoot(root, hint) {
     try {
       if (!root || !U.on) return false;
@@ -238639,6 +239539,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
         if (prev.added.length && prev.added[0].parent) return false;
         removeRec(prev);
       }
+      if (BAKE && !TEX && !BAKE.ready()) { if (waitAtlas(root, hint)) return false; }
       var info = buildFor(kind, root);
       if (!info) return false;
       var mat = matFor();
@@ -238945,8 +239846,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     }
     out[0] = r; out[1] = g; out[2] = b;
   }
-  function makeTex() {
-    if (TEX) return TEX;
+  function atlasPixels() {
     var S = 2048;
     var diff = new Uint8Array(S * S * 4), bump = new Uint8Array(S * S * 4);
     var px = [0, 0, 0, 0.5];
@@ -238960,6 +239860,14 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
         bump[o] = bump[o + 1] = bump[o + 2] = bv; bump[o + 3] = 255;
       }
     }
+    return [diff, bump];
+  }
+  var BAKE = null;
+  try { if (WIN.__glxAtlasBake) BAKE = WIN.__glxAtlasBake.create({ id: 'atlas311', fns: [hash, noise, fbm, clamp01, settAt, tilePixel, atlasPixels], vars: { SETTS: SETTS }, paint: atlasPixels, count: 2, len: 2048 * 2048 * 4, eager: true }); } catch (_) { BAKE = null; }
+  function makeTex() {
+    if (TEX) return TEX;
+    var S = 2048;
+    var A = BAKE ? BAKE.take() : atlasPixels(), diff = A[0], bump = A[1];
     var map = new T3.DataTexture(diff, S, S, T3.RGBAFormat);
     var bmp = new T3.DataTexture(bump, S, S, T3.RGBAFormat);
     map.needsUpdate = true; bmp.needsUpdate = true;
@@ -238969,6 +239877,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     map.minFilter = T3.LinearMipmapLinearFilter; bmp.minFilter = T3.LinearMipmapLinearFilter;
     map.magFilter = T3.LinearFilter; bmp.magFilter = T3.LinearFilter;
     TEX = { map: map, bump: bmp };
+    if (BAKE) BAKE.bind(map, bmp);
     return TEX;
   }
   var MAT = null;
@@ -238977,6 +239886,7 @@ html body.glx-hd-menus-on :is(.panel,.npanel):not(#hmA):not(#hmB):not(#hmC){bord
     var t = makeTex();
     MAT = new T3.MeshPhongMaterial({ map: t.map, bumpMap: t.bump, bumpScale: 0.012, vertexColors: true, shininess: 14, specular: 0x1a1612 });
     MAT.name = 'hn375_atlas';
+    if (BAKE) BAKE.hold(MAT);
     return MAT;
   }
 
@@ -240764,11 +241674,18 @@ html.glx-hc369 body #hotbar:not(#hmA):not(#hmB):not(#hmC){background-color:#2328
   var VOX = new Map();     /* key -> block id (0 = cleared air) */
   var COLS = new Set();    /* columns touched */
   function vkey(x, y, z) { return x + ',' + y + ',' + z; }
-  function ckey(x, z) { return x + ',' + z; }
+  /* numeric column key + bounding box: the getB overlay tests this set on every block read */
+  var LM_X0 = Infinity, LM_X1 = -Infinity, LM_Z0 = Infinity, LM_Z1 = -Infinity;
+  function ckey(x, z) { return (x + 65536) * 131072 + (z + 65536); }
+  function colHas(x, z) {
+    if (x < LM_X0 || x > LM_X1 || z < LM_Z0 || z > LM_Z1) return false;
+    return COLS.has(ckey(x, z));
+  }
   function put(x, y, z, b) {
     if (y < 1 || y >= H) return;
     VOX.set(vkey(x, y, z), b);
     COLS.add(ckey(x, z));
+    if (x < LM_X0) LM_X0 = x; if (x > LM_X1) LM_X1 = x; if (z < LM_Z0) LM_Z0 = z; if (z > LM_Z1) LM_Z1 = z;
   }
 
   /* ---------- site suitability ---------- */
@@ -241046,9 +241963,9 @@ html.glx-hc369 body #hotbar:not(#hmA):not(#hmB):not(#hmC){background-color:#2328
   function overlay(x, y, z, base) {
     if (!U.planned || !COLS.size) return base;
     x = Math.floor(x); z = Math.floor(z); y = Math.floor(y);
+    if (!colHas(x, z)) return base;
     /* v1.2.377: old Oak Woods square stalls, well, banner and signpost stay out of the sculpted valley. */
     try { var dmV = WIN.__discMap364; if (dmV && dmV.valleyHas377 && dmV.valleyHas377(x, z)) return base; } catch (_) {}
-    if (!COLS.has(ckey(x, z))) return base;
     var v = VOX.get(vkey(x, y, z));
     if (v === undefined) return base;
     U.hits++;
@@ -241068,7 +241985,7 @@ html.glx-hc369 body #hotbar:not(#hmA):not(#hmB):not(#hmC){background-color:#2328
         var f = (function (prev) {
           var g = function (x, y, z) {
             var b = prev.apply(this, arguments);
-            if (!U.planned) return b;
+            if (!U.planned || x < LM_X0 || x >= LM_X1 + 1 || z < LM_Z0 || z >= LM_Z1 + 1) return b;
             try { if (!home()) return b; return overlay(x, y, z, b); } catch (er) { ERR('earth', er); return b; }
           };
           for (var k in prev) g[k] = prev[k];
@@ -241093,7 +242010,7 @@ html.glx-hc369 body #hotbar:not(#hmA):not(#hmB):not(#hmC){background-color:#2328
         if (!U.planned || !COLS.size) return b;
         var xi = x | 0, zi = z | 0;
         if (x < 0 && x !== xi) xi--; if (z < 0 && z !== zi) zi--;
-        if (!COLS.has(ckey(xi, zi))) return b;
+        if (!colHas(xi, zi)) return b;
         try {
           if (!home()) return b;
           var yi = Math.floor(y);
@@ -241157,7 +242074,7 @@ html.glx-hc369 body #hotbar:not(#hmA):not(#hmB):not(#hmC){background-color:#2328
     } catch (er) { ERR('tick', er); }
   }, 700);
 
-  U.replan = function () { VOX.clear(); COLS.clear(); SITES.length = 0; U.sites = []; U.planned = 0; stampedWorld = null; };
+  U.replan = function () { VOX.clear(); COLS.clear(); LM_X0 = LM_Z0 = Infinity; LM_X1 = LM_Z1 = -Infinity; SITES.length = 0; U.sites = []; U.planned = 0; stampedWorld = null; };
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <style id="glx-firma-discovery-370-css">
@@ -241663,8 +242580,10 @@ html.glx-hc369 body #hotbar:not(#hmA):not(#hmB):not(#hmC){background-color:#2328
         var f = (function (prev) {
           var g = function (x, y, z) {
             var b = prev.apply(this, arguments);
-            if (!U.planned) return b;
-            try { if (!home()) return b; return overlay(Math.floor(x), Math.floor(y), Math.floor(z), b); } catch (er) { ERR('earth', er); return b; }
+            if (!U.planned || !COLS_N.size) return b;
+            var ex = Math.floor(x), ez = Math.floor(z);
+            if (ex < DMINX || ex > DMAXX || ez < DMINZ || ez > DMAXZ || !COLS_N.has(ckeyN(ex, ez))) return b;
+            try { if (!home()) return b; return overlay(ex, Math.floor(y), ez, b); } catch (er) { ERR('earth', er); return b; }
           };
           for (var k in prev) g[k] = prev[k];
           g.__fd370 = 1;
@@ -256884,6 +257803,7 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
     try {
       if (typeof getB === 'function' && !getB.__glxOffgridV1) {
         var g0 = getB;
+        var _ogX = NaN, _ogZ = NaN, _ogL = null, _ogSeen = [];
         var gf = function (x, y, z) {
           var arr = WIN.__glxOffgridLayers;
           var al = arr ? arr.length : 0;
@@ -256907,11 +257827,29 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
               if (ix >= box[0] && ix <= box[1] && iz >= box[2] && iz <= box[3]) {
                 var e1 = WIN.__c320;
                 if (e1 && e1.edits && e1.edits.size) {
-                  var ev = e1.edits.get(ix + ',' + iy + ',' + iz);
+                  var ev = WIN.__glxEditAt ? WIN.__glxEditAt(e1.edits, ix, iy, iz) : e1.edits.get(ix + ',' + iy + ',' + iz);
                   if (ev !== undefined) return ev;
                 }
-                var q = offgridRead(ix, iy, iz);
-                if (q >= 0) return q;
+                var hit;
+                if (ix === _ogX && iz === _ogZ) {
+                  hit = _ogL;
+                  if (hit === null) { for (var oj = 0; oj < al; oj++) if (arr[oj] !== _ogSeen[oj]) { hit = undefined; break; } }
+                  else hit = undefined;
+                }
+                if (hit === undefined) {
+                  _ogX = ix; _ogZ = iz; _ogL = null;
+                  if (_ogSeen.length !== al) _ogSeen.length = 0;
+                  for (var ok = 0; ok < al; ok++) {
+                    _ogSeen[ok] = arr[ok];
+                    var OL = arr[ok];
+                    if (_ogL === null && !(ix < OL.minX || ix > OL.maxX || iz < OL.minZ || iz > OL.maxZ)) _ogL = OL;
+                  }
+                  hit = _ogL;
+                }
+                if (hit !== null) {
+                  var q = offgridRead(ix, iy, iz);
+                  if (q >= 0) return q;
+                }
               }
             }
           }
@@ -260315,12 +261253,19 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
   /* flat Int16Array staged buffer during planning (0 string allocs, 0 live setB/c324 churn mid-plan) */
   var STAGE_BUF = null, STAGE_KEYS = null;
   var stX0 = 0, stZ0 = 0, stW = 0, stH = 92, stD = 0;
+  /* read-through snapshot of the live world under the staged plan, full world height:
+     planning only writes STAGE_BUF, so each live cell is fetched through getB at most once */
+  var BASE_BUF = null, baseH = 0, OUT_N = 0;
   function initStageBuf(sx, sz) {
     stX0 = sx - 72; stZ0 = sz - 70;
     stW = 152; stH = 92; stD = 142;
     STAGE_BUF = new Int16Array(stW * stH * stD);
     STAGE_BUF.fill(-1);
     STAGE_KEYS = new Map(); /* only changed cells (key -> v) */
+    baseH = Math.max(H, stH);
+    BASE_BUF = new Int32Array(stW * baseH * stD);
+    BASE_BUF.fill(-1);
+    OUT_N = 0;
   }
   function stageIdx(x, y, z) {
     var lx = x - stX0, lz = z - stZ0;
@@ -260331,11 +261276,17 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
   function getv(x, y, z) {
     if (y < 0 || y >= H) return 0;
     if (STAGE_BUF) {
-      var si = stageIdx(x, y, z);
-      if (si >= 0) {
-        var sv = STAGE_BUF[si];
-        if (sv >= 0) return sv;
-      } else if (STAGE_KEYS) {
+      var lx = x - stX0, lz = z - stZ0;
+      if (lx >= 0 && lx < stW && lz >= 0 && lz < stD) {
+        if (y < stH) {
+          var sv = STAGE_BUF[(lx * stH + y) * stD + lz];
+          if (sv >= 0) return sv;
+        }
+        var bi = (lx * stD + lz) * baseH + y;
+        var bv = BASE_BUF[bi];
+        if (bv >= 0) return bv;
+        if (_getB) { try { bv = _getB(x, y, z) || 0; BASE_BUF[bi] = bv; return bv; } catch (_) {} }
+      } else if (OUT_N && STAGE_KEYS) {
         var mv = STAGE_KEYS.get(x + ',' + y + ',' + z);
         if (mv !== undefined) return mv;
       }
@@ -260431,6 +261382,7 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
     try {
       if (typeof getB === 'function' && !getB.__glxOffgridV1) {
         var g0 = getB;
+        var _ogX = NaN, _ogZ = NaN, _ogL = null, _ogSeen = [];
         var gf = function (x, y, z) {
           var arr = WIN.__glxOffgridLayers;
           var al = arr ? arr.length : 0;
@@ -260454,11 +261406,29 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
               if (ix >= box[0] && ix <= box[1] && iz >= box[2] && iz <= box[3]) {
                 var e1 = WIN.__c320;
                 if (e1 && e1.edits && e1.edits.size) {
-                  var ev = e1.edits.get(ix + ',' + iy + ',' + iz);
+                  var ev = WIN.__glxEditAt ? WIN.__glxEditAt(e1.edits, ix, iy, iz) : e1.edits.get(ix + ',' + iy + ',' + iz);
                   if (ev !== undefined) return ev;
                 }
-                var q = offgridRead(ix, iy, iz);
-                if (q >= 0) return q;
+                var hit;
+                if (ix === _ogX && iz === _ogZ) {
+                  hit = _ogL;
+                  if (hit === null) { for (var oj = 0; oj < al; oj++) if (arr[oj] !== _ogSeen[oj]) { hit = undefined; break; } }
+                  else hit = undefined;
+                }
+                if (hit === undefined) {
+                  _ogX = ix; _ogZ = iz; _ogL = null;
+                  if (_ogSeen.length !== al) _ogSeen.length = 0;
+                  for (var ok = 0; ok < al; ok++) {
+                    _ogSeen[ok] = arr[ok];
+                    var OL = arr[ok];
+                    if (_ogL === null && !(ix < OL.minX || ix > OL.maxX || iz < OL.minZ || iz > OL.maxZ)) _ogL = OL;
+                  }
+                  hit = _ogL;
+                }
+                if (hit !== null) {
+                  var q = offgridRead(ix, iy, iz);
+                  if (q >= 0) return q;
+                }
               }
             }
           }
@@ -260485,6 +261455,9 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
     for (var i = arr.length - 1; i >= 0; i--) {
       if (arr[i].id === id) arr.splice(i, 1);
     }
+  }
+  function wasmPending() {
+    try { var E_ = WIN.__glxWasmEngine; if (!(E_ && E_.on && !E_.wasm && !E_.err && E_.workers > 0 && typeof WIN.Worker !== 'undefined')) return false; if (!wasmPending.t0) wasmPending.t0 = performance.now(); return performance.now() - wasmPending.t0 < 8000; } catch (_) { return false; }
   }
   function rebuildC324Chunks(chunkSet, syncMode) {
     try {
@@ -260572,15 +261545,9 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
       var piv0 = ax0 === 2 ? [0, 0, 0] : ((f1 && f1.piv) ? f1.piv.slice() : [0, 0, 0]);
       var band0 = (typeof c.band === 'number') ? c.band : (Math.floor(Math.min(SEA - 12, (P0 ? P0.y : SEA + 10) - 40) / 8) * 8);
 
-      if (syncMode) {
-        for (var si = 0; si < inRange.length; si++) {
-          var it0 = inRange[si];
-          clearChunkSlabs(it0[3]);
-          if (c.dirty && typeof c.dirty.delete === 'function') c.dirty.delete(it0[3]);
-          try { c.mesh(ax0, piv0, it0[1], it0[2], band0); } catch (_) {}
-        }
-        return;
-      }
+      /* Never rebuild the spawn-village chunks synchronously in one go: hand them to the
+         earth324 streamer, which meshes them on the 4 WebAssembly workers and uploads a few per frame. */
+      if (syncMode) syncMode = false;
 
       var Q = WIN.__glxC324Q;
       if (!Q) Q = WIN.__glxC324Q = { items: [], timer: 0 };
@@ -260589,10 +261556,10 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
       for (var ai = 0; ai < inRange.length; ai++) {
         var itA = inRange[ai];
         var dA = Math.max(Math.abs(itA[1] - pcx), Math.abs(itA[2] - pcz));
-        if (dA <= 1) {
+        if (dA <= 1 || (c.queueWasmRebuild && c.coverTick && WIN.__loadFull && WIN.__loadFull.active && !WIN.__loadFull.done && !WIN.__loadFull.locked)) {
           clearChunkSlabs(itA[3]);
           if (c.dirty && typeof c.dirty.delete === 'function') c.dirty.delete(itA[3]);
-          try { c.mesh(ax0, piv0, itA[1], itA[2], band0); } catch (_) {}
+          try { if (c.queueWasmRebuild && c.queueWasmRebuild(ax0, piv0, itA[1], itA[2], band0)) {} else if (!qSeen[itA[3]]) { qSeen[itA[3]] = 1; Q.items.push(itA); } } catch (_) {}
         } else if (!qSeen[itA[3]]) {
           qSeen[itA[3]] = 1;
           Q.items.push(itA);
@@ -260624,9 +261591,14 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
             }
             clearChunkSlabs(it[3]);
             if (c.dirty && typeof c.dirty.delete === 'function') c.dirty.delete(it[3]);
-            try { c.mesh(ax1, piv1, it[1], it[2], band1); } catch (_) {}
+            var queuedW = false;
+            try { queuedW = !!(c.queueWasmRebuild && c.queueWasmRebuild(ax1, piv1, it[1], it[2], band1)); } catch (_) {}
+            if (!queuedW) {
+              if (wasmPending()) { Q.items.unshift(it); break; }
+              try { c.mesh(ax1, piv1, it[1], it[2], band1); } catch (_) {}
+            }
             built++;
-            if (built >= 3 || (typeof performance !== 'undefined' && (performance.now() - t0) >= 12)) break;
+            if (queuedW) { if (built >= 8 || performance.now() - t0 >= 4) break; } else if (built >= 2 || (typeof performance !== 'undefined' && (performance.now() - t0) >= 4)) break;
           }
           if (Q.items.length) Q.timer = WIN.setTimeout(pumpQ, 16);
         } catch (_) { Q.timer = 0; }
@@ -260781,6 +261753,7 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
     if (STAGE_BUF) {
       var si = stageIdx(x, y, z);
       if (si >= 0) STAGE_BUF[si] = v;
+      else OUT_N++;
       STAGE_KEYS.set(k, v);
       U.changed++;
       return true;
@@ -260799,6 +261772,7 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
     U.building = 0;
     STAGE_BUF = null;
     STAGE_KEYS = null;
+    BASE_BUF = null;
   }
 
   function restoreAll() {
@@ -262565,6 +263539,7 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
       job.qIdx = 0;
       STAGE_BUF = null;
       STAGE_KEYS = null;
+      BASE_BUF = null;
       initOverBuf(SX, SZ);
       job.stage = 9;
     }
@@ -262759,18 +263734,25 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
     return y + 1;
   }
   function repairPits() {
+    /* surfY memo for this pass; a write to a column drops that column's entry */
+    var PW = U1 - U0 + 1, SC = new Int16Array(PW * (V1 - V0 + 1)).fill(-1);
+    var surfC = function (u, v) {
+      var i = (v - V0) * PW + (u - U0), s = SC[i];
+      if (s < 0) s = SC[i] = surfY(u, v);
+      return s;
+    };
+    var nb = [[1, 0], [-1, 0], [0, 1], [0, -1]];
     for (var pass = 0; pass < 3; pass++) {
       for (var u = U0 + 1; u < U1; u++) for (var v = V0 + 1; v < V1; v++) {
         var k = KIND[key(u, v)];
         if (k === 'b') continue;
-        var y = surfY(u, v);
+        var y = surfC(u, v);
         if (!y) continue;
         var top = getL(u, y, v);
         if (isTreeish(top)) continue;
-        var nb = [[1, 0], [-1, 0], [0, 1], [0, -1]];
         var lowerThanAll = true, minN = 999;
         for (var n = 0; n < 4; n++) {
-          var ny = surfY(u + nb[n][0], v + nb[n][1]);
+          var ny = surfC(u + nb[n][0], v + nb[n][1]);
           if (ny < y + 2) lowerThanAll = false;
           if (ny < minN) minN = ny;
         }
@@ -262778,39 +263760,60 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
         var nh = minN - 1;
         for (var yy = y + 1; yy <= nh; yy++) setL(u, yy, v, yy === nh ? (k === 'p' || k === 's' ? COBBLE : GRASS) : DIRT);
         TH[key(u, v)] = nh;
+        SC[(v - V0) * PW + (u - U0)] = -1;
       }
     }
   }
+  /* Flood fill of standable cells from spawn. Dense per-cell state; `order` keeps discovery order. */
+  var RW = U1 - U0 + 1, RD = V1 - V0 + 1, RH = 96;
+  var REACH_ST = null, REACH_VER = -1, REACH_LAST = null;
+  function reachIdx(u, y, v0) { return ((u - U0) * RD + (v0 - V0)) * RH + y; }
   function reachFromSpawn() {
-    var seen = {}, q = [];
+    /* the staged plan has not changed since the last fill: same answer */
+    if (STAGE_BUF && REACH_LAST && REACH_VER === U.changed) return REACH_LAST;
+    if (!REACH_ST) { RH = Math.max(96, H + 4); REACH_ST = new Uint8Array(RW * RD * RH); }
+    var seen = { st: REACH_ST, order: [] };
+    var st = seen.st; st.fill(0);
+    REACH_LAST = seen; REACH_VER = U.changed;
     var s0 = standable(0, 0);
     if (s0 === null) return seen;
-    seen['0,0,' + s0] = 1; q.push([0, s0, 0]);
-    var nb = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    st[reachIdx(0, s0, 0)] = 2; seen.order.push(reachIdx(0, s0, 0));
+    var q = [0, s0, 0];
+    var du4 = [1, -1, 0, 0], dv4 = [0, 0, 1, -1];
     while (q.length) {
-      var c = q.pop();
+      var cv = q.pop(), cy = q.pop(), cu = q.pop();
       for (var n = 0; n < 4; n++) {
-        var nu = c[0] + nb[n][0], nv = c[2] + nb[n][1];
+        var nu = cu + du4[n], nv = cv + dv4[n];
         if (nu < U0 || nu > U1 || nv < V0 || nv > V1) continue;
+        var x = wx(nu, nv), z = wz(nu, nv);
         for (var dy = -1; dy <= 1; dy++) {
-          var ny = c[1] + dy;
-          var kk = nu + ',' + ny + ',' + nv;
-          if (seen[kk]) continue;
-          var x = wx(nu, nv), z = wz(nu, nv);
-          if (soft(getv(x, ny - 1, z)) || isTreeish(getv(x, ny - 1, z))) continue;
-          if (!soft(getv(x, ny, z)) || !soft(getv(x, ny + 1, z))) continue;
-          if (dy === 1 && !soft(getv(wx(c[0], c[2]), c[1] + 2, wz(c[0], c[2])))) continue;
-          seen[kk] = 1; q.push([nu, ny, nv]);
+          var ny = cy + dy;
+          if (ny < 1 || ny >= RH) continue;
+          var kk = reachIdx(nu, ny, nv);
+          var sv = st[kk];
+          if (sv) continue;
+          var under = getv(x, ny - 1, z);
+          if (soft(under) || isTreeish(under) || !soft(getv(x, ny, z)) || !soft(getv(x, ny + 1, z))) { st[kk] = 1; continue; }
+          if (dy === 1 && !soft(getv(wx(cu, cv), cy + 2, wz(cu, cv)))) continue;
+          st[kk] = 2; seen.order.push(kk); q.push(nu, ny, nv);
         }
       }
     }
     return seen;
   }
-  function reachedNear(seen, u, v, rad) {
+  function reachHas(seen, u, y, v0) {
+    if (u < U0 || u > U1 || v0 < V0 || v0 > V1 || y < 0 || y >= RH) return false;
+    return seen.st[reachIdx(u, y, v0)] === 2;
+  }
+  function reachCell(k) {
+    var y = k % RH, t = (k - y) / RH, vv = t % RD, uu = (t - vv) / RD;
+    return [uu + U0, y, vv + V0];
+  }
+  function reachedNear(seen, u, v0, rad) {
     for (var du = -rad; du <= rad; du++) for (var dv = -rad; dv <= rad; dv++) {
-      var st = standable(u + du, v + dv);
-      if (st !== null && seen[(u + du) + ',' + st + ',' + (v + dv)]) return true;
-      for (var yy = 1; yy < 88; yy++) if (seen[(u + du) + ',' + yy + ',' + (v + dv)]) return true;
+      var st = standable(u + du, v0 + dv);
+      if (st !== null && reachHas(seen, u + du, st, v0 + dv)) return true;
+      for (var yy = 1; yy < 88; yy++) if (reachHas(seen, u + du, yy, v0 + dv)) return true;
     }
     return false;
   }
@@ -262858,8 +263861,9 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
       if (reachedNear(seen, d[0], d[1], 1)) continue;
       /* reached columns near the target, nearest first (one entry per column) */
       var colBest = {}, order = [];
-      for (var kk in seen) {
-        var p = kk.split(','), pu = +p[0], py = +p[1], pv = +p[2];
+      var ord = seen.order.map(reachCell);
+      for (var oi = 0; oi < ord.length; oi++) {
+        var p = ord[oi], pu = p[0], py = p[1], pv = p[2];
         var dd = Math.abs(pu - d[0]) + Math.abs(pv - d[1]);
         var ck = pu + ',' + pv;
         if (!colBest[ck]) { colBest[ck] = [dd, pu, py, pv]; order.push(ck); }
@@ -262869,9 +263873,9 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
       if (!cands.length) continue;
       /* first try keeps the original choice: the first reached cell at the minimum distance */
       var best0 = null, bd = 1e9;
-      for (var kk2 in seen) {
-        var p2 = kk2.split(','), dd2 = Math.abs(+p2[0] - d[0]) + Math.abs(+p2[2] - d[1]);
-        if (dd2 < bd) { bd = dd2; best0 = [+p2[0], +p2[1], +p2[2]]; }
+      for (var oj = 0; oj < ord.length; oj++) {
+        var p2 = ord[oj], dd2 = Math.abs(p2[0] - d[0]) + Math.abs(p2[2] - d[1]);
+        if (dd2 < bd) { bd = dd2; best0 = [p2[0], p2[1], p2[2]]; }
       }
       carveAccessLink(d, best0);
       U.accessFixed = (U.accessFixed || 0) + 1;
@@ -262887,6 +263891,7 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
         U.accessFixed++;
       }
     }
+    REACH_LAST = null; REACH_ST = null; REACH_VER = -1;
   }
 
   /* broad grand staircase straight down the keep front, filling the trench between terrace and hillside */
@@ -262951,40 +263956,45 @@ html.glx-bc371 body #craft #craftGo:not(#hmA):not(#hmB):not(#hmC){
 
   /* remove blocks that are not face-connected to the ground */
   function fixFloating() {
-    var cells = [];
-    ORIG.forEach(function (rec, k) { cells.push(k); });
-    var occ = {};
     function solidAt(x, y, z) {
       var b = getv(x, y, z);
       return !!b && b !== WATER && !PLANTB[b];
     }
-    var seen = {}, q = [];
     var minY = FY - 12;
-    for (var u = U0 - 2; u <= U1 + 2; u++) for (var v = V0 - 2; v <= V1 + 2; v++) {
-      var x = wx(u, v), z = wz(u, v);
-      for (var y = 1; y <= minY; y++) {
-        if (solidAt(x, y, z)) { var kk = x + ',' + y + ',' + z; if (!seen[kk]) { seen[kk] = 1; q.push([x, y, z]); } }
+    /* dense grid over the fill region: 0 unknown, 1 not solid, 2 solid and connected to the ground */
+    var fx0 = SX + U0 - 3, fz0 = SZ + V0 - 3, FW = U1 - U0 + 7, FD = V1 - V0 + 7, FH = Math.max(90, minY + 2);
+    var G = new Uint8Array(FW * FD * FH);
+    var Q = new Int32Array(FW * FD * FH), qn = 0;
+    for (var u = U0 - 2; u <= U1 + 2; u++) for (var v0 = V0 - 2; v0 <= V1 + 2; v0++) {
+      var x = wx(u, v0), z = wz(u, v0), o = ((x - fx0) * FD + (z - fz0)) * FH;
+      /* Every solid cell at or below minY inside this rectangle is ground. Only the shell (the minY
+         layer and the outer faces) can touch unknown cells, so the interior is sealed unread. */
+      var y0s = (minY >= 1 && minY <= 87 && u > U0 - 2 && u < U1 + 2 && v0 > V0 - 2 && v0 < V1 + 2) ? minY : 1;
+      if (y0s > 1) G.fill(3, o + 1, o + y0s);
+      for (var y = y0s; y <= minY; y++) {
+        if (solidAt(x, y, z)) { G[o + y] = 2; Q[qn++] = o + y; } else G[o + y] = 1;
       }
     }
-    var D6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-    while (q.length) {
-      var c = q.pop();
+    var DX = [1, -1, 0, 0, 0, 0], DY = [0, 0, 1, -1, 0, 0], DZ = [0, 0, 0, 0, 1, -1];
+    while (qn) {
+      var c = Q[--qn], cy = c % FH, ct = (c - cy) / FH, cz = ct % FD, cx = (ct - cz) / FD;
       for (var i = 0; i < 6; i++) {
-        var nx = c[0] + D6[i][0], ny = c[1] + D6[i][1], nz = c[2] + D6[i][2];
-        if (ny < 1 || ny > 88) continue;
-        if (nx < SX + U0 - 3 || nx > SX + U1 + 3 || nz < SZ + V0 - 3 || nz > SZ + V1 + 3) continue;
-        var nk = nx + ',' + ny + ',' + nz;
-        if (seen[nk]) continue;
-        if (!solidAt(nx, ny, nz)) continue;
-        seen[nk] = 1; q.push([nx, ny, nz]);
+        var gx = cx + DX[i], gy = cy + DY[i], gz = cz + DZ[i];
+        if (gy < 1 || gy > 88 || gx < 0 || gx >= FW || gz < 0 || gz >= FD) continue;
+        var nk = (gx * FD + gz) * FH + gy;
+        if (G[nk]) continue;
+        if (!solidAt(fx0 + gx, gy, fz0 + gz)) { G[nk] = 1; continue; }
+        G[nk] = 2; Q[qn++] = nk;
       }
     }
     var removed = 0;
     for (var u2 = U0 - 3; u2 <= U1 + 3; u2++) for (var v2 = V0 - 3; v2 <= V1 + 3; v2++) {
-      var x2 = wx(u2, v2), z2 = wz(u2, v2);
+      var x2 = wx(u2, v2), z2 = wz(u2, v2), o2 = ((x2 - fx0) * FD + (z2 - fz0)) * FH;
       for (var y2 = minY + 1; y2 <= 88; y2++) {
+        /* the fill already classified this cell; the writes below only touch lower cells of this column */
+        var gk = y2 >= 1 ? G[o2 + y2] : 0;
+        if (gk === 2 || gk === 1) continue;
         if (!solidAt(x2, y2, z2)) continue;
-        if (seen[x2 + ',' + y2 + ',' + z2]) continue;
         if ((u2 < U0 || u2 > U1 || v2 < V0 || v2 > V1) && !TREEB[getv(x2, y2, z2)]) continue;
         /* try to drop support below */
         var supported = false;

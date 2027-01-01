@@ -871,7 +871,7 @@
     let r = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + input.moveX;
     const len = Math.hypot(f, r);
     if (len > 1) { f /= len; r /= len; }
-    p.sprinting = !p.crouching && !!(k.ShiftLeft || k.ShiftRight || input.sprint) && f > 0;
+    p.sprinting = !p.crouching && !!(k.ShiftLeft || k.ShiftRight || input.sprint || input.autoSprint) && f > 0;
     const speed = p.speed * (p.crouching ? .5 : p.sprinting ? 1.5 : 1);
     const eye = p.crouching ? 1.0 : 1.62;
     p.eye += (eye - p.eye) * (1 - Math.exp(-14 * dt));
@@ -976,6 +976,10 @@
     }
     c.sharedTouch = {element:touch, hadTouch:D.body.classList.contains('touch'), pad:false};
     if (c.phone) D.body.classList.add('touch');
+    // The survival DOWN (fly) button is the crouch button in Zombies.
+    const dn = D.getElementById('bDown');
+    if (dn && !dn.dataset.zLabel) { dn.dataset.zLabel = dn.innerHTML; dn.textContent = 'CROUCH'; }
+    if (dn) { const st = dn.style; st.setProperty('width','50px','important'); st.setProperty('height','50px','important'); st.setProperty('border-radius','50%','important'); st.setProperty('background','rgba(9,10,12,.72)','important'); st.setProperty('background-image','none','important'); st.setProperty('border','1.5px solid rgba(255,255,255,.3)','important'); st.setProperty('font-size','10px','important'); }
     // Survival lifts the controller above the hotbar and status pips. Keep that same lift
     // while those survival elements are hidden, so the controller stays in the same place.
     const matchSurvivalLift = () => {
@@ -1207,6 +1211,21 @@
       Array.prototype.slice.call(p.axes||[],0,4).some(v=>Math.abs(v||0)>.35);
   }
   function beforeMoving(c){return !!c.lastPadMoving;}
+  // Auto-sprint on touch: pushing the movement stick strongly forward sprints.
+  // Raw deflection is measured from the stick centre so the threshold matches the thumb travel.
+  let stickOrigin = null;
+  function updateAutoSprint(c, e) {
+    const i = c.input;
+    if (!stickOrigin) return;
+    const dx = e.clientX - stickOrigin.x, dy = e.clientY - stickOrigin.y;
+    const R = 56, raw = Math.min(1, Math.hypot(dx, dy) / R), fwd = -dy / R;
+    const forward = fwd > 0 && fwd >= Math.abs(dx / R) * 1.2;
+    if (i.autoSprint) {
+      if (!forward || raw < 0.62 || c.player.crouching) i.autoSprint = false;
+    } else if (forward && raw >= 0.76 && fwd >= 0.7 && !c.player.crouching) {
+      i.autoSprint = true;
+    }
+  }
   function syncMovement(c){
     const i=c.input;
     i.moveX=Math.max(-1,Math.min(1,(i.touchX||0)+(i.padX||0)));
@@ -1253,7 +1272,7 @@
         if (c.sharedTouch.captures) c.sharedTouch.captures.clear();
         c.sharedTouch.element.querySelectorAll('.prs,.on').forEach(b => b.classList.remove('prs','on'));
       }
-      resetStick(); look = null;
+      resetStick(); look = null; input.autoSprint = false;
       c.lastPadMoving = false;
     }
     c.clearInput = clear;
@@ -1292,24 +1311,19 @@
               if (state==='playing') btn.classList.add('prs');
             } else if (!btn && target.id === 'stickZone') {
               if (!stick && W.__glxSharedJoystick) {
-                stick={id:id}; W.__glxSharedJoystick.down(e);
+                stick={id:id}; stickOrigin={x:e.clientX,y:e.clientY}; W.__glxSharedJoystick.down(e);
               }
             } else if (!btn && (target.id === 'lookZone' || target.id === 'rStick' || target.closest('#rStick'))) {
               if(!look){look={id:id,x:e.clientX,y:e.clientY};try{target.setPointerCapture(id);}catch(_){}}
-              // v1.2.402: tap anywhere to shoot, hold to keep shooting.
-              // Dragging past a threshold turns this pointer into look-only.
-              if (!Z402.noTapFire) { tapPointers.set(id,{x:e.clientX,y:e.clientY,look:false});
-                input.tapFire = true; c.guns.fire(); }
-            } else if (!btn && !Z402.noTapFire) {
-              // Second finger anywhere else on screen also shoots while held.
-              tapPointers.set(id,{x:e.clientX,y:e.clientY,look:false});
-              input.tapFire = true; c.guns.fire();
+              // Touching, tapping or dragging the look area only turns the camera.
+              // Shooting on touch comes only from the dedicated Fire button.
             }
           } else if(type==='pointermove' && inPlaying()){
             if(stick&&stick.id===id){
               const v=W.__glxSharedJoystick.move(e);
               input.touchX=v.x;input.touchY=-v.y;
               if(Math.hypot(v.x,v.y)<.15)input.sprint=false;
+              updateAutoSprint(c,e);
               syncMovement(c);
             }else if(look&&look.id===id){
               const tp=tapPointers.get(id);
@@ -1318,14 +1332,23 @@
                 if(!Array.from(tapPointers.values()).some(q=>!q.look))input.tapFire=false;
               }
               const st=typeof SET!=='undefined'&&SET?SET:{};
-              const k=.0034*(st.sens==null?1.8:+st.sens)*(st.tlook||1)*(input.aim?.65:1);
-              api.look((e.clientX-look.x)*k,(e.clientY-look.y)*k*.85);
-              look.x=e.clientX;look.y=e.clientY;
+              const k=.0036*(st.sens==null?1.8:+st.sens)*(st.tlook||1)*(input.aim?.65:1);
+              let samples=null;
+              try { samples = e.getCoalescedEvents ? e.getCoalescedEvents() : null; } catch (_) { samples = null; }
+              if (!samples || !samples.length) samples=[e];
+              for (let si=0; si<samples.length; si++) {
+                const ce=samples[si];
+                const dx=ce.clientX-look.x, dy=ce.clientY-look.y;
+                // Slow drags stay precise; quick swipes gain up to 60% so a fast flick turns further.
+                const g=1+Math.min(.6, Math.hypot(dx,dy)/40);
+                api.look(dx*k*g, dy*k*g*.85);
+                look.x=ce.clientX; look.y=ce.clientY;
+              }
             }
           }else if(ending){
             if(stick&&stick.id===id){
-              W.__glxSharedJoystick.up(e);stick=null;
-              input.touchX=0;input.touchY=0;input.sprint=false;syncMovement(c);
+              W.__glxSharedJoystick.up(e);stick=null;stickOrigin=null;
+              input.touchX=0;input.touchY=0;input.sprint=false;input.autoSprint=false;syncMovement(c);
             }
             if(look&&look.id===id)look=null;
             if(tapPointers.delete(id)&&!Array.from(tapPointers.values()).some(q=>!q.look))input.tapFire=false;
@@ -1392,11 +1415,6 @@
           e.preventDefault();
           e.stopImmediatePropagation();
           return;
-        }
-        if (inPlaying() && e.pointerType === 'touch' && !Z402.noTapFire &&
-            !(target.closest && target.closest('button'))) {
-          tapPointers.set(e.pointerId,{x:e.clientX,y:e.clientY,look:false});
-          input.tapFire = true; c.guns.fire();
         }
         if (target === c.canvas && inPlaying() && e.pointerType === 'mouse') {
           if (c.canvas.requestPointerLock) {
