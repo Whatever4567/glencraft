@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   if (window.__glencraftMuseMode) return;
-  window.__glencraftMuseMode = { ver: 'muse-4', applied: 0 };
+  window.__glencraftMuseMode = { ver: 'muse-5', applied: 0 };
 
   function badge(parent) {
     if (!parent || parent.querySelector(':scope > .muse-badge')) return;
@@ -48,7 +48,7 @@
     [/^patch notes\b/i, 6]
   ];
   function rank(el) {
-    var t = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    var t = (el.textContent || '').replace(/\s+/g, ' ').trim().replace(/^[^A-Za-z]+/, '');
     for (var i = 0; i < ORDER.length; i++) if (ORDER[i][0].test(t)) return ORDER[i][1];
     return 99;
   }
@@ -78,7 +78,7 @@
     });
     // New Glencraft logo on every menu panel.
     document.querySelectorAll('.ovl .panel, .npanel').forEach(function (panel) {
-      if (!panel.querySelector(':scope > .muse-logo')) {
+      if (!panel.querySelector(':scope > .muse-logo') && !panel.querySelector('.glogo, img')) {
         var lg = document.createElement('div');
         lg.className = 'muse-logo';
         panel.insertBefore(lg, panel.firstChild);
