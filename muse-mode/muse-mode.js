@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   if (window.__glencraftMuseMode) return;
-  window.__glencraftMuseMode = { ver: 'muse-2', applied: 0 };
+  window.__glencraftMuseMode = { ver: 'muse-4', applied: 0 };
 
   function badge(parent) {
     if (!parent || parent.querySelector(':scope > .muse-badge')) return;
@@ -36,18 +36,20 @@
     return b;
   }
 
+  // Labels may carry subtext (e.g. "Zombies Survive the rounds"), so match
+  // on the leading words only. Muse is checked before Play on purpose.
   var ORDER = [
-    /^play( game)?$/i,
-    /^play in muse mode/i,
-    /^zombies$/i,
-    /^map editor$/i,
-    /^creator mode$/i,
-    /^settings$/i,
-    /^patch notes$/i
+    [/^play in muse mode\b/i, 1],
+    [/^play( game)?\b/i, 0],
+    [/^zombies\b/i, 2],
+    [/^map editor\b/i, 3],
+    [/^creator mode\b/i, 4],
+    [/^settings\b/i, 5],
+    [/^patch notes\b/i, 6]
   ];
   function rank(el) {
     var t = (el.textContent || '').replace(/\s+/g, ' ').trim();
-    for (var i = 0; i < ORDER.length; i++) if (ORDER[i].test(t)) return i;
+    for (var i = 0; i < ORDER.length; i++) if (ORDER[i][0].test(t)) return ORDER[i][1];
     return 99;
   }
 
