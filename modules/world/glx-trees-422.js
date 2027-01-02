@@ -40,7 +40,7 @@
       case 'pine':       return [T0.PINELOG || 135, T0.PINELEAVES || 146];
       case 'yew':        return [T0.YEWLOG || 143, T0.YEWLEAVES || 240];
       case 'alder':      return [T0.ALDERLOG || 139, T0.ALDERLEAVES || 215];
-      case 'blossom':    return [T0.BIRCHLOG || 136, T0.BLOSSOM || 134]; /* v1.2.434: deep heather purple/violet canopy via BLOCK_MATS[134] tint */
+      case 'blossom':    return [T0.YEWLOG || 143, T0.BLOSSOM || 134]; /* v1.2.438: sculpted Pink Woods blossom tree, dark yew trunk + pink T.BLOSSOM (134) canopy */
       case 'juniper':    return [T0.PINELOG || 135, T0.JUNIPERLEAVES || 253];
       case 'dead':       return [T0.ROTLOG || 138, 0];
       case 'blackthorn': return [T0.ROTLOG || 138, T0.BLACKTHORNLEAVES || 252];
@@ -134,9 +134,124 @@
     return me;
   }
 
+
+
+  /* v1.2.438: Recolour existing registered T.BLOSSOM (134) leaf texture from purple to crisp blossom pink,
+     keeping petal detail, green leaf specks and shading. Reuses id 134 so it never clashes with bootWool (256-258)
+     and keeps FASTLEAF, leaf sway, shears/drops and __TA atlas layers intact. */
+  function installPinkLeaf438() {
+    try {
+      var BID = (typeof T !== 'undefined' && T && T.BLOSSOM) ? T.BLOSSOM : 134;
+      if (typeof BLOCK_MATS === 'undefined' || !BLOCK_MATS || !BLOCK_MATS[BID] || typeof THREE === 'undefined') return false;
+      var mats = Array.isArray(BLOCK_MATS[BID]) ? BLOCK_MATS[BID] : [BLOCK_MATS[BID]];
+      var src = mats[0];
+      if (!src) return false;
+      if (src.userData && src.userData.pink438) return true;
+      var img = src.map && src.map.image;
+      if (!img || !(img.width || img.videoWidth)) return false;
+      var w = img.width || img.videoWidth, h0 = img.height || img.videoHeight;
+      var c = document.createElement('canvas'); c.width = w; c.height = h0;
+      var g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h0);
+      var id = g.getImageData(0, 0, w, h0), d = id.data;
+      for (var i = 0; i < d.length; i += 4) {
+        var r = d[i] / 255, gg = d[i + 1] / 255, b = d[i + 2] / 255;
+        var mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), dd = mx - mn;
+        var h = 0, s = mx === 0 ? 0 : dd / mx, v = mx;
+        if (dd > 0) {
+          if (mx === r) h = ((gg - b) / dd) % 6; else if (mx === gg) h = (b - r) / dd + 2; else h = (r - gg) / dd + 4;
+          h /= 6; if (h < 0) h += 1;
+        }
+        // Shift purple/violet petals to crisp blossom pink; preserve green leaf specks and shading
+        if (s > 0.12 && h > 0.62 && h < 0.86) { h = 0.925; s = Math.min(1, s * 0.92); v = Math.min(1, v * 1.12); }
+        var q = h * 6, f = q - Math.floor(q), pp = v * (1 - s), qq = v * (1 - f * s), tt = v * (1 - (1 - f) * s), k = Math.floor(q) % 6;
+        var rr, g2, bb;
+        if (k === 0) { rr = v; g2 = tt; bb = pp; } else if (k === 1) { rr = qq; g2 = v; bb = pp; } else if (k === 2) { rr = pp; g2 = v; bb = tt; }
+        else if (k === 3) { rr = pp; g2 = qq; bb = v; } else if (k === 4) { rr = tt; g2 = pp; bb = v; } else { rr = v; g2 = pp; bb = qq; }
+        d[i] = Math.round(rr * 255); d[i + 1] = Math.round(g2 * 255); d[i + 2] = Math.round(bb * 255);
+      }
+      g.putImageData(id, 0, 0);
+      var tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.magFilter = src.map.magFilter; tex.minFilter = src.map.minFilter;
+      tex.colorSpace = src.map.colorSpace;
+      tex.needsUpdate = true;
+      for (var mi = 0; mi < mats.length; mi++) {
+        if (!mats[mi]) continue;
+        mats[mi].map = tex;
+        if (mats[mi].color && mats[mi].color.setHex) mats[mi].color.setHex(0xffffff);
+        mats[mi].userData = mats[mi].userData || {};
+        mats[mi].userData.pink438 = 1;
+        mats[mi].needsUpdate = true;
+      }
+      try { if (typeof texImg !== 'undefined' && texImg) texImg.blossom = c; } catch (_) {}
+      try { if (typeof texCache !== 'undefined' && texCache) texCache.blossom = tex; } catch (_) {}
+      try { if (WIN.__TA && typeof WIN.__TA.flush === 'function') WIN.__TA.flush(); } catch (_) {}
+      try { if (typeof dirtyAll !== 'undefined') dirtyAll = true; } catch (_) {}
+      return true;
+    } catch (e) { return false; }
+  }
+  if (!installPinkLeaf438()) {
+    var _pk438 = setInterval(function () { if (installPinkLeaf438()) clearInterval(_pk438); }, 300);
+  }
+
+  /* v1.2.438: Sculpted Pink Woods Blossom Tree (Creator Mode library "Pink Woods Blossom Tree",
+     from the Pink Woods sanctuary builder): 2x2 kinked dark yew trunk, buttress roots, four branches,
+     rounded 6-tier stepped pink blossom crown with hanging rim blossom. Shifted by (-1,-1) so every
+     block stays within [-3..4] of the trunk column (inside treeBlockAt's +/-4 window). */
+  var _pink438 = {};
+  function pinkShape438(salt) {
+    if (_pink438[salt]) return _pink438[salt];
+    var m = {}, YEW = 1, LEAF = 2;
+    function P(x, y, z, b) { m[x + ',' + y + ',' + z] = b; }
+    var th = 6, ox = 0, oz = 0;
+    for (var y = 0; y <= th + 1; y++) {
+      if (y === 3) ox = salt % 2 ? 1 : 0;
+      if (y === 5) oz = salt % 2 ? 0 : 1;
+      for (var dx = 0; dx <= 1; dx++) for (var dz = 0; dz <= 1; dz++) P(ox + dx, y, oz + dz, YEW);
+      if (y === 3 && ox) for (var dz2 = 0; dz2 <= 1; dz2++) P(0, y, dz2, YEW);
+      if (y === 5 && oz) for (var dx2 = 0; dx2 <= 1; dx2++) P(ox + dx2, y, 0, YEW);
+    }
+    var roots = [[2, 0], [-1, 1], [0, 2], [1, -1]];
+    for (var d = 0; d < 4; d++) P(roots[d][0], 0, roots[d][1], YEW);
+    var by = th - 1, brs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (var b = 0; b < 4; b++) for (var q = 2; q <= 3; q++) P(ox + brs[b][0] * q, by + (q - 2), oz + brs[b][1] * q, YEW);
+    var tiers = [[th, 2, 1], [th + 1, 3, 1], [th + 2, 3, 2], [th + 3, 3, 1], [th + 4, 2, 1], [th + 5, 1, 0]];
+    for (var t = 0; t < tiers.length; t++) {
+      var yy = tiers[t][0], r = tiers[t][1], cut = tiers[t][2];
+      for (var ax = -r; ax <= r + 1; ax++) for (var az = -r; az <= r + 1; az++) {
+        var ddx = ax < 0 ? -ax : ax - 1, ddz = az < 0 ? -az : az - 1;
+        if (ddx + ddz > r + 1 - cut + 1 && cut) continue;
+        if (Math.max(ddx, ddz) > r) continue;
+        var X = ox + ax, Z = oz + az;
+        if (m[X + ',' + yy + ',' + Z] === YEW && t < 2) continue;
+        P(X, yy, Z, LEAF);
+      }
+    }
+    var yb = th - 1, hang = [[-2, 0], [3, 1], [0, -2], [1, 3], [-2, 2], [3, -1]];
+    for (var h = 0; h < hang.length; h++) {
+      var hx = ox + hang[h][0], hz = oz + hang[h][1];
+      if (m[hx + ',' + (yb + 1) + ',' + hz] !== undefined && m[hx + ',' + yb + ',' + hz] === undefined) P(hx, yb, hz, LEAF);
+    }
+    var out = {};
+    for (var k in m) {
+      var c = k.split(','), X2 = +c[0] - 1, Z2 = +c[2] - 1;
+      if (Math.max(Math.abs(X2), Math.abs(Z2)) > 4) continue;
+      out[X2 + ',' + (+c[1] + 1) + ',' + Z2] = m[k];
+    }
+    _pink438[salt] = out;
+    return out;
+  }
+  function pinkBlossom438(t, dx, dy, dz) {
+    var salt = hs(t.tx * 0.73 + 1.7, t.tz * 0.91 - 2.3) < 0.5 ? 3 : 4;
+    var b = pinkShape438(salt)[dx + ',' + dy + ',' + dz];
+    if (!b) return 0;
+    return b === 1 ? t.log : t.leaf;
+  }
+
   // Sculpted bigger voxel tree shapes (fewer, bigger, cleaner crowns matching b54c65e3)
   function evalTree(t, x, y, z) {
     var dx = x - t.tx, dz = z - t.tz, dy = y - t.top;
+    if (t.kind === 'blossom') return (dy < 1 || dy > 12) ? 0 : pinkBlossom438(t, dx, dy, dz);
     if (dy < 1 || dy > t.th + 3) return 0;
     var ax = Math.abs(dx), az = Math.abs(dz), md = ax > az ? ax : az, man = ax + az;
     if (md > 4) return 0;
@@ -230,22 +345,6 @@
   }
 
   
-  /* v1.2.434: Shift T.BLOSSOM (134) from pink/salmon to deep heather purple/violet (#6e269d) in both BLOCK_MATS and __TA */
-  function tintHeatherCanopy434() {
-    try {
-      if (typeof BLOCK_MATS === 'undefined' || !BLOCK_MATS || !BLOCK_MATS[134]) return false;
-      var mats = Array.isArray(BLOCK_MATS[134]) ? BLOCK_MATS[134] : [BLOCK_MATS[134]];
-      for (var i = 0; i < mats.length; i++) {
-        if (mats[i] && mats[i].color && mats[i].color.setHex) mats[i].color.setHex(0x783ad8);
-      }
-      if (WIN.__TA && typeof WIN.__TA.flush === 'function') WIN.__TA.flush();
-      return true;
-    } catch (_) { return false; }
-  }
-  if (!tintHeatherCanopy434()) {
-    var _th434 = setInterval(function () { if (tintHeatherCanopy434()) clearInterval(_th434); }, 300);
-  }
-
   WIN.__glxTrees422 = {
     ver: '1.2.422',
     cell: CELL,
