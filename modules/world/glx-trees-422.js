@@ -77,12 +77,18 @@
     if (sm.top === T0.SAND || sm.top === T0.WATER || sm.top === T0.SNOW || sm.top === T0.SNOWBLOCK) {
       _candCache.set(key, null); return null;
     }
-    if ((reg === 'scots_pine' || reg === 'snowdonia') && sm.h > 21) { _candCache.set(key, null); return null; }
+    if ((reg === 'scots_pine' || reg === 'snowdonia') && sm.h > (reg === 'scots_pine' ? 27 : 23)) { _candCache.set(key, null); return null; }
 
     // Keep spawn clearing open (radius 26 blocks around dm.spawn)
     if (dm.spawn && Math.hypot(tx - dm.spawn[0], tz - dm.spawn[2]) < 26) { _candCache.set(key, null); return null; }
 
-    if (prio > cfg.dens) { _candCache.set(key, null); return null; }
+    var density = cfg.dens;
+    if ((reg === 'scots_pine' || reg === 'snowdonia') && sm.h > 21) {
+      var limit = reg === 'scots_pine' ? 27 : 23;
+      density *= 1 - 0.75 * (sm.h - 21) / (limit - 21);
+      if (sm.top === T0.STONE || sm.top === 255) density = 0;
+    }
+    if (prio > density) { _candCache.set(key, null); return null; }
 
     var kr = hs(cx * 6.7 + 3.1, cz * 9.3 - 4.5);
     var kind = cfg.kinds[cfg.kinds.length - 1][0];
