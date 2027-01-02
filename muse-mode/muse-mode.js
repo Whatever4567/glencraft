@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   if (window.__glencraftMuseMode) return;
-  window.__glencraftMuseMode = { ver: 'muse-5', applied: 0 };
+  window.__glencraftMuseMode = { ver: 'muse-6', applied: 0 };
 
   function badge(parent) {
     if (!parent || parent.querySelector(':scope > .muse-badge')) return;
@@ -36,18 +36,23 @@
     return b;
   }
 
-  // Labels may carry subtext (e.g. "Zombies Survive the rounds"), so match
-  // on the leading words only. Muse is checked before Play on purpose.
+  // Rank by id first: several buttons concatenate label+subtext with no
+  // space in textContent ("ZOMBIESSurvive the rounds"), so word-boundary
+  // text matching alone fails for them.
+  var BY_ID = { playBtn: 0, museModeBtn: 1, glxZombiesBtn: 2,
+                glxZombiesEditorBtn: 3, creatorModeBtn: 4, setBtn: 5,
+                pnMenuBtn: 6 };
   var ORDER = [
-    [/^play in muse mode\b/i, 1],
-    [/^play( game)?\b/i, 0],
-    [/^zombies\b/i, 2],
-    [/^map editor\b/i, 3],
-    [/^creator mode\b/i, 4],
-    [/^settings\b/i, 5],
-    [/^patch notes\b/i, 6]
+    [/^play in muse mode/i, 1],
+    [/^play/i, 0],
+    [/^zombies/i, 2],
+    [/^map editor/i, 3],
+    [/^creator mode/i, 4],
+    [/^settings/i, 5],
+    [/^patch notes/i, 6]
   ];
   function rank(el) {
+    if (el.id && BY_ID.hasOwnProperty(el.id)) return BY_ID[el.id];
     var t = (el.textContent || '').replace(/\s+/g, ' ').trim().replace(/^[^A-Za-z]+/, '');
     for (var i = 0; i < ORDER.length; i++) if (ORDER[i][0].test(t)) return ORDER[i][1];
     return 99;
