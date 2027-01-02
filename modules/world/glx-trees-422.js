@@ -40,7 +40,7 @@
       case 'pine':       return [T0.PINELOG || 135, T0.PINELEAVES || 146];
       case 'yew':        return [T0.YEWLOG || 143, T0.YEWLEAVES || 240];
       case 'alder':      return [T0.ALDERLOG || 139, T0.ALDERLEAVES || 215];
-      case 'blossom':    return [T0.BIRCHLOG || 136, T0.BLOSSOM || 134];
+      case 'blossom':    return [T0.BIRCHLOG || 136, T0.BLOSSOM || 134]; /* v1.2.434: deep heather purple/violet canopy via BLOCK_MATS[134] tint */
       case 'juniper':    return [T0.PINELOG || 135, T0.JUNIPERLEAVES || 253];
       case 'dead':       return [T0.ROTLOG || 138, 0];
       case 'blackthorn': return [T0.ROTLOG || 138, T0.BLACKTHORNLEAVES || 252];
@@ -227,6 +227,23 @@
       var k = Math.floor(x / 16) + ',' + Math.floor(z / 16);
       return !!c324.meshes.get(k);
     } catch (_) { return true; }
+  }
+
+  
+  /* v1.2.434: Shift T.BLOSSOM (134) from pink/salmon to deep heather purple/violet (#6e269d) in both BLOCK_MATS and __TA */
+  function tintHeatherCanopy434() {
+    try {
+      if (typeof BLOCK_MATS === 'undefined' || !BLOCK_MATS || !BLOCK_MATS[134]) return false;
+      var mats = Array.isArray(BLOCK_MATS[134]) ? BLOCK_MATS[134] : [BLOCK_MATS[134]];
+      for (var i = 0; i < mats.length; i++) {
+        if (mats[i] && mats[i].color && mats[i].color.setHex) mats[i].color.setHex(0x783ad8);
+      }
+      if (WIN.__TA && typeof WIN.__TA.flush === 'function') WIN.__TA.flush();
+      return true;
+    } catch (_) { return false; }
+  }
+  if (!tintHeatherCanopy434()) {
+    var _th434 = setInterval(function () { if (tintHeatherCanopy434()) clearInterval(_th434); }, 300);
   }
 
   WIN.__glxTrees422 = {
