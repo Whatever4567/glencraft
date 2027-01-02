@@ -132,7 +132,7 @@
     'html body #menu #scr-title #glxZombiesBtn small{margin-top:2px;font:700 10px/1.1 system-ui,sans-serif;letter-spacing:.12em;color:#ffd6cc!important;-webkit-text-fill-color:#ffd6cc!important}',
     'html body #menu #scr-title #glxZombiesBtn:focus-visible,html body #menu #scr-title #glxZombiesBtn.focus{outline:3px solid #fff!important;outline-offset:2px;filter:brightness(1.25)}',
     '@media (max-height:500px){html body #menu #scr-title #glxZombiesBtn:not(#hmA):not(#hmB):not(#hmC){min-height:44px;padding:2px 8px}html body #menu #scr-title #glxZombiesBtn b{font-size:21px}}',
-    'html body.glx-zombies-active>#menu,html body.glx-zombies-active>#hud,html body.glx-zombies-active>:not(#touch):not(#glxZombiesRoot):not(#glx-zombies-root):not(script):not(style):not(link){display:none!important}',
+    'html body.glx-zombies-active>#menu,html body.glx-zombies-active>#hud,html body.glx-zombies-active>:not(#touch):not(#glxZombiesEditorUI):not(#glxZombiesRoot):not(#glx-zombies-root):not(script):not(style):not(link){display:none!important}',
     '#glxZombiesRoot{position:fixed;inset:0;z-index:2147483000;background:#100605;overflow:hidden;color:#eee;font-family:GlenBold,Impact,Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}',
     '#glxZombiesRoot canvas{position:absolute;inset:0;width:100%;height:100%;display:block}',
     '#glxZombiesHud{position:absolute;inset:0;pointer-events:none}',
@@ -1285,6 +1285,11 @@
     events.forEach(type => listen(W, type, function (e) {
       if (!active() || ctx !== c) return;
       const target = e.target;
+      // v1.2.428: the map editor UI and its keys must receive input; the shell otherwise swallows every event.
+      if (W.__glxZombiesEditor && W.__glxZombiesEditor.active && target && target.closest && target.closest('#glxZombiesEditorUI')) return;
+      if (W.__glxZombiesEditor && W.__glxZombiesEditor.active && type === 'keydown' && state === 'playing' && W.__glxZombiesEditor.handleKey && W.__glxZombiesEditor.handleKey(e)) {
+        e.preventDefault(); e.stopImmediatePropagation(); return;
+      }
       const layoutButton = type === 'click' && target && target.closest && target.closest('[data-z-layout]');
       if (layoutButton) {
         setButtonLayout(layoutButton.getAttribute('data-z-layout'));

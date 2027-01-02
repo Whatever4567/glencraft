@@ -642,15 +642,57 @@
     }
     if (tool.sel.cost) a.cost = tool.sel.cost;
     if (tool.sel.gunId) a.gunId = tool.sel.gunId;
+    if (hit && (a.kind === 'build' || a.kind === 'basechunk')) fitPlacement428(a, hit);
     return a;
+  }
+  function blockedCells428(a, ignoreUid) {
+    var cells = assetCells(a), owners = placedCellOwner(), n = 0;
+    for (var i = 0; i < cells.length; i++) {
+      var k = key(cells[i][0], cells[i][1], cells[i][2]);
+      if (S.solidCell(cells[i][0], cells[i][1], cells[i][2])) { n++; continue; }
+      if (owners[k] != null && owners[k] !== ignoreUid) n++;
+    }
+    return n;
   }
   function validPlacement(a) {
     if (!a) return false;
-    if (a.kind === 'build' || a.kind === 'basechunk') {
-      var cells = assetCells(a), owners = placedCellOwner();
-      for (var i = 0; i < cells.length; i++) { var k = key(cells[i][0], cells[i][1], cells[i][2]); if (S.solidCell(cells[i][0], cells[i][1], cells[i][2]) || owners[k] != null) return false; }
-    }
+    if (a.kind === 'build' || a.kind === 'basechunk') return blockedCells428(a, a.uid) === 0;
     return true;
+  }
+  /* v1.2.428: multi-cell shapes (slab, big floor, stairs, walls) are centred on the target cell, so on a
+     wall side or next to a wall/counter half of the footprint sat inside solid blocks and placement failed.
+     Slide the shape the smallest distance so it sits fully in free space while still touching the aimed spot. */
+  function fitPlacement428(a, hit) {
+    if (validPlacement(a)) return a;
+    var n = hit.normal || [0, 1, 0], ox = a.x, oy = a.y, oz = a.z, cands = [], i, dx, dy, dz;
+    if (n[1] === 0) {
+      // side face: push outward from the wall first, then slide along the wall / up
+      var tx = n[0] !== 0 ? 0 : 1, tz = n[2] !== 0 ? 0 : 1;
+      for (var out = 0; out <= 4; out++) for (var lat = -3; lat <= 3; lat++) for (var up = 0; up <= 2; up++) {
+        if (!out && !lat && !up) continue;
+        cands.push([n[0] * out + tx * lat, up, n[2] * out + tz * lat, out * 1.0 + Math.abs(lat) * 1.2 + up * 1.5]);
+      }
+    } else {
+      for (dx = -3; dx <= 3; dx++) for (dz = -3; dz <= 3; dz++) for (dy = 0; dy <= 1; dy++) {
+        if (!dx && !dz && !dy) continue;
+        cands.push([dx, n[1] < 0 ? -dy : dy, dz, Math.abs(dx) + Math.abs(dz) + dy * 2.5]);
+      }
+    }
+    cands.sort(function (p, q) { return p[3] - q[3]; });
+    for (i = 0; i < cands.length; i++) {
+      a.x = ox + cands[i][0]; a.y = oy + cands[i][1]; a.z = oz + cands[i][2];
+      if (!validPlacement(a)) continue;
+      if (n[1] !== 0) {
+        // keep the aimed floor cell covered by the moved footprint
+        var cells = assetCells(a), keep = false;
+        for (var j = 0; j < cells.length; j++) if (cells[j][0] === ox && cells[j][2] === oz) { keep = true; break; }
+        if (!keep) continue;
+      }
+      a.fitted428 = 1;
+      return a;
+    }
+    a.x = ox; a.y = oy; a.z = oz;
+    return a;
   }
 
   // ---------------------------------------------------------------- actions
@@ -678,7 +720,13 @@
     } else {
       var a = findAsset(h.uid); if (!a) { tool.held = null; return false; }
       var p = placementFor(hit);
-      if (p) { a.x = p.x; a.y = p.y; a.z = p.z; if (a.kind === 'wallbuy' || a.kind === 'window') { a.rot = p.rot; a.wall = p.wall; } }
+      if (p) {
+        var trial = Object.assign({}, a, { x: p.x, y: p.y, z: p.z });
+        if (a.kind === 'wallbuy' || a.kind === 'window') { trial.rot = p.rot; trial.wall = p.wall; }
+        if ((trial.kind === 'build' || trial.kind === 'basechunk') && !validPlacement(trial)) { flash('BLOCKED'); return false; }
+        a.x = trial.x; a.y = trial.y; a.z = trial.z;
+        if (a.kind === 'wallbuy' || a.kind === 'window') { a.rot = p.rot; a.wall = p.wall; }
+      } else { flash('AIM AT A SURFACE'); return false; }
     }
     tool.held = null; commit(before); return true;
   }
@@ -749,6 +797,7 @@
   }
   function fire() {
     if (!U.active) return false;
+    if (drawerOpen || menuOpen) closePanels();
     if (tool.held) return dropHeld();
     switch (tool.mode) {
       case 'place': return place();
@@ -882,17 +931,56 @@
     wrapped.push(function () { sk.init = sInit; bz.init = bInit; bz.start = bStart; bz.update = bUpdate; bz.dispose = bDispose; sk.__editorWrapped = false; });
     return true;
   }
+  /* v1.2.428: zombies are OFF by default in the editor. The live zombie list is c.game.zombies and the
+     spawn counters live inside the gameplay module, so block the spawn entry points instead. */
+  var zombOn = false;
+  U.zombiesOn = false;
+  function liveZombies(c) { return (c && c.game && c.game.zombies) || []; }
+  function hookSpawns(c) {
+    var G = c && c.gameplay; if (!G) return;
+    var v2 = G.v2;
+    if (v2 && typeof v2.spawnNext === 'function' && !v2.__edSpawn428) {
+      v2.__edSpawn428 = v2.spawnNext;
+      v2.spawnNext = function () { if (U.editorSession && !zombOn) return null; return v2.__edSpawn428.apply(this, arguments); };
+    }
+    if (typeof G.spawnZombie === 'function' && !G.__edSpawn428) {
+      G.__edSpawn428 = G.spawnZombie;
+      G.spawnZombie = function () { if (U.editorSession && !zombOn) return null; return G.__edSpawn428.apply(this, arguments); };
+    }
+  }
+  function clearZombies(c) {
+    var zs = liveZombies(c);
+    if (!zs.length) return;
+    try { if (c.gameplay && c.gameplay.killAll) c.gameplay.killAll(); } catch (_) {}
+    for (var i = zs.length - 1; i >= 0; i--) {
+      var z = zs[i];
+      if (z && z.root) { z.root.visible = false; if (z.root.parent) z.root.parent.remove(z.root); }
+      zs.splice(i, 1);
+    }
+  }
   function suppress(c) {
-    var G = c.gameplay; if (!G) return;
-    G.toSpawn = 0; G.intermission = 0; G.spawnTimer = 1e9;
-    if (G.zombies) for (var i = G.zombies.length - 1; i >= 0; i--) { var z = G.zombies[i]; if (z && z.root) z.root.visible = false; if (z) z.dead = true; G.zombies.splice(i, 1); }
+    if (!U.editorSession || zombOn) return;
+    hookSpawns(c);
+    clearZombies(c);
+  }
+  function setZombies(on) {
+    zombOn = !!on; U.zombiesOn = zombOn;
+    var c = S && S.ctx;
+    if (c) {
+      hookSpawns(c);
+      if (!zombOn) clearZombies(c);
+      else { try { if (c.gameplay && c.gameplay.startRound) c.gameplay.startRound(1); } catch (_) {} }
+    }
+    flash(zombOn ? 'ZOMBIES: ON (TEST ROUND)' : 'ZOMBIES: OFF');
+    syncUI();
+    return zombOn;
   }
   function onMapReady(c) {
     var editor = !!U.pendingEditor || q('zombiesEditor');
     var custom = !editor && useCustom();
     U.pendingEditor = null;
     if (!editor && !custom) { S = null; return; }
-    if (editor) { var saved = loadDoc(); if (saved) doc = saved; if (U.editorBase) doc.baseMap = U.editorBase; }
+    if (editor) { var saved = loadDoc(); if (saved) doc = saved; if (U.editorBase) doc.baseMap = U.editorBase; zombOn = false; U.zombiesOn = false; undoStack.length = 0; redoStack.length = 0; }
     else { doc = loadDoc() || doc; }
     var T = c.THREE;
     S = { ctx: c, group: new T.Group(), voxel: false };
@@ -960,8 +1048,8 @@
     hideViewGuns(c, true);
     if (fly) {
       var p = c.player, i = c.input || {};
-      var up = (i.jump ? 1 : 0) - (p.crouching || flyDown ? 1 : 0);
-      p.vy = 0; p.position.y += (up * 4 + flyAxis * 4) * dt;
+      var up = (i.jump ? 1 : 0) - ((p.crouching && !flyDown) || flyDown ? 1 : 0);
+      p.vy = 0; p.grounded = false; p.position.y += (up * 5 + flyAxis * 5) * dt;
     }
     // ghost + beam
     var hit = trace();
@@ -972,7 +1060,7 @@
       var show = null, ok = true;
       if (tool.held && !tool.held.base) {
         var a = findAsset(tool.held.uid), pl = placementFor(hit);
-        if (a && pl) { show = Object.assign({}, a, { x: pl.x, y: pl.y, z: pl.z }); if (a.kind === 'wallbuy' || a.kind === 'window') show.rot = pl.rot; }
+        if (a && pl) { show = Object.assign({}, a, { x: pl.x, y: pl.y, z: pl.z }); if (a.kind === 'wallbuy' || a.kind === 'window') show.rot = pl.rot; if (show.kind === 'build' || show.kind === 'basechunk') ok = validPlacement(show); }
       } else if (!tool.held && tool.mode === 'place') { show = placementFor(hit); ok = validPlacement(show); }
       if (show) {
         var g = buildAsset(T, show);
@@ -1009,87 +1097,239 @@
     if (edge(1)) { tool.mode = 'delete'; zap(); } // B
     if (edge(4)) undo();            // LB
     if (edge(5)) redo();            // RB
-    if (edge(10)) { fly = !fly; flash(fly ? 'FLY ON' : 'FLY OFF'); }
+    if (edge(10)) setFly(!fly);
     if (edge(11)) { tool.zapSize = tool.zapSize === 'block' ? 'section' : tool.zapSize === 'section' ? 'prop' : 'block'; updateHud(); }
     flyAxis = fly ? ((pressed(7) ? 1 : 0) - (pressed(6) ? 1 : 0)) : 0;
   }
 
-  // ---------------------------------------------------------------- UI
-  var ui = null, flashT = null;
-  function btn(text, fn, cls) {
-    var b = D.createElement('button'); b.type = 'button'; b.textContent = text;
-    b.style.cssText = 'pointer-events:auto;min-width:52px;min-height:44px;padding:6px 10px;margin:2px;border:2px solid #33e0ff;border-radius:8px;background:rgba(5,20,28,.86);color:#dff8ff;font:700 13px system-ui,sans-serif;touch-action:manipulation' + (cls || '');
-    b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); fn(); });
+  // ---------------------------------------------------------------- UI (v1.2.428 clean creator layout)
+  // Slim top bar + collapsible picture drawer. The drawer closes as soon as an item is picked, and never
+  // covers the crosshair column edges where the touch LT/RT/D-pad/ABXY controls sit... (drawer is centred).
+  var ui = null, flashT = null, drawerOpen = false, menuOpen = false, styleEl = null;
+  var HIDE_CSS = 'html body.glx-zombies-active>#glxZombiesEditorUI{display:block!important}' + 'body.glx-zediting #glx-zombies-root,body.glx-zediting #clydeBanner,body.glx-zediting #clydeFlash,body.glx-zediting #glxZombiesNotice{visibility:hidden!important;opacity:0!important;pointer-events:none!important}body.glx-zediting #bCam,body.glx-zediting #bPause{visibility:hidden!important;pointer-events:none!important}' +
+    '#glxZombiesEditorUI canvas{position:static!important;inset:auto!important;display:block!important}' +
+    '#glxZombiesEditorUI button{pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}' +
+    '#glxZombiesEditorUI .zt-bar{position:absolute;left:50%;top:max(4px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:3px;padding:3px 5px;border-radius:10px;background:rgba(10,12,16,.82);border:1px solid rgba(255,255,255,.14);box-shadow:0 2px 10px rgba(0,0,0,.45);max-width:calc(100vw - 200px);pointer-events:auto}' +
+    '#glxZombiesEditorUI .zt-b{min-width:34px;height:32px;padding:0 8px;border:0;border-radius:7px;background:rgba(255,255,255,.07);color:#eef3f6;font:700 12px system-ui,sans-serif;letter-spacing:.03em;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}' +
+    '#glxZombiesEditorUI .zt-b.on{background:#f2a93b;color:#1a1206}' +
+    '#glxZombiesEditorUI .zt-b.zed-on{background:#b3261e;color:#fff}' +
+    '#glxZombiesEditorUI .zt-sep{width:1px;height:20px;background:rgba(255,255,255,.18);margin:0 2px}' +
+    '#glxZombiesEditorUI .zt-sel{height:32px;max-width:120px;padding:0 6px;border-radius:7px;background:rgba(255,255,255,.04);display:flex;align-items:center;gap:5px;color:#cfd8de;font:600 11px system-ui,sans-serif;overflow:hidden}' +
+    '#glxZombiesEditorUI .zt-sel canvas{width:24px;height:24px;flex:none}' +
+    '#glxZombiesEditorUI .zt-sel span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '#glxZombiesEditorUI .zt-drawer{position:absolute;left:50%;top:46px;transform:translateX(-50%);width:min(560px,calc(100vw - 230px));max-height:calc(100vh - 58px);display:flex;flex-direction:column;border-radius:12px;background:rgba(10,12,16,.94);border:1px solid rgba(255,255,255,.16);box-shadow:0 8px 30px rgba(0,0,0,.6);pointer-events:auto;overflow:hidden}' +
+    '#glxZombiesEditorUI .zt-tabs{display:flex;gap:3px;padding:6px;border-bottom:1px solid rgba(255,255,255,.1);overflow-x:auto}' +
+    '#glxZombiesEditorUI .zt-tab{flex:1;height:30px;border:0;border-radius:6px;background:transparent;color:#aeb9c0;font:700 11px system-ui,sans-serif;letter-spacing:.06em;white-space:nowrap;padding:0 8px}' +
+    '#glxZombiesEditorUI .zt-tab.on{background:rgba(255,255,255,.12);color:#fff}' +
+    '#glxZombiesEditorUI .zt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px;padding:8px;overflow-y:auto}' +
+    '#glxZombiesEditorUI .zt-card{border:2px solid transparent;border-radius:9px;background:rgba(255,255,255,.06);color:#e6edf1;padding:4px 3px 5px;display:flex;flex-direction:column;align-items:center;gap:2px;font:600 10.5px system-ui,sans-serif;line-height:1.15;text-align:center;min-height:84px}' +
+    '#glxZombiesEditorUI .zt-card canvas{width:60px;height:60px}' +
+    '#glxZombiesEditorUI .zt-card.on{border-color:#f2a93b;background:rgba(242,169,59,.16)}' +
+    '#glxZombiesEditorUI .zt-mats{display:flex;gap:5px;padding:6px 8px;border-top:1px solid rgba(255,255,255,.1);overflow-x:auto;align-items:center}' +
+    '#glxZombiesEditorUI .zt-mat{width:34px;height:34px;flex:none;border-radius:7px;border:2px solid rgba(255,255,255,.18);padding:0}' +
+    '#glxZombiesEditorUI .zt-mat.on{border-color:#f2a93b}' +
+    '#glxZombiesEditorUI .zt-menu{position:absolute;left:50%;top:46px;transform:translateX(-50%);width:330px;max-width:calc(100vw - 240px);padding:6px;border-radius:12px;background:rgba(10,12,16,.95);border:1px solid rgba(255,255,255,.16);box-shadow:0 8px 30px rgba(0,0,0,.6);pointer-events:auto;display:grid;grid-template-columns:1fr 1fr;gap:4px;max-height:calc(100vh - 54px);overflow-y:auto}' +
+    '#glxZombiesEditorUI .zt-menu button.zt-b{position:static!important;inset:auto!important;display:flex!important;align-items:center;flex:none;width:100%;height:42px!important;min-height:0!important;margin:0!important;font-size:12px;line-height:1.15;border:0;border-radius:8px;background:rgba(255,255,255,.07);color:#eef3f6;font:700 13px system-ui,sans-serif;text-align:left;padding:0 12px}' +
+    '#glxZombiesEditorUI .zt-menu button.main-on{color:#7dff9a}' +
+    '#glxZombiesEditorUI .zt-menu .zt-h{grid-column:1/-1;color:#8f9ba3;font:700 10px system-ui;letter-spacing:.12em;padding:4px 12px 0}' +
+    '#glxZombiesEditorUI .zt-flash{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);color:#fff;font:700 14px system-ui;text-shadow:0 2px 3px #000;pointer-events:none;padding:3px 10px;border-radius:8px}' +
+    '#glxZombiesEditorUI .zt-fly{position:absolute;right:calc(50% - 150px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;pointer-events:none}' +
+    '#glxZombiesEditorUI .zt-fly button{width:44px;height:40px;border-radius:9px;border:1px solid rgba(255,255,255,.25);background:rgba(10,12,16,.7);color:#fff;font:800 16px system-ui;pointer-events:auto}';
+
+  function mkBtn(text, fn, cls, data) {
+    var b = D.createElement('button'); b.type = 'button'; b.className = cls || 'zt-b';
+    if (typeof text === 'string') b.textContent = text; else if (text) b.appendChild(text);
+    if (data) Object.keys(data).forEach(function (k) { b.dataset[k] = data[k]; });
     b.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); fn(e); });
     return b;
   }
+  function setDrawer(open) { drawerOpen = !!open; if (drawerOpen) menuOpen = false; syncUI(); }
+  function setMenu(open) { menuOpen = !!open; if (menuOpen) drawerOpen = false; syncUI(); }
+  function closePanels() { drawerOpen = false; menuOpen = false; syncUI(); }
+
+  // ---- item pictures: render the real editor mesh once into a small thumbnail ----
+  var thumbCache = {}, thumbR = null;
+  function thumbFor(it, mat) {
+    var ck = it.kind + ':' + it.id + ':' + (it.kind === 'build' ? (mat || tool.mat) : '');
+    if (thumbCache[ck]) return thumbCache[ck];
+    var url = null;
+    try {
+      var T = T3();
+      if (T && S) {
+        if (!thumbR) { thumbR = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); thumbR.setSize(120, 120, false); thumbR.setClearColor(0x000000, 0); }
+        var a = { kind: it.kind, id: it.id, x: 0, y: 0, z: 0, rot: 0, mat: mat || tool.mat, cost: it.cost, gunId: it.gunId };
+        var g = buildAsset(T, a);
+        g.position.set(0, 0, 0);
+        var box = new T.Box3().setFromObject(g), size = new T.Vector3(), ctr = new T.Vector3();
+        box.getSize(size); box.getCenter(ctr);
+        var rad = Math.max(size.x, size.y, size.z, 0.6);
+        var sc = new T.Scene(); sc.add(g);
+        sc.add(new T.HemisphereLight(0xffffff, 0x556070, 1.1));
+        var dl = new T.DirectionalLight(0xffffff, 0.9); dl.position.set(3, 5, 4); sc.add(dl);
+        var cam = new T.PerspectiveCamera(32, 1, 0.05, 200);
+        var dist = rad * 2.1 + 0.8;
+        cam.position.set(ctr.x + dist * 0.62, ctr.y + dist * 0.55, ctr.z + dist * 0.78); cam.lookAt(ctr);
+        thumbR.render(sc, cam);
+        url = thumbR.domElement.toDataURL('image/png');
+      }
+    } catch (e) { url = null; }
+    if (!url) url = fallbackThumb(it, mat);
+    thumbCache[ck] = url;
+    return url;
+  }
+  function fallbackThumb(it, mat) {
+    var cv = D.createElement('canvas'); cv.width = 120; cv.height = 120; var x = cv.getContext('2d');
+    var col = '#9aa3aa';
+    if (it.kind === 'perk') { var P = perkDef(it.id); col = '#' + ('000000' + P.main.toString(16)).slice(-6); }
+    else if (it.kind === 'build') { var M = MATERIALS[mat || tool.mat] || MATERIALS.marble; col = '#' + ('000000' + M.color.toString(16)).slice(-6); }
+    else if (it.kind === 'pap') col = '#33e0ff'; else if (it.kind === 'box') col = '#7a4f2a';
+    x.fillStyle = col; x.fillRect(24, 24, 72, 72);
+    return cv.toDataURL('image/png');
+  }
+  function thumbImg(it, mat) {
+    var im = D.createElement('canvas'); im.width = 120; im.height = 120;
+    var pic = new Image(); pic.onload = function () { im.getContext('2d').drawImage(pic, 0, 0, 120, 120); }; pic.src = thumbFor(it, mat);
+    return im;
+  }
+
+  function hideGameHud(on) {
+    if (!D || !D.body) return;
+    if (on && !styleEl) { styleEl = D.createElement('style'); styleEl.id = 'glxZedEditorCss428'; styleEl.textContent = HIDE_CSS; D.head.appendChild(styleEl); }
+    D.body.classList.toggle('glx-zediting', !!on);
+    if (!on && styleEl) { styleEl.remove(); styleEl = null; }
+  }
+
   function buildUI() {
     if (!D || ui) return;
-    var root = D.getElementById('glxZombiesHud') || D.getElementById('glxZombiesRoot') || D.body;
+    hideGameHud(true);
     ui = D.createElement('div'); ui.id = 'glxZombiesEditorUI';
-    ui.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:50;font-family:system-ui,sans-serif';
-    root.appendChild(ui);
-    var top = D.createElement('div'); top.style.cssText = 'position:absolute;left:50%;top:6px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;max-width:96vw';
-    [['PLACE', 'place'], ['GRAB', 'grab'], ['ROTATE', 'rotate'], ['CLONE', 'clone'], ['ZAP', 'delete']].forEach(function (m) { var b = btn(m[0], function () { tool.mode = m[1]; if (m[1] === 'rotate') rotate(); updateHud(); }); b.dataset.mode = m[1]; top.appendChild(b); });
-    top.appendChild(btn('UNDO', undo)); top.appendChild(btn('REDO', redo));
-    top.appendChild(btn('FLY', function () { fly = !fly; flash(fly ? 'FLY ON' : 'FLY OFF'); }));
-    var zs = btn('ZAP: BLOCK', function () { tool.zapSize = tool.zapSize === 'block' ? 'section' : tool.zapSize === 'section' ? 'prop' : 'block'; updateHud(); }); zs.dataset.zap = '1'; top.appendChild(zs);
-    top.appendChild(btn('SAVE', function () { autosave(); flash('SAVED'); }));
-    var main = btn('SET AS MAIN MAP', function () { autosave(); var on = ls(LS_USE) === '1'; lsSet(LS_USE, on ? '0' : '1'); flash(on ? 'MAIN MAP: DEFAULT' : 'MAIN MAP: YOUR MAP'); updateHud(); }); main.dataset.main = '1'; top.appendChild(main);
-    top.appendChild(btn('EXPORT', exportJson));
-    top.appendChild(btn('IMPORT', importJson));
-    top.appendChild(btn('RESET', function () { var before = snapshot(); var base = doc.baseMap; doc = blankDoc(base); commit(before); flash('MAP RESET'); }));
-    top.appendChild(btn('EXIT', function () { autosave(); if (W.__glxZombies && W.__glxZombies.exit) W.__glxZombies.exit(); }));
-    ui.appendChild(top);
-    var flyBox = D.createElement('div'); flyBox.style.cssText = 'position:absolute;left:150px;bottom:30px;display:flex;flex-direction:column';
-    var up = btn('UP', function () {}); up.addEventListener('pointerdown', function () { flyAxis = 1; }); up.addEventListener('pointerup', function () { flyAxis = 0; });
-    var dn = btn('DOWN', function () {}); dn.addEventListener('pointerdown', function () { flyDown = true; flyAxis = -1; }); dn.addEventListener('pointerup', function () { flyDown = false; flyAxis = 0; });
-    flyBox.appendChild(up); flyBox.appendChild(dn); ui.appendChild(flyBox);
-    var drawer = D.createElement('div'); drawer.dataset.drawer = '1';
-    drawer.style.cssText = 'position:absolute;left:0;right:0;bottom:0;background:rgba(3,10,14,.88);pointer-events:auto;padding:4px;max-height:42vh;overflow:auto';
-    ui.appendChild(drawer);
-    var toggle = btn('ASSETS', function () { drawer.style.display = drawer.style.display === 'none' ? 'block' : 'none'; });
-    toggle.style.position = 'absolute'; toggle.style.right = '8px'; toggle.style.bottom = '44vh'; ui.appendChild(toggle);
-    ui.drawer = drawer;
-    ui.flash = D.createElement('div'); ui.flash.style.cssText = 'position:absolute;left:50%;top:22%;transform:translateX(-50%);color:#fff;font:700 18px system-ui;text-shadow:0 2px 3px #000';
-    ui.appendChild(ui.flash);
-    ui.tab = 'perks';
+    ui.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483030;font-family:system-ui,sans-serif';
+    ui.setAttribute('data-glx-zombies-keep', '1'); D.body.appendChild(ui);
+
+    var bar = D.createElement('div'); bar.className = 'zt-bar'; ui.appendChild(bar); ui.bar = bar;
+    bar.appendChild(mkBtn('ITEMS', function () { setDrawer(!drawerOpen); }, 'zt-b', { items: '1' }));
+    var sel = D.createElement('div'); sel.className = 'zt-sel'; sel.dataset.sel = '1'; bar.appendChild(sel);
+    var sep = function () { var s = D.createElement('div'); s.className = 'zt-sep'; bar.appendChild(s); };
+    sep();
+    [['PLACE', 'place'], ['GRAB', 'grab'], ['DELETE', 'delete']].forEach(function (m) {
+      bar.appendChild(mkBtn(m[0], function () { tool.mode = m[1]; if (tool.held && m[1] !== 'grab') { } closePanels(); syncUI(); }, 'zt-b', { mode: m[1] }));
+    });
+    bar.appendChild(mkBtn('ROTATE', function () { rotate(); }, 'zt-b', { rot: '1' }));
+    sep();
+    bar.appendChild(mkBtn('UNDO', function () { undo(); }, 'zt-b', { undo: '1' }));
+    bar.appendChild(mkBtn('FLY', function () { setFly(!fly); }, 'zt-b', { fly: '1' }));
+    bar.appendChild(mkBtn('Zombies: OFF', function () { setZombies(!zombOn); }, 'zt-b', { zed: '1' }));
+    bar.appendChild(mkBtn('MENU', function () { setMenu(!menuOpen); }, 'zt-b', { menu: '1' }));
+
+    var drawer = D.createElement('div'); drawer.className = 'zt-drawer'; drawer.dataset.drawer = '1'; ui.appendChild(drawer); ui.drawer = drawer;
+    var menu = D.createElement('div'); menu.className = 'zt-menu'; menu.dataset.menu = '1'; ui.appendChild(menu); ui.menu = menu;
+    var mh = D.createElement('div'); mh.className = 'zt-h'; mh.textContent = 'MAP'; menu.appendChild(mh);
+    menu.appendChild(mkBtn('Save map', function () { autosave(); savedSnap = snapshot(); flash('MAP SAVED'); setMenu(false); }, '', { save: '1' }));
+    menu.appendChild(mkBtn('Load saved map', function () { loadSaved(); setMenu(false); }, '', { load: '1' }));
+    menu.appendChild(mkBtn('Set as Main Map', function () { autosave(); var on = ls(LS_USE) === '1'; lsSet(LS_USE, on ? '0' : '1'); flash(on ? 'MAIN MAP: DEFAULT' : 'MAIN MAP: YOUR MAP'); syncUI(); }, '', { main: '1' }));
+    menu.appendChild(mkBtn('Redo', function () { redo(); }, '', { redo: '1' }));
+    menu.appendChild(mkBtn('Delete size: Block', function () { tool.zapSize = tool.zapSize === 'block' ? 'section' : tool.zapSize === 'section' ? 'prop' : 'block'; syncUI(); }, '', { zap: '1' }));
+    menu.appendChild(mkBtn('Export map file', function () { exportJson(); setMenu(false); }, ''));
+    menu.appendChild(mkBtn('Import map file', function () { importJson(); setMenu(false); }, ''));
+    menu.appendChild(mkBtn('Reset map', function () { var before = snapshot(); var base = doc.baseMap; doc = blankDoc(base); commit(before); flash('MAP RESET'); setMenu(false); }, ''));
+    menu.appendChild(mkBtn('Exit editor', function () { autosave(); setMenu(false); if (W.__glxZombies && W.__glxZombies.exit) W.__glxZombies.exit(); }, '', { exit: '1' }));
+
+    var flyBox = D.createElement('div'); flyBox.className = 'zt-fly'; flyBox.dataset.flybox = '1'; ui.appendChild(flyBox); ui.flyBox = flyBox;
+    var up = mkBtn('\u25B2', function () {}); up.addEventListener('pointerdown', function () { flyAxis = 1; }); up.addEventListener('pointerup', function () { flyAxis = 0; }); up.addEventListener('pointercancel', function () { flyAxis = 0; });
+    var dn = mkBtn('\u25BC', function () {}); dn.addEventListener('pointerdown', function () { flyDown = true; flyAxis = -1; }); dn.addEventListener('pointerup', function () { flyDown = false; flyAxis = 0; }); dn.addEventListener('pointercancel', function () { flyDown = false; flyAxis = 0; });
+    flyBox.appendChild(up); flyBox.appendChild(dn);
+
+    ui.flash = D.createElement('div'); ui.flash.className = 'zt-flash'; ui.appendChild(ui.flash);
+    ui.tab = ui.tab || 'build';
+    drawerOpen = false; menuOpen = false;
     keyHandler = function (e) {
       if (!U.active) return;
       var k = e.code;
       if (k === 'KeyR') rotate(); else if (k === 'KeyG') { tool.mode = 'grab'; grab(); } else if (k === 'KeyC') cloneSel();
-      else if (k === 'KeyX') zap(); else if (k === 'KeyZ' && (e.ctrlKey || true)) undo(); else if (k === 'KeyY') redo();
-      else if (k === 'KeyV') { fly = !fly; }
+      else if (k === 'KeyX') zap(); else if (k === 'KeyZ') undo(); else if (k === 'KeyY') redo();
+      else if (k === 'KeyV') setFly(!fly); else if (k === 'KeyE') setDrawer(!drawerOpen); else if (k === 'Escape') closePanels();
+    };
+    U.handleKey = function (e) {
+      var keys = ['KeyR','KeyG','KeyC','KeyX','KeyZ','KeyY','KeyV','KeyE'];
+      if (!U.active || keys.indexOf(e.code) < 0 || e.altKey || e.metaKey) return false;
+      if (!e.repeat) keyHandler(e);
+      return true;
     };
     W.addEventListener('keydown', keyHandler);
-    updateHud();
+    syncUI();
+  }
+  var savedSnap = null;
+  function loadSaved() {
+    var d = loadDoc();
+    if (!d) { flash('NO SAVED MAP'); return false; }
+    var before = snapshot(); doc = d; commit(before); flash('MAP LOADED'); return true;
+  }
+  function setFly(on) {
+    fly = !!on; flyAxis = 0; flyDown = false;
+    if (fly) closePanels();
+    flash(fly ? 'FLY ON' : 'WALK');
+    syncUI();
   }
   var keyHandler = null;
-  function removeUI() { if (ui && ui.parentNode) ui.parentNode.removeChild(ui); ui = null; if (keyHandler) W.removeEventListener('keydown', keyHandler); keyHandler = null; }
-  function flash(t) { if (!ui || !ui.flash) return; ui.flash.textContent = t; if (flashT) W.clearTimeout(flashT); flashT = W.setTimeout(function () { if (ui && ui.flash) ui.flash.textContent = ''; }, 1400); }
-  function updateHud() {
+  function removeUI() {
+    if (ui && ui.parentNode) ui.parentNode.removeChild(ui); ui = null;
+    if (keyHandler) W.removeEventListener('keydown', keyHandler); keyHandler = null;
+    hideGameHud(false);
+    drawerOpen = false; menuOpen = false;
+  }
+  function flash(t) {
+    if (!ui || !ui.flash) return;
+    ui.flash.textContent = t; ui.flash.style.background = 'rgba(10,12,16,.7)';
+    if (flashT) W.clearTimeout(flashT);
+    flashT = W.setTimeout(function () { if (ui && ui.flash) { ui.flash.textContent = ''; ui.flash.style.background = 'transparent'; } }, 1400);
+  }
+  function updateHud() { syncUI(); }
+  function syncUI() {
     if (!ui) return;
-    Array.prototype.forEach.call(ui.querySelectorAll('[data-mode]'), function (b) { b.style.borderColor = b.dataset.mode === tool.mode ? '#ffb02a' : '#33e0ff'; });
-    var z = ui.querySelector('[data-zap]'); if (z) z.textContent = 'ZAP: ' + tool.zapSize.toUpperCase();
-    var m = ui.querySelector('[data-main]'); if (m) m.style.borderColor = ls(LS_USE) === '1' ? '#33ff66' : '#33e0ff';
-    var dr = ui.drawer; dr.innerHTML = '';
+    Array.prototype.forEach.call(ui.bar.querySelectorAll('[data-mode]'), function (b) { b.classList.toggle('on', b.dataset.mode === tool.mode); });
+    var fb = ui.bar.querySelector('[data-fly]'); if (fb) { fb.classList.toggle('on', fly); fb.textContent = fly ? 'WALK' : 'FLY'; }
+    var zb = ui.bar.querySelector('[data-zed]'); if (zb) { zb.textContent = zombOn ? 'Zombies: ON' : 'Zombies: OFF'; zb.classList.toggle('zed-on', zombOn); }
+    var ib = ui.bar.querySelector('[data-items]'); if (ib) ib.classList.toggle('on', drawerOpen);
+    var mb = ui.bar.querySelector('[data-menu]'); if (mb) mb.classList.toggle('on', menuOpen);
+    var sel = ui.bar.querySelector('[data-sel]');
+    if (sel) {
+      var sk = tool.sel.kind + ':' + tool.sel.id + ':' + tool.mat + ':' + (tool.held ? 'h' : '');
+      if (sel.dataset.k !== sk) {
+        sel.dataset.k = sk; sel.innerHTML = '';
+        sel.appendChild(thumbImg(tool.sel, tool.mat));
+        var sp = D.createElement('span'); sp.textContent = tool.held ? 'Moving...' : (tool.sel.name || tool.sel.id); sel.appendChild(sp);
+      }
+    }
+    ui.flyBox.style.display = fly && !drawerOpen && !menuOpen ? 'flex' : 'none';
+    ui.menu.style.display = menuOpen ? 'grid' : 'none';
+    var mainB = ui.menu.querySelector('[data-main]'); if (mainB) { var on = ls(LS_USE) === '1'; mainB.textContent = on ? 'Main Map: yours (undo)' : 'Set as Main Map'; mainB.classList.toggle('main-on', on); }
+    var zs = ui.menu.querySelector('[data-zap]'); if (zs) zs.textContent = 'Delete size: ' + tool.zapSize.charAt(0).toUpperCase() + tool.zapSize.slice(1);
+    var dr = ui.drawer;
+    dr.style.display = drawerOpen ? 'flex' : 'none';
+    if (!drawerOpen) return;
+    dr.innerHTML = '';
     var tabs = catalogue();
-    var row = D.createElement('div'); dr.appendChild(row);
-    tabs.forEach(function (t) { var b = btn(t.name, function () { ui.tab = t.id; updateHud(); }); if (ui.tab === t.id) b.style.borderColor = '#ffb02a'; row.appendChild(b); });
+    var row = D.createElement('div'); row.className = 'zt-tabs'; dr.appendChild(row);
+    tabs.forEach(function (t) { var b = mkBtn(t.name, function () { ui.tab = t.id; syncUI(); }, 'zt-tab' + (ui.tab === t.id ? ' on' : '')); row.appendChild(b); });
     var tab = tabs.filter(function (t) { return t.id === ui.tab; })[0] || tabs[0];
-    var items = D.createElement('div'); dr.appendChild(items);
+    var grid = D.createElement('div'); grid.className = 'zt-grid'; dr.appendChild(grid);
     tab.items.forEach(function (it) {
-      var b = btn(it.name, function () { tool.sel = clone(it); tool.mode = 'place'; updateHud(); });
-      if (tool.sel.kind === it.kind && tool.sel.id === it.id) b.style.background = 'rgba(20,90,110,.95)';
-      items.appendChild(b);
+      var card = mkBtn('', function () { tool.sel = clone(it); tool.mode = 'place'; setDrawer(false); }, 'zt-card' + (tool.sel.kind === it.kind && tool.sel.id === it.id ? ' on' : ''));
+      card.dataset.item = it.kind + ':' + it.id;
+      card.appendChild(thumbImg(it, tool.mat));
+      var nm = D.createElement('span'); nm.textContent = it.name; card.appendChild(nm);
+      grid.appendChild(card);
     });
     if (tab.materials) {
-      var mr = D.createElement('div'); dr.appendChild(mr);
-      Object.keys(MATERIALS).forEach(function (k) { var b = btn(MATERIALS[k].name, function () { tool.mat = k; updateHud(); }); if (tool.mat === k) b.style.borderColor = '#ffb02a'; mr.appendChild(b); });
+      var mr = D.createElement('div'); mr.className = 'zt-mats'; dr.appendChild(mr);
+      Object.keys(MATERIALS).forEach(function (k) {
+        var M = MATERIALS[k];
+        var b = mkBtn('', function () { tool.mat = k; thumbCache = {}; var s2 = ui.bar.querySelector('[data-sel]'); if (s2) s2.dataset.k = ''; syncUI(); }, 'zt-mat' + (tool.mat === k ? ' on' : ''));
+        b.style.background = '#' + ('000000' + M.color.toString(16)).slice(-6); b.title = M.name; b.setAttribute('aria-label', M.name);
+        mr.appendChild(b);
+      });
     }
-    var info = D.createElement('div'); info.style.cssText = 'color:#bfefff;font-size:12px;padding:2px 6px';
-    info.textContent = 'Tool: ' + tool.mode.toUpperCase() + ' | Selected: ' + (tool.sel.name || tool.sel.id) + ' | Placed: ' + doc.customAssets.length;
-    dr.appendChild(info);
   }
   function exportJson() {
     var s = JSON.stringify(doc);
