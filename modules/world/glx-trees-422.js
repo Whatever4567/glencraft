@@ -17,17 +17,17 @@
   var MIN_DIST = 9.0;
 
   var BIOME_TREES = {
-    oak_woods:       { dens: 0.56, kinds: [['oak', 0.78], ['birch', 1.0]], h: [9, 13] },
-    birch_woods:     { dens: 0.54, kinds: [['birch', 0.76], ['oak', 0.92], ['alder', 1.0]], h: [9, 13] },
-    scots_pine:      { dens: 0.52, kinds: [['pine', 0.88], ['birch', 1.0]], h: [11, 16] },
-    heather_moor:    { dens: 0.16, kinds: [['blossom', 0.55], ['juniper', 0.85], ['birch', 1.0]], h: [5, 8] },
-    juniper_moor:    { dens: 0.22, kinds: [['blossom', 0.65], ['juniper', 1.0]], h: [5, 8] },
-    alder_fens:      { dens: 0.36, kinds: [['alder', 0.80], ['birch', 1.0]], h: [7, 10] },
-    snowdonia:       { dens: 0.18, kinds: [['pine', 0.70], ['oak', 1.0]], h: [7, 11] },
-    yew_woods:       { dens: 0.68, kinds: [['yew', 0.82], ['oak', 1.0]], h: [9, 13] },
-    hawthorn_scrub:  { dens: 0.34, kinds: [['dead', 0.65], ['blackthorn', 1.0]], h: [6, 9] },
-    emerald_glens:   { dens: 0.32, kinds: [['oak', 0.65], ['birch', 0.88], ['alder', 1.0]], h: [8, 11] },
-    killarney_woods: { dens: 0.64, kinds: [['yew', 0.45], ['oak', 0.80], ['alder', 1.0]], h: [9, 13] },
+    oak_woods:       { dens: 0.56, kinds: [['oak', 0.88], ['birch', 1.0]], h: [9, 13] },
+    birch_woods:     { dens: 0.52, kinds: [['birch', 0.80], ['oak', 1.0]], h: [9, 13] },
+    scots_pine:      { dens: 0.54, kinds: [['pine', 0.92], ['birch', 1.0]], h: [11, 16] },
+    heather_moor:    { dens: 0.50, kinds: [['blossom', 0.88], ['juniper', 1.0]], h: [7, 10] },
+    juniper_moor:    { dens: 0.50, kinds: [['blossom', 0.88], ['juniper', 1.0]], h: [7, 10] },
+    alder_fens:      { dens: 0.38, kinds: [['alder', 0.85], ['oak', 1.0]], h: [7, 10] },
+    snowdonia:       { dens: 0.22, kinds: [['pine', 0.80], ['oak', 1.0]], h: [7, 11] },
+    yew_woods:       { dens: 0.74, kinds: [['yew', 0.90], ['pine', 1.0]], h: [10, 14] },
+    hawthorn_scrub:  { dens: 0.44, kinds: [['dead', 0.94], ['blackthorn', 1.0]], h: [6, 10] },
+    emerald_glens:   { dens: 0.44, kinds: [['oak', 0.82], ['alder', 1.0]], h: [8, 12] },
+    killarney_woods: { dens: 0.72, kinds: [['yew', 0.88], ['alder', 1.0]], h: [10, 14] },
     outer_continent: { dens: 0.36, kinds: [['pine', 0.5], ['oak', 1.0]], h: [8, 12] },
     outer_realms:    { dens: 0.42, kinds: [['pine', 0.6], ['oak', 1.0]], h: [9, 13] }
   };
@@ -148,7 +148,14 @@
     }
 
     if (t.kind === 'dead') {
-      if (dy >= t.th - 3 && dy <= t.th + 1 && md <= 2 && man <= 2 && (dx === 0 || dz === 0) && hs(t.tx + dy * 2.1 + dx, t.tz - dz * 3.1) < 0.55) return t.log;
+      // Gnarled bare dead tree with crooked upper limbs & forked tips (zero leaves) for the burnt SW Hawthorn island
+      if (dy === 1 && man === 1 && hs(t.tx + dx * 5.3, t.tz + dz * 7.1) < 0.45) return t.log;
+      if (dy >= t.th - 4 && dy <= t.th + 2 && md <= 3 && (dx === 0 || dz === 0 || ax === az)) {
+        var armY = dy - (t.th - 3);
+        if (armY >= 0 && md === 1 && man === 1 && hs(t.tx + dx * 3.7 + dy, t.tz - dz * 2.9) < 0.62) return t.log;
+        if (armY >= 1 && md === 2 && man <= 3 && hs(t.tx + dx * 2.3 + dy * 1.9, t.tz + dz * 4.1) < 0.48) return t.log;
+        if (dy === t.th + 1 && md === 2 && man === 2 && hs(t.tx + dx * 6.1, t.tz - dz * 5.3) < 0.42) return t.log;
+      }
       return 0;
     }
     if (!t.leaf) return 0;
