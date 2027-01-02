@@ -156,7 +156,7 @@
     if (t.kind === 'pine') {
       if (dy < Math.max(3, Math.floor(t.th * 0.25))) return 0;
       if (dy === t.th + 1) return md === 0 ? t.leaf : 0;
-      if (dy === t.th + 2) return 0;
+      if (dy >= t.th + 2) return 0;
       var k = t.th + 1 - dy;
       var rad = k <= 1 ? 1 : (k <= 3 ? 2 : (k % 2 === 0 ? 3 : 2));
       if (md > rad || (rad === 3 && man > 4)) return 0;
