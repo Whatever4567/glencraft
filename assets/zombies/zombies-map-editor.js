@@ -145,7 +145,7 @@
     var cells = [];
     if (a.kind === 'build') {
       var sh = SHAPES[a.id] || SHAPES.block;
-      sh.cells.forEach(function (c) { var r = rotCell(c, a.rot || 0); cells.push([a.x + r[0], a.y + r[1], a.z + r[2]]); });
+      (Array.isArray(a.cells) ? a.cells : sh.cells).forEach(function (c) { var r = rotCell(c, a.rot || 0); cells.push([a.x + r[0], a.y + r[1], a.z + r[2]]); });
     } else if (a.kind === 'basechunk') {
       (a.cells || []).forEach(function (c) { var r = rotCell([c[0], c[1], c[2]], a.rot || 0); cells.push([a.x + r[0], a.y + r[1], a.z + r[2], c[3]]); });
     } else {
@@ -479,7 +479,7 @@
   }
   function hasRemovals() { return S && (Object.keys(S.removed).length > 0); }
   function dirty() { return S && (Object.keys(S.removed).length > 0 || Object.keys(S.added).length > 0); }
-  function refreshCollisionSets() { if (S) { S.removed = removedSet(); S.added = addedCells(); } }
+  function refreshCollisionSets() { fitRevision++; if (S) { S.removed = removedSet(); S.added = addedCells(); } }
 
   // ---------------------------------------------------------------- asset meshes
   function part(T, g, color, sx, sy, sz, x, y, z, opts) {
@@ -640,9 +640,14 @@
       a.rot = n[2] === 1 ? 0 : n[0] === -1 ? 1 : n[2] === -1 ? 2 : 3;
       a.wall = c.slice();
     }
+    if (tool.held && !tool.held.base) {
+      var heldAsset = findAsset(tool.held.uid);
+      if (heldAsset && (heldAsset.kind === 'build' || heldAsset.kind === 'basechunk')) a = Object.assign({}, heldAsset, { x: px, y: py, z: pz });
+    }
+    if (!tool.held && tool.sel.kind === 'build' && Array.isArray(tool.sel.cells)) a.cells = clone(tool.sel.cells);
     if (tool.sel.cost) a.cost = tool.sel.cost;
     if (tool.sel.gunId) a.gunId = tool.sel.gunId;
-    if (hit && (a.kind === 'build' || a.kind === 'basechunk')) fitPlacement428(a, hit);
+    if (hit && (a.kind === 'build' || a.kind === 'basechunk')) fitPlacement(a, hit);
     return a;
   }
   function blockedCells428(a, ignoreUid) {
@@ -659,14 +664,38 @@
     if (a.kind === 'build' || a.kind === 'basechunk') return blockedCells428(a, a.uid) === 0;
     return true;
   }
-  /* v1.2.428: multi-cell shapes (slab, big floor, stairs, walls) are centred on the target cell, so on a
-     wall side or next to a wall/counter half of the footprint sat inside solid blocks and placement failed.
-     Slide the shape the smallest distance so it sits fully in free space while still touching the aimed spot. */
-  function fitPlacement428(a, hit) {
+  /* Multi-cell shapes are centred on the target cell. Slide the whole shape into nearby free space;
+     if the space itself is too small, keep the connected part that fits around existing geometry.
+     The preview uses this same result, so the player sees exactly what will be placed. */
+  var fitRevision = 0, fitCache = null;
+  function fitPlacement(a, hit) {
     if (validPlacement(a)) return a;
+    var cacheKey = JSON.stringify([a.kind, a.id, a.x, a.y, a.z, a.rot || 0, a.uid || '', a.cells || null, hit.cell, hit.normal, !!(tool.held)]);
+    if (fitCache && fitCache.session === S && fitCache.doc === doc && fitCache.revision === fitRevision && fitCache.key === cacheKey) {
+      var cached = fitCache.result;
+      a.x = cached.x; a.y = cached.y; a.z = cached.z;
+      if (cached.cut) a.cells = clone(cached.cells);
+      return a;
+    }
     var n = hit.normal || [0, 1, 0], ox = a.x, oy = a.y, oz = a.z, cands = [], i, dx, dy, dz;
+    var owners = placedCellOwner(), occupied = new Map();
+    function blocked(x, y, z) {
+      var k = key(x, y, z);
+      if (occupied.has(k)) return occupied.get(k);
+      var b = !!S.solidCell(x, y, z) || (owners[k] != null && owners[k] !== a.uid);
+      occupied.set(k, b); return b;
+    }
+    var original = a.kind === 'build' ? (Array.isArray(a.cells) ? a.cells : (SHAPES[a.id] || SHAPES.block).cells) : (a.cells || []);
+    var rotated = original.map(function (c) { return rotCell(c, a.rot || 0); });
+    function fullFree(x, y, z) {
+      for (var j = 0; j < rotated.length; j++) if (blocked(x + rotated[j][0], y + rotated[j][1], z + rotated[j][2])) return false;
+      return true;
+    }
+    function finish() {
+      fitCache = { session: S, doc: doc, revision: fitRevision, key: cacheKey, result: { x: a.x, y: a.y, z: a.z, cut: !!arguments[0], cells: arguments[0] ? clone(a.cells) : null } };
+      return a;
+    }
     if (n[1] === 0) {
-      // side face: push outward from the wall first, then slide along the wall / up
       var tx = n[0] !== 0 ? 0 : 1, tz = n[2] !== 0 ? 0 : 1;
       for (var out = 0; out <= 4; out++) for (var lat = -3; lat <= 3; lat++) for (var up = 0; up <= 2; up++) {
         if (!out && !lat && !up) continue;
@@ -681,18 +710,139 @@
     cands.sort(function (p, q) { return p[3] - q[3]; });
     for (i = 0; i < cands.length; i++) {
       a.x = ox + cands[i][0]; a.y = oy + cands[i][1]; a.z = oz + cands[i][2];
-      if (!validPlacement(a)) continue;
+      if (!fullFree(a.x, a.y, a.z)) continue;
       if (n[1] !== 0) {
-        // keep the aimed floor cell covered by the moved footprint
-        var cells = assetCells(a), keep = false;
-        for (var j = 0; j < cells.length; j++) if (cells[j][0] === ox && cells[j][2] === oz) { keep = true; break; }
+        var keep = false;
+        for (var j = 0; j < rotated.length; j++) if (a.x + rotated[j][0] === ox && a.z + rotated[j][2] === oz) { keep = true; break; }
         if (!keep) continue;
       }
-      a.fitted428 = 1;
-      return a;
+      return finish();
     }
     a.x = ox; a.y = oy; a.z = oz;
-    return a;
+    if (a.kind !== 'build' || original.length <= 1) return finish();
+
+    // Build the reachable free area around the aim point so trimming cannot put blocks through a wall.
+    var reach = reachableArea();
+    function reachableArea() {
+      var found = new Set(), queue = [];
+      if (!blocked(ox, oy, oz)) { found.add(key(ox, oy, oz)); queue.push([ox, oy, oz]); }
+      var dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+      for (var qi = 0; qi < queue.length; qi++) {
+        var p0 = queue[qi];
+        for (var di = 0; di < dirs.length; di++) {
+          var x = p0[0] + dirs[di][0], y = p0[1] + dirs[di][1], z = p0[2] + dirs[di][2];
+          var rx = x - ox, ry = y - oy, rz = z - oz;
+          if (Math.abs(rx) > 6 || Math.abs(rz) > 6 || ry < -4 || ry > 6) continue;
+          if ((n[0] || n[2]) && rx * n[0] + rz * n[2] < 0) continue;
+          var kk = key(x, y, z);
+          if (found.has(kk) || blocked(x, y, z)) continue;
+          found.add(kk); queue.push([x, y, z]);
+        }
+      }
+      return found;
+    }
+    // Lower stairs, walls and pillars from an eye-level wall hit to the floor, without crossing a floor.
+    var lower = 0;
+    if (n[1] === 0 && (n[0] !== 0 || n[2] !== 0) && !blocked(ox, oy, oz)) {
+      while (lower < 4 && !blocked(ox, oy - lower - 1, oz)) lower++;
+    }
+    var standing = a.id === 'stairs' || a.id === 'wall' || a.id === 'tallwall' || a.id === 'pillar' || a.id === 'cover';
+    if (standing && lower) {
+      var down = [];
+      for (dy = -lower; dy < 0; dy++) for (dx = -3; dx <= 3; dx++) for (dz = -3; dz <= 3; dz++) {
+        var outward = dx * n[0] + dz * n[2];
+        if (outward < 0 || Math.abs(dx) + Math.abs(dz) > 4) continue;
+        var grounded = blocked(ox + dx, oy + dy - 1, oz + dz);
+        down.push([dx, dy, dz, Math.abs(dx) + Math.abs(dz) + Math.abs(dy) * .6 + (grounded ? 0 : 3)]);
+      }
+      down.sort(function (p, q) { return p[3] - q[3]; });
+      for (i = 0; i < down.length; i++) {
+        var q = down[i];
+        if (!fullFree(ox + q[0], oy + q[1], oz + q[2])) continue;
+        if (!connectedToTarget(q, originalIndexes(original))) continue;
+        a.x = ox + q[0]; a.y = oy + q[1]; a.z = oz + q[2];
+        return finish();
+      }
+    }
+
+    function originalIndexes(list) { return list.map(function (_, idx) { return idx; }); }
+
+    function connectedToTarget(off, indexes) {
+      // A complete piece must extend back toward the aimed spot.
+      for (var ci = 0; ci < indexes.length; ci++) {
+        var rc = rotated[indexes[ci]];
+        var x = ox + off[0] + rc[0], y = oy + off[1] + rc[1], z = oz + off[2] + rc[2];
+        if (reach.has(key(x,y,z)) && x === ox && z === oz && (y === oy || (y < oy && y >= oy - lower))) return true;
+      }
+      // Allow adjacency to the targeted surface or the lowered target column.
+      for (var ci2 = 0; ci2 < indexes.length; ci2++) {
+        var r2 = rotated[indexes[ci2]];
+        var x2 = ox + off[0] + r2[0], y2 = oy + off[1] + r2[1], z2 = oz + off[2] + r2[2];
+        if (!reach.has(key(x2,y2,z2))) continue;
+        if (Math.abs(x2-ox) + Math.abs(z2-oz) <= 1 && y2 <= oy && y2 >= oy-lower) return true;
+      }
+      return false;
+    }
+
+    // Moving an existing piece must preserve that piece exactly.
+    if (tool.held) return finish();
+
+    var levels = [0];
+    if (standing && lower) {
+      for (dy = -1; dy >= -lower; dy--) levels.push(dy);
+    }
+    var best = null;
+    function trimAt(x, y, z, anchorY) {
+      var available = new Map();
+      for (var ti = 0; ti < rotated.length; ti++) {
+        var rr = rotated[ti], wx = x + rr[0], wy = y + rr[1], wz = z + rr[2], wk = key(wx, wy, wz);
+        if ((n[0] || n[2]) && (wx-ox)*n[0] + (wz-oz)*n[2] < 0) continue;
+        if (reach.has(wk)) available.set(wk, { idx: ti, w: [wx, wy, wz] });
+      }
+      var start = null, bestDist = Infinity;
+      available.forEach(function (v) {
+        var dist = Math.abs(v.w[0]-ox) + Math.abs(v.w[2]-oz) + Math.abs(v.w[1]-anchorY);
+        if (dist < bestDist) { bestDist = dist; start = v; }
+      });
+      if (!start || bestDist > 1) return null;
+      var queue = [start], seen = new Set([key(start.w[0],start.w[1],start.w[2])]);
+      var dirs2 = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+      for (var qi2=0; qi2<queue.length; qi2++) {
+        var w = queue[qi2].w;
+        for (var d2=0; d2<dirs2.length; d2++) {
+          var nk=key(w[0]+dirs2[d2][0],w[1]+dirs2[d2][1],w[2]+dirs2[d2][2]);
+          if (!seen.has(nk) && available.has(nk)) { seen.add(nk); queue.push(available.get(nk)); }
+        }
+      }
+      return queue.map(function(v){return original[v.idx].slice();});
+    }
+    levels.forEach(function (ly) {
+      for (var lx=-1; lx<=1; lx++) for (var lz=-1; lz<=1; lz++) {
+        if ((n[0] || n[2]) && lx*n[0]+lz*n[2] < 0) continue;
+        var cut=trimAt(ox+lx,oy+ly,oz+lz,oy+ly);
+        if (!cut || cut.length < 2) continue;
+        var ground=blocked(ox+lx,oy+ly-1,oz+lz);
+        // Prefer a piece that includes the aimed cell, then the largest connected usable piece.
+        var includesAnchor = false;
+        for (var ci=0;ci<cut.length;ci++) {
+          var cr=rotCell(cut[ci],a.rot||0);
+          if(ox+lx+cr[0]===ox && oz+lz+cr[2]===oz && oy+ly+cr[1]===oy+ly){includesAnchor=true;break;}
+        }
+        var score=cut.length / original.length * 10 - (Math.abs(lx)+Math.abs(lz))*1.5 + (includesAnchor?1:0);
+        if (standing && ly<0 && ground) score+=3;
+        if (!standing) score-=Math.abs(ly);
+        else if(ly<0&&!ground)score-=2;
+        // Penalise pieces that enclose the player camera.
+        var camPos=S.ctx.camera.getWorldPosition(new S.ctx.THREE.Vector3());
+        for(var pi=0;pi<cut.length;pi++){
+          var pc=rotCell(cut[pi],a.rot||0);
+          if(ox+lx+pc[0]===Math.floor(camPos.x)&&oy+ly+pc[1]===Math.floor(camPos.y)&&oz+lz+pc[2]===Math.floor(camPos.z)){score-=4;break;}
+        }
+        if(!best||score>best.score)best={x:ox+lx,y:oy+ly,z:oz+lz,cells:cut,score:score};
+      }
+    });
+    if(best){a.x=best.x;a.y=best.y;a.z=best.z;a.cells=best.cells;return finish(true);}
+    return finish();
   }
 
   // ---------------------------------------------------------------- actions
@@ -704,7 +854,7 @@
     var hit = trace(); var a = placementFor(hit);
     if (!validPlacement(a)) { flash('BLOCKED'); return false; }
     var before = snapshot();
-    a.uid = newUid(); doc.customAssets.push(a); commit(before); return true;
+    a.uid = newUid(); doc.customAssets.push(a); commit(before); if (a.kind === 'build' && Array.isArray(a.cells) && SHAPES[a.id] && a.cells.length < SHAPES[a.id].cells.length) flash('FITTED TO SPACE'); return true;
   }
   function dropHeld() {
     var h = tool.held, hit = trace();
