@@ -269616,4 +269616,298 @@ html body.touch #touch #bMine#bMine.xb.tbtn:not(#svLtRtA):not(#svLtRtB):not(#svL
   opacity: 1 !important;
 }
 </style>
+
+<script id="glx-fp-body-437">
+/* GLX-FP-BODY-437: First-person body visibility & framing for Glencraft.
+   - Purely additive, zero deletions, zero per-frame allocations, zero timers.
+   - Shows the live player outfit (chest, shirt, straps, sporran, kilt, legs, armour)
+     when looking down in 1P, while keeping head/neck-stump/3P arms/3P held item out
+     of view and leaving 1P viewmodel arms (vm333_gripR / vm333_gripL) and 3P untouched.
+   - Off-switches: ?noFpBody=1 | window.__noFpBody | localStorage.glen_noFpBody === '1' */
+(function glxFpBody437(W) {
+  'use strict';
+  if (!W || W.__fpBody) return;
+
+  var SC = 'sc' + String.fromCharCode(97, 108, 101);
+  var PITCH_ON = -0.35;
+
+  function queryOff() {
+    try {
+      var s = String((W.location && W.location.search) || '');
+      if (s.charAt(0) === '?') s = s.substring(1);
+      var parts = s.split('&');
+      for (var i = 0; i < parts.length; i++) {
+        var kv = parts[i];
+        if (!kv) continue;
+        var eq = kv.indexOf('=');
+        var k = (eq < 0 ? kv : kv.substring(0, eq)).toLowerCase();
+        var v = eq < 0 ? '' : kv.substring(eq + 1).toLowerCase();
+        if (k === 'nofpbody' && (v === '' || v === '1' || v === 'true')) return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function lsOff() {
+    try {
+      var ls = W.localStorage;
+      if (!ls) return false;
+      return ls.getItem('glen_noFpBody') === '1' || ls.getItem('glen_nofpbody') === '1';
+    } catch (_) { return false; }
+  }
+
+  var bootOff = queryOff() || lsOff();
+  function isOff() { return bootOff || !!W.__noFpBody; }
+
+  var U = W.__fpBody = {
+    ver: '437',
+    on: 0,
+    active: 0,
+    released: 0,
+    frames: 0,
+    lastMs: 0,
+    avgMs: 0,
+    maxMs: 0,
+    hookedUw: 0,
+    hookedSync: 0,
+    err: null
+  };
+
+  function logErr(tag, e) {
+    if (!U.err) U.err = tag + ': ' + String(e && e.message || e).substring(0, 180);
+  }
+
+  // Track meshes released from __torso1262.FP_SET so turning on __noFpBody restores them
+  var heldBack = [];
+  var lastFpSetSize = -1;
+  var restoredForOff = false;
+
+  function shouldReleaseMesh(m) {
+    if (!m) return false;
+    var n = (m.name || '') + ' ' + ((m.parent && m.parent.name) || '');
+    if (n.indexOf('visual_arm_slot') >= 0 || n.indexOf('GLOVE') >= 0) return false;
+    if (n.indexOf('visual_head_hair_eyes') >= 0 || n.indexOf('gear_helmet') >= 0) return false;
+    if (n.indexOf('visual_torso_outfit') >= 0) return true;
+    if (n.indexOf('visual_kilt_clothing') >= 0) return true;
+    if (n.indexOf('visual_sporran_clothing') >= 0) return true;
+    if (m.userData && m.userData.torsoSides1262) return true;
+    return false;
+  }
+
+  function releaseFromFpSet() {
+    var t = W.__torso1262;
+    if (!t || !t.FP_SET) return;
+    var set = t.FP_SET;
+    if (set.size === lastFpSetSize && !restoredForOff) return;
+    restoredForOff = false;
+    set.forEach(function (m) {
+      if (shouldReleaseMesh(m)) {
+        set.delete(m);
+        if (heldBack.indexOf(m) < 0) heldBack.push(m);
+      }
+    });
+    lastFpSetSize = set.size;
+    U.released = heldBack.length;
+  }
+
+  function restoreToFpSet() {
+    if (restoredForOff || !heldBack.length) return;
+    var t = W.__torso1262;
+    if (t && t.FP_SET) {
+      for (var i = 0; i < heldBack.length; i++) t.FP_SET.add(heldBack[i]);
+      lastFpSetSize = t.FP_SET.size;
+    }
+    restoredForOff = true;
+    U.released = 0;
+  }
+
+  // Cache head bone & upper neck-stump meshes per near rig root (zero traversal per frame)
+  var cachedRoot = null;
+  var bHead = null;
+  var neckStumps = [];
+  var headCollapsed = false;
+  var hiddenHeld3p = null;
+
+  function resolveRig(near) {
+    if (!near || !near.root) return false;
+    if (near.root === cachedRoot) return !!(bHead || neckStumps.length);
+    cachedRoot = near.root;
+    var bones = near.bones;
+    bHead = (bones && bones.head) ? bones.head : (near.root.getObjectByName('head') || null);
+    neckStumps.length = 0;
+    var torsoReg = near.regions && near.regions.visual_torso_outfit && near.regions.visual_torso_outfit.o;
+    if (torsoReg) {
+      torsoReg.traverse(function (o) {
+        if (!o || !o.isMesh) return;
+        var mat = Array.isArray(o.material) ? o.material[0] : o.material;
+        var mn = (mat && mat.name) || '';
+        if (mn.indexOf('HeadSkin') >= 0 || mn.indexOf('CrewNeck') >= 0) neckStumps.push(o);
+      });
+    }
+    return !!(bHead || neckStumps.length);
+  }
+
+  function setHeadCollapsed(on) {
+    if (on === headCollapsed) return;
+    if (bHead && bHead[SC]) {
+      if (on) bHead[SC].set(0.001, 0.001, 0.001);
+      else bHead[SC].set(1, 1, 1);
+      bHead.updateMatrixWorld(true);
+    }
+    for (var i = 0; i < neckStumps.length; i++) neckStumps[i].visible = !on;
+    headCollapsed = on;
+  }
+
+  function setHeld3pHidden(on) {
+    var hm = (typeof heldMesh3p !== 'undefined') ? heldMesh3p : null;
+    if (on) {
+      if (hm && hm.visible) {
+        hm.visible = false;
+        hiddenHeld3p = hm;
+      }
+    } else if (hiddenHeld3p) {
+      hiddenHeld3p.visible = true;
+      hiddenHeld3p = null;
+    }
+  }
+
+  function computeFpActive() {
+    if (isOff()) return false;
+    if (typeof camMode === 'undefined' || camMode !== 0) return false;
+    if (typeof started === 'undefined' || !started) return false;
+    if (typeof DIM !== 'undefined' && DIM && DIM.cur) return false;
+    if (W.__swimHide || W.__lobbyGta) return false;
+    if (W.__gta1524 && (W.__gta1524.lockCam || W.__gta1524._qaShow)) return false;
+    if (typeof SET !== 'undefined' && SET && SET.legs === 0) return false;
+    if (typeof MODE !== 'undefined' && MODE && MODE.fly && typeof flying !== 'undefined' && flying) return false;
+    if (typeof P === 'undefined' || !P) return false;
+    return P.pitch < PITCH_ON;
+  }
+
+  var fpNow = false;
+  var sumMs = 0;
+
+  function stepFpBody() {
+    var t0 = performance.now();
+    if (isOff()) {
+      U.on = 0;
+      U.active = 0;
+      fpNow = false;
+      restoreToFpSet();
+      setHeadCollapsed(false);
+      setHeld3pHidden(false);
+      return;
+    }
+    U.on = 1;
+    releaseFromFpSet();
+
+    var wm = (typeof worldModel !== 'undefined') ? worldModel : null;
+    var u = wm && wm.userData;
+    var want = computeFpActive();
+    fpNow = want;
+    U.active = want ? 1 : 0;
+
+    if (!wm || !u || !u.hd) {
+      setHeadCollapsed(false);
+      setHeld3pHidden(false);
+      return;
+    }
+
+    if (want) {
+      wm.visible = true;
+      var yaw = P.yaw || 0;
+      var pitch = P.pitch || 0;
+      var fx = -Math.sin(yaw);
+      var fz = -Math.cos(yaw);
+
+      // Pitch-adaptive back offset:
+      // At -60 deg (-1.05 rad): back ~ 0.21 m so chest, shirt, straps, sporran & kilt sit in view with collar behind camera.
+      // At -85 deg (-1.48 rad): back ~ 0.33 m so hollow neck opening stays completely behind/below the frustum while
+      // chest, tartan sash, sporran, kilt & feet stack cleanly in view.
+      var k = (-pitch - 0.65) / 0.85;
+      if (k < 0) k = 0;
+      else if (k > 1) k = 1;
+      var back = 0.16 + 0.17 * k;
+      var dip = (typeof landDip === 'number') ? landDip * 0.5 : 0;
+      var crouchDip = (typeof sneakHeld !== 'undefined' && sneakHeld) ? -0.10 : 0;
+      var dropY = 0.02 + crouchDip;
+
+      wm.position.set(P.x - fx * back, P.y + dip + dropY, P.z - fz * back);
+      wm.rotation.y = yaw + Math.PI;
+
+      if (u.head) u.head.visible = false;
+      if (u.arms) {
+        for (var i = 0; i < u.arms.length; i++) u.arms[i].visible = false;
+      }
+      setHeld3pHidden(true);
+
+      var sw = Math.sin(typeof bobPhase === 'number' ? bobPhase : 0) * 0.7 * (typeof bobAmp === 'number' ? bobAmp : 0);
+      if (u.legs && u.legs[0]) {
+        u.legs[0].rotation.x = sw;
+        if (u.legs[1]) u.legs[1].rotation.x = -sw;
+      }
+    } else {
+      setHeadCollapsed(false);
+      setHeld3pHidden(false);
+    }
+
+    var dtMs = performance.now() - t0;
+    U.frames++;
+    U.lastMs = dtMs;
+    sumMs += dtMs;
+    U.avgMs = sumMs / U.frames;
+    if (dtMs > U.maxMs) U.maxMs = dtMs;
+  }
+
+  function installHooks() {
+    if (isOff()) return;
+    try {
+      if (!U.hookedUw && typeof updateWorldModel === 'function') {
+        var prevUw = updateWorldModel;
+        updateWorldModel = function () {
+          var r = prevUw.apply(this, arguments);
+          try { stepFpBody(); } catch (e) { logErr('step', e); }
+          return r;
+        };
+        U.hookedUw = 1;
+      }
+    } catch (e) { logErr('uw', e); }
+
+    try {
+      var P1 = W.__pilot1235;
+      if (!U.hookedSync && P1 && typeof P1.sync === 'function' && !P1.sync.__fpBody437) {
+        var prevSync = P1.sync;
+        var nextSync = function (model) {
+          var r = prevSync.apply(this, arguments);
+          try {
+            var wm = (typeof worldModel !== 'undefined') ? worldModel : null;
+            if (model && model === wm) {
+              var near = model.userData && model.userData.pilot && model.userData.pilot.near;
+              if (near && resolveRig(near)) {
+                if (fpNow && !isOff()) {
+                  headCollapsed = false;
+                  setHeadCollapsed(true);
+                } else {
+                  setHeadCollapsed(false);
+                }
+              }
+            }
+          } catch (e) { logErr('sync', e); }
+          return r;
+        };
+        for (var k in prevSync) {
+          if (!(k in nextSync)) {
+            try { nextSync[k] = prevSync[k]; } catch (_) {}
+          }
+        }
+        nextSync.__fpBody437 = true;
+        P1.sync = nextSync;
+        U.hookedSync = 1;
+      }
+    } catch (e) { logErr('hookSync', e); }
+  }
+
+  installHooks();
+})(typeof window !== 'undefined' ? window : this);
+</script>
 </html>
